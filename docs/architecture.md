@@ -34,7 +34,7 @@ additions: image photometry as its own stage, object identity, and a run manager
 | Image photometry | Exists | `diffphot` | Remove its size limits (see gap 2) |
 | Common photometry | Exists | `photdata`: [shared tables](photometry-format.md), with converters for Gaia DR4 and `diffphot` | Searches that write their events there; Hubble and JWST converters |
 | Detection: periodic | Exists | Lomb-Scargle command; box least squares as a library | A command for transits; events as output |
-| Detection: one-time | Exists | Box-shaped dips and brightenings | Microlensing fit, flare rejection |
+| Detection: one-time | Exists | Box-shaped dips and brightenings, false-event filter, microlensing and flare fits | Lens events in the common tables |
 | Detection: in images | Exists | New, variable and moving sources | Linking over more than one run |
 | Event viewer | Exists | `diffphot` runs and simulated events | Events from light curves without images |
 | Object identity | Exists | `photdata match`: Gaia to one other dataset, one filter at a time | Joining the same star from overlapping detectors and filters |

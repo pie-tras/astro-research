@@ -5,7 +5,7 @@ use arrow::datatypes::{DataType, Float64Type, Int64Type};
 use clap::{Args, Parser, Subcommand};
 use gaiaphot::catalog::{self, Cone, Release};
 use gaiaphot::lightcurve::{self, Options};
-use gaiaphot::{ccd, events, mag, remote, vet};
+use gaiaphot::{ccd, events, lens, mag, remote, vet};
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -63,6 +63,8 @@ enum Command {
     Lightcurves(Lightcurves),
     /// Find one-time dips and brightenings in light curves, with no period assumed, and judge which are false
     Events(Events),
+    /// Fit microlensing and a stellar flare to each star, and say which describes it better
+    Microlens(Microlens),
     /// Search the Gaia DR4 per-CCD fluxes (4.4 s each, stars brighter than G = 16) for events
     /// lasting seconds, such as a distant asteroid passing in front of a star
     CcdEvents(CcdEvents),
@@ -130,6 +132,28 @@ struct Events {
     side: usize,
     #[command(flatten)]
     search: SearchArgs,
+    /// Output file, .parquet or .csv
+    #[arg(long, short)]
+    out: PathBuf,
+}
+
+#[derive(Args)]
+struct Microlens {
+    /// Parquet with source_id and <band>_obs_time, <band>_flux, <band>_flux_error (the DR4 layout), or
+    /// the common `measurements` table
+    input: PathBuf,
+    /// Comma-separated bands, fitted together with one shape and their own fluxes
+    #[arg(long, value_delimiter = ',', default_value = "g")]
+    bands: Vec<String>,
+    /// Linear limb darkening of the star, Gamma: 0 is a uniform disc, about 0.3 to 0.5 is usual
+    #[arg(long, default_value_t = 0.0)]
+    limb_darkening: f64,
+    /// Smallest drop in chi-squared, from a constant star, worth a verdict
+    #[arg(long, default_value_t = 100.0)]
+    min_improvement: f64,
+    /// Leave out the stars with no such drop
+    #[arg(long)]
+    only_events: bool,
     /// Output file, .parquet or .csv
     #[arg(long, short)]
     out: PathBuf,
@@ -342,6 +366,83 @@ fn events(a: &Events) -> Result<()> {
     Ok(())
 }
 
+fn microlens(a: &Microlens) -> Result<()> {
+    let start = Instant::now();
+    ensure!((0.0..=1.0).contains(&a.limb_darkening), "limb-darkening must be between 0 and 1");
+    ensure!(!a.bands.is_empty() && a.bands.iter().enumerate().all(|(i, b)| !a.bands[..i].contains(b)), "bands must be given once each");
+    let curves = a.bands.iter().map(|b| Ok(read_curves(&a.input, b, &[])?.0)).collect::<Result<Vec<_>>>()?;
+    // In the common tables each band has its own rows, and may lack some of the stars.
+    let rows_of: Vec<std::collections::HashMap<i64, std::ops::Range<usize>>> =
+        curves.iter().map(|c| c.sources.iter().zip(c.offsets.windows(2)).map(|(&id, w)| (id, w[0]..w[1])).collect()).collect();
+    let mut seen = std::collections::HashSet::new();
+    let ids: Vec<i64> = curves.iter().flat_map(|c| &c.sources).copied().filter(|&id| seen.insert(id)).collect();
+    let stars: Vec<Vec<lens::Band>> = ids
+        .iter()
+        .map(|id| {
+            curves
+                .iter()
+                .zip(&rows_of)
+                .map(|(c, rows)| {
+                    let r = rows.get(id).cloned().unwrap_or(0..0);
+                    lens::Band { time: &c.t[r.clone()], flux: &c.f[r.clone()], err: &c.e[r] }
+                })
+                .collect()
+        })
+        .collect();
+    let opt = lens::Options { gamma: a.limb_darkening, min_improvement: a.min_improvement, ..Default::default() };
+    let found = lens::classify_all(&stars, opt);
+    let rows: Vec<(i64, &lens::Report)> = ids
+        .iter()
+        .zip(&found)
+        .filter_map(|(&id, r)| Some((id, r.as_ref()?)))
+        .filter(|r| !a.only_events || r.1.verdict != lens::Verdict::Nothing)
+        .collect();
+    let col = |g: &dyn Fn(&lens::Report) -> f64| Arc::new(Float64Array::from_iter_values(rows.iter().map(|r| g(r.1)))) as ArrayRef;
+    let count = |g: &dyn Fn(&lens::Report) -> usize| Arc::new(UInt32Array::from_iter_values(rows.iter().map(|r| g(r.1) as u32))) as ArrayRef;
+    let mut table: Vec<(String, ArrayRef)> = vec![
+        ("source_id".into(), Arc::new(Int64Array::from_iter_values(rows.iter().map(|r| r.0)))),
+        ("verdict".into(), Arc::new(StringArray::from_iter_values(rows.iter().map(|r| r.1.verdict.name())))),
+        ("preference".into(), col(&|r| r.preference)),
+        ("t0".into(), col(&|r| r.best().t0)),
+        ("te".into(), col(&|r| r.best().te)),
+        ("u0".into(), col(&|r| r.best().u0)),
+        ("rho".into(), Arc::new(Float64Array::from_iter(rows.iter().map(|r| r.1.best().rho)))),
+    ];
+    let names = ["t0", "te", "u0", "rho"];
+    for i in 0..4 {
+        for j in i..4 {
+            let name = if i == j { format!("{}_error", names[i]) } else { format!("cov_{}_{}", names[i], names[j]) };
+            let value = |r: &lens::Report| {
+                let c = r.best().covariance[i][j];
+                Some(if i == j { c.sqrt() } else { c }).filter(|c| c.is_finite())
+            };
+            table.push((name, Arc::new(Float64Array::from_iter(rows.iter().map(|r| value(r.1))))));
+        }
+    }
+    for (k, b) in a.bands.iter().enumerate() {
+        table.push((format!("{b}_source_flux"), col(&|r| r.best().source_flux[k])));
+        table.push((format!("{b}_blend_flux"), col(&|r| r.best().blend_flux[k])));
+        table.push((format!("{b}_flare_height"), col(&|r| r.flare.height[k])));
+    }
+    table.extend([
+        ("n".into(), count(&|r| r.best().n)),
+        ("event_points".into(), count(&|r| r.points)),
+        ("lens_chi2".into(), col(&|r| r.best().chi2)),
+        ("flare_chi2".into(), col(&|r| r.flare.chi2)),
+        ("constant_chi2".into(), col(&|r| r.chi2_constant)),
+        ("noise".into(), col(&|r| r.noise)),
+        ("misfit".into(), col(&|r| r.misfit)),
+        ("elsewhere".into(), col(&|r| r.elsewhere)),
+        ("flare_peak".into(), col(&|r| r.flare.peak)),
+        ("flare_width".into(), col(&|r| r.flare.width)),
+    ]);
+    write(&a.out, &[RecordBatch::try_from_iter_with_nullable(table.into_iter().map(|(n, c)| (n, c, true)))?])?;
+    let lenses = rows.iter().filter(|r| r.1.verdict == lens::Verdict::Lens).count();
+    let flares = rows.iter().filter(|r| r.1.verdict == lens::Verdict::Flare).count();
+    eprintln!("{lenses} like lensing and {flares} like flares in {} stars, {:.2?}", stars.len(), start.elapsed());
+    Ok(())
+}
+
 impl SearchArgs {
     fn options(self, side: usize) -> events::Options {
         let SearchArgs { max_width, min_outside, threshold } = self;
@@ -441,6 +542,7 @@ fn main() -> Result<()> {
         }
         Command::Lightcurves(a) => lightcurves(&a),
         Command::Events(a) => events(&a),
+        Command::Microlens(a) => microlens(&a),
         Command::CcdEvents(a) => ccd_events(&a),
     }
 }

@@ -9,6 +9,7 @@
 | [photometry-format.md](photometry-format.md) | What are the tables that every telescope's data is turned into? |
 | [plans.md](plans.md) | How large are the full datasets, what would running them take, and in what order do we build? |
 | [science.md](science.md) | What does each method compute, how was it checked, and where does it stop being valid? |
+| [microlensing.md](microlensing.md) | How are microlensing events told apart from flares, and how often does it go wrong? |
 | [diffphot-format.md](diffphot-format.md) | What files does `diffphot` write? |
 | [event-filter.md](event-filter.md) | Which one-time events are rejected, why, and how well does that work? |
 

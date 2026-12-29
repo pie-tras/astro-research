@@ -17,6 +17,7 @@ needed for checking and benchmarks.
 | `crates/eventview` | Desktop viewer (wgpu, egui) for events, photometry rings and light curves |
 | `python/validate.py` | Compares every kernel with astropy; exits non-zero on a mismatch |
 | `python/bench.py` | Times every kernel against astropy |
+| `python/lens_validate.py`, `lens_known.py`, `lens_bench.py` | Check and time the [microlensing fit](microlensing.md) |
 | `python/photdata_validate.py` | Compares `photdata` with astropy and times both |
 | `python/vet_check.py`, `pixel_check.py`, `diffphot_residuals.py` | Tests of the [event filter](event-filter.md) |
 | `python/common.py` | Inputs shared by the two scripts |
@@ -35,6 +36,7 @@ needed for checking and benchmarks.
 | `bls.rs` | Box least squares. Reachable from Rust and Python, not from the command line |
 | `events.rs`, `ccd.rs` | Search for one-time dips and brightenings; the same on Gaia's per-CCD fluxes |
 | `events.rs`, `vet.rs` | One-time events, and the filter for false ones |
+| `lens.rs` | Fits microlensing and flares, and says which describes a star better |
 | `simd.rs` | Vectorised sine, exponential and logarithm |
 
 ### `diffphot`
