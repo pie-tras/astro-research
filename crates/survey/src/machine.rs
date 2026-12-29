@@ -77,27 +77,37 @@ pub fn download_speed(from: &Section) -> Result<f64> {
     Ok(got as f64 / start.elapsed().as_secs_f64())
 }
 
-/// Seconds that a typical section takes to compute on the current thread pool, from searching made-up stars.
-pub fn compute_time(cfg: &Config) -> f64 {
+/// Seconds that a typical section takes to compute on the current thread pool (and optional GPU),
+/// from searching made-up stars.
+pub fn compute_time(cfg: &Config, gpu: Option<&gaiaphot::ls_gpu::GpuLs>) -> f64 {
     if cfg.period.fmax == 0.0 {
         return 1.0;
     }
     /// A real section takes about as long as this many of the stars below.
     const SECTION: f64 = 80_000.0;
     let points = 40;
-    let stars = 64 * rayon::current_num_threads();
+    let stars = match gpu {
+        Some(g) if !g.info().is_software => 2048,
+        Some(_) => 128,
+        None => 64 * rayon::current_num_threads(),
+    };
     let noise = |i: usize| (i * 7919 % 1009) as f64 / 1009.0;
     let time: Vec<f64> = (0..stars * points).map(|i| 1700.0 + 50.0 * ((i % points) as f64 + noise(i))).collect();
     let flux: Vec<f64> = (0..stars * points).map(|i| 1000.0 + 5.0 * noise(i + 3)).collect();
     let err = vec![1.0; flux.len()];
     let offsets: Vec<usize> = (0..=stars).map(|s| s * points).collect();
     let opt = lightcurve::Options { zero_point: 25.0, sigma: 3.0, maxiters: 5, fmax: cfg.period.fmax, samples_per_peak: cfg.period.samples_per_peak };
+    if gpu.is_some() {
+        // Warm up GPU driver/pipeline cache before timing.
+        let _ = lightcurve::try_summarize_with_gpu(&time, &flux, &err, &offsets, opt, gpu);
+    }
     let (start, mut rounds) = (Instant::now(), 0);
     while start.elapsed() < Duration::from_millis(1500) {
-        std::hint::black_box(lightcurve::summarize(&time, &flux, &err, &offsets, opt));
+        let _ = std::hint::black_box(lightcurve::try_summarize_with_gpu(&time, &flux, &err, &offsets, opt, gpu));
         rounds += 1;
     }
-    start.elapsed().as_secs_f64() * SECTION / (rounds * stars) as f64
+    let ls_s = start.elapsed().as_secs_f64() * SECTION / (rounds * stars) as f64;
+    if gpu.is_some() { ls_s + 1.0 } else { ls_s }
 }
 
 #[cfg(test)]

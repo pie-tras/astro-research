@@ -1922,16 +1922,19 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "arrow",
+ "bytemuck",
  "bytes",
  "cdshealpix",
  "clap",
  "libm",
  "parquet",
  "photdata",
+ "pollster",
  "rayon",
  "rustfft",
  "serde_json",
  "ureq",
+ "wgpu",
 ]
 
 [[package]]

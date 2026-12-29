@@ -100,6 +100,10 @@ struct Lightcurves {
     fmax: f64,
     #[arg(long, default_value_t = 5.0)]
     samples_per_peak: f64,
+    /// Use GPU for period search: auto (default), on, or off
+    #[cfg(feature = "gpu")]
+    #[arg(long)]
+    gpu: Option<gaiaphot::ls_gpu::GpuMode>,
     /// Output file, .parquet or .csv
     #[arg(long, short)]
     out: PathBuf,
@@ -244,6 +248,18 @@ fn lightcurves(a: &Lightcurves) -> Result<()> {
     let read = start.elapsed();
     let opt = Options { zero_point, sigma: 3.0, maxiters: 5, fmax: a.fmax, samples_per_peak: a.samples_per_peak };
     let start = Instant::now();
+    #[cfg(feature = "gpu")]
+    let out = {
+        let gpu = match a.gpu {
+            Some(m) => gaiaphot::ls_gpu::GpuLs::new(m)?,
+            None => gaiaphot::ls_gpu::GpuLs::from_env()?,
+        };
+        if let Some(g) = &gpu {
+            eprintln!("using GPU: {}", g.info());
+        }
+        lightcurve::try_summarize_with_gpu(&t, &f, &e, &offsets, opt, gpu.as_ref())?
+    };
+    #[cfg(not(feature = "gpu"))]
     let out = lightcurve::summarize(&t, &f, &e, &offsets, opt);
     let compute = start.elapsed();
 

@@ -37,6 +37,7 @@ gaiaphot lightcurves data/epochs.parquet --out data/summary.csv
 | `--fmax` | 10 | Highest frequency tried, cycles per day. `0` skips the period search |
 | `--samples-per-peak` | 5 | Fineness of the frequency grid |
 | `--zero-point` | Gaia DR4 | Magnitude zero point. `0` for relative fluxes |
+| `--gpu` | `auto` | When built with `--features gpu` (enabled by default in `survey`): `auto`, `on`, or `off` |
 
 One row per source comes out:
 
