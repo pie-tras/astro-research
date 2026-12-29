@@ -32,12 +32,12 @@ additions: image photometry as its own stage, object identity, and a run manager
 | ZTF input | Exists | Images around one position | Enough as a long-baseline test |
 | Hubble, JWST input | Planned | Nothing | See [below](#hubble-and-jwst-are-different) |
 | Image photometry | Exists | `diffphot` | Remove its size limits (see gap 2) |
-| Common photometry | Partial | `flux.parquet` borrows Gaia's column names, so `gaiaphot` can read it | A real shared schema |
+| Common photometry | Exists | `photdata`: [shared tables](photometry-format.md), with converters for Gaia DR4 and `diffphot` | Searches that write their events there; Hubble and JWST converters |
 | Detection: periodic | Exists | Lomb-Scargle command; box least squares as a library | A command for transits; events as output |
 | Detection: one-time | Exists | Box-shaped dips and brightenings | Microlensing fit, flare rejection |
 | Detection: in images | Exists | New, variable and moving sources | Linking over more than one run |
 | Event viewer | Exists | `diffphot` runs and simulated events | Events from light curves without images |
-| Object identity | Planned | Nothing | Match sources between datasets |
+| Object identity | Exists | `photdata match`: Gaia to one other dataset, one filter at a time | Joining the same star from overlapping detectors and filters |
 | Correlation and its viewer | Planned | A [study](https://claude.ai/artifact/DD9u832MKeX6Da5NhHqZ2k) of what can work | See [Correlation](#correlation) |
 | Run manager | Planned | Nothing | See [plans.md](plans.md#how-a-long-run-should-work) |
 
@@ -81,7 +81,7 @@ In order of how much trouble each would cause if left late.
 ## Common photometry
 
 `diffphot`'s run format, version 1, is the starting point, because the viewer already reads it.
-Proposed tables for version 2, all Parquet, divided by sky position (HEALPix, as Gaia's own files are):
+Version 2 is settled in [photometry-format.md](photometry-format.md). In short:
 
 | Table | One row per | Main columns |
 | --- | --- | --- |

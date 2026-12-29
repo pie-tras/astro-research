@@ -11,9 +11,14 @@ needed for checking and benchmarks.
 | `crates/gaiaphot-py` | Python bindings to `gaiaphot`, used by the scripts in `python/` |
 | `crates/diffphot` | Library and command-line tool: Roman and ZTF downloads, difference images, photometry, events |
 | `crates/diffphot-py` | Python bindings to `diffphot`, for checking |
+| `crates/photdata` | Library and command-line tool: the [tables shared by all telescopes](photometry-format.md), converters, coverage and star matching |
+| `crates/photdata-py` | Python bindings to `photdata`, for checking |
+| `crates/survey` | Run manager: takes all of Gaia DR4 through every step, and can stop and restart. See [run-manager.md](run-manager.md) |
 | `crates/eventview` | Desktop viewer (wgpu, egui) for events, photometry rings and light curves |
 | `python/validate.py` | Compares every kernel with astropy; exits non-zero on a mismatch |
 | `python/bench.py` | Times every kernel against astropy |
+| `python/photdata_validate.py` | Compares `photdata` with astropy and times both |
+| `python/vet_check.py`, `pixel_check.py`, `diffphot_residuals.py` | Tests of the [event filter](event-filter.md) |
 | `python/common.py` | Inputs shared by the two scripts |
 | `python/diffphot_validate.py`, `diffphot_bench.py` | The same two jobs for `diffphot` |
 | `python/diffphot_recovery.py` | Adds artificial stars and counts how many come back |
@@ -29,6 +34,7 @@ needed for checking and benchmarks.
 | `ls.rs`, `nufft.rs` | Lomb-Scargle by direct sums or a non-uniform FFT |
 | `bls.rs` | Box least squares. Reachable from Rust and Python, not from the command line |
 | `events.rs`, `ccd.rs` | Search for one-time dips and brightenings; the same on Gaia's per-CCD fluxes |
+| `events.rs`, `vet.rs` | One-time events, and the filter for false ones |
 | `simd.rs` | Vectorised sine, exponential and logarithm |
 
 ### `diffphot`
@@ -42,6 +48,16 @@ needed for checking and benchmarks.
 | `detect.rs`, `events.rs` | Find changes, group them and link moving objects |
 | `aperture.rs`, `clip.rs` | Photometry in rings |
 | `pipeline.rs`, `output.rs` | The whole run, and its files |
+
+### `photdata`
+
+| Module | Role |
+| --- | --- |
+| `schema.rs`, `store.rs`, `column.rs` | The tables, their checks, and reading and writing files |
+| `id.rs`, `time.rs`, `sky.rs` | Identifiers, time scales, HEALPix cells and outlines |
+| `gaia.rs`, `diffphot.rs` | Converters. Gaia's works on batches, so that files can be streamed |
+| `matching.rs` | The same star in two catalogues |
+| `coverage.rs` | Which exposures looked at a place |
 
 ### `eventview`
 
@@ -61,6 +77,9 @@ flowchart LR
   img[Roman and ZTF images] -->|fetch, run| dp[diffphot]
   dp -->|flux.parquet| gp
   dp -->|run directory| ev[eventview]
+  gp -->|import-gaia| ct[Common tables, photdata]
+  dp -->|import-diffphot| ct
+  ct -->|measurements| gp
   gp --> sum[Summary table, Parquet or CSV]
 ```
 

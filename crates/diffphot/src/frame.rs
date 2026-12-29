@@ -25,6 +25,8 @@ pub struct Frame {
     pub fwhm: Option<f64>,
     /// Microjansky per image unit, for the sum over a source.
     pub ujy: f64,
+    /// Version of the calibration software, where the file says.
+    pub version: Option<String>,
 }
 
 /// Roman data quality bits that make a pixel unusable: do not use, saturated, persistence, dead, hot, telegraph noise,
@@ -80,6 +82,7 @@ fn roman_from(bytes: &[u8], name: String) -> Result<Frame> {
         fwhm: None,
         // MJy/sr per (DN/s), times the pixel's solid angle.
         ujy: num("photometry.conversion_megajanskys")? * num("photometry.pixel_area")? * 1e12,
+        version: text("calibration_software_version").ok().map(String::from),
     })
 }
 
@@ -127,6 +130,7 @@ pub fn ztf(path: &Path) -> Result<Frame> {
         observer: time::earth(time::tt(mjd_utc)),
         fwhm: h.f64("SEEING"),
         ujy: 10f64.powf(-0.4 * (f("MAGZP")? - 23.9)),
+        version: h.get("PIPEVER").or(h.get("VERSION")).map(String::from),
     })
 }
 

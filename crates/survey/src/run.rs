@@ -1,0 +1,308 @@
+//! Work through the sections that are not done yet.
+//!
+//! Some threads download, one section at a time is computed on all cores, and its results are
+//! written before the next begins. A section counts as done only once its manifest file exists, which is written
+//! last. So a run may be stopped at any moment, by any means, and loses only the sections in progress.
+
+use crate::config::{Checks, Config};
+use crate::manifest::{self, Counts, Entry, Section, State, Todo};
+use crate::steps::{self, Curves};
+use crate::store::Store;
+use crate::tables;
+use anyhow::{Context, Result, bail, ensure};
+use photdata::gaia;
+use photdata::store::Origin;
+use std::collections::VecDeque;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+use std::sync::mpsc::sync_channel;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+/// How fast to work. None of this changes the results.
+pub struct Limits {
+    /// Sections downloaded at the same time.
+    pub downloads: usize,
+    /// Stop after this many sections.
+    pub sections: Option<usize>,
+    /// Start no new section after this long.
+    pub time: Option<Duration>,
+    /// Bytes to leave free on the disk.
+    pub min_free: u64,
+    /// Most bytes of results in the store.
+    pub max_output: Option<u64>,
+    /// Work on part `.0` of `.1` equal parts of the plan, counted from 0.
+    pub part: (usize, usize),
+    /// Replace the results of outdated sections.
+    pub redo: bool,
+    /// First wait after a download failed. Doubles up to ten minutes.
+    pub retry_wait: Duration,
+}
+
+/// Where light curves come from.
+pub trait Input: Sync {
+    fn read(&self, s: &Section) -> Result<Curves>;
+    /// Whether the server can be reached at all, which tells a broken file from a lost connection.
+    fn online(&self) -> bool;
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum End {
+    /// Nothing is left to do in this part of the plan.
+    Finished,
+    /// Everything was tried, and this many sections failed.
+    WithFailures(usize),
+    /// Stopped early, on request or at a limit.
+    Stopped(String),
+}
+
+const ATTEMPTS: usize = 3;
+/// This many failures in a row mean that something general is wrong.
+const FAILURES_IN_A_ROW: usize = 10;
+
+fn sleep(time: Duration, stop: &dyn Fn() -> bool) {
+    let end = Instant::now() + time;
+    while !stop() && Instant::now() < end {
+        std::thread::sleep((end - Instant::now()).min(Duration::from_millis(200)));
+    }
+}
+
+/// Download with retries. Waits for as long as the connection is down. None if asked to stop.
+fn fetch(input: &dyn Input, s: &Section, first_wait: Duration, stop: &dyn Fn() -> bool) -> Option<(Result<Curves>, f64)> {
+    let (mut wait, mut attempt) = (first_wait, 1);
+    while !stop() {
+        let start = Instant::now();
+        // A damaged file may make the Parquet reader panic; that must not end the run.
+        let r = catch_unwind(AssertUnwindSafe(|| input.read(s))).unwrap_or_else(|p| Err(panic_error(&*p)));
+        let e = match r {
+            Ok(c) => return Some((Ok(c), start.elapsed().as_secs_f64())),
+            Err(e) => e,
+        };
+        if input.online() {
+            if attempt == ATTEMPTS {
+                return Some((Err(e), start.elapsed().as_secs_f64()));
+            }
+            attempt += 1;
+        } else {
+            eprintln!("{}: no connection ({e:#}); trying again in {:.0?}", s.id, wait);
+        }
+        sleep(wait, stop);
+        wait = (wait * 2).min(Duration::from_secs(600));
+    }
+    None
+}
+
+fn panic_error(p: &(dyn std::any::Any + Send)) -> anyhow::Error {
+    let text = p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()));
+    anyhow::anyhow!("crashed: {}", text.unwrap_or_default())
+}
+
+/// None while the recent sections look normal.
+fn unusual(recent: &VecDeque<Counts>, c: &Checks) -> Option<String> {
+    if recent.len() < c.window {
+        return None;
+    }
+    let mut t = Counts::default();
+    recent.iter().for_each(|r| t += *r);
+    let share = |a: u64, b: u64| if b == 0 { 1.0 } else { a as f64 / b as f64 };
+    let (dips, periods) = (share(t.fake_dips_found, t.fake_dips), share(t.fake_periods_found, t.fake_periods));
+    let rate = |n: u64| if t.points == 0 { 0.0 } else { 1e6 * n as f64 / t.points as f64 };
+    let (events, passed) = (rate(t.events), rate(t.events_passed));
+    let what = if dips < c.min_dips_found {
+        format!("only {:.1}% of fake dips were found", 100.0 * dips)
+    } else if periods < c.min_periods_found {
+        format!("only {:.1}% of fake periods were found", 100.0 * periods)
+    } else if events > c.max_events_per_million_points {
+        format!("{events:.0} events per million points")
+    } else if passed > c.max_passed_per_million_points {
+        format!("{passed:.0} events per million points passed the filter")
+    } else {
+        return None;
+    };
+    Some(format!("check failed over the last {} sections: {what}. The limits are under [checks] in run.toml", recent.len()))
+}
+
+fn save(store: &dyn Store, s: &Section, c: &Curves, cfg: &Config, recipe: &str, counts: &mut Counts) -> Result<Result<Vec<(String, u64)>>> {
+    let work = catch_unwind(AssertUnwindSafe(|| {
+        let r = steps::process(c, cfg);
+        *counts = r.counts;
+        let origin = Origin {
+            dataset: gaia::DR4.into(),
+            section: s.id.clone(),
+            software: format!("survey {}", env!("SURVEY_COMMIT")),
+            more: vec![("inputs".into(), s.url.clone()), ("recipe".into(), recipe.into())],
+        };
+        tables::encode(c, &r, cfg, &origin)
+    }));
+    let files = match work.unwrap_or_else(|p| Err(panic_error(&*p))) {
+        Ok(f) => f,
+        Err(e) => return Ok(Err(e)),
+    };
+    for old in tables::paths(&s.id) {
+        if !files.iter().any(|f| f.0 == old) {
+            store.remove(&old)?;
+        }
+    }
+    let mut sizes = Vec::new();
+    for (name, data) in files {
+        store.put(&name, &data)?;
+        sizes.push((name, data.len() as u64));
+    }
+    Ok(Ok(sizes))
+}
+
+/// `asked` turns true when the user wants to stop; the section being computed is still finished.
+pub fn run(store: &dyn Store, cfg: &Config, plan: &[Section], limits: &Limits, input: &dyn Input, asked: &AtomicBool) -> Result<End> {
+    let recipe = cfg.recipe();
+    let entries = manifest::read(store)?;
+    let mut output: u64 = entries.values().map(Entry::output_bytes).sum();
+    let (part, parts) = limits.part;
+    ensure!(part < parts, "--part: the first number must be below the second");
+    let (mut new, mut failed, mut outdated, mut done) = (Vec::new(), Vec::new(), Vec::new(), 0);
+    for s in plan.iter().skip(part).step_by(parts) {
+        match manifest::todo(store, s, entries.get(&s.id), &recipe)? {
+            Todo::Done => done += 1,
+            Todo::New => new.push(s),
+            Todo::Failed => failed.push(s),
+            Todo::Outdated => outdated.push(s),
+        }
+    }
+    if !outdated.is_empty() && !limits.redo {
+        bail!(
+            "{} finished sections were made with other settings, another version of the program or an older input file. \
+             Undo the change to keep them, start a new run directory, or add --redo to replace them",
+            outdated.len()
+        );
+    }
+    // Failed ones last, so that a broken file does not hold up the rest.
+    let mut jobs: Vec<&Section> = outdated.into_iter().chain(new).chain(failed).collect();
+    let total = jobs.len();
+    jobs.truncate(limits.sections.unwrap_or(usize::MAX));
+    eprintln!("{done} sections done, {total} to do{}", if jobs.len() < total { format!(", {} of them now", jobs.len()) } else { String::new() });
+
+    let halt = AtomicBool::new(false);
+    let start = Instant::now();
+    let stop = || halt.load(Relaxed) || asked.load(Relaxed) || limits.time.is_some_and(|t| start.elapsed() >= t);
+    let next = Mutex::new(jobs.iter());
+    // Holding at most one finished download per thread bounds the memory.
+    let (send, receive) = sync_channel(0);
+    let waiting = AtomicU64::new(0);
+
+    std::thread::scope(|scope| {
+        for _ in 0..limits.downloads.max(1) {
+            let (send, next, stop) = (send.clone(), &next, &stop);
+            scope.spawn(move || {
+                while !stop() {
+                    let Some(&s) = next.lock().unwrap().next() else { return };
+                    let Some((r, seconds)) = fetch(input, s, limits.retry_wait, stop) else { return };
+                    if send.send((s, r, seconds)).is_err() {
+                        return;
+                    }
+                }
+            });
+        }
+        drop(send);
+        let mut work = || -> Result<End> {
+            let mut recent: VecDeque<Counts> = VecDeque::new();
+            let (mut finished, mut failures, mut in_a_row) = (0usize, 0usize, 0usize);
+            let mut idle = Instant::now();
+            // The loop ends when every download thread has.
+            for (s, curves, download_s) in &receive {
+                waiting.fetch_add(idle.elapsed().as_millis() as u64, Relaxed);
+                if stop() {
+                    break;
+                }
+                if let Some(free) = store.free()?.filter(|&f| f < limits.min_free) {
+                    return Ok(End::Stopped(format!("only {:.1} GB of disk space are left", free as f64 / 1e9)));
+                }
+                if limits.max_output.is_some_and(|m| output >= m) {
+                    return Ok(End::Stopped(format!("the results have reached {:.1} GB", output as f64 / 1e9)));
+                }
+                let begin = Instant::now();
+                let mut counts = Counts::default();
+                let result = match &curves {
+                    Ok(c) => save(store, s, c, cfg, &recipe, &mut counts).context("saving results")?,
+                    Err(e) => Err(anyhow::anyhow!("{e:#}")),
+                };
+                let ok = result.is_ok();
+                let error = result.as_ref().err().map(|e| format!("{e:#}"));
+                let entry = Entry {
+                    section: s.id.clone(),
+                    state: if ok { State::Done } else { State::Failed },
+                    input: s.url.clone(),
+                    input_bytes: s.bytes,
+                    recipe: recipe.clone(),
+                    code: env!("SURVEY_COMMIT").into(),
+                    finished: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
+                    download_s,
+                    compute_s: begin.elapsed().as_secs_f64(),
+                    outputs: result.unwrap_or_default(),
+                    counts: if ok { counts } else { Counts::default() },
+                    error,
+                };
+                entry.write(store)?;
+                output += entry.output_bytes();
+                output -= entries.get(&s.id).map_or(0, Entry::output_bytes);
+                if let Some(e) = &entry.error {
+                    eprintln!("{}: failed: {e}", s.id);
+                    failures += 1;
+                    in_a_row += 1;
+                    if in_a_row == FAILURES_IN_A_ROW {
+                        return Ok(End::Stopped(format!("{in_a_row} sections in a row failed, the last with: {e}")));
+                    }
+                } else {
+                    in_a_row = 0;
+                    finished += 1;
+                    recent.push_back(entry.counts);
+                    if recent.len() > cfg.checks.window {
+                        recent.pop_front();
+                    }
+                    eprintln!(
+                        "{}: {} stars, {} events, {} passed, {:.1} s download, {:.1} s compute ({} of {})",
+                        s.id, counts.stars, counts.events, counts.events_passed, entry.download_s, entry.compute_s, finished + failures, jobs.len()
+                    );
+                    if let Some(why) = unusual(&recent, &cfg.checks) {
+                        return Ok(End::Stopped(why));
+                    }
+                }
+                idle = Instant::now();
+            }
+            Ok(if finished + failures < jobs.len() {
+                End::Stopped(if asked.load(Relaxed) { "as asked".into() } else { "the time is up".into() })
+            } else if jobs.len() < total {
+                End::Stopped("the number of sections asked for is reached".into())
+            } else if failures > 0 {
+                End::WithFailures(failures)
+            } else {
+                End::Finished
+            })
+        };
+        let end = catch_unwind(AssertUnwindSafe(&mut work)).unwrap_or_else(|p| Err(panic_error(&*p)));
+        // Let the download threads go, whether they wait, sleep or have something to hand over.
+        halt.store(true, Relaxed);
+        drop(work);
+        drop(receive);
+        eprintln!("waited {:.0} s of {:.0} s for downloads", waiting.load(Relaxed) as f64 / 1e3, start.elapsed().as_secs_f64());
+        end
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn checks_need_a_full_window() {
+        let c = Config::parse(crate::config::DEFAULT).unwrap().checks;
+        let good = Counts { points: 1_000_000, events: 3000, fake_dips: 100, fake_dips_found: 99, fake_periods: 100, fake_periods_found: 97, ..Default::default() };
+        let blind = Counts { fake_dips_found: 10, ..good };
+        let noisy = Counts { events: 30_000, ..good };
+        let loose = Counts { events_passed: 2000, ..good };
+        assert!(unusual(&VecDeque::from(vec![loose; c.window]), &c).unwrap().contains("passed the filter"));
+        let window = |x: Counts, n| VecDeque::from(vec![x; n]);
+        assert!(unusual(&window(good, c.window), &c).is_none());
+        assert!(unusual(&window(blind, c.window - 1), &c).is_none());
+        assert!(unusual(&window(blind, c.window), &c).unwrap().contains("fake dips"));
+        assert!(unusual(&window(noisy, c.window), &c).unwrap().contains("events per million"));
+    }
+}

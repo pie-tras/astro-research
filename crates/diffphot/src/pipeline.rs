@@ -124,6 +124,12 @@ struct Epoch {
     /// Whole-pixel shift from reference to detector, and the sub-pixel rest.
     shift: (i32, i32),
     offset: (f64, f64),
+    /// Outline on the sky: RA and Dec of each corner in turn.
+    corners: Vec<f64>,
+    /// Barycentric position of the telescope, km.
+    observer: [f64; 3],
+    /// Version of the calibration that made the image.
+    version: Option<String>,
     planes: Option<Planes>,
     /// Scatter of the significance map; multiplies the pixel errors.
     noise: f64,
@@ -290,6 +296,12 @@ fn typical_pointing(inputs: &[PathBuf]) -> Result<usize> {
     Ok((0..flat.len()).min_by(|&a, &b| off(&flat[a]).total_cmp(&off(&flat[b]))).unwrap())
 }
 
+/// Outer corners of an image, in order around it.
+fn outline(w: &Wcs, nx: usize, ny: usize) -> Vec<f64> {
+    let (x, y) = (nx as f64 - 0.5, ny as f64 - 0.5);
+    [(-0.5, -0.5), (x, -0.5), (x, y), (-0.5, y)].iter().flat_map(|p| <[f64; 2]>::from(w.to_world(p.0, p.1))).collect()
+}
+
 fn epoch(f: &Frame, sky: (f64, f64), shift: (i32, i32), offset: (f64, f64)) -> Epoch {
     Epoch {
         name: f.name.clone(),
@@ -299,6 +311,9 @@ fn epoch(f: &Frame, sky: (f64, f64), shift: (i32, i32), offset: (f64, f64)) -> E
         fwhm: f.fwhm,
         shift,
         offset,
+        corners: outline(&f.wcs, f.image.nx, f.image.ny),
+        observer: f.observer,
+        version: f.version.clone(),
         planes: None,
         noise: 1.0,
         scale: 1.0,
@@ -418,6 +433,9 @@ fn ground_stack(c: &Config) -> Result<Stack> {
             let width = f.fwhm.unwrap_or(ref_fwhm);
             inject(&mut f, &c.inject, width);
             let mut e = epoch(&f, centre, (0, 0), (0.0, 0.0));
+            if c.region.is_some() {
+                e.corners = outline(&to, nx, ny);
+            }
             let science = resample::to_grid(&f.image, &f.wcs, &to, nx, ny);
             // Errors vary slowly, so take them from the resampled image rather than resampling them.
             let sigma = resample::to_grid(&Image { nx: f.image.nx, ny: f.image.ny, data: f.sigma }, &f.wcs, &to, nx, ny).data;
@@ -940,6 +958,24 @@ fn measure_and_save(s: &mut Stack, hits: Vec<Hit>, c: &Config, roman: bool) -> R
             ("diff_path", strings(frames.iter().map(|f| f.1.clone()))),
             ("noise", f64s(ep.iter().map(|e| e.noise))),
             ("throughput", f64s(ep.iter().map(|e| e.scale))),
+            ("obs_x", f64s(ep.iter().map(|e| e.observer[0] / crate::time::AU_KM))),
+            ("obs_y", f64s(ep.iter().map(|e| e.observer[1] / crate::time::AU_KM))),
+            ("obs_z", f64s(ep.iter().map(|e| e.observer[2] / crate::time::AU_KM))),
+            ("corners", output::f64_lists(ep.iter().map(|e| &e.corners[..]))),
+            ("input_version", strings(ep.iter().map(|e| e.version.clone()))),
+        ],
+    )?;
+    let sky: Vec<(f64, f64)> = hits.par_iter().map(|h| wcs.to_world(h.x, h.y)).collect();
+    output::table(
+        &at("detections.parquet"),
+        &meta,
+        vec![
+            ("epoch", i32s(hits.iter().map(|h| h.epoch as i32))),
+            ("x", f64s(hits.iter().map(|h| h.x + ep[h.epoch].offset.0))),
+            ("y", f64s(hits.iter().map(|h| h.y + ep[h.epoch].offset.1))),
+            ("ra", f64s(sky.iter().map(|p| p.0))),
+            ("dec", f64s(sky.iter().map(|p| p.1))),
+            ("snr", f64s(hits.iter().map(|h| h.snr))),
         ],
     )?;
     save_stars(&at("sources.parquet"), &at("flux.parquet"), &meta, &stars, &curves, &times, radii, s.ujy)?;
@@ -1118,6 +1154,10 @@ fn save_events(
     order.sort_by_key(|&i| id[i]);
     let rows = || order.iter().flat_map(|&i| (0..m).map(move |e| (i, e)));
     let p = |i: usize, e: usize| &curves[i * m + e];
+    let place = |i: usize, e: usize| {
+        let (x, y) = spot(&found[i], e);
+        wcs.to_world(x - s.epochs[e].offset.0, y - s.epochs[e].offset.1)
+    };
     let rf = |i: usize| if refs[i].0 > 0.0 { refs[i].0 } else { f64::NAN };
     output::table(
         &c.out.join("event_epochs.parquet"),
@@ -1139,6 +1179,8 @@ fn save_events(
             ("detected", bools(rows().map(|(i, e)| detected[i][e]))),
             ("flag", i32s(rows().map(|(i, e)| p(i, e).flag))),
             ("plane", i32_opt(rows().map(|(_, e)| plane[e]))),
+            ("ra", f64s(rows().map(|(i, e)| place(i, e).0))),
+            ("dec", f64s(rows().map(|(i, e)| place(i, e).1))),
         ],
     )?;
     found.par_iter().zip(&id).try_for_each(|(e, id)| {

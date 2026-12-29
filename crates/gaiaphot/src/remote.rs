@@ -11,12 +11,32 @@ use parquet::file::page_index::column_index::ColumnIndexMetaData;
 use parquet::file::reader::{ChunkReader, Length};
 use rayon::prelude::*;
 use std::ops::Range;
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
-use std::time::Duration;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 /// Bytes received by this process, for reporting.
 pub static BYTES: AtomicU64 = AtomicU64::new(0);
+
+static LIMIT: OnceLock<(f64, Mutex<Instant>)> = OnceLock::new();
+
+/// Keep the average download rate of this process below `rate` bytes per second. Set it once,
+/// before the first download.
+pub fn limit_rate(rate: f64) {
+    LIMIT.set((rate, Mutex::new(Instant::now()))).ok();
+}
+
+/// Wait for the turn of a download of `bytes`.
+fn wait_turn(bytes: u64) {
+    let Some((rate, next)) = LIMIT.get() else { return };
+    let start = {
+        let mut next = next.lock().unwrap();
+        let start = (*next).max(Instant::now());
+        *next = start + Duration::from_secs_f64(bytes as f64 / rate);
+        start
+    };
+    std::thread::sleep(start.saturating_duration_since(Instant::now()));
+}
 
 fn agent() -> &'static ureq::Agent {
     static A: OnceLock<ureq::Agent> = OnceLock::new();
@@ -276,6 +296,7 @@ impl RemoteParquet {
     fn fetch(&self, r: Range<u64>) -> Result<Bytes> {
         const PART: u64 = 8 << 20;
         let one = |a: u64, b: u64| -> Result<Bytes> {
+            wait_turn(b - a);
             let body = get_range(&self.url, &format!("{a}-{}", b - 1))?.0;
             ensure!(body.len() as u64 == b - a, "{}: short read", self.url);
             Ok(body)
