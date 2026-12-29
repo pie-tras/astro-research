@@ -1,5 +1,5 @@
 //! Thin bindings: the same numpy arrays go to astropy and to these functions.
-use ::gaiaphot::{bls, catalog, clip, events, lightcurve, ls, mag};
+use ::gaiaphot::{bls, catalog, clip, events, lightcurve, ls, mag, vet};
 use numpy::{IntoPyArray, PyArray1, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -154,6 +154,55 @@ fn single_events<'py>(
     ))
 }
 
+/// Search whole light curves as `gaiaphot events` does, then measure each event for the filter.
+/// Returns a dictionary of columns. Pass empty arrays for BP, RP, CCD counts or flags to leave them out.
+#[pyfunction]
+#[allow(clippy::too_many_arguments)]
+fn vetted_events<'py>(
+    py: Python<'py>, offsets: PyReadonlyArray1<i64>, time: In, flux: In, err: In, bp: In, bp_err: In, rp: In, rp_err: In,
+    n_ccd: PyReadonlyArray1<i32>, window: PyReadonlyArray1<i32>, gap: f64, max_width: usize, side: usize, threshold: f64,
+) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
+    let offsets: Vec<usize> = offsets.as_slice()?.iter().map(|&x| x as usize).collect();
+    let (time, flux, err) = (time.as_slice()?, flux.as_slice()?, err.as_slice()?);
+    same_len(&[time.len(), flux.len(), err.len()])?;
+    if !offsets.is_sorted() || offsets.first() != Some(&0) || offsets.last() != Some(&time.len()) {
+        return Err(PyValueError::new_err("offsets must rise from 0 to the number of points"));
+    }
+    let (mut groups, mut sources) = (vec![0], vec![0]);
+    for w in offsets.windows(2) {
+        groups.extend(events::split_at_gaps(&time[w[0]..w[1]], gap).iter().skip(1).map(|g| w[0] + g));
+        sources.push(groups.len() - 1);
+    }
+    let found = events::find(flux, err, &groups, &sources, events::Options { max_width, side, threshold, ..Default::default() });
+    let curves = vet::Curves {
+        offsets: &offsets, time, flux, err,
+        bp: [bp.as_slice()?, bp_err.as_slice()?], rp: [rp.as_slice()?, rp_err.as_slice()?],
+        n_ccd: n_ccd.as_slice()?, window: window.as_slice()?,
+    };
+    let m = vet::measure(&curves, &found, &vet::Limits::default());
+    let rows: Vec<(usize, &events::Event, &vet::Measures)> = found
+        .iter().zip(&m).enumerate()
+        .flat_map(|(i, ((_, e), m))| e.iter().zip(m).map(move |(e, m)| (i, e, m)))
+        .collect();
+    let d = pyo3::types::PyDict::new(py);
+    type Get = fn(&(usize, &events::Event, &vet::Measures)) -> f64;
+    let columns: [(&str, Get); 24] = [
+        ("star", |r| r.0 as f64), ("start", |r| r.1.start as f64), ("width", |r| r.1.width as f64),
+        ("level", |r| r.1.level), ("height", |r| r.1.height), ("snr", |r| r.1.snr), ("chi2", |r| r.1.outside_chi2),
+        ("points", |r| r.2.points as f64), ("g", |r| r.2.g.height), ("g_err", |r| r.2.g.err),
+        ("bp", |r| r.2.bp.height), ("bp_err", |r| r.2.bp.err), ("rp", |r| r.2.rp.height), ("rp_err", |r| r.2.rp.err),
+        ("outside", |r| r.2.outside as f64), ("outliers", |r| r.2.outliers as f64), ("chance_colour", |r| r.2.chance_colour as f64), ("n_ccd", |r| r.2.n_ccd as f64),
+        ("other_window", |r| f64::from(u8::from(r.2.other_window))), ("shared_2s", |r| r.2.shared[0]), ("shared_10s", |r| r.2.shared[1]),
+        ("status", |r| f64::from(vet::judge(r.2, &vet::Limits::default()).status as u8)),
+        ("reasons", |r| f64::from(vet::judge(r.2, &vet::Limits::default()).reasons)),
+        ("version", |_| f64::from(vet::VERSION)),
+    ];
+    for (name, f) in columns {
+        d.set_item(name, rows.iter().map(f).collect::<Vec<_>>().into_pyarray(py))?;
+    }
+    Ok(d)
+}
+
 #[pyfunction]
 fn separation<'py>(py: Python<'py>, ra0: f64, dec0: f64, ra: In, dec: In) -> PyResult<Vec64<'py>> {
     let (r, d) = (ra.as_slice()?, dec.as_slice()?);
@@ -170,5 +219,6 @@ fn gaiaphot(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(box_least_squares, m)?)?;
     m.add_function(wrap_pyfunction!(summarize, m)?)?;
     m.add_function(wrap_pyfunction!(single_events, m)?)?;
+    m.add_function(wrap_pyfunction!(vetted_events, m)?)?;
     m.add_function(wrap_pyfunction!(separation, m)?)
 }

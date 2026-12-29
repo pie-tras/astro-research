@@ -143,5 +143,33 @@ for side in (0, 6):
     check(f"events, {label}: signal-to-noise vs BoxLeastSquares", got[:, 2], want[:, 2], 1e-9, relative=True)
     check(f"events, {label}: height vs BoxLeastSquares", got[:, 3], want[:, 3], 1e-9, relative=True)
 
+print("event filter")
+# The same change during each event, from its definition in numpy.
+rng = np.random.default_rng(4)
+bp, rp = (f * rng.uniform(0.4, 0.8) * (1 + rng.normal(0, 0.02, len(f))) for _ in range(2))
+none = np.zeros(0, np.int32)
+got = gaiaphot.vetted_events(off, t, f, e, bp, 0.02 * bp, rp, 0.02 * rp, none, none, 1e9, 3, 6, 5.0)
+want = []
+for star, start, width, points in zip(*(got[k].astype(int) for k in ("star", "start", "width", "points"))):
+    i = np.arange(off[star], off[star + 1])
+    # The excursion is the run of points that includes the event; its length is the one that was reported.
+    fits = []
+    for a in range(max(i[0], start - points + width), min(start, i[-1] + 1 - points) + 1):
+        out = (i < a) | (i >= a + points)
+        row = []
+        for y, dy in ((f, e), (bp, 0.02 * bp), (rp, 0.02 * rp)):
+            m = np.median(y[i][out])
+            scale = max(1, 1.4826 * np.median(np.abs(y[i][out] - m) / dy[i][out]))
+            typical = np.median(dy[i][out])
+            s = np.maximum(dy[start:start + width], typical) * scale
+            mean, w = np.average(y[start:start + width], weights=s**-2, returned=True)
+            row += [mean / m - 1, np.sqrt(1 / w + (1.25 * typical * scale) ** 2 / out.sum()) / m]
+        fits.append(row)
+    here = np.array([got[k][len(want)] for k in ("g", "g_err", "bp", "bp_err", "rp", "rp_err")])
+    want.append(min(fits, key=lambda r: np.abs(np.array(r) - here).max()))
+want = np.array(want)
+for j, k in enumerate(("g", "g_err", "bp", "bp_err", "rp", "rp_err")):
+    check(f"change during an event, {k}", got[k], want[:, j], 1e-11)
+
 print("all checks passed" if not failures else f"{failures} checks FAILED")
 sys.exit(bool(failures))
