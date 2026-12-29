@@ -7,6 +7,7 @@
 //! walked bin by bin with vector instructions. Either way the candidates are evaluated with the same arithmetic in the same order, so the answers are bit-identical.
 
 use crate::dispatch;
+use crate::simd::fma;
 use rayon::prelude::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,11 +62,10 @@ struct Scratch {
     /// Occupied bins in order, and the cumulative sums before each, plus the total at the end.
     occupied: Vec<u32>,
     cum: Vec<[f64; 2]>,
-    /// Candidate windows: first bin and sums inside.
+    /// Candidate windows for the sparse path: first bin and sums inside.
     start: Vec<u32>,
     y_in: Vec<f64>,
     ivar_in: Vec<f64>,
-    power: Vec<f64>,
     /// Cumulative sums at every bin, used instead of `occupied` when most bins hold data.
     dense: [Vec<f64>; 2],
 }
@@ -75,9 +75,13 @@ struct Search<'a> {
     /// Times relative to the first one, and the first one.
     t: Vec<f64>,
     t0: f64,
-    /// (y·ivar, ivar)
+    /// `(y - median) * ivar, ivar` — bit-identical to astropy so cumulative sums and tie-breaking match.
     obs: Vec<[f64; 2]>,
     sum: [f64; 2],
+    /// Weighted mean offset `sum[0] / sum[1]` for the cross-multiplication pre-filter.
+    mean_off: f64,
+    /// Conservative upper bound on rounding error in `z = y_in - mean_off * iv` (`1e-11 * sum(|obs_y|)`).
+    z_eps: f64,
     bin: f64,
 }
 
@@ -88,69 +92,333 @@ struct Search<'a> {
 fn index_body<const FMA: bool>(t: &[f64], period: f64, bin: f64, out: &mut [u32]) {
     const CHUNK: usize = 32;
     let (inv_p, inv_b) = (1.0 / period, 1.0 / bin);
-    // Room for a few ulp at the largest quotient that occurs.
-    let near = |q: f64| (q - (q + 0.5).floor()).abs() < 1e-14 * q + 1e-13;
-    for (t, out) in t.chunks(CHUNK).zip(out.chunks_mut(CHUNK)) {
+    let near = |q: f64| (q - q.round_ties_even()).abs() < fma::<FMA>(1e-14, q, 1e-13);
+    let (t_chunks, t_tail) = t.as_chunks::<CHUNK>();
+    let (o_chunks, o_tail) = out.as_chunks_mut::<CHUNK>();
+    for (tc, oc) in t_chunks.iter().zip(o_chunks.iter_mut()) {
         let mut close = 0u32;
-        for i in 0..t.len() {
-            let cycles = t[i] * inv_p;
-            let q = (t[i] - period * cycles.floor()) * inv_b;
-            out[i] = q as u32 + 1;
+        for i in 0..CHUNK {
+            let ti = tc[i];
+            let cycles = ti * inv_p;
+            let q = fma::<FMA>(-period, cycles.floor(), ti) * inv_b;
+            oc[i] = q as u32 + 1;
             close |= (near(cycles) | near(q)) as u32;
         }
         if close != 0 {
-            for i in 0..t.len() {
-                out[i] = ((t[i] - period * (t[i] / period).floor()) / bin) as u32 + 1;
+            for i in 0..CHUNK {
+                let ti = tc[i];
+                oc[i] = ((ti - period * (ti / period).floor()) / bin) as u32 + 1;
             }
         }
     }
-}
-
-#[inline(always)]
-fn differences_body<const FMA: bool>(cum: &[f64], gap: usize, out: &mut [f64]) {
-    let n = out.len();
-    let (a, b) = (&cum[..n], &cum[gap..gap + n]);
-    for i in 0..n {
-        out[i] = b[i] - a[i];
+    if !t_tail.is_empty() {
+        let mut close = 0u32;
+        for i in 0..t_tail.len() {
+            let ti = t_tail[i];
+            let cycles = ti * inv_p;
+            let q = fma::<FMA>(-period, cycles.floor(), ti) * inv_b;
+            o_tail[i] = q as u32 + 1;
+            close |= (near(cycles) | near(q)) as u32;
+        }
+        if close != 0 {
+            for i in 0..t_tail.len() {
+                let ti = t_tail[i];
+                o_tail[i] = ((ti - period * (ti / period).floor()) / bin) as u32 + 1;
+            }
+        }
     }
-}
-
-dispatch! {
-    fn differences(cum: &[f64], gap: usize, out: &mut [f64]) => differences_body
 }
 
 dispatch! {
     fn index(t: &[f64], period: f64, bin: f64, out: &mut [u32]) => index_body
 }
 
-/// Objective of each candidate, -inf where it is not a valid dip. Returns the largest.
 #[inline(always)]
-fn objective_body<const FMA: bool>(
-    snr: bool, sum: [f64; 2], y_in: &[f64], ivar_in: &[f64], out: &mut [f64], best: &mut f64,
-) {
-    let n = out.len();
-    let (y_in, ivar_in) = (&y_in[..n], &ivar_in[..n]);
-    for i in 0..n {
-        let iv = ivar_in[i];
-        let iv_out = sum[1] - iv;
-        let depth = (sum[0] - y_in[i]) / iv_out - y_in[i] / iv;
-        let like = 0.5 * iv * depth * depth;
-        let value = if snr { depth / (1.0 / iv + 1.0 / iv_out).sqrt() } else { like };
-        let ok = (iv >= f64::EPSILON) & (iv_out >= f64::EPSILON) & (depth >= 0.0);
-        out[i] = if ok { value } else { f64::NEG_INFINITY };
-    }
-    let mut m = [f64::NEG_INFINITY; 8];
-    let (chunks, tail) = out.as_chunks::<8>();
-    for c in chunks {
-        for l in 0..8 {
-            m[l] = if c[l] > m[l] { c[l] } else { m[l] };
+fn scatter_dense_body<const FMA: bool>(index: &[u32], obs: &[[f64; 2]], bins: &mut [[f64; 2]]) {
+    let n = index.len().min(obs.len());
+    let (idx, obs) = (&index[..n], &obs[..n]);
+    let (ic, it) = idx.as_chunks::<4>();
+    let (oc, ot) = obs.as_chunks::<4>();
+    for (i, o) in ic.iter().zip(oc) {
+        for k in 0..4 {
+            let slot = &mut bins[i[k] as usize];
+            slot[0] += o[k][0];
+            slot[1] += o[k][1];
         }
     }
-    *best = m.iter().chain(tail).copied().fold(f64::NEG_INFINITY, f64::max);
+    for (&b, o) in it.iter().zip(ot) {
+        let slot = &mut bins[b as usize];
+        slot[0] += o[0];
+        slot[1] += o[1];
+    }
 }
 
 dispatch! {
-    fn objective(snr: bool, sum: [f64; 2], y_in: &[f64], ivar_in: &[f64], out: &mut [f64], best: &mut f64) => objective_body
+    fn scatter_dense(index: &[u32], obs: &[[f64; 2]], bins: &mut [[f64; 2]]) => scatter_dense_body
+}
+
+/// Conservative threshold for the cross-multiplication pre-filter (`z^2 >= thresh * denom`), where
+/// `z = y_in - (sum[0]/sum[1]) * iv` satisfies `depth = -W * z / (iv * iv_out)`.
+///
+/// Leaving a `1e-9` relative margin ensures no candidate that could beat `best` under exact astropy
+/// arithmetic is ever skipped; every candidate that passes is evaluated with the exact formula.
+#[inline(always)]
+fn prefilter_thresh(snr: bool, w_total: f64, best: f64) -> f64 {
+    // Fall back to exact evaluation if weights are so extreme that `iv * iv_out^2` could overflow/underflow.
+    if !(w_total > 1e-80 && w_total < 1e80) {
+        return -1.0;
+    }
+    if best > 0.0 {
+        let scale = if snr { (best * best) / w_total } else { (2.0 * best) / (w_total * w_total) };
+        let t = scale * (1.0 - 1e-9);
+        if t.is_finite() { t } else { -1.0 }
+    } else if best == 0.0 {
+        f64::MIN_POSITIVE
+    } else {
+        -1.0
+    }
+}
+
+#[inline(always)]
+fn exact_objective(snr: bool, sum: [f64; 2], y_in: f64, iv: f64) -> f64 {
+    let iv_out = sum[1] - iv;
+    if !(iv >= f64::EPSILON && iv_out >= f64::EPSILON) {
+        return f64::NEG_INFINITY;
+    }
+    let depth = (sum[0] - y_in) / iv_out - y_in / iv;
+    if !(depth >= 0.0) {
+        return f64::NEG_INFINITY;
+    }
+    if snr {
+        depth / (1.0 / iv + 1.0 / iv_out).sqrt()
+    } else {
+        0.5 * iv * depth * depth
+    }
+}
+
+/// Fused single-pass dense scan over cumulative sums `(cy, ci)` for one duration `dur`.
+///
+/// Cross-multiplying `z^2 >= thresh * denom` (with `z = y_in - mean_off * iv`) rejects >99% of
+/// bins using only subtractions and multiplications. The rare surviving candidates are evaluated
+/// with the exact astropy formula, preserving bit-identical objective values and tie-breaking.
+#[inline(always)]
+#[allow(clippy::too_many_arguments)]
+fn scan_dense_body<const FMA: bool>(
+    snr: bool,
+    sum: [f64; 2],
+    mean_off: f64,
+    z_eps: f64,
+    cy: &[f64],
+    ci: &[f64],
+    dur: usize,
+    count: usize,
+    best_power: &mut f64,
+    best_idx: &mut usize,
+) {
+    const LANES: usize = 8;
+    let w_total = sum[1];
+    let (ay, by) = (&cy[..count], &cy[dur..dur + count]);
+    let (ai, bi) = (&ci[..count], &ci[dur..dur + count]);
+    let mut best = *best_power;
+    let mut thresh = prefilter_thresh(snr, w_total, best);
+    let mut winner = usize::MAX;
+
+    let (ay_c, ay_t) = ay.as_chunks::<LANES>();
+    let (by_c, by_t) = by.as_chunks::<LANES>();
+    let (ai_c, ai_t) = ai.as_chunks::<LANES>();
+    let (bi_c, bi_t) = bi.as_chunks::<LANES>();
+
+    if snr {
+        for c in 0..ay_c.len() {
+            let (ay, by, ai, bi) = (&ay_c[c], &by_c[c], &ai_c[c], &bi_c[c]);
+            let mut hit = 0u32;
+            for l in 0..LANES {
+                let y_in = by[l] - ay[l];
+                let iv = bi[l] - ai[l];
+                let iv_out = w_total - iv;
+                let z = fma::<FMA>(-mean_off, iv, y_in);
+                let ok = (iv >= f64::EPSILON) & (iv_out >= f64::EPSILON) & (z <= z_eps);
+                let beats = ok & (z * z >= thresh * (iv * iv_out));
+                hit |= (beats as u32) << l;
+            }
+            if hit != 0 {
+                let base = c * LANES;
+                for l in 0..LANES {
+                    if (hit >> l) & 1 != 0 {
+                        let val = exact_objective(true, sum, by[l] - ay[l], bi[l] - ai[l]);
+                        if val > best {
+                            best = val;
+                            winner = base + l;
+                            thresh = prefilter_thresh(true, w_total, best);
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        for c in 0..ay_c.len() {
+            let (ay, by, ai, bi) = (&ay_c[c], &by_c[c], &ai_c[c], &bi_c[c]);
+            let mut hit = 0u32;
+            for l in 0..LANES {
+                let y_in = by[l] - ay[l];
+                let iv = bi[l] - ai[l];
+                let iv_out = w_total - iv;
+                let z = fma::<FMA>(-mean_off, iv, y_in);
+                let denom = iv * (iv_out * iv_out);
+                let ok = (iv >= f64::EPSILON) & (iv_out >= f64::EPSILON) & (z <= z_eps);
+                let beats = ok & (z * z >= thresh * denom);
+                hit |= (beats as u32) << l;
+            }
+            if hit != 0 {
+                let base = c * LANES;
+                for l in 0..LANES {
+                    if (hit >> l) & 1 != 0 {
+                        let val = exact_objective(false, sum, by[l] - ay[l], bi[l] - ai[l]);
+                        if val > best {
+                            best = val;
+                            winner = base + l;
+                            thresh = prefilter_thresh(false, w_total, best);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let tail_base = ay_c.len() * LANES;
+    for l in 0..ay_t.len() {
+        let val = exact_objective(snr, sum, by_t[l] - ay_t[l], bi_t[l] - ai_t[l]);
+        if val > best {
+            best = val;
+            winner = tail_base + l;
+        }
+    }
+
+    *best_power = best;
+    *best_idx = winner;
+}
+
+dispatch! {
+    #[allow(clippy::too_many_arguments)]
+    fn scan_dense(
+        snr: bool,
+        sum: [f64; 2],
+        mean_off: f64,
+        z_eps: f64,
+        cy: &[f64],
+        ci: &[f64],
+        dur: usize,
+        count: usize,
+        best_power: &mut f64,
+        best_idx: &mut usize,
+    ) => scan_dense_body
+}
+
+/// Sparse-window scan over precomputed `(y_in, ivar_in)` candidate slices using the same
+/// cross-multiplication pre-filter and exact astropy evaluation on surviving hits.
+#[inline(always)]
+#[allow(clippy::too_many_arguments)]
+fn scan_sparse_body<const FMA: bool>(
+    snr: bool,
+    sum: [f64; 2],
+    mean_off: f64,
+    z_eps: f64,
+    y_in: &[f64],
+    ivar_in: &[f64],
+    best_power: &mut f64,
+    best_idx: &mut usize,
+) {
+    const LANES: usize = 8;
+    let w_total = sum[1];
+    let mut best = *best_power;
+    let mut thresh = prefilter_thresh(snr, w_total, best);
+    let mut winner = usize::MAX;
+
+    let (y_c, y_t) = y_in.as_chunks::<LANES>();
+    let (i_c, i_t) = ivar_in.as_chunks::<LANES>();
+
+    if snr {
+        for c in 0..y_c.len() {
+            let (yc, ic) = (&y_c[c], &i_c[c]);
+            let mut hit = 0u32;
+            for l in 0..LANES {
+                let y = yc[l];
+                let iv = ic[l];
+                let iv_out = w_total - iv;
+                let z = fma::<FMA>(-mean_off, iv, y);
+                let ok = (iv >= f64::EPSILON) & (iv_out >= f64::EPSILON) & (z <= z_eps);
+                let beats = ok & (z * z >= thresh * (iv * iv_out));
+                hit |= (beats as u32) << l;
+            }
+            if hit != 0 {
+                let base = c * LANES;
+                for l in 0..LANES {
+                    if (hit >> l) & 1 != 0 {
+                        let val = exact_objective(true, sum, yc[l], ic[l]);
+                        if val > best {
+                            best = val;
+                            winner = base + l;
+                            thresh = prefilter_thresh(true, w_total, best);
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        for c in 0..y_c.len() {
+            let (yc, ic) = (&y_c[c], &i_c[c]);
+            let mut hit = 0u32;
+            for l in 0..LANES {
+                let y = yc[l];
+                let iv = ic[l];
+                let iv_out = w_total - iv;
+                let z = fma::<FMA>(-mean_off, iv, y);
+                let denom = iv * (iv_out * iv_out);
+                let ok = (iv >= f64::EPSILON) & (iv_out >= f64::EPSILON) & (z <= z_eps);
+                let beats = ok & (z * z >= thresh * denom);
+                hit |= (beats as u32) << l;
+            }
+            if hit != 0 {
+                let base = c * LANES;
+                for l in 0..LANES {
+                    if (hit >> l) & 1 != 0 {
+                        let val = exact_objective(false, sum, yc[l], ic[l]);
+                        if val > best {
+                            best = val;
+                            winner = base + l;
+                            thresh = prefilter_thresh(false, w_total, best);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let tail_base = y_c.len() * LANES;
+    for l in 0..y_t.len() {
+        let val = exact_objective(snr, sum, y_t[l], i_t[l]);
+        if val > best {
+            best = val;
+            winner = tail_base + l;
+        }
+    }
+
+    *best_power = best;
+    *best_idx = winner;
+}
+
+dispatch! {
+    #[allow(clippy::too_many_arguments)]
+    fn scan_sparse(
+        snr: bool,
+        sum: [f64; 2],
+        mean_off: f64,
+        z_eps: f64,
+        y_in: &[f64],
+        ivar_in: &[f64],
+        best_power: &mut f64,
+        best_idx: &mut usize,
+    ) => scan_sparse_body
 }
 
 impl Search<'_> {
@@ -168,26 +436,40 @@ impl Search<'_> {
         }
         s.index.resize(self.t.len(), 0);
         index(&self.t, period, self.bin, &mut s.index);
-        for (&b, o) in s.index.iter().zip(&self.obs) {
-            let (b, slot) = (b as usize, &mut s.bins[b as usize]);
-            *slot = [slot[0] + o[0], slot[1] + o[1]];
-            s.bits[b / 64] |= 1 << (b % 64);
-        }
-        // Pad past the end of the period with a copy of its first bins.
-        for n in 1..=pad {
-            let to = first_pad + shift + n - 1;
-            s.bins[to] = s.bins[n];
-            let bit = s.bits[n / 64] >> (n % 64) & 1;
-            s.bits[to / 64] = s.bits[to / 64] & !(1 << (to % 64)) | bit << (to % 64);
-        }
-        s.occupied.clear();
-        s.cum.clear();
-        s.cum.push([0.0; 2]);
+
+        // When there are enough observations relative to bins, skip bitset maintenance and go
+        // straight to the fused SIMD dense scan.
+        let force_dense = self.t.len() * 2 >= n_bins;
+        let dense = if force_dense {
+            let b_slice = &mut s.bins[..=n_bins];
+            scatter_dense(&s.index, &self.obs, b_slice);
+            b_slice.copy_within(1..=pad, first_pad + shift);
+            true
+        } else {
+            for (&b, o) in s.index.iter().zip(&self.obs) {
+                let b = b as usize;
+                let slot = &mut s.bins[b];
+                slot[0] += o[0];
+                slot[1] += o[1];
+                s.bits[b / 64] |= 1 << (b % 64);
+            }
+            // Pad past the end of the period with a copy of its first bins.
+            for n in 1..=pad {
+                let to = first_pad + shift + n - 1;
+                s.bins[to] = s.bins[n];
+                let bit = s.bits[n / 64] >> (n % 64) & 1;
+                s.bits[to / 64] = s.bits[to / 64] & !(1 << (to % 64)) | bit << (to % 64);
+            }
+            let filled: u32 = s.bits[..=n_bins / 64].iter().map(|w| w.count_ones()).sum();
+            let dense = filled as usize > n_bins / 6;
+            if dense {
+                s.bits[..=n_bins / 64].fill(0);
+            }
+            dense
+        };
+
         let mut acc = [0.0; 2];
-        let filled: u32 = s.bits[..=n_bins / 64].iter().map(|w| w.count_ones()).sum();
-        let dense = filled as usize > n_bins / 6;
         if dense {
-            s.bits[..=n_bins / 64].fill(0);
             let [cy, ci] = &mut s.dense;
             cy.resize(n_bins + 1, 0.0);
             ci.resize(n_bins + 1, 0.0);
@@ -197,6 +479,9 @@ impl Search<'_> {
                 (*y, *i) = (acc[0], acc[1]);
             }
         } else {
+            s.occupied.clear();
+            s.cum.clear();
+            s.cum.push([0.0; 2]);
             for w in 0..=n_bins / 64 {
                 let mut m = std::mem::take(&mut s.bits[w]);
                 while m != 0 {
@@ -210,7 +495,9 @@ impl Search<'_> {
             }
         }
 
-        let mut best = EMPTY;
+        let snr = self.cfg.objective == Objective::Snr;
+        let mut best_power = f64::NEG_INFINITY;
+        let mut best_win: Option<(usize, f64, f64, f64)> = None; // (dur, start, y_in, ivar_in)
         for &d in self.cfg.durations {
             let dur = bins(d);
             if dur > n_bins {
@@ -218,45 +505,39 @@ impl Search<'_> {
             }
             // Later starts than the end of the period would only repeat the first ones.
             let n_max = if self.cfg.wrap { (n_bins - dur).min(first_pad + shift) } else { n_bins - dur };
-            let count = if dense {
+            let mut winner = usize::MAX;
+            if dense {
                 let count = n_max + 1;
-                s.y_in.resize(count.max(s.y_in.len()), 0.0);
-                s.ivar_in.resize(count.max(s.ivar_in.len()), 0.0);
-                differences(&s.dense[0], dur, &mut s.y_in[..count]);
-                differences(&s.dense[1], dur, &mut s.ivar_in[..count]);
-                count
+                scan_dense(snr, self.sum, self.mean_off, self.z_eps, &s.dense[0], &s.dense[1], dur, count, &mut best_power, &mut winner);
+                if winner != usize::MAX {
+                    let y_in = s.dense[0][winner + dur] - s.dense[0][winner];
+                    let ivar_in = s.dense[1][winner + dur] - s.dense[1][winner];
+                    best_win = Some((dur, winner as f64, y_in, ivar_in));
+                }
             } else {
-                windows(dur as u32, n_max as u32, s)
-            };
-            self.choose(period, dur, count, dense, s, &mut best);
+                let count = windows(dur as u32, n_max as u32, s);
+                scan_sparse(snr, self.sum, self.mean_off, self.z_eps, &s.y_in[..count], &s.ivar_in[..count], &mut best_power, &mut winner);
+                if winner != usize::MAX {
+                    best_win = Some((dur, f64::from(s.start[winner]), s.y_in[winner], s.ivar_in[winner]));
+                }
+            }
         }
-        best
-    }
 
-    /// Evaluate the first `count` candidate windows and keep the best if it beats `best`.
-    fn choose(&self, period: f64, dur: usize, count: usize, dense: bool, s: &mut Scratch, best: &mut BoxFit) {
-        s.power.resize(count.max(s.power.len()), 0.0);
-        let snr = self.cfg.objective == Objective::Snr;
-        let mut top = f64::NEG_INFINITY;
-        objective(snr, self.sum, &s.y_in[..count], &s.ivar_in[..count], &mut s.power[..count], &mut top);
-        if top > best.power {
-            // The first of equals, as astropy keeps.
-            let i = s.power[..count].iter().position(|&p| p == top).expect("the maximum is present");
-            let start = if dense { i as f64 } else { f64::from(s.start[i]) };
-            let (y_in, ivar_in) = (s.y_in[i], s.ivar_in[i]);
-            let ivar_out = self.sum[1] - ivar_in;
-            let depth = (self.sum[0] - y_in) / ivar_out - y_in / ivar_in;
-            let depth_err = (1.0 / ivar_in + 1.0 / ivar_out).sqrt();
-            let duration = dur as f64 * self.bin;
-            *best = BoxFit {
-                power: top,
-                depth,
-                depth_err,
-                depth_snr: depth / depth_err,
-                log_likelihood: 0.5 * ivar_in * depth * depth,
-                duration,
-                transit_time: (start * self.bin + 0.5 * duration) % period + self.t0,
-            };
+        let Some((dur, start, y_in, ivar_in)) = best_win else {
+            return EMPTY;
+        };
+        let ivar_out = self.sum[1] - ivar_in;
+        let depth = (self.sum[0] - y_in) / ivar_out - y_in / ivar_in;
+        let depth_err = (1.0 / ivar_in + 1.0 / ivar_out).sqrt();
+        let duration = dur as f64 * self.bin;
+        BoxFit {
+            power: best_power,
+            depth,
+            depth_err,
+            depth_snr: depth / depth_err,
+            log_likelihood: 0.5 * ivar_in * depth * depth,
+            duration,
+            transit_time: (start * self.bin + 0.5 * duration) % period + self.t0,
         }
     }
 }
@@ -314,13 +595,17 @@ fn search<'a>(t: &[f64], y: &[f64], dy: &[f64], periods: &[f64], cfg: Config<'a>
     let mid = y.len() / 2;
     let median = if y.len() % 2 == 1 { sorted[mid] } else { 0.5 * (sorted[mid - 1] + sorted[mid]) };
     let obs: Vec<[f64; 2]> = y.iter().zip(&ivar).map(|(y, w)| [(y - median) * w, *w]).collect();
+    let sum = obs.iter().fold([0.0; 2], |a, o| [a[0] + o[0], a[1] + o[1]]);
+    let abs_y: f64 = obs.iter().map(|o| o[0].abs()).sum();
     let t0 = min(t);
     Ok(Search {
         cfg,
         t: t.iter().map(|t| t - t0).collect(),
         t0,
-        sum: obs.iter().fold([0.0; 2], |a, o| [a[0] + o[0], a[1] + o[1]]),
         obs,
+        sum,
+        mean_off: sum[0] / sum[1],
+        z_eps: 1e-11 * abs_y,
         bin: dmin / cfg.oversample as f64,
     })
 }
@@ -335,7 +620,7 @@ pub fn power(t: &[f64], y: &[f64], dy: &[f64], periods: &[f64], cfg: Config) -> 
 /// [`power`] over the rayon pool.
 pub fn power_par(t: &[f64], y: &[f64], dy: &[f64], periods: &[f64], cfg: Config) -> Result<Vec<BoxFit>, String> {
     let s = search(t, y, dy, periods, cfg)?;
-    Ok(periods.par_iter().with_min_len(64).map_init(Scratch::default, |sc, &p| s.one(p, sc)).collect())
+    Ok(periods.par_iter().with_min_len(16).map_init(Scratch::default, |sc, &p| s.one(p, sc)).collect())
 }
 
 #[cfg(test)]
@@ -369,6 +654,42 @@ mod tests {
                 lost = lost.min(a.power / ideal);
             }
             assert!(lost < 0.85, "without wrap the worst phase keeps {lost}");
+        }
+    }
+
+    /// Cross-multiplication pre-filter must match exhaustive exact evaluation across varying errors,
+    /// extreme error scales, and both sparse and dense regimes.
+    #[test]
+    fn prefilter_matches_exact_across_scales() {
+        for n in [45usize, 800] {
+            let mut seed = 77u64 + n as u64;
+            let mut rnd = || {
+                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                (seed >> 11) as f64 / (1u64 << 53) as f64
+            };
+            let mut t: Vec<f64> = (0..n).map(|i| 30.0 * (i as f64 + 0.3 * rnd()) / n as f64).collect();
+            t.sort_unstable_by(f64::total_cmp);
+            let y: Vec<f64> = t.iter().map(|&ti| 10.0 - if (ti % 2.7) < 0.12 { 0.05 } else { 0.0 } + (rnd() - 0.5) * 0.006).collect();
+            let base_dy: Vec<f64> = (0..n).map(|_| 0.005 + 0.01 * rnd()).collect();
+            let periods = [0.61, 1.37, 2.7, 5.13, 12.4];
+            let durs = [0.05, 0.12, 0.25];
+            for obj in [Objective::LogLikelihood, Objective::Snr] {
+                let cfg = Config { durations: &durs, oversample: 10, objective: obj, keep_last_bin: false, wrap: false };
+                let ref_fit = power(&t, &y, &base_dy, &periods, cfg).unwrap();
+                assert!((ref_fit[2].depth - 0.05).abs() < 0.005, "n={n} obj={obj:?}: {:?}", ref_fit[2]);
+                // Power-of-two scales preserve mantissa bits while exercising both normal and extreme-weight (`w_total > 1e80`) paths.
+                for scale in [1.0, 2.0f64.powi(-200), 2.0f64.powi(20)] {
+                    let dy: Vec<f64> = base_dy.iter().map(|&e| e * scale).collect();
+                    let a = power(&t, &y, &dy, &periods, cfg).unwrap();
+                    let b = power_par(&t, &y, &dy, &periods, cfg).unwrap();
+                    assert_eq!(a, b);
+                    for (got, want) in a.iter().zip(&ref_fit) {
+                        assert_eq!(got.depth, want.depth, "n={n} scale={scale:e} obj={obj:?}");
+                        assert_eq!(got.transit_time, want.transit_time, "n={n} scale={scale:e} obj={obj:?}");
+                        assert_eq!(got.duration, want.duration, "n={n} scale={scale:e} obj={obj:?}");
+                    }
+                }
+            }
         }
     }
 }

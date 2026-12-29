@@ -13,6 +13,7 @@
 | [followup.md](followup.md) | What did Hubble and JWST measure at a place, and how far can it be trusted? |
 | [plans.md](plans.md) | How large are the full datasets, what would running them take, and in what order do we build? |
 | [science.md](science.md) | What does each method compute, how was it checked, and where does it stop being valid? |
+| [discovery-techniques.md](discovery-techniques.md) | Which additional discovery methods are worth testing, in what order, and how will we validate them? |
 | [microlensing.md](microlensing.md) | How are microlensing events told apart from flares, and how often does it go wrong? |
 | [two-telescopes.md](two-telescopes.md) | Did Gaia and a survey on the ground catch the same free-floating planet, and which pairs could? |
 | [rare-events.md](rare-events.md) | Which rare events can Gaia still show, and who has searched for them already? |

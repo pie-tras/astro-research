@@ -60,8 +60,10 @@ period search. Read [science.md](science.md#period-search) before trusting `ls_f
 
 ### Transit search
 
-Box least squares is a library function, `gaiaphot::bls`, also available from Python as
-`gaiaphot.box_least_squares`. `python/validate.py` shows a call. It has no command yet.
+Box least squares (`gaiaphot::bls`, Python `gaiaphot.box_least_squares`) handles arbitrary cadences, and the
+Fast Folding Algorithm (`gaiaphot::ffa`, Python `gaiaphot.fast_fold`) searches regularly sampled (possibly
+gapped) light curves such as Roman and TESS much faster. `python/validate.py` shows a call. Neither has a CLI
+command yet.
 
 ## 3. View events
 
