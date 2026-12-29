@@ -16,6 +16,7 @@ folded on a known period.
 | 4 | **The same star magnified twice, months or years apart.** A planet far from its star, or a wide pair | Only long events | Rarely, and not in Gaia as far as we found | Extra pass, better with Roman |
 
 The extra pass reads times and G fluxes only: about 1.4 TB, 5 to 6 hours at 74 MB/s. It is a separate program, so the full run and its `run.toml` stay as they are.
+**It is built: [changes.md](changes.md)**, with the result for 1% of the sky. Items 1 and 2 below are the first trials, which its stricter tests replace.
 
 ### 1. Eclipses that change
 
