@@ -220,6 +220,28 @@ fn in_cone(b: &RecordBatch, cone: Cone, gmax: Option<f64>) -> Result<BooleanArra
     Ok(and(&near, &bright)?)
 }
 
+/// DR4 sources in the order-12 cell (51 arcsec) of each given source and in the cells around it, sorted by file.
+pub fn dr4_around(source_ids: &[i64], columns: &[&str]) -> Result<Vec<RecordBatch>> {
+    let ranges = cells_around(source_ids)?;
+    scan(&dr4_files(DR4_SOURCES, &ranges)?, "source_id", &ranges, &with(columns, &["source_id"]), |b| {
+        let id = b.column_by_name("source_id").context("no column source_id")?.as_primitive::<Int64Type>();
+        let inside = |i: i64| ranges.partition_point(|r| r.1 < i) < ranges.partition_point(|r| r.0 <= i);
+        let keep: BooleanArray = id.iter().map(|i| Some(i.is_some_and(inside))).collect();
+        project(&filter_record_batch(b, &keep)?, columns)
+    })
+}
+
+fn cells_around(source_ids: &[i64]) -> Result<Vec<(i64, i64)>> {
+    ensure!(!source_ids.is_empty() && source_ids.iter().all(|&i| i > 0 && i >> ID_BITS < 12 << 24), "give at least one source_id, all positive");
+    let mut cells: Vec<i64> = Vec::new();
+    for i in source_ids {
+        cells.extend(nested::neighbours(12, (i >> ID_BITS) as u64, true).values_vec().into_iter().map(|c| c as i64));
+    }
+    cells.sort_unstable();
+    cells.dedup();
+    Ok(cells.iter().map(|c| (c << ID_BITS, ((c + 1) << ID_BITS) - 1)).collect())
+}
+
 /// DR4 epoch photometry of the given sources, one row per transit, grouped by source.
 pub fn dr4_epochs(source_ids: &[i64], columns: &[&str]) -> Result<Vec<RecordBatch>> {
     let mut ids = source_ids.to_vec();
@@ -259,6 +281,15 @@ pub fn dr4_ccd_events(ranges: KeyRanges, opt: crate::events::Options) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cells_around_a_source() {
+        let id = (5_000_000i64 << ID_BITS) + 77;
+        let cells = cells_around(&[id, id + 1]).unwrap();
+        assert_eq!(cells.len(), 9);
+        assert!(cells.windows(2).all(|w| w[0].1 < w[1].0) && cells.iter().any(|c| c.0 <= id && id <= c.1));
+        assert!(cells_around(&[-1]).is_err() && cells_around(&[]).is_err());
+    }
 
     #[test]
     fn separation_known_values() {

@@ -1,0 +1,19 @@
+[package]
+name = "changes"
+version = "0.1.0"
+edition = "2024"
+description = "Searches Gaia DR4 for eclipses that change, stars that vanish and stars that fade for good"
+
+[dependencies]
+anyhow = "1"
+arrow = { version = "60", default-features = false }
+bytes = "1"
+clap = { version = "4", features = ["derive"] }
+ctrlc = { version = "3", features = ["termination"] }
+gaiaphot = { path = "../gaiaphot" }
+parquet = { version = "60", default-features = false, features = ["arrow", "zstd", "snap"] }
+photdata = { path = "../photdata" }
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+survey = { path = "../survey" }
