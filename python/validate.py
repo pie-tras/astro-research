@@ -4,7 +4,6 @@
 """
 import argparse
 import sys
-import warnings
 
 import astropy.units as u
 import numpy as np
@@ -45,10 +44,15 @@ for band in ("g", "bp", "rp"):
     f, e = col(f"phot_{band}_mean_flux"), col(f"phot_{band}_mean_flux_error")
     m, me = gaiaphot.flux_to_mag(f, e, ZP[band])
     q = f * u.electron / u.s
-    ref = q.to(u.mag(u.electron / u.s)).value + ZP[band]
+    with np.errstate(invalid="ignore"):
+        ref = q.to(u.mag(u.electron / u.s)).value + ZP[band]
     check(f"{band} magnitude vs astropy.units", m, ref, 1e-13)
-    check(f"{band} magnitude error vs 2.5/ln10 * err/flux", me, 2.5 / np.log(10) * e / f, 1e-14, relative=True)
-    check(f"{band} magnitude vs the published column (float32)", m, col(f"phot_{band}_mean_mag"), 4e-6)
+    # A magnitude and its error do not exist for the few BP/RP fluxes that are not positive.
+    check(f"{band} magnitude error vs 2.5/ln10 * err/flux", me, np.where(f > 0, 2.5 / np.log(10) * e / f, np.nan),
+          1e-14, relative=True)
+    published = col(f"phot_{band}_mean_mag")
+    has = np.isfinite(published) & np.isfinite(f)  # DR4 has some G magnitudes without a flux
+    check(f"{band} magnitude vs the published column (float32)", m[has], published[has], 4e-6)
 ra, dec = col("ra"), col("dec")
 sep = SkyCoord(ra[0] * u.deg, dec[0] * u.deg).separation(SkyCoord(ra * u.deg, dec * u.deg)).deg
 check("separation vs SkyCoord.separation (deg)", gaiaphot.separation(ra[0], dec[0], ra, dec), sep, 1e-13)

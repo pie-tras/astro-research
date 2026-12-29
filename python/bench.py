@@ -11,6 +11,10 @@ import multiprocessing as mp
 import os
 import time
 
+# One thread per astropy process, so that the process pool does not oversubscribe the cores.
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
 import astropy
 import astropy.units as u
 import numpy as np
@@ -128,9 +132,9 @@ if __name__ == "__main__":
             best(lambda: gaiaphot.box_least_squares(t, y, dy, P, D)))
 
     # Whole pipeline per source
-    sets = [("synthetic", synthetic(400))]
+    sets = [("synthetic", synthetic(200))]
     if a.epochs:
-        sets.append(("Gaia DR4", load(a.epochs, 400)))
+        sets.append(("Gaia DR4", load(a.epochs, 200)))
     for label, (t, f, e, off) in sets:
         n = len(off) - 1
         jobs = [(t[off[i]:off[i + 1]], f[off[i]:off[i + 1]], e[off[i]:off[i + 1]]) for i in range(n)]

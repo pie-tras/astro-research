@@ -2,7 +2,8 @@
 import numpy as np
 import pyarrow.parquet as pq
 
-ZP = {"g": 25.6873668671, "bp": 25.3385422158, "rp": 24.7478955012}
+# Gaia DR4 Vega zero points, as in mag.rs
+ZP = {"g": 25.6237152, "bp": 25.3313385, "rp": 24.7746569}
 COLUMNS = ("source_id", "g_obs_time", "g_flux", "g_flux_error")
 
 

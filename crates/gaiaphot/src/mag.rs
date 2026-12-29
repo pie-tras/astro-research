@@ -15,6 +15,11 @@ pub struct ZeroPoints {
 /// Gaia (E)DR3 zero points, Riello et al. 2021 (A&A 649, A3).
 pub const DR3: ZeroPoints = ZeroPoints { g: 25.6873668671, bp: 25.3385422158, rp: 24.7478955012 };
 
+/// Gaia DR4 zero points, recovered from the release itself as `mag + 2.5 log10(flux)`: constant to
+/// the float32 rounding of the magnitudes (2e-6) over 28,763 sources and 35,904 transits.
+/// `python/validate.py` repeats the comparison.
+pub const DR4: ZeroPoints = ZeroPoints { g: 25.6237152, bp: 25.3313385, rp: 24.7746569 };
+
 /// 2.5 / ln(10)
 pub const POGSON: f64 = 1.085_736_204_758_129_6;
 

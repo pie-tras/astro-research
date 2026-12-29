@@ -3,7 +3,7 @@ use arrow::array::{Array, ArrayRef, AsArray, Float64Array, Int64Array, RecordBat
 use arrow::compute::cast;
 use arrow::datatypes::{DataType, Float64Type, Int64Type};
 use clap::{Args, Parser, Subcommand};
-use gaiaphot::catalog::{self, Cone};
+use gaiaphot::catalog::{self, Cone, Release};
 use gaiaphot::lightcurve::{self, Options};
 use gaiaphot::{mag, remote};
 use std::fs::File;
@@ -20,8 +20,10 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Download the Gaia DR3 sources inside a cone, reading only the columns and rows needed
+    /// Download the Gaia sources inside a cone, reading only the columns and rows needed
     Cone {
+        #[arg(long, value_enum, default_value = "dr4")]
+        release: ReleaseArg,
         /// Right ascension of the centre, degrees (ICRS)
         #[arg(long)]
         ra: f64,
@@ -41,10 +43,37 @@ enum Command {
         #[arg(long, short)]
         out: PathBuf,
     },
+    /// Download the Gaia DR4 light curves (epoch photometry) of chosen sources
+    Epochs {
+        /// Comma-separated DR4 source_ids
+        #[arg(long, value_delimiter = ',')]
+        source_id: Vec<i64>,
+        /// Take the source_ids from this parquet file, such as the output of `cone`
+        #[arg(long)]
+        ids_from: Option<PathBuf>,
+        /// Comma-separated column names; defaults to every column but the CCD flag lists
+        #[arg(long, value_delimiter = ',')]
+        columns: Vec<String>,
+        /// Output file, .parquet or .csv
+        #[arg(long, short)]
+        out: PathBuf,
+    },
     /// Summarise the light curves in an epoch photometry parquet file: clipped magnitudes,
     /// variability and best period for each source
     Lightcurves(Lightcurves),
 }
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum ReleaseArg {
+    Dr3,
+    Dr4,
+}
+
+const EPOCH_COLUMNS: &[&str] = &[
+    "source_id", "transit_id", "g_n_obs", "g_obs_time", "g_flux", "g_flux_error", "g_mag", "bp_obs_time", "bp_flux",
+    "bp_flux_error", "bp_mag", "rp_obs_time", "rp_flux", "rp_flux_error", "rp_mag", "transit_acq_flags",
+    "transit_proc_flags",
+];
 
 #[derive(Args)]
 struct Lightcurves {
@@ -53,7 +82,7 @@ struct Lightcurves {
     /// g, bp or rp
     #[arg(long, default_value = "g")]
     band: String,
-    /// Vega zero point; defaults to the Gaia DR3 value for the band
+    /// Vega zero point; defaults to the Gaia DR4 value for the band
     #[arg(long)]
     zero_point: Option<f64>,
     /// Highest trial frequency, cycles per day (0 skips the period search)
@@ -101,9 +130,9 @@ fn f64_column(b: &RecordBatch, name: &str) -> Result<Vec<f64>> {
 fn lightcurves(a: &Lightcurves) -> Result<()> {
     let zero_point = match (a.zero_point, a.band.as_str()) {
         (Some(z), "g" | "bp" | "rp") => z,
-        (None, "g") => mag::DR3.g,
-        (None, "bp") => mag::DR3.bp,
-        (None, "rp") => mag::DR3.rp,
+        (None, "g") => mag::DR4.g,
+        (None, "bp") => mag::DR4.bp,
+        (None, "rp") => mag::DR4.rp,
         _ => anyhow::bail!("band must be g, bp or rp"),
     };
     let names = ["source_id".to_string(), format!("{}_obs_time", a.band), format!("{}_flux", a.band), format!("{}_flux_error", a.band)];
@@ -158,22 +187,52 @@ fn lightcurves(a: &Lightcurves) -> Result<()> {
     Ok(())
 }
 
-fn main() -> Result<()> {
-    match Cli::parse().command {
-        Command::Cone { ra, dec, radius, gmax, columns, out } => {
-            let start = Instant::now();
-            let columns: Vec<&str> = if columns.is_empty() {
-                catalog::DEFAULT_COLUMNS.to_vec()
-            } else {
-                columns.iter().map(String::as_str).collect()
-            };
-            let batches = catalog::dr3_cone(Cone { ra, dec, radius }, gmax, &columns)?;
-            let rows: usize = batches.iter().map(|b| b.num_rows()).sum();
-            write(&out, &batches)?;
-            let mb = remote::BYTES.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e6;
-            eprintln!("{rows} sources to {} in {:.2?} ({mb:.1} MB downloaded)", out.display(), start.elapsed());
-        }
-        Command::Lightcurves(a) => lightcurves(&a)?,
+fn read_ids(path: &Path) -> Result<Vec<i64>> {
+    let file = File::open(path).with_context(|| path.display().to_string())?;
+    let reader = parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder::try_new(file)?;
+    let mask = parquet::arrow::ProjectionMask::columns(reader.parquet_schema(), ["source_id"]);
+    let mut ids = Vec::new();
+    for b in reader.with_projection(mask).build()? {
+        let b = b?;
+        let c = b.column_by_name("source_id").with_context(|| format!("no column source_id in {}", path.display()))?;
+        ids.extend(cast(c, &DataType::Int64)?.as_primitive::<Int64Type>().iter().flatten());
     }
+    Ok(ids)
+}
+
+fn names<'a>(given: &'a [String], default: &[&'a str]) -> Vec<&'a str> {
+    if given.is_empty() { default.to_vec() } else { given.iter().map(String::as_str).collect() }
+}
+
+fn save(out: &Path, batches: &[RecordBatch], what: &str, start: Instant) -> Result<()> {
+    let rows: usize = batches.iter().map(|b| b.num_rows()).sum();
+    write(out, batches)?;
+    let mb = remote::BYTES.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e6;
+    eprintln!("{rows} {what} to {} in {:.2?} ({mb:.1} MB downloaded)", out.display(), start.elapsed());
     Ok(())
+}
+
+fn main() -> Result<()> {
+    let start = Instant::now();
+    match Cli::parse().command {
+        Command::Cone { release, ra, dec, radius, gmax, columns, out } => {
+            let release = match release {
+                ReleaseArg::Dr3 => Release::Dr3,
+                ReleaseArg::Dr4 => Release::Dr4,
+            };
+            let columns = names(&columns, catalog::DEFAULT_COLUMNS);
+            let batches = catalog::cone(release, Cone { ra, dec, radius }, gmax, &columns)?;
+            save(&out, &batches, "sources", start)
+        }
+        Command::Epochs { mut source_id, ids_from, columns, out } => {
+            if let Some(p) = ids_from {
+                source_id.extend(read_ids(&p)?);
+            }
+            source_id.sort_unstable();
+            source_id.dedup();
+            let batches = catalog::dr4_epochs(&source_id, &names(&columns, EPOCH_COLUMNS))?;
+            save(&out, &batches, &format!("transits of {} requested sources", source_id.len()), start)
+        }
+        Command::Lightcurves(a) => lightcurves(&a),
+    }
 }

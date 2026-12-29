@@ -4,8 +4,10 @@ use anyhow::{Context, Result, bail, ensure};
 use arrow::record_batch::RecordBatch;
 use bytes::{Buf, Bytes};
 use parquet::arrow::ProjectionMask;
-use parquet::arrow::arrow_reader::{ArrowReaderMetadata, ParquetRecordBatchReaderBuilder};
-use parquet::file::metadata::ParquetMetaDataReader;
+use parquet::arrow::arrow_reader::{ArrowReaderMetadata, ParquetRecordBatchReaderBuilder, RowSelection};
+use parquet::file::metadata::page_index::PageIndexProvider;
+use parquet::file::metadata::{ColumnChunkMask, PageIndexPolicy, ParquetMetaData, ParquetMetaDataReader};
+use parquet::file::page_index::column_index::ColumnIndexMetaData;
 use parquet::file::reader::{ChunkReader, Length};
 use rayon::prelude::*;
 use std::ops::Range;
@@ -120,86 +122,155 @@ impl ChunkReader for Sparse {
     }
 }
 
+/// Join ranges that are closer together than the bytes a new request is worth.
+fn coalesce(mut ranges: Vec<Range<u64>>) -> Vec<Range<u64>> {
+    const GAP: u64 = 256 * 1024;
+    ranges.sort_by_key(|r| r.start);
+    let mut merged: Vec<Range<u64>> = Vec::new();
+    for r in ranges {
+        match merged.last_mut() {
+            Some(m) if r.start <= m.end + GAP => m.end = m.end.max(r.end),
+            _ => merged.push(r),
+        }
+    }
+    merged
+}
+
+/// Inclusive ranges of the key column to look for.
+pub type KeyRanges<'a> = &'a [(i64, i64)];
+
+fn overlaps(ranges: KeyRanges, lo: i64, hi: i64) -> bool {
+    ranges.iter().any(|&(a, b)| a <= hi && b >= lo)
+}
+
+/// A remote parquet file opened for one set of columns, looked up by an integer key column.
 pub struct RemoteParquet {
-    pub url: String,
+    url: String,
     len: u64,
-    pub meta: ArrowReaderMetadata,
+    meta: ArrowReaderMetadata,
+    mask: ProjectionMask,
+    key: usize,
 }
 
 impl RemoteParquet {
     /// Fetch and parse the footer. Two requests when the footer is larger than the first guess.
-    pub fn open(url: &str) -> Result<RemoteParquet> {
-        const GUESS: usize = 256 * 1024;
+    pub fn open(url: &str, key: &str, columns: &[&str]) -> Result<RemoteParquet> {
+        const GUESS: usize = 32 * 1024;
         let (mut tail, len) = get_range(url, &format!("-{GUESS}"))?;
         ensure!(tail.len() >= 12 && tail.ends_with(b"PAR1"), "{url} is not a parquet file");
         let footer = u32::from_le_bytes(tail[tail.len() - 8..tail.len() - 4].try_into()?) as usize;
         if footer + 8 > tail.len() {
             tail = get_range(url, &format!("-{}", footer + 8))?.0;
+            ensure!(tail.len() == footer + 8, "{url}: short read");
         }
         let meta = ParquetMetaDataReader::decode_metadata(&tail[tail.len() - 8 - footer..tail.len() - 8])
             .with_context(|| format!("footer of {url}"))?;
+        let schema = meta.file_metadata().schema_descr();
+        for c in columns {
+            ensure!(schema.root_schema().get_fields().iter().any(|f| f.name() == *c), "no column {c} in {url}");
+        }
+        let mask = ProjectionMask::columns(schema, columns.iter().copied());
+        let key = (0..schema.num_columns())
+            .find(|&i| schema.column(i).path().string() == key)
+            .with_context(|| format!("{url} has no column {key}"))?;
         let meta = ArrowReaderMetadata::try_new(meta.into(), Default::default())?;
-        Ok(RemoteParquet { url: url.into(), len, meta })
+        Ok(RemoteParquet { url: url.into(), len, meta, mask, key })
     }
 
-    /// Row groups whose `column` statistics overlap any of the inclusive `ranges`. Row groups
-    /// without statistics are kept.
-    pub fn prune(&self, column: &str, ranges: &[(i64, i64)]) -> Result<Vec<usize>> {
+    /// Row groups whose key statistics overlap `ranges`. Those without statistics are kept.
+    pub fn prune(&self, ranges: KeyRanges) -> Vec<usize> {
         use parquet::file::statistics::Statistics;
         let md = self.meta.metadata();
-        let schema = md.file_metadata().schema_descr();
-        let col = (0..schema.num_columns())
-            .find(|&i| schema.column(i).path().string() == column)
-            .with_context(|| format!("{} has no column {column}", self.url))?;
-        Ok((0..md.num_row_groups())
-            .filter(|&g| match md.row_group(g).column(col).statistics() {
+        (0..md.num_row_groups())
+            .filter(|&g| match md.row_group(g).column(self.key).statistics() {
                 Some(Statistics::Int64(s)) => match (s.min_opt(), s.max_opt()) {
-                    (Some(&lo), Some(&hi)) => ranges.iter().any(|&(a, b)| a <= hi && b >= lo),
+                    (Some(&lo), Some(&hi)) => overlaps(ranges, lo, hi),
                     _ => true,
                 },
                 _ => true,
             })
-            .collect())
+            .collect()
     }
 
-    /// Download and decode `columns` of one row group, in the order they have in the file.
-    pub fn read(&self, group: usize, columns: &[&str]) -> Result<RecordBatch> {
-        let md = self.meta.metadata();
-        let schema = md.file_metadata().schema_descr();
-        for c in columns {
-            ensure!(schema.root_schema().get_fields().iter().any(|f| f.name() == *c), "no column {c} in {}", self.url);
-        }
-        let mask = ProjectionMask::columns(schema, columns.iter().copied());
-        let mut wanted: Vec<Range<u64>> = (0..schema.num_columns())
-            .filter(|&i| mask.leaf_included(i))
-            .map(|i| {
-                let (start, len) = md.row_group(group).column(i).byte_range();
-                start..start + len
-            })
+    /// Fetch the page index, if the file has one, so that [`Self::read`] can take single pages.
+    pub fn load_page_index(&mut self) -> Result<()> {
+        let md: &ParquetMetaData = self.meta.metadata();
+        let leaves: Vec<usize> = (0..md.file_metadata().schema_descr().num_columns())
+            .filter(|&i| i == self.key || self.mask.leaf_included(i))
             .collect();
-        wanted.sort_by_key(|r| r.start);
-        // A new request costs about as much as this many extra bytes.
-        const GAP: u64 = 256 * 1024;
-        let mut merged: Vec<Range<u64>> = Vec::new();
-        for r in wanted {
-            match merged.last_mut() {
-                Some(m) if r.start <= m.end + GAP => m.end = m.end.max(r.end),
-                _ => merged.push(r),
+        let mut wanted = Vec::new();
+        for g in md.row_groups() {
+            let Some(r) = g.column(self.key).column_index_range() else { return Ok(()) };
+            wanted.push(r);
+            for &i in &leaves {
+                let Some(r) = g.column(i).offset_index_range() else { return Ok(()) };
+                wanted.push(r);
             }
         }
-        let parts = in_io_pool(|| {
-            merged.par_iter().map(|r| Ok((r.start, self.fetch(r.clone())?))).collect::<Result<Vec<_>>>()
-        })?;
-        let sparse = Sparse { len: self.len, parts };
+        let bytes = self.download(wanted)?;
+        let mut reader = ParquetMetaDataReader::new_with_metadata(md.clone())
+            .with_page_index_policy(PageIndexPolicy::Optional)
+            .with_column_index_mask(ColumnChunkMask::columns([self.key]))
+            .with_offset_index_mask(ColumnChunkMask::columns(leaves));
+        reader.read_page_indexes(&bytes)?;
+        self.meta = ArrowReaderMetadata::try_new(reader.finish()?.into(), Default::default())?;
+        Ok(())
+    }
+
+    /// Rows of the group on pages whose key bounds overlap `ranges`, or None without a page index.
+    fn select(&self, index: &dyn PageIndexProvider, group: usize, ranges: KeyRanges) -> Option<RowSelection> {
+        let ColumnIndexMetaData::INT64(bounds) = index.column_index(group, self.key)? else { return None };
+        let pages = index.offset_index(group, self.key)?.page_locations();
+        let rows = self.meta.metadata().row_group(group).num_rows() as usize;
+        let hits = (0..pages.len())
+            .filter(|&p| match (bounds.min_value(p), bounds.max_value(p)) {
+                (Some(&lo), Some(&hi)) => overlaps(ranges, lo, hi),
+                _ => false, // a page of nulls
+            })
+            .map(|p| pages[p].first_row_index as usize..pages.get(p + 1).map_or(rows, |n| n.first_row_index as usize));
+        Some(RowSelection::from_consecutive_ranges(hits, rows))
+    }
+
+    /// Download and decode the opened columns of one row group, in the order they have in the file.
+    /// The result holds every row whose key is in `ranges`, and usually some neighbours.
+    pub fn read(&self, group: usize, ranges: KeyRanges) -> Result<RecordBatch> {
+        let md = self.meta.metadata();
+        let index = md.page_index();
+        let selection = index.and_then(|i| self.select(&**i, group, ranges));
+        let leaves = (0..md.file_metadata().schema_descr().num_columns()).filter(|&i| self.mask.leaf_included(i));
+        let mut wanted: Vec<Range<u64>> = Vec::new();
+        for i in leaves {
+            let (start, len) = md.row_group(group).column(i).byte_range();
+            match (&selection, index.and_then(|x| x.offset_index(group, i))) {
+                (Some(s), Some(o)) => {
+                    let pages = o.page_locations();
+                    // Anything before the first data page is the dictionary.
+                    wanted.extend(pages.first().map(|p| start..p.offset as u64).filter(|r| !r.is_empty()));
+                    wanted.extend(s.scan_ranges(pages));
+                }
+                _ => wanted.push(start..start + len),
+            }
+        }
         let rows = md.row_group(group).num_rows() as usize;
-        let reader = ParquetRecordBatchReaderBuilder::new_with_metadata(sparse, self.meta.clone())
-            .with_projection(mask)
+        let mut builder = ParquetRecordBatchReaderBuilder::new_with_metadata(self.download(wanted)?, self.meta.clone())
+            .with_projection(self.mask.clone())
             .with_row_groups(vec![group])
-            .with_batch_size(rows.max(1))
-            .build()?;
+            .with_batch_size(selection.as_ref().map_or(rows, |s| s.row_count()).max(1));
+        if let Some(s) = selection {
+            builder = builder.with_row_selection(s);
+        }
+        let reader = builder.build()?;
         let schema = arrow::record_batch::RecordBatchReader::schema(&reader);
         let batches = reader.collect::<Result<Vec<_>, _>>()?;
         Ok(arrow::compute::concat_batches(&schema, &batches)?)
+    }
+
+    fn download(&self, wanted: Vec<Range<u64>>) -> Result<Sparse> {
+        let merged = coalesce(wanted);
+        let parts = in_io_pool(|| {
+            merged.par_iter().map(|r| Ok((r.start, self.fetch(r.clone())?))).collect::<Result<Vec<_>>>()
+        })?;
+        Ok(Sparse { len: self.len, parts })
     }
 
     fn fetch(&self, r: Range<u64>) -> Result<Bytes> {
