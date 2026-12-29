@@ -38,6 +38,7 @@ struct Scratch {
     me: Vec<f64>,
     sort: Vec<f64>,
     power: Vec<f64>,
+    prepared: Prepared,
     ls: ls::Workspace,
 }
 
@@ -93,7 +94,8 @@ fn one(time: &[f64], flux: &[f64], err: &[f64], opt: Options, s: &mut Scratch) -
         let grid = Grid::auto(&s.t, opt.samples_per_peak, opt.fmax);
         if grid.n > 0 {
             s.power.resize(grid.n, 0.0);
-            ls::power_into(&Prepared::new(&s.t, &s.m, &s.me), grid, &mut s.ls, &mut s.power);
+            s.prepared.fill(&s.t, &s.m, &s.me);
+            ls::power_into(&s.prepared, grid, &mut s.ls, &mut s.power);
             summary.peak = ls::best_peak(&s.t, &s.me, grid, &s.power);
         }
     }

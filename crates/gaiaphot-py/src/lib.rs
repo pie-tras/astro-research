@@ -1,5 +1,5 @@
 //! Thin bindings: the same numpy arrays go to astropy and to these functions.
-use ::gaiaphot::{bls, catalog, clip, events, lens, lightcurve, ls, mag, vet};
+use ::gaiaphot::{bls, catalog, clip, events, ffa, lens, lightcurve, ls, mag, vet};
 use numpy::{IntoPyArray, PyArray1, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -100,6 +100,32 @@ fn box_least_squares<'py>(
         col(|b| b.power), col(|b| b.depth), col(|b| b.depth_err), col(|b| b.depth_snr),
         col(|b| b.log_likelihood), col(|b| b.duration), col(|b| b.transit_time),
     ])
+}
+
+/// Fast Folding Algorithm transit search for regularly sampled (possibly gapped) light curves.
+/// Returns a dict with `periods`, `snr`, `best_period`, `depth`, `depth_err`, `depth_snr`,
+/// `duration`, `transit_time`, and `dt`.
+#[pyfunction]
+#[pyo3(signature = (t, y, dy, period_min, period_max, durations, dt=None, refine_top=5, parallel=true))]
+#[allow(clippy::too_many_arguments)]
+fn fast_fold<'py>(
+    py: Python<'py>, t: In, y: In, dy: In, period_min: f64, period_max: f64, durations: In,
+    dt: Option<f64>, refine_top: usize, parallel: bool,
+) -> PyResult<Bound<'py, PyDict>> {
+    let cfg = ffa::Config { period_min, period_max, durations: durations.as_slice()?, dt, refine_top };
+    let f = if parallel { ffa::search_par } else { ffa::search };
+    let out = f(t.as_slice()?, y.as_slice()?, dy.as_slice()?, cfg).map_err(PyValueError::new_err)?;
+    let d = PyDict::new(py);
+    d.set_item("periods", out.periods.into_pyarray(py))?;
+    d.set_item("snr", out.snr.into_pyarray(py))?;
+    d.set_item("best_period", out.best_period)?;
+    d.set_item("depth", out.best.depth)?;
+    d.set_item("depth_err", out.best.depth_err)?;
+    d.set_item("depth_snr", out.best.depth_snr)?;
+    d.set_item("duration", out.best.duration)?;
+    d.set_item("transit_time", out.best.transit_time)?;
+    d.set_item("dt", out.dt)?;
+    Ok(d)
 }
 
 /// Returns n, mean_mag, mean_mag_err, clipped mean / median / std, chi2_red, frequency, power, fap.
@@ -290,6 +316,7 @@ fn gaiaphot(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(sigma_clipped_stats, m)?)?;
     m.add_function(wrap_pyfunction!(lombscargle, m)?)?;
     m.add_function(wrap_pyfunction!(box_least_squares, m)?)?;
+    m.add_function(wrap_pyfunction!(fast_fold, m)?)?;
     m.add_function(wrap_pyfunction!(summarize, m)?)?;
     m.add_function(wrap_pyfunction!(single_events, m)?)?;
     m.add_function(wrap_pyfunction!(lens_magnification, m)?)?;

@@ -4,6 +4,7 @@ pub mod catalog;
 pub mod ccd;
 pub mod clip;
 pub mod events;
+pub mod ffa;
 pub mod lens;
 pub mod lens_events;
 pub mod lightcurve;
