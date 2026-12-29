@@ -126,7 +126,7 @@ Gaia epoch test and the debug viewer test.
   - Explicitly sort `ids` before `dedup()`/`binary_search()` in `tables::measurements` and handle empty sections cleanly.
   - Guard `level == 0.0` in `tables::events`, label Vega vs AB explicitly in `stars` metadata, reject `NaN`/`Inf` in `Config::parse` and `--min-free-gb`, and guard zero denominators in `status.rs`.
 - **Improve reliability (`run.rs`, `steps.rs`):**
-  - Run `vet()` on synthetic dips in `fakes()`, and give `[checks]` a lower limit on passing events, so broken vetting rules trip it.
+  - Run `vet()` on synthetic dips in `fakes()`, so that broken vetting rules show at once (`survey status` already warns when too few events pass).
   - Write section files under a section-versioned staging prefix or verify manifest-before-cleanup during `--redo`, and add a checksum (BLAKE3/CRC32) to `manifest/<section>.json` alongside byte size.
   - Configure shorter HTTP read/connect timeouts with retry loop checking `stop: &AtomicBool` so Ctrl-C exits within seconds instead of waiting up to 600 s.
 

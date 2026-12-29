@@ -49,9 +49,9 @@ mislead; its severities are the audit's own.
 
 ### Added by this review
 
-* `[checks]` in `survey` has only an upper limit on the events that pass, and its artificial dips skip the filter. A
-  filter that rejects everything would go unnoticed.
-* `parts` of different sizes can run together in one directory and repeat work. The results are the same either way.
+* The artificial dips in `survey` skip the filter, and `[checks]` limits passing events only from above. Since PR 16
+  `survey status` also warns when too few pass, so a filter that rejects everything shows up there.
+* Shares of different sizes can run together in one directory and repeat work. The results are the same either way.
 * The transit search's log-likelihood leaves out a factor, as astropy's does, which favours long dips. Use `snr`.
 * PRs 11 and 12 are merged, so nothing in the roadmap waits for them.
 * Nothing found here makes the results of a Gaia run wrong.
