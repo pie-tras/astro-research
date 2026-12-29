@@ -1,0 +1,14 @@
+//! Viewer for detected events: the image around each one, the photometry rings that were used and
+//! the light curve. New file formats implement [`model::EventSource`].
+pub mod app;
+mod curve;
+mod fits;
+mod frames;
+mod gpu;
+pub mod image;
+pub mod model;
+mod panels;
+pub mod run;
+pub mod synthetic;
+mod theme;
+mod view;

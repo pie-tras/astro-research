@@ -1,0 +1,19 @@
+[package]
+name = "eventview"
+version = "0.1.0"
+edition = "2024"
+description = "Viewer for detected events: image, photometry rings and light curve"
+
+[dependencies]
+anyhow = "1"
+arrow = { version = "60", default-features = false }
+bytemuck = "1"
+clap = { version = "4", features = ["derive"] }
+eframe = "0.38"
+egui_plot = "0.39"
+memmap2 = "0.9"
+parquet = { version = "60", default-features = false, features = ["arrow", "zstd", "snap", "lz4", "flate2-rust_backend"] }
+rayon = "1"
+
+[dev-dependencies]
+egui_kittest = { version = "0.38", features = ["wgpu", "snapshot", "eframe"] }

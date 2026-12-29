@@ -1,7 +1,11 @@
 # astro-research
 
-Fast science tools in Rust for high-volume survey data. The first one, `gaiaphot`, downloads chosen
-Gaia sources and light curves and runs photometry on them. Every kernel is checked against astropy.
+Fast science tools in Rust for high-volume survey data.
+
+* `gaiaphot` downloads chosen Gaia sources and light curves and runs photometry on them. Every
+  kernel is checked against astropy.
+* `eventview` shows detected events: the images around each one, the photometry rings that were used
+  and the light curve. See [Viewing events](#viewing-events).
 
 ## Where the data comes from
 
@@ -37,6 +41,37 @@ gaiaphot lightcurves epochs.parquet --out summary.csv
 
 `cone` takes `--release dr3` for the older catalogue, and `--columns` for any other columns. Times
 are barycentric TCB days since JD 2455197.5, as in the archive.
+
+## Viewing events
+
+```sh
+cargo run --release -p eventview -- path/to/run      # or several runs, such as one per filter
+cargo run --release -p eventview -- --demo           # simulated events, no files needed
+```
+
+A run is a directory written by the difference imaging tool, in its format version 1: Parquet tables
+of events and light curves, a reference frame, and image cubes around each event. `--demo` uses
+4088 x 4088 frames, the size of a Roman detector. To read another format, implement `EventSource` in
+`crates/eventview/src/model.rs`.
+
+* The graph shows flux relative to the reference, or the difference flux if the event has none.
+* The reference, science and difference images share one view. Drag to pan and scroll to zoom.
+* The rings are drawn at the position and radii recorded for that epoch.
+* Click a point of the light curve, or a row of its table, to see the images of that epoch.
+* Masked pixels are striped. The brightness range stays fixed while stepping through the epochs of
+  an event in one filter.
+
+| Key | Action |
+| --- | --- |
+| Left, Right | Previous or next epoch |
+| Up, Down | Previous or next event |
+| Space | Play |
+| E, F | Fit the event or the whole frame |
+| R | Show or hide the rings |
+
+Frames are mapped from disk and drawn in tiles, so only the visible part is read.
+`cargo run --release -p eventview --example timing` measures that on your machine. The window
+tests need a Vulkan, Metal or DirectX driver; Mesa's software driver is enough.
 
 ## Photometry kernels
 
