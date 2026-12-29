@@ -1,0 +1,114 @@
+---
+id: roman-xmm-lss-nine-distant
+name: "RXL0217"
+batch_count: 9
+short_description: "Nine more distant worlds, 27 to 69 au away, at the edges and faint limit of a Roman survey field"
+claim: "Nine candidate distant Solar System objects of AB 23.7-26.9 at 27-69 au in public Roman images of the XMM-LSS field, in none of the lists already published from it. Each also shows in images that the search did not use."
+claim_type: candidate-detection
+status: candidate
+kind: trans-Neptunian object candidates
+uat:
+  - Trans-Neptunian objects
+moving: true
+discoverer: "@pie-tras with Claude (Anthropic)"
+discovered_date: "2026-12-29"
+viewer: solar-orbit
+images:
+  cutouts:
+    - src: findings/assets/roman-xmm-lss-nine-distant/epoch1.webp
+      label: "RXL0217 · Roman F087, 2026-12-23 05:45 UTC"
+      crosshair: [0.5, 0.5]
+    - src: findings/assets/roman-xmm-lss-nine-distant/epoch2.webp
+      label: "RXL0217 · Roman F146, 2026-12-23 14:41 UTC (not used in the search)"
+      crosshair: [0.5, 0.5]
+    - src: findings/assets/roman-xmm-lss-nine-distant/epoch3.webp
+      label: "RXL0217 · Roman F146, 2026-12-24 05:17 UTC"
+      crosshair: [0.5, 0.5]
+    - src: findings/assets/roman-xmm-lss-nine-distant/epoch4.webp
+      label: "RXL0217 · Roman F146, 2026-12-27 20:18 UTC (not used in the search)"
+      crosshair: [0.5, 0.5]
+  fov_arcsec: 2.3
+  figure: findings/assets/roman-xmm-lss-nine-distant/figure.webp
+  figure_caption: "All nine at their predicted places (2.3 arcsec wide). Orange: images the search did not use. Right: the same places on another date."
+coords:
+  ra_deg: 35.00550925
+  dec_deg: -3.19640349
+  epoch_mjd: 61397.239257
+identifiers: ["RXL0181", "RXL0182", "RXL0200", "RXL0201", "RXL0204", "RXL0217", "RXL0224", "RXL0226", "RXL0230"]
+summary_rows:
+  - label: distances
+    value: "39.0, 39.7, 42.8, 41.0, 38.9, 53.5, 26.8, 69.2 and 49.7 au"
+    dim: "in the order of the names; formal errors 0.1-0.8 au"
+  - label: brightness
+    value: "AB 23.7-26.9 in F146"
+  - label: arcs
+    value: "1.7-4.4 days, 6-8 linked positions each"
+    dim: "no orbits"
+  - label: images not used in the search
+    value: "above S/N 3 in 48 of 62"
+    dim: "blank places beside them in the same images: 4 percent"
+viewer_data:
+  dots:
+    - [36.63429984, -6.51764835, 39.0]
+    - [35.78384379, -6.46441891, 39.7]
+    - [36.21307990, -6.48753853, 42.8]
+    - [35.34760652, -5.94469258, 41.0]
+    - [33.84041911, -5.75655851, 38.9]
+    - [35.00550925, -3.19640349, 53.5]
+    - [34.08769290, -6.06443917, 26.8]
+    - [35.76644021, -3.46178026, 69.2]
+    - [36.27691743, -5.54344514, 49.7]
+reproduce:
+  command: python3 findings/code/roman-xmm-lss-nine-distant/verify.py
+  files:
+    - path: findings/code/roman-xmm-lss-nine-distant/verify.py
+      label: Recomputes the test on unused images
+    - path: findings/code/roman-xmm-lss-nine-distant/images.csv
+      label: Signal-to-noise at each predicted place, at blank places beside it and on other dates
+    - path: findings/code/roman-xmm-lss-nine-distant/objects.csv
+      label: Position, distance and brightness of the nine
+    - path: findings/code/roman-xmm-lss-nine-distant/astrometry.csv
+      label: The linked single-exposure positions with exposure names and Roman's location
+  repo: https://github.com/pie-tras/astro-research
+  data_inputs: "Public Roman WFI program 1400 source catalogues and images at MAST (names in the tables)"
+credit:
+  observed_by: "NASA Nancy Grace Roman Space Telescope, Wide Field Instrument, program 1400"
+  measured_by: "@pie-tras with Claude (Anthropic), on Roman's public source catalogues"
+  found_by: "@pie-tras with Claude (Anthropic). The field was first searched by @lbillings-pixel, then by @sfjc and @WoshuaJolk"
+data:
+  survey: Roman WFI program 1400, XMM-LSS field
+  release: "MAST public products, images of 23-27 December 2026"
+  usage_rules: Public data without exclusive access
+known_check:
+  date: "2026-12-29"
+  sources: ["Skydex, with the full tables of roman-1400-xmm-lss-tnos and sfjc-roman-xmm-lss-tnos", "JPL small-body orbits", "Minor Planet Center orbits and isolated tracklets"]
+  result: "No match for the nine. Published Skydex orbits without a usable epoch could not be compared."
+reported_to: "not yet"
+---
+
+## Plain-language summary
+Nine faint points in Roman's survey images creep across the sky as bodies beyond or near Neptune do. Others have already listed most of the distant objects in this field; these nine sit mainly at its edges or near the faint limit.
+
+## Introduction
+@lbillings-pixel published [164 distant candidates](https://skydex.org/roman-1400-xmm-lss-tnos) from this field and @sfjc [twenty more](https://skydex.org/sfjc-roman-xmm-lss-tnos). Our own search, made without knowing of theirs, found 232 objects. 221 of them are on those lists or in other Skydex entries, or were known before, which supports both searches. This entry holds only what was left.
+
+## Methods
+We linked single-exposure catalogue positions into groups of six or more on one orbit, using Roman's own location. Shuffled data gave no false group. We then measured the light at the predicted place in every image that covers it, including those the search had not used, at up to eight blank places beside it and at the same places on other dates.
+
+## Results
+All nine show in unused images: 48 of 62 are above S/N 3, against 4 percent of blank places. RXL0217 shows in five of five, up to 2026-12-27.
+
+| Object | F146 (AB) | Distance (au) | Arc (days) | Unused images above S/N 3 |
+|---|---|---|---|---|
+| RXL0181 | 25.9 | 39.0 | 4.4 | 2 of 2 |
+| RXL0182 | 24.5 | 39.7 | 4.0 | 1 of 1 |
+| RXL0200 | 26.0 | 42.8 | 3.6 | 2 of 2 |
+| RXL0201 | 26.7 | 41.0 | 4.2 | 13 of 16 |
+| RXL0204 | 23.7 | 38.9 | 2.0 | 1 of 1 |
+| RXL0217 | 25.2 | 53.5 | 2.6 | 5 of 5 |
+| RXL0224 | 26.3 | 26.8 | 1.7 | 5 of 5 |
+| RXL0226 | 26.7 | 69.2 | 4.1 | 8 of 11 |
+| RXL0230 | 26.9 | 49.7 | 3.9 | 11 of 19 |
+
+## Discussion
+These are candidates without orbits: a few days fix the distance roughly and the orbit hardly at all. The distances assume a bound orbit and their errors are formal. RXL0182 and RXL0204 have only one unused image each, and RXL0204 was seen on two days only, so it is the least certain to be distant. Two further groups were left out because the test could not decide them. Roman images of the field weeks later would settle all nine.
