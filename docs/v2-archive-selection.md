@@ -57,3 +57,21 @@ Gain/MB resolves 147/300 nominal cases correctly versus 87/300 for deepest-first
 A next offline iteration (not implemented here) should integrate timing/period posterior samples as shared latent parameters across requests, include multiple natural/artifact alternatives, calibrated flux and nondetection likelihoods, and compare at fixed confidently-wrong rates using separate development and untouched evaluation seeds. Report uncertainty intervals for paired policy differences and class-specific errors, particularly neither. Test multiple budgets and request-cost/coverage distributions derived from actual metadata once available; include best-single or small combinatorial batch selection as appropriate. Do not tune a confidence threshold on this reported ensemble and call it held-out validation.
 
 **Real-target gate remains closed.** A viable target must have credible hypotheses, independent archived exposures at useful times/depth, affordable footprint and measured request economics. The current two-visit Gaia leads and short Roman arcs were explicitly identified as insufficient in PR #33 reviews. Do not issue archive requests or make candidate claims until review approves the next step. V1a can proceed separately when archive access is restored.
+
+
+## Follow-up: shared ephemeris uncertainty and held-out confidence
+
+[research_archive_uncertainty.py](../python/research_archive_uncertainty.py) retains 13 weighted fractional period offsets per alias (−0.0018 to +0.0018, Gaussian weights with width 0.0006), plus the neither state. Offset is a shared latent state across all requests, not redrawn independently per exposure. Information gain marginalizes the latent states into the nine hypotheses before computing entropy; posterior updates retain the latent states. The fixed-period policies have identical ledgers and observations. Each policy uses the same 12 MB/six-request cap without early confidence stopping, then a threshold is chosen on 200 development cases to allow at most 2% confidently wrong per case. Report on 300 untouched cases per ensemble with a separate seed. Nominal and stress ensembles are not identical draws. The chosen thresholds are not guarantees of equal realized error rates. The timing prior is illustrative and deliberately matches the stress generator; broader misspecification and measured archive metadata are still needed.
+
+Run `OPENBLAS_NUM_THREADS=1 python python/research_archive_uncertainty.py` (local wall time 31.2 s). The latent prior normalization assertion passed. Results:
+
+| Ensemble / policy | Threshold | Correct confident | Wrong confident | Abstain | Mean MB | Mean log loss |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Nominal deepest fixed | .900 | 26.7% | 0.3% | 73.0% | 11.95 | 1.065 |
+| Nominal gain/MB fixed | .900 | 42.3% | 0.7% | 57.0% | 11.20 | .703 |
+| Nominal gain/MB latent | .900 | 39.0% | 0.3% | 60.7% | 11.17 | .747 |
+| Stress deepest fixed | .955 | 18.7% | 1.3% | 80.0% | 11.94 | 1.185 |
+| Stress gain/MB fixed | .900 | 37.0% | 2.7% | 60.3% | 11.16 | .963 |
+| Stress gain/MB latent | .900 | 44.3% | 0.7% | 55.0% | 11.22 | .674 |
+
+The stress latent policy correctly resolves 133 versus 111 cases for fixed gain, with 2 versus 8 wrong confident outcomes. Nominal results show a cost to marginalization when the period is exactly known. One of 51 stress neither cases was confidently misclassified by each gain policy. The small counts and matched-to-generator timing prior make this a promising robustness test, **not a passed matched-risk science gate**. No archive accesses or real targets. Further work should compare paired uncertainty intervals, multiple uncertainty distributions, budgets and measured request economics; do not use this evaluation set to retune. This follow-up supersedes the earlier proposed next step concerning period marginalization, but the real-target gate remains closed.
