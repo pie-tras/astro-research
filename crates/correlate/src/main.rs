@@ -37,9 +37,12 @@ struct Search {
     /// Only within this circle: ra, dec and radius in degrees
     #[arg(long, num_args = 3, allow_negative_numbers = true)]
     circle: Option<Vec<f64>>,
-    /// Error of a position where the table has none, mas
-    #[arg(long, default_value_t = 30.0)]
+    /// Error of the position of a bright detection where the table has none, mas
+    #[arg(long, default_value_t = 5.0)]
     sigma: f64,
+    /// Added to it in squares after dividing by the significance, mas. About the blur of the telescope
+    #[arg(long, default_value_t = 60.0)]
+    blur: f64,
     /// Nearest and farthest distance, au
     #[arg(long, default_value_t = 28.0)]
     near: f64,
@@ -127,7 +130,7 @@ fn main() -> Result<()> {
             };
             ensure!(s.near >= 10.0 && s.far > s.near, "distances must run from at least 10 au upwards");
             let circle = s.circle.map(|c| Circle { ra: c[0], dec: c[1], radius: c[2] });
-            let v = tables::sightings(&store, &dataset, input, circle, s.sigma)?;
+            let v = tables::sightings(&store, &dataset, input, circle, s.sigma, s.blur)?;
             println!("{} sightings", v.list.len());
             if v.no_observer > 0 {
                 println!("left out {} whose telescope position is not in the tables", v.no_observer);

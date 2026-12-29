@@ -1645,7 +1645,9 @@ dependencies = [
  "egui_plot",
  "memmap2",
  "parquet",
+ "photdata",
  "rayon",
+ "serde_json",
 ]
 
 [[package]]

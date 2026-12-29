@@ -38,7 +38,7 @@ additions: image photometry as its own stage, object identity, and a run manager
 | Detection: in images | Exists | New, variable and moving sources | Linking over more than one run |
 | Event viewer | Exists | `diffphot` runs and simulated events | Events from light curves without images |
 | Object identity | Exists | `photdata match`: Gaia to one other dataset, one filter at a time | Joining the same star from overlapping detectors and filters |
-| Correlation and its viewer | Planned | A [study](https://claude.ai/artifact/DD9u832MKeX6Da5NhHqZ2k) of what can work | See [Correlation](#correlation) |
+| Correlation and its viewer | Exists | `correlate` and the linked events page of `eventview`: [methods and results](correlation.md) | More than one season or field; real lens pairs; Gaia's position |
 | Run manager | Planned | Nothing | See [plans.md](plans.md#how-a-long-run-should-work) |
 
 ## What the outline was missing
@@ -108,7 +108,7 @@ Rules:
 | `photdata` (new) | Schema, times, readers and writers shared by all crates |
 | `gaiaphot` | Split over time: Gaia access stays, the kernels move to a crate without "gaia" in its name |
 | `diffphot` | Image photometry, one reader per telescope |
-| `correlate` (new) | Object matching and event linking |
+| `correlate` | Event linking. Object matching is in `photdata` |
 | `survey` (new) | Run manager |
 | `eventview` | Same `EventSource` trait, plus linked events |
 
@@ -122,18 +122,18 @@ The split can wait until a second dataset needs it. The schema cannot, since eve
 | --- | --- | --- |
 | Do two surveys see the same star vary? | Same object, any time | Straightforward once objects are matched |
 | How far and how massive is a lens? | One brightening seen from two places | Works for free-floating planets; done once with Gaia and ground data |
-| Is this one TNO crossing many stars? | Dips along a track | Blind linking needs about six clear dips, so only objects over about 200 km in a Roman season |
-| Is this known TNO dimming stars? | Dips at predicted places | Promising: about 30 to 50 km |
-| Is this one moving object? | Image detections on several nights | Standard method; needs the `detections` table |
+| Is this one TNO crossing many stars? | Dips along a track | Blind linking needs six clear dips. The body's own light fills them, so almost nothing at 42 au qualifies |
+| Is this known TNO dimming stars? | Dips at predicted places | Works in simulation from about 50 km |
+| Is this one moving object? | Image detections on several nights | Works: four slow movers in real Roman images |
 
 A free-floating planet will not cross a second star in our data, so events at different stars should
-not be linked to look for one. Numbers are simulations from the study linked above.
+not be linked to look for one. Numbers and limits are in [correlation.md](correlation.md).
 
 Correlation runs over the whole event list, not section by section, because tracks cross borders. It is
 affordable only if vetting has already cut the list down.
 
-The viewer needs linked light curves on a shared time axis, a sky map of the linked events, and the predicted track. It
-now holds the full event list in memory, which suits thousands of events, not billions.
+The viewer shows linked light curves, a sky map of the linked events and the predicted track. It
+holds the full event list in memory, which suits thousands of events, not billions.
 
 ## Hubble and JWST are different
 

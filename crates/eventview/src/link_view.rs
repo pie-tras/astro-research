@@ -100,6 +100,12 @@ impl LinkView {
             return None;
         }
         let action = Panel::top("link facts").frame(frame).show_separator_line(false).show(ui, |ui| self.header(ui)).inner;
+        // One star that stays in place needs no map.
+        let m = &self.detail.members;
+        if self.detail.path.is_empty() && m.iter().all(|x| (x.ra - m[0].ra).abs() < 1e-3 && (x.dec - m[0].dec).abs() < 1e-3) {
+            CentralPanel::default().frame(frame).show(ui, |ui| self.curves(ui));
+            return action;
+        }
         let half = ui.available_height() * 0.46;
         Panel::bottom("link curves").resizable(true).default_size(half).min_size(140.0).frame(frame).show(ui, |ui| self.curves(ui));
         CentralPanel::default().frame(frame).show(ui, |ui| self.places(ui));
@@ -144,8 +150,10 @@ impl LinkView {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(&l.kind).strong().size(17.0));
             ui.label(&l.id);
-            ui.weak("Score");
-            ui.label(format!("{:.1}", l.score));
+            if l.score.is_finite() {
+                ui.weak("Score");
+                ui.label(format!("{:.1}", l.score));
+            }
         });
         ui.horizontal_wrapped(|ui| {
             for (name, value) in &self.detail.facts {
@@ -164,9 +172,9 @@ impl LinkView {
             ui.label(format!("{:.7}°", m.ra));
             ui.weak("Dec");
             ui.label(format!("{:+.7}°", m.dec));
-            if let Some([e, n]) = m.residual {
+            if let Some(off) = m.residual.map(|r| r[0].hypot(r[1])).or(m.distance) {
                 ui.weak("Off by");
-                ui.label(format!("{:.1} mas", e.hypot(n)));
+                ui.label(format!("{off:.1} mas"));
             }
             if let Some(event) = m.event {
                 if ui.button("Open images").clicked() {
@@ -292,26 +300,22 @@ fn sky_map(ui: &mut Ui, id: Option<usize>, d: &Detail, selected: usize) -> Optio
         .show_background(false)
         .grid_color(theme::GRID)
         .label_formatter(|_| None)
-        .show(ui, |p| {
-            // Equal scales on both axes, whatever the shape of the panel.
-            let _ = p;
-        });
+        .show(ui, |_| ());
     let p = ui.painter().with_clip_rect(*plot.transform.frame());
     let at = |v: &[f64; 2]| plot.transform.position_from_point(&PlotPoint::new(v[0], v[1]));
     p.line(path.iter().map(at).collect(), Stroke::new(1.5, theme::BANDS[1]));
-    // A mark every ten days shows the speed along the path.
-    let step = 10.0;
+    // Marks at equal times show the speed along the path.
+    let days = d.path.first().zip(d.path.last()).map_or(1.0, |(a, b)| b[0] - a[0]);
+    let step = [0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0].into_iter().find(|s| days / s <= 9.0).unwrap_or(100.0);
+    let digits = if step < 0.1 { 2 } else if step < 1.0 { 1 } else { 0 };
     for w in d.path.windows(2).zip(path.windows(2)) {
         let ((t0, t1), at0) = ((w.0[0][0], w.0[1][0]), at(&w.1[0]));
         if (t0 / step).floor() != (t1 / step).floor() {
             p.circle_filled(at0, 2.5, theme::BANDS[1]);
-            p.text(at0 + vec2(6.0, 4.0), Align2::LEFT_TOP, format!("{:.0}", (t1 / step).floor() * step), FontId::proportional(10.5), theme::MUTED);
+            p.text(at0 + vec2(6.0, 4.0), Align2::LEFT_TOP, format!("{:.digits$}", (t1 / step).floor() * step), FontId::proportional(10.5), theme::MUTED);
         }
     }
-    for (i, m) in members.iter().enumerate().filter(|m| m.0 != selected) {
-        let _ = i;
-        dot(&p, at(m), false);
-    }
+    members.iter().enumerate().filter(|m| m.0 != selected).for_each(|(_, m)| dot(&p, at(m), false));
     dot(&p, at(&members[selected]), true);
     pick(&plot.response, members.iter().map(at))
 }
@@ -407,7 +411,6 @@ fn small(ui: &Ui, rect: Rect, m: &Member, curve: Option<&Curve>, selected: bool,
 }
 
 fn draw(p: &Painter, c: &Curve, color: Color32, at: impl Fn(f64, f64) -> Pos2) {
-    p.line(c.model.iter().map(|m| at(m[0], m[1])).collect(), Stroke::new(1.5, theme::BANDS[1]));
     for q in c.points.iter().filter(|q| q.flux.is_finite()) {
         let ink = if q.member { color } else { theme::MUTED };
         if q.flux_err.is_finite() {
@@ -415,6 +418,7 @@ fn draw(p: &Painter, c: &Curve, color: Color32, at: impl Fn(f64, f64) -> Pos2) {
         }
         if q.member { p.circle_filled(at(q.mjd, q.flux), 3.5, color) } else { p.circle_stroke(at(q.mjd, q.flux), 2.5, Stroke::new(1.2, ink)) };
     }
+    p.line(c.model.iter().map(|m| at(m[0], m[1])).collect(), Stroke::new(1.5, theme::BANDS[1]));
 }
 
 /// All light curves on one time axis: in rows, or over each other if they show the same moment.
@@ -454,12 +458,18 @@ fn shared(ui: &mut Ui, id: Option<usize>, d: &Detail, selected: usize) -> Option
             p.vline(x, frame.y_range(), Stroke::new(1.0, theme::AXIS));
         }
         let Some(c) = of(i) else { continue };
-        let color = if d.overlay { [theme::BANDS[0], theme::BANDS[2]][i % 2] } else { theme::BANDS[0] };
+        // Several events can share one light curve.
+        let first = d.members.iter().position(|x| x.curve == m.curve) == Some(i);
+        if d.overlay && !first {
+            continue;
+        }
+        let row_of = m.curve.unwrap_or(0);
+        let color = if d.overlay { [theme::BANDS[0], theme::BANDS[2]][row_of % 2] } else { theme::BANDS[0] };
         draw(&p, c, color, |time, f| place(i, time, f));
         if d.overlay {
-            let at = frame.right_top() + vec2(-12.0, 10.0 + 18.0 * i as f32);
-            p.text(at, Align2::RIGHT_TOP, &m.name, FontId::proportional(12.0), theme::INK);
-            p.circle_filled(at + vec2(-10.0 - 7.5 * m.name.len() as f32, 8.0), 4.0, color);
+            let at = frame.right_top() + vec2(-12.0, 10.0 + 18.0 * row_of as f32);
+            p.text(at, Align2::RIGHT_TOP, &c.name, FontId::proportional(12.0), theme::INK);
+            p.circle_filled(at + vec2(-10.0 - 7.5 * c.name.len() as f32, 8.0), 4.0, color);
         } else {
             let at = t.position_from_point(&PlotPoint::new(0.0, row(i, ranges[i].1)));
             p.text(pos2(frame.left() + 6.0, at.y), Align2::LEFT_TOP, &m.name, FontId::proportional(11.0), if i == selected { theme::INK } else { theme::MUTED });

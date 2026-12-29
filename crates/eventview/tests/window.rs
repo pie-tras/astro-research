@@ -162,3 +162,21 @@ fn opens_a_given_run() {
     settle(&mut h);
     shot(&mut h, "run-frame");
 }
+
+/// Pictures of the links in a store: `EVENTVIEW_STORE=path cargo test --release -- --ignored opens_a_given_store`
+#[test]
+#[ignore = "needs EVENTVIEW_STORE"]
+fn opens_a_given_store() {
+    let source = eventview::stored::open(std::env::var("EVENTVIEW_STORE").unwrap().into()).unwrap();
+    println!("{} events", source.events().len());
+    let count = source.links().len().min(8);
+    let links = source.clone();
+    let mut h = Harness::builder().with_size(vec2(1440.0, 900.0)).wgpu().build_eframe(move |cc| App::new(cc, source).with_links(links));
+    h.get_by_label("Linked events").click();
+    h.run_steps(3);
+    for i in 0..count {
+        h.state_mut().links.as_mut().unwrap().select(i);
+        h.run_steps(3);
+        shot(&mut h, &format!("link-store-{i}"));
+    }
+}

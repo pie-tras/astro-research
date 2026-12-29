@@ -25,6 +25,8 @@ pub struct Member {
     pub dec: f64,
     /// Observed minus predicted place, mas east and north.
     pub residual: Option<[f64; 2]>,
+    /// Its size, for sources that save nothing else.
+    pub distance: Option<f64>,
     /// How far off the place may be, mas.
     pub sigma: Option<f64>,
     /// Row of `Detail::curves`.

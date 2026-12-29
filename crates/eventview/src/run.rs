@@ -112,6 +112,11 @@ impl Runs {
         Ok(all)
     }
 
+    /// The run that an event belongs to.
+    pub fn directory(&self, event: usize) -> &Path {
+        &self.runs[self.place[event].0].dir
+    }
+
     fn add(&mut self, dir: &Path) -> Result<()> {
         let table = Table::open(&dir.join("events.parquet"))?;
         let band = table.note("filter");

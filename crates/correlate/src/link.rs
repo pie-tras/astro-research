@@ -63,6 +63,9 @@ pub struct Group {
     pub residuals: Vec<[f64; 2]>,
     pub chi2: f64,
     pub orbit: Orbit,
+    /// Error of the distance from the Sun, au, for the errors given and a bound orbit. A short arc hardly fixes the shape
+    /// of an orbit, so this is often the only well-known element.
+    pub distance_err: f64,
     /// Log of how much better the orbit explains the places than unrelated sightings do. Only comparable within one search.
     pub score: f64,
 }
@@ -285,9 +288,9 @@ struct Index {
 
 impl Index {
     fn new(f: &Field) -> Index {
-        let slice = 0.25;
         let range = |v: &dyn Fn(&Point) -> f64| f.points.iter().map(v).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), x| (a.min(x), b.max(x)));
         let ((first, last), x, y) = (range(&|p| p.t), range(&|p| p.x), range(&|p| p.y));
+        let slice = ((last - first) / 300.0).clamp(0.01, 0.25);
         let n = ((last - first) / slice) as usize + 1;
         // About one sighting per cell.
         let side = ((f.points.len() as f64 / n as f64).sqrt().ceil() as usize).clamp(1, 512);
@@ -555,7 +558,7 @@ pub fn link(sightings: &[Sighting], opt: &Options) -> Vec<Group> {
             })
             .collect();
         let score = score(&m, &fit);
-        out.push(Group { members: m.iter().map(|&i| by_time[i]).collect(), residuals, chi2: fit.chi2, orbit: f.orbit(&fit.p), score });
+        out.push(Group { members: m.iter().map(|&i| by_time[i]).collect(), residuals, chi2: fit.chi2, orbit: f.orbit(&fit.p), distance_err: fit.cov[4][4].sqrt() / (fit.p[4] * fit.p[4]), score });
     }
     out
 }

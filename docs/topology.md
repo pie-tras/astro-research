@@ -12,6 +12,7 @@ needed for checking and benchmarks.
 | `crates/diffphot` | Library and command-line tool: Roman and ZTF downloads, difference images, photometry, events |
 | `crates/diffphot-py` | Python bindings to `diffphot`, for checking |
 | `crates/photdata` | Library and command-line tool: the [tables shared by all telescopes](photometry-format.md), converters, coverage and star matching |
+| `crates/correlate` | Library and command-line tool: [links events](correlation.md) that one object caused |
 | `crates/photdata-py` | Python bindings to `photdata`, for checking |
 | `crates/eventview` | Desktop viewer (wgpu, egui) for events, photometry rings and light curves |
 | `python/validate.py` | Compares every kernel with astropy; exits non-zero on a mismatch |
@@ -56,6 +57,15 @@ needed for checking and benchmarks.
 | `matching.rs` | The same star in two catalogues |
 | `coverage.rs` | Which exposures looked at a place |
 
+### `correlate`
+
+| Module | Role |
+| --- | --- |
+| `orbit.rs` | Orbits, light time and positions on the sky |
+| `link.rs`, `track.rs`, `lens.rs` | Unknown orbits; dips along a known track; one lens from two places |
+| `tables.rs` | Reads events, writes `links` and `link_members` |
+| `sim.rs`, `rng.rs` | Simulated Roman seasons for tests, examples and the viewer's demo |
+
 ### `eventview`
 
 | Module | Role |
@@ -63,6 +73,7 @@ needed for checking and benchmarks.
 | `model.rs` | The `EventSource` trait. A new file format only has to implement this |
 | `run.rs`, `fits.rs` | `EventSource` for `diffphot` run directories; FITS reading |
 | `synthetic.rs` | `EventSource` for the simulated events of `--demo` |
+| `links.rs`, `link_view.rs`, `stored.rs`, `link_demo.rs` | Linked events: the model, the page, reading a store, simulated links |
 | `app.rs`, `panels.rs`, `curve.rs`, `view.rs`, `theme.rs` | Window, image panels, graph and table |
 | `frames.rs`, `gpu.rs`, `image.rs`, `shader.wgsl` | Tiled image loading and drawing |
 
@@ -77,10 +88,12 @@ flowchart LR
   gp -->|import-gaia| ct[Common tables, photdata]
   dp -->|import-diffphot| ct
   ct -->|measurements| gp
+  ct --> co[correlate] --> ct
+  ct -->|links| ev
   gp --> sum[Summary table, Parquet or CSV]
 ```
 
-* `diffphot` uses `gaiaphot` for downloads. `eventview` does not depend on the other crates. It reads files, so the format is the contract
+* `diffphot` uses `gaiaphot` for downloads. `eventview` uses `photdata` and `correlate` for linked events. For runs it reads files, so the format is the contract
   between them. It refuses a run whose `format_version` is not `1`.
 * `gaiaphot` results do not reach the viewer yet. Its searches write tables that nothing else reads.
 * Git ignores `data/`, `target/`, `.venv/` and `python/*.so`. Keep downloads in `data/`.

@@ -172,12 +172,13 @@ pub struct Sightings {
     pub no_observer: usize,
 }
 
-/// Reads the sightings of a dataset inside a circle. `sigma_mas` is used where the table gives no error.
-pub fn sightings(store: &Store, dataset: &str, input: Input, circle: Option<Circle>, sigma_mas: f64) -> Result<Sightings> {
+/// Reads the sightings of a dataset inside a circle. Where the table gives no error of a place, `sigma_mas` is the
+/// floor and `blur_mas` over the significance is added to it in squares.
+pub fn sightings(store: &Store, dataset: &str, input: Input, circle: Option<Circle>, sigma_mas: f64, blur_mas: f64) -> Result<Sightings> {
     let exposures = coverage::exposures(store, Some(dataset))?;
     let by_id: HashMap<i64, &coverage::Exposure> = exposures.iter().map(|e| (e.exposure_id, e)).collect();
     let mut out = Sightings { list: Vec::new(), rows: Vec::new(), no_observer: 0 };
-    let mut add = |time: f64, exposure: Option<&coverage::Exposure>, ra: f64, dec: f64, errors: [f64; 2], row: MemberRow| {
+    let mut add = |time: f64, exposure: Option<&coverage::Exposure>, ra: f64, dec: f64, errors: [f64; 2], snr: f64, row: MemberRow| {
         if circle.is_some_and(|c| !c.holds(ra, dec)) {
             return;
         }
@@ -186,16 +187,17 @@ pub fn sightings(store: &Store, dataset: &str, input: Input, circle: Option<Circ
             return;
         };
         let given = ((errors[0].powi(2) + errors[1].powi(2)) / 2.0).sqrt();
-        let sigma_mas = if given > 0.0 { given } else { sigma_mas };
+        let sigma_mas = if given > 0.0 { given } else { sigma_mas.hypot(blur_mas / snr) };
         let source = row.source_id;
         out.list.push(Sighting { time: at_telescope(e, direction(ra, dec)), ra, dec, sigma_mas, observer: e.observer, source });
         out.rows.push(MemberRow { time, dataset: Some(dataset.into()), ..row });
     };
     if input == Input::Dips {
-        for b in store.read(Table::Events, Some(dataset), &["event_id", "source_id", "kind", "vet_status", "time_peak", "ra", "dec", "ra_err", "dec_err"], None)? {
+        for b in store.read(Table::Events, Some(dataset), &["event_id", "source_id", "kind", "vet_status", "time_peak", "ra", "dec", "ra_err", "dec_err", "snr"], None)? {
             let (ids, source, kind, vet) = (ids(&b, "event_id")?, integers(&b, "source_id")?, texts(&b, "kind")?, texts(&b, "vet_status")?);
             let n = |c| numbers(&b, c);
             let (t, ra, dec, era, edec) = (n("time_peak")?, n("ra")?, n("dec")?, n("ra_err")?, n("dec_err")?);
+            let snr = n("snr")?;
             for i in 0..ids.len() {
                 if kind[i].as_deref() != Some("dip") || matches!(vet[i].as_deref(), Some("reject" | "known" | "unconfirmed")) {
                     continue;
@@ -205,7 +207,7 @@ pub fn sightings(store: &Store, dataset: &str, input: Input, circle: Option<Circ
                 let near = exposures[k.saturating_sub(1)..(k + 1).min(exposures.len())].iter().min_by(|a, b| (a.time - t[i]).abs().total_cmp(&(b.time - t[i]).abs()));
                 let near = near.filter(|e| (e.time - t[i]).abs() < 30.0 / 86400.0);
                 let row = MemberRow { event_id: Some(ids[i]), source_id: source[i], exposure_id: near.map(|e| e.exposure_id), ..Default::default() };
-                add(t[i], near, ra[i], dec[i], [era[i], edec[i]], row);
+                add(t[i], near, ra[i], dec[i], [era[i], edec[i]], snr[i], row);
             }
         }
     } else {
@@ -224,7 +226,7 @@ pub fn sightings(store: &Store, dataset: &str, input: Input, circle: Option<Circ
                     continue;
                 }
                 let row = MemberRow { event_id: event[i], exposure_id: Some(exposure[i]), ..Default::default() };
-                add(t[i], by_id.get(&exposure[i]).copied(), ra[i], dec[i], [era[i], edec[i]], row);
+                add(t[i], by_id.get(&exposure[i]).copied(), ra[i], dec[i], [era[i], edec[i]], snr[i], row);
             }
         }
     }
@@ -262,7 +264,7 @@ fn orbit_row(s: &Sightings, input: Input, g: &Group, expected_false: f64, rounds
         expected_false,
         orbit: Some(g.orbit),
         params: json!({ "chi2": g.chi2, "free": 2 * g.members.len() as i64 - 6, "a_au": a, "e": e, "tilt_deg": tilt,
-            "distance_au": crate::orbit::norm(g.orbit.r), "searched": s.list.len(), "shuffles": rounds }),
+            "distance_au": crate::orbit::norm(g.orbit.r), "distance_err_au": g.distance_err, "searched": s.list.len(), "shuffles": rounds }),
         members,
     }
 }

@@ -8,6 +8,8 @@ Fast science tools in Rust for high-volume survey data.
   measures light curves that `gaiaphot` can read. See [Difference images](#difference-images).
 * `photdata` holds the tables shared by all telescopes, converts Gaia and `diffphot` output to them, and finds the
   same star in both. See [Common tables](#common-tables-and-star-matching).
+* `correlate` links events that one object caused: slow movers, dips along an orbit, and one lens seen from two
+  places. See [Linking events](docs/correlation.md).
 * `eventview` shows detected events: the images around each one, the photometry rings that were used
   and the light curve. See [Viewing events](#viewing-events).
 

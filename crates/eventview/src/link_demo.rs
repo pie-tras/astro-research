@@ -42,21 +42,22 @@ fn range(v: Value, unit: &str) -> String {
     format!("{:.digits$} ({:.digits$} to {:.digits$}) {unit}", v.mid, v.low, v.high)
 }
 
-pub(crate) fn path(o: &Orbit, exposures: &[Exposure]) -> Vec<[f64; 3]> {
+pub(crate) fn path(o: &Orbit, exposures: &[Exposure], origin: f64) -> Vec<[f64; 3]> {
     exposures
         .iter()
         .step_by((exposures.len() / 400).max(1))
         .map(|e| {
             let (ra, dec) = orbit::ra_dec(o.seen_from(e.observer, e.time));
-            [MJD + e.time, ra, dec]
+            [origin + e.time, ra, dec]
         })
         .collect()
 }
 
-/// Two hours of one star's light curve on each side of an exposure.
-fn curve(s: &Season, star: usize, exposure: usize, model: impl Fn(usize) -> f64) -> Curve {
+/// Two hours of one star's light curve on each side of an exposure, with the object's own light taken out.
+fn curve(own_flux: f64, s: &Season, star: usize, exposure: usize, model: impl Fn(usize) -> f64) -> Curve {
     let near = |k: usize| k.abs_diff(exposure) <= 10;
-    let points = s.points[star].iter().filter(|p| near(p.exposure));
+    let clean = track::without_light(&s.orbit, &s.exposures, &s.stars[star], &s.points[star], own_flux);
+    let points = clean.iter().filter(|p| near(p.exposure));
     let (lo, hi) = (exposure.saturating_sub(10), (exposure + 10).min(s.exposures.len() - 1));
     Curve {
         name: format!("Star {}", s.stars[star].id),
@@ -86,9 +87,11 @@ impl Demo {
         let mut rng = Rng::new(31);
         let t = sim::season_middle();
         let s = {
-            let o = sim::orbit(&mut rng, t, 42.0);
-            sim::season(&mut rng, o, 175.0, 72.0, 2.0, 0.3, false)
+            // Far away, so that its own light does not fill up the dips.
+            let o = sim::orbit(&mut rng, t, 300.0);
+            sim::season(&mut rng, o, 1500.0, 72.0, 1.0, 0.3, Some(1.0))
         };
+        let own = sim::electrons(sim::body_magnitude(3000.0, 300.0));
         let mut sightings = Vec::new();
         let mut origin = Vec::new();
         for (star, points) in s.points.iter().enumerate() {
@@ -104,7 +107,7 @@ impl Demo {
         let rounds = 20;
         let chance = link::chance_scores(&sightings, &opt, rounds, 7);
         for g in link::link(&sightings, &opt) {
-            let mut d = Detail { path: path(&g.orbit, &s.exposures), ..Default::default() };
+            let mut d = Detail { path: path(&g.orbit, &s.exposures, MJD), ..Default::default() };
             for (&i, r) in g.members.iter().zip(&g.residuals) {
                 let v = &sightings[i];
                 let place = origin.get(i).copied();
@@ -114,13 +117,14 @@ impl Demo {
                     ra: v.ra,
                     dec: v.dec,
                     residual: Some(*r),
+                distance: None,
                     sigma: Some(v.sigma_mas),
                     curve: place.map(|_| d.curves.len()),
                     event: None,
                 });
                 if let Some((star, k)) = place {
                     let depth = s.truth.iter().find(|t| (t.0, t.1) == (star, k)).map_or(0.0, |t| t.2);
-                    d.curves.push(curve(&s, star, k, |e| if e == k { 1.0 - depth } else { 1.0 }));
+                    d.curves.push(curve(own, &s, star, k, |e| if e == k { 1.0 - depth } else { 1.0 }));
                 }
             }
             let (a, e, tilt) = g.orbit.shape();
@@ -129,18 +133,19 @@ impl Demo {
                 fact("Orbit", format!("a {a:.1} au, e {e:.2}, tilt {tilt:.1}°")),
                 fact("Fit", format!("chi² {:.1} for {} free", g.chi2, 2 * g.members.len() as i64 - 6)),
                 fact("Searched", format!("{} dips", sightings.len())),
+                fact("Light curves", "without the object's own light".into()),
             ];
             self.push("Unknown orbit", g.score, Some(link::expected_false(g.score, &chance, rounds)), d);
         }
     }
 
     fn known_track(&mut self) {
-        let mut rng = Rng::new(1000);
+        let mut rng = Rng::new(1002);
         let o = sim::orbit(&mut rng, sim::season_middle(), 42.0);
-        let s = sim::season(&mut rng, o, 60.0, 72.0, 3.0, 0.3, true);
+        let s = sim::season(&mut rng, o, 60.0, 72.0, 3.0, 0.3, Some(1.0));
         let opt = track::Options { controls: 40, ..Default::default() };
         let Some(r) = track::sum(&o, &s.exposures, &s.stars, &s.points, &opt) else { return };
-        let mut d = Detail { path: path(&o, &s.exposures), ..Default::default() };
+        let mut d = Detail { path: path(&o, &s.exposures, MJD), ..Default::default() };
         for c in r.crossings.iter().filter(|c| c.predicted > 0.0) {
             let star = &s.stars[c.star];
             d.members.push(Member {
@@ -149,16 +154,18 @@ impl Demo {
                 ra: star.ra,
                 dec: star.dec,
                 residual: Some(c.offset),
+                distance: None,
                 sigma: Some(r.radius_km / correlate::AU_KM / norm(o.r) / MAS),
                 curve: Some(d.curves.len()),
                 event: None,
             });
-            d.curves.push(curve(&s, c.star, c.exposure, |e| if e == c.exposure { 1.0 - c.predicted } else { 1.0 }));
+            d.curves.push(curve(r.own_flux, &s, c.star, c.exposure, |e| if e == c.exposure { 1.0 - c.predicted } else { 1.0 }));
         }
         d.facts = vec![
             fact("Diameter", format!("{:.0} km ({:.0} to {:.0})", 2.0 * r.radius_km, 2.0 * r.radius_range.0, 2.0 * r.radius_range.1)),
             fact("Side tracks as good", format!("{} of {}", r.controls.iter().filter(|c| **c >= r.score).count(), r.controls.len())),
             fact("Best side track", format!("{:.1}", r.controls[0])),
+            fact("Light curves", "without the object's own light".into()),
         ];
         self.push("Known track", r.score, Some(r.chance), d);
     }
@@ -198,6 +205,7 @@ impl Demo {
                 ra: source.ra,
                 dec: source.dec,
                 residual: None,
+                distance: None,
                 sigma: None,
                 curve: Some(d.curves.len()),
                 event: None,
@@ -212,7 +220,8 @@ impl Demo {
                 d.facts.push(fact(side, format!("{}, {}", range(m, "Jupiter masses"), range(k, "kpc"))));
             }
         }
-        self.push("Lens from two places", -0.5 * p.chi2, None, d);
+        d.facts.push(fact("Fit", format!("chi² {:.1} for {} shared values", p.chi2, p.shared)));
+        self.push("Lens from two places", f64::NAN, None, d);
     }
 }
 

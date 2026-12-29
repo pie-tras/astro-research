@@ -12,6 +12,7 @@ pub mod links;
 pub mod model;
 mod panels;
 pub mod run;
+pub mod stored;
 pub mod synthetic;
 mod theme;
 mod view;
