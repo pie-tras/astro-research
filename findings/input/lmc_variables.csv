@@ -1,32 +1,32 @@
 event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence,three_point_share,straight_line_share,known,published_as,unvetted_in
-160930382053599,variable,80.465197,-69.4640074,119.1,76,34.48,108.0,972.2,0.977,0.321,0.566,,,roman-lmc-short-period-variable-candidates
-160910862054750,variable,80.4554335,-69.4524917,97.1,14,25.44,15.0,,,,,,,
-161281282045101,variable,80.6406485,-69.5489831,93.4,31,90.69,79.0,539.0,0.97,0.452,0.039,,,
-161093442047625,variable,80.5467291,-69.5237424,92.0,99,35.44,130.0,610.0,0.969,0.208,0.463,,,
-161153182044508,variable,80.5765987,-69.5549175,91.5,120,11.49,130.0,1200.3,0.953,0.125,0.146,,,roman-lmc-short-brightening-event-search; roman-lmc-short-period-variable-candidates
-161289042054547,variable,80.6445211,-69.4545288,91.2,117,40.69,130.0,1222.9,0.953,0.147,0.009,,,roman-lmc-short-period-variable-candidates
+160930382053599,variable,80.465197,-69.4640074,119.1,76,34.48,108.0,972.2,0.977,0.321,0.566,OGLE4:OGLE-LMC-ECL-13722:ecl/NC,,roman-lmc-short-period-variable-candidates
+160910862054750,variable,80.4554335,-69.4524917,97.1,14,25.44,15.0,,,,,OGLE4:OGLE-LMC-ECL-13707:ecl/NC,,
+161281282045101,variable,80.6406485,-69.5489831,93.4,31,90.69,79.0,539.0,0.97,0.452,0.039,OGLE4:OGLE-LMC-ECL-14049:ecl/NC; GaiaDR3:4657986697944208640:ECL,,
+161093442047625,variable,80.5467291,-69.5237424,92.0,99,35.44,130.0,610.0,0.969,0.208,0.463,OGLE4:OGLE-LMC-ECL-13870:ecl/NC,,
+161153182044508,variable,80.5765987,-69.5549175,91.5,120,11.49,130.0,1200.3,0.953,0.125,0.146,OGLE4:OGLE-LMC-ECL-13928:ecl/NC,,roman-lmc-short-brightening-event-search; roman-lmc-short-period-variable-candidates
+161289042054547,variable,80.6445211,-69.4545288,91.2,117,40.69,130.0,1222.9,0.953,0.147,0.009,OGLE4:OGLE-LMC-RRLYR-13223:rrlyr/RRab,,roman-lmc-short-period-variable-candidates
 161264962050955,variable,80.6324818,-69.490449,91.0,116,46.96,130.0,1012.9,0.915,0.143,0.0,Gaia DR4 variable (RR),,roman-lmc-short-period-variable-candidates
-160812942055002,variable,80.4064722,-69.4499738,86.3,121,73.89,130.0,1124.9,0.968,0.135,0.051,,,
-160997282055990,variable,80.4986497,-69.4400922,79.2,66,17.99,130.0,530.2,0.977,0.206,0.471,,,
+160812942055002,variable,80.4064722,-69.4499738,86.3,121,73.89,130.0,1124.9,0.968,0.135,0.051,"OGLE4:OGLE-LMC-ECL-13622:ecl/NC; VMC-DR7-varCat:vmc J052137.53-692659.83 (pmax=1.00, KsAmp=0.25); GaiaDR3:4657988514695071232:ECL",roman-lmc-wfi01-shallow-dips,
+160997282055990,variable,80.4986497,-69.4400922,79.2,66,17.99,130.0,530.2,0.977,0.206,0.471,OGLE4:OGLE-LMC-ECL-13774:ecl/NC,,
 160991282054808,variable,80.4956412,-69.4519114,78.6,102,15.91,130.0,452.4,0.981,0.267,0.226,OGLE3:OGLE-LMC-ECL-13767:ecl/ESD,roman-lmc-short-period-variable-candidates,
 161069602053699,variable,80.5348039,-69.4630041,72.5,111,44.39,130.0,800.3,0.954,0.141,0.001,Gaia DR4 variable (RR),,roman-lmc-short-period-variable-candidates
-161380402051326,transient,80.6902089,-69.4867303,65.8,22,,,,,,,,,
+161380402051326,transient,80.6902089,-69.4867303,65.8,22,,,,,,,OGLE4:OGLE-LMC-ECL-14154:ecl/NC,,
 161130302045661,variable,80.5651569,-69.5433865,65.7,85,7.14,106.0,498.9,0.95,0.181,0.548,,roman-lmc-short-period-variable-candidates,
 160884482052619,variable,80.4422495,-69.4738047,64.1,122,55.98,130.0,730.4,0.978,0.107,0.006,GaiaDR3var:Gaia DR3 4657988205468741632:ECL,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
-161380282051325,transient,80.6901431,-69.4867471,63.5,27,,,,,,,,,
-161000462045465,variable,80.5002319,-69.5453431,62.9,116,19.68,130.0,533.6,0.948,0.135,0.747,,,
+161380282051325,transient,80.6901431,-69.4867471,63.5,27,,,,,,,OGLE4:OGLE-LMC-ECL-14154:ecl/NC,,
+161000462045465,variable,80.5002319,-69.5453431,62.9,116,19.68,130.0,533.6,0.948,0.135,0.747,OGLE4:OGLE-LMC-ECL-13775:ecl/NC,,
 160864702053762,variable,80.4323594,-69.4623736,62.2,115,20.92,130.0,498.0,0.95,0.14,0.51,OGLE3:OGLE-LMC-ECL-13670:ecl/ED,roman-lmc-short-period-variable-candidates,
 160770882052727,variable,80.3854418,-69.4727239,61.4,98,12.23,130.0,377.1,0.951,0.181,0.031,OGLE4:OGLE-LMC-ECL-48359:ecl/NC,roman-lmc-short-period-variable-candidates,
 161022462048255,variable,80.5112316,-69.5174497,59.3,110,37.47,130.0,858.7,0.912,0.096,0.003,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates
-161012782054292,variable,80.5063989,-69.4570778,58.5,86,10.89,103.0,296.7,0.951,0.277,0.003,,roman-lmc-short-period-variable-candidates,
+161012782054292,variable,80.5063989,-69.4570778,58.5,86,10.89,103.0,296.7,0.951,0.277,0.003,OGLE4:OGLE-LMC-ECL-48481:ecl/NC,roman-lmc-short-period-variable-candidates,
 161217242047569,variable,80.6086208,-69.5243046,58.3,112,35.18,130.0,842.3,0.964,0.092,0.031,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,
 161229502049081,variable,80.6147598,-69.509186,57.9,119,47.76,130.0,1042.8,0.982,0.072,0.033,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates
 161291782048472,variable,80.6458975,-69.5152768,56.1,28,10.8,130.0,229.0,0.989,0.24,0.163,OGLE4:OGLE-LMC-ECL-32379:ecl/NC,roman-lmc-short-period-variable-candidates,
-160812822047982,variable,80.4064129,-69.5201728,54.7,66,43.85,74.0,653.4,0.936,0.165,0.021,,,roman-lmc-short-period-variable-candidates
+160812822047982,variable,80.4064129,-69.5201728,54.7,66,43.85,74.0,653.4,0.936,0.165,0.021,OGLE4:OGLE-LMC-RRLYR-12675:rrlyr/RRab; VMC-DR7:rrLy:vmc J052137.52-693112.55; GaiaDR3:4657987866225163264:RR,,roman-lmc-short-period-variable-candidates
 161334662049674,variable,80.6673323,-69.5032575,54.7,114,43.2,130.0,583.4,0.907,0.099,0.034,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates
 161080502051648,variable,80.5402586,-69.4835123,54.6,113,52.56,130.0,846.2,0.97,0.075,0.017,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates
 160642842045803,variable,80.3214222,-69.5419663,53.5,110,53.0,130.0,353.0,0.973,0.17,0.0,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates
-160850122056644,variable,80.4250658,-69.4335539,53.5,106,58.1,118.0,519.0,0.967,0.12,0.063,,,roman-lmc-short-period-variable-candidates
+160850122056644,variable,80.4250658,-69.4335539,53.5,106,58.1,118.0,519.0,0.967,0.12,0.063,OGLE4:OGLE-LMC-RRLYR-12711:rrlyr/RRab,,roman-lmc-short-period-variable-candidates
 161248662054610,variable,80.6243328,-69.4538994,53.3,105,10.85,130.0,425.7,0.958,0.127,0.263,,,
 160998462053543,variable,80.4992374,-69.464568,53.0,110,53.56,130.0,465.5,0.959,0.128,0.004,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates
 160857482050898,variable,80.4287495,-69.491019,52.9,75,42.78,85.0,747.2,0.983,0.134,0.0,Gaia DR4 variable (RR),,roman-lmc-short-period-variable-candidates
@@ -35,23 +35,23 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 161242502054366,variable,80.6212553,-69.456337,52.2,78,16.75,130.0,270.7,0.941,0.193,0.392,,,
 161256262051077,variable,80.6281374,-69.4892289,51.7,109,26.4,130.0,605.7,0.901,0.1,0.009,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,
 161300522050064,variable,80.6502646,-69.4993563,51.6,80,49.34,96.0,704.5,0.94,0.106,0.008,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates
-160776442053376,variable,80.3882238,-69.4662344,51.3,76,45.77,82.0,973.9,0.992,0.105,0.057,,,roman-lmc-short-period-variable-candidates
+160776442053376,variable,80.3882238,-69.4662344,51.3,76,45.77,82.0,973.9,0.992,0.105,0.057,OGLE4:OGLE-LMC-RRLYR-12629:rrlyr/RRab; VMC-DR7:rrLy:vmc J052133.17-692758.43; GaiaDR3:4657988411626867456:RR,,roman-lmc-short-period-variable-candidates
 160908002052391,variable,80.4540009,-69.4760892,49.5,31,15.1,109.0,191.5,0.989,0.269,0.135,OGLE3:OGLE-LMC-ECL-13705:ecl/ED,roman-lmc-short-period-variable-candidates,
 160682622051015,variable,80.3413146,-69.489842,49.1,24,10.61,130.0,149.3,0.975,0.301,0.033,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 160852382053253,variable,80.4261926,-69.4674681,48.6,39,14.19,130.0,165.0,0.945,0.259,0.365,,,roman-lmc-short-period-variable-candidates
-161149702052574,variable,80.5748522,-69.4742572,48.5,79,63.64,87.0,517.6,0.971,0.156,0.148,,,
+161149702052574,variable,80.5748522,-69.4742572,48.5,79,63.64,87.0,517.6,0.971,0.156,0.148,OGLE4:OGLE-LMC-RRLYR-13058:rrlyr/RRab,,
 161300642047605,variable,80.6503219,-69.5239482,48.3,111,34.54,130.0,511.6,0.961,0.094,0.031,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl; Gaia DR4 variable (nan),roman-lmc-rr-lyrae-eight-filter-pl,
 160709642050380,variable,80.3548261,-69.4961963,48.3,46,6.03,130.0,180.4,0.955,0.243,0.052,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 161203542050247,variable,80.6017788,-69.4975297,48.2,30,7.92,130.0,166.0,0.957,0.266,0.143,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
-161123762049467,variable,80.5618825,-69.5053294,47.4,27,28.34,32.0,522.8,0.89,0.33,0.078,,,roman-lmc-short-brightening-event-search
-160940302044290,variable,80.4701528,-69.5570996,47.3,70,11.6,77.0,457.7,0.95,0.161,0.0,,,
-161261582048674,variable,80.6307933,-69.51326,46.5,26,48.26,30.0,379.7,0.868,0.478,0.015,,,roman-lmc-short-period-variable-candidates
+161123762049467,variable,80.5618825,-69.5053294,47.4,27,28.34,32.0,522.8,0.89,0.33,0.078,OGLE4:OGLE-LMC-ECL-13900:ecl/NC,,roman-lmc-short-brightening-event-search
+160940302044290,variable,80.4701528,-69.5570996,47.3,70,11.6,77.0,457.7,0.95,0.161,0.0,OGLE4:OGLE-LMC-ECL-48449:ecl/NC,,
+161261582048674,variable,80.6307933,-69.51326,46.5,26,48.26,30.0,379.7,0.868,0.478,0.015,OGLE4:OGLE-LMC-RRLYR-13182:rrlyr/RRab; GaiaDR3:4657987213390454912:RR,,roman-lmc-short-period-variable-candidates
 160783342051668,variable,80.3916793,-69.4833112,45.8,32,8.65,130.0,143.1,0.953,0.282,0.459,,,roman-lmc-short-period-variable-candidates
-160798822049805,variable,80.3994188,-69.5019433,45.7,20,21.95,130.0,117.6,0.977,0.315,0.345,,,roman-lmc-short-period-variable-candidates
+160798822049805,variable,80.3994188,-69.5019433,45.7,20,21.95,130.0,117.6,0.977,0.315,0.345,OGLE4:OGLE-LMC-ECL-13609:ecl/NC,,roman-lmc-short-period-variable-candidates
 160833642051933,variable,80.4168209,-69.4806693,45.7,21,16.84,118.0,144.9,0.987,0.287,0.057,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 161190302043839,variable,80.5951573,-69.5616009,45.4,103,52.36,130.0,274.5,0.962,0.143,0.0,EROS2:lm0012m22990:RRL_RRab; RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl; Gaia DR4 variable (RR),roman-lmc-rr-lyrae-eight-filter-pl; roman-lmc-short-period-variable-candidates,
-161376702054152,variable,80.6883564,-69.45848,45.3,75,48.01,90.0,323.6,0.991,0.189,0.004,,,roman-lmc-short-period-variable-candidates
-160978702046651,variable,80.4893518,-69.533483,45.1,111,46.83,130.0,417.7,0.951,0.096,0.015,,,roman-lmc-short-period-variable-candidates
+161376702054152,variable,80.6883564,-69.45848,45.3,75,48.01,90.0,323.6,0.991,0.189,0.004,OGLE4:OGLE-LMC-RRLYR-13320:rrlyr/RRab,,roman-lmc-short-period-variable-candidates
+160978702046651,variable,80.4893518,-69.533483,45.1,111,46.83,130.0,417.7,0.951,0.096,0.015,OGLE4:OGLE-LMC-RRLYR-12857:rrlyr/RRab; VMC-DR7:rrLy:vmc J052157.43-693200.61,,roman-lmc-short-period-variable-candidates
 160811462047367,variable,80.4057393,-69.5263263,44.4,90,11.96,130.0,206.4,0.947,0.186,0.029,OGLE4:OGLE-LMC-ECL-48390:ecl/NC,roman-lmc-short-period-variable-candidates,
 161163282048800,variable,80.5816483,-69.5119902,44.4,46,26.64,55.0,396.9,0.932,0.233,0.016,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,
 161300142048133,variable,80.6500764,-69.5186627,44.3,117,66.94,130.0,317.4,0.958,0.122,0.016,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates
@@ -63,39 +63,39 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 160783502056064,variable,80.3917587,-69.4393513,41.6,105,47.78,130.0,269.7,0.907,0.121,0.017,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl; Gaia DR4 variable (RR),roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates
 160814422053731,variable,80.4072127,-69.4626801,41.5,26,4.79,98.0,114.1,0.986,0.374,0.015,,roman-lmc-short-period-variable-candidates,
 160850022045414,variable,80.4250158,-69.545853,41.3,103,8.85,130.0,201.7,0.939,0.143,0.02,,roman-lmc-short-period-variable-candidates,
-160790502057372,variable,80.3952519,-69.4262771,41.3,16,157.23,27.0,,,,,,,
+160790502057372,variable,80.3952519,-69.4262771,41.3,16,157.23,27.0,,,,,OGLE4:OGLE-LMC-ECL-13601:ecl/NC; GaiaDR3:4658082454223229696:ECL,,
 161312882049913,variable,80.6564434,-69.5008646,40.9,94,54.77,108.0,253.4,0.96,0.165,0.022,Gaia DR4 variable (RR),,roman-lmc-short-period-variable-candidates
-161105022053095,variable,80.5525109,-69.4690413,40.6,100,18.41,120.0,315.3,0.932,0.113,0.089,,,
+161105022053095,variable,80.5525109,-69.4690413,40.6,100,18.41,120.0,315.3,0.932,0.113,0.089,OGLE4:OGLE-LMC-ECL-48543:ecl/NC,,
 161222562053782,variable,80.6112802,-69.462175,40.6,56,14.24,100.0,172.0,0.968,0.243,0.49,,,
 161172742045162,variable,80.5863731,-69.548379,39.6,56,12.68,108.0,158.8,0.879,0.224,0.533,,roman-lmc-short-period-variable-candidates,
-161323142051229,variable,80.6615709,-69.4877054,38.9,91,38.22,104.0,371.3,0.933,0.109,0.023,,,
+161323142051229,variable,80.6615709,-69.4877054,38.9,91,38.22,104.0,371.3,0.933,0.109,0.023,OGLE4:OGLE-LMC-RRLYR-13266:rrlyr/RRd; GaiaDR3:4658081118537220608:RR,,
 161303882053074,variable,80.6519489,-69.4692535,38.7,78,18.63,130.0,163.2,0.952,0.167,0.506,,,
-160710622054261,variable,80.3553184,-69.457383,38.7,85,42.36,130.0,201.4,0.975,0.154,0.246,,,
+160710622054261,variable,80.3553184,-69.457383,38.7,85,42.36,130.0,201.4,0.975,0.154,0.246,OGLE4:OGLE-LMC-RRLYR-12552:rrlyr/RRd,,
 161305502047210,variable,80.6527549,-69.5278941,38.4,36,6.4,130.0,76.8,0.933,0.333,0.001,,,
-160947042045100,variable,80.4735293,-69.5489989,38.2,15,60.77,21.0,,,,,,,roman-lmc-short-period-variable-candidates
+160947042045100,variable,80.4735293,-69.5489989,38.2,15,60.77,21.0,,,,,OGLE4:OGLE-LMC-RRLYR-12826:rrlyr/RRab,,roman-lmc-short-period-variable-candidates
 160792422051334,variable,80.3962196,-69.4866528,38.0,70,25.1,130.0,169.0,0.952,0.165,0.013,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 161015442045815,variable,80.5077254,-69.5418426,38.0,107,78.38,130.0,262.9,0.964,0.114,0.168,Gaia DR4 variable (ECL),,roman-lmc-short-brightening-event-search; roman-lmc-short-period-variable-candidates
 160707202052280,variable,80.3536004,-69.4771971,37.3,65,5.16,119.0,106.2,0.931,0.268,0.029,,roman-lmc-short-period-variable-candidates,
 161142022054836,variable,80.571017,-69.4516337,36.8,74,50.85,86.0,381.4,0.959,0.112,0.005,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl; Gaia DR4 variable (nan),roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates
 161126142055638,variable,80.5630737,-69.4436172,36.2,86,21.88,130.0,166.2,0.936,0.154,0.455,,roman-lmc-short-period-variable-candidates,
-161212102047175,variable,80.6060581,-69.5282403,35.9,102,17.89,119.0,287.9,0.938,0.098,0.217,,,roman-lmc-short-period-variable-candidates
+161212102047175,variable,80.6060581,-69.5282403,35.9,102,17.89,119.0,287.9,0.938,0.098,0.217,OGLE4:OGLE-LMC-ECL-32352:ecl/NC,,roman-lmc-short-period-variable-candidates
 160921422055289,variable,80.4607123,-69.4471063,35.7,30,6.19,130.0,107.8,0.979,0.224,0.112,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 160744702045842,variable,80.3723513,-69.541577,35.4,64,5.84,88.0,180.2,0.977,0.202,0.017,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 161187602047755,variable,80.5938086,-69.5224447,35.4,102,46.72,130.0,193.9,0.977,0.138,0.0,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates
-160629182046199,variable,80.3145993,-69.5380017,35.4,66,17.91,130.0,155.7,0.971,0.158,0.462,,,
+160629182046199,variable,80.3145993,-69.5380017,35.4,66,17.91,130.0,155.7,0.971,0.158,0.462,OGLE4:OGLE-LMC-ECL-13476:ecl/NC,,
 160931262048474,variable,80.4656336,-69.5152547,35.3,44,6.44,130.0,127.9,0.978,0.187,0.381,,roman-lmc-short-period-variable-candidates,
 161053622049181,variable,80.5268174,-69.508182,34.4,72,11.57,130.0,130.6,0.957,0.176,0.159,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 161124762049123,variable,80.5623896,-69.5087692,34.2,59,20.68,130.0,87.6,0.962,0.265,0.025,OGLE-LMC-ECL-48557,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 161235742043363,variable,80.6178748,-69.566365,33.7,27,5.62,120.0,65.5,0.952,0.354,0.036,,roman-lmc-short-period-variable-candidates,
 161004382049657,variable,80.5021959,-69.5034237,33.3,45,53.26,130.0,93.6,0.957,0.215,0.004,Gaia DR4 variable (nan),roman-lmc-short-period-variable-candidates,
 161230442043430,variable,80.6152206,-69.5656904,33.0,17,23.07,25.0,,,,,EROS2:lm0012m23788:EB_ED,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
-160958082048138,variable,80.4790438,-69.5186115,32.8,31,47.82,45.0,300.0,0.9,0.236,0.024,,,roman-lmc-short-period-variable-candidates
+160958082048138,variable,80.4790438,-69.5186115,32.8,31,47.82,45.0,300.0,0.9,0.236,0.024,OGLE4:OGLE-LMC-RRLYR-12841:rrlyr/RRab,,roman-lmc-short-period-variable-candidates
 160859322045492,variable,80.4296637,-69.5450777,32.6,20,6.28,130.0,77.6,0.987,0.259,0.0,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 161051822047390,variable,80.5259125,-69.5260983,32.5,95,5.69,123.0,151.3,0.959,0.123,0.001,,roman-lmc-j052206-693134; roman-lmc-short-period-variable-candidates,
 161167682053382,variable,80.5838453,-69.4661729,32.3,20,16.34,130.0,67.4,0.98,0.265,0.005,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 160710322050723,variable,80.3551679,-69.4927652,31.9,16,8.93,32.0,118.1,0.878,0.536,0.106,,,roman-lmc-short-period-variable-candidates
 161035362046354,variable,80.5176887,-69.5364511,31.8,90,12.82,130.0,146.8,0.928,0.136,0.008,OGLE-LMC-ECL-48500,roman-lmc-short-period-variable-candidates,
-160890902046417,variable,80.4454502,-69.5358221,31.8,12,47.2,14.0,,,,,,,roman-lmc-short-period-variable-candidates
+160890902046417,variable,80.4454502,-69.5358221,31.8,12,47.2,14.0,,,,,OGLE4:OGLE-LMC-RRLYR-12766:rrlyr/RRab,,roman-lmc-short-period-variable-candidates
 161045522048040,variable,80.5227631,-69.5195933,31.5,75,15.86,105.0,150.4,0.978,0.162,0.0,OGLE-LMC-ECL-48506,roman-lmc-short-period-variable-candidates,
 160927042051733,variable,80.4635269,-69.4826654,31.2,39,17.26,98.0,89.0,0.954,0.297,0.005,OGLE-LMC-ECL-32237 +1,roman-lmc-short-period-variable-candidates,
 161269362052667,variable,80.6346858,-69.4733265,31.2,26,5.25,130.0,80.4,0.978,0.233,0.136,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
@@ -110,9 +110,9 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 161152562055645,variable,80.576287,-69.4435443,30.0,15,7.2,130.0,47.1,0.935,0.371,0.277,,,roman-lmc-short-period-variable-candidates
 161050042052147,variable,80.5250248,-69.4785214,29.9,6,5.97,130.0,21.5,0.959,0.713,0.128,,,roman-lmc-short-period-variable-candidates
 160853982050538,variable,80.4269996,-69.494611,29.9,97,49.17,130.0,254.3,0.955,0.077,0.0,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates
-160710102052831,variable,80.3550549,-69.4716851,29.4,93,12.33,127.0,153.0,0.968,0.117,0.005,,,roman-lmc-short-period-variable-candidates
+160710102052831,variable,80.3550549,-69.4716851,29.4,93,12.33,127.0,153.0,0.968,0.117,0.005,OGLE4:OGLE-LMC-ECL-32156:ecl/NC,,roman-lmc-short-period-variable-candidates
 160887582047672,variable,80.4437955,-69.5232724,29.3,57,7.15,126.0,79.8,0.946,0.232,0.009,,roman-lmc-short-period-variable-candidates,
-160978582054944,variable,80.4892983,-69.4505593,29.1,62,11.9,125.0,90.7,0.909,0.19,0.513,,,
+160978582054944,variable,80.4892983,-69.4505593,29.1,62,11.9,125.0,90.7,0.909,0.19,0.513,OGLE4:OGLE-LMC-ECL-13758:ecl/NC,,
 161205622047714,variable,80.60281,-69.5228518,29.0,62,10.9,130.0,77.8,0.957,0.216,0.103,OGLE4:OGLE-LMC-ECL-48608:ecl/NC,roman-lmc-short-period-variable-candidates,
 161368822052538,variable,80.6844177,-69.4746175,28.7,15,12.34,98.0,57.5,0.98,0.353,0.017,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 160760562057298,variable,80.3802814,-69.4270149,28.5,71,8.62,130.0,82.3,0.96,0.193,0.012,,,
@@ -124,10 +124,10 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 161012562048687,variable,80.5062835,-69.5131266,27.8,78,55.4,81.0,303.1,0.984,0.088,0.84,,,
 160737082050409,variable,80.3685485,-69.4959049,27.7,97,45.55,130.0,147.8,0.927,0.098,0.006,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,
 160818782048147,variable,80.4093958,-69.5185247,27.6,9,7.64,70.0,52.0,0.98,0.5,0.005,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
-161285042052742,variable,80.6425226,-69.4725707,27.3,50,7.46,98.0,78.2,0.963,0.25,0.012,,,
+161285042052742,variable,80.6425226,-69.4725707,27.3,50,7.46,98.0,78.2,0.963,0.25,0.012,,,roman-lmc-short-period-variable-candidates
 161099762050707,variable,80.5498829,-69.4929265,27.3,76,4.61,130.0,84.5,0.919,0.16,0.053,,roman-lmc-short-period-variable-candidates,
 161270722055018,variable,80.6353634,-69.4498185,27.1,30,23.48,130.0,57.2,0.945,0.229,0.016,OGLE3:OGLE-LMC-ECL-14042:ecl/ED; Gaia DR4 variable (nan),roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
-161183402048436,variable,80.5917043,-69.5156346,27.0,92,47.62,130.0,149.7,0.951,0.099,0.002,,,roman-lmc-short-period-variable-candidates
+161183402048436,variable,80.5917043,-69.5156346,27.0,92,47.62,130.0,149.7,0.951,0.099,0.002,OGLE4:OGLE-LMC-RRLYR-13103:rrlyr/RRab; GaiaDR3:4657987312113654912:RR,,roman-lmc-short-period-variable-candidates
 160947902045731,variable,80.4739531,-69.5426887,26.8,86,39.82,130.0,150.4,0.941,0.101,0.155,OGLE-LMC-RRLYR-12829 +4,roman-lmc-short-period-variable-candidates,
 161272702050560,variable,80.6363503,-69.4943934,26.6,88,4.94,130.0,106.2,0.951,0.134,0.044,,roman-lmc-j052232-692939; roman-lmc-short-period-variable-candidates,
 161213782051986,variable,80.6068929,-69.4801351,26.4,29,8.15,53.0,107.1,0.802,0.308,0.018,,roman-lmc-short-period-variable-candidates,
@@ -135,8 +135,8 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 160989022049198,variable,80.494516,-69.5080119,25.9,22,6.71,130.0,52.3,0.953,0.238,0.221,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 160843882056217,variable,80.421942,-69.4378262,25.9,16,5.86,130.0,35.6,0.973,0.334,0.0,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 161200582046887,transient,80.6002962,-69.5311249,25.7,48,,,,,,,OGLE-LMC-ECL-48604; Gaia DR4 variable (nan),roman-lmc-short-period-variable-candidates,
-160733582047793,variable,80.3667928,-69.522067,25.7,105,47.94,130.0,150.0,0.96,0.094,0.014,,,roman-lmc-short-period-variable-candidates
-161411022053196,variable,80.7055142,-69.4680391,25.5,45,41.53,60.0,134.2,0.916,0.178,0.001,,,
+160733582047793,variable,80.3667928,-69.522067,25.7,105,47.94,130.0,150.0,0.96,0.094,0.014,OGLE4:OGLE-LMC-RRLYR-12580:rrlyr/RRab; VMC-DR7:rrLy:vmc J052128.02-693119.36,,roman-lmc-short-period-variable-candidates
+161411022053196,variable,80.7055142,-69.4680391,25.5,45,41.53,60.0,134.2,0.916,0.178,0.001,OGLE4:OGLE-LMC-RRLYR-13356:rrlyr/RRc; GaiaDR3:4658081187256720256:ECL,,
 161069562053958,variable,80.5347837,-69.4604191,25.5,7,6.3,110.0,17.2,0.949,0.691,0.067,,,roman-lmc-short-period-variable-candidates
 160806982051152,variable,80.4034988,-69.4884795,25.3,8,6.72,130.0,20.4,0.964,0.59,0.16,,,roman-lmc-short-period-variable-candidates
 161106822052117,variable,80.5534133,-69.4788252,25.3,95,6.71,130.0,131.2,0.919,0.103,0.036,,roman-lmc-j052212-692843; roman-lmc-short-period-variable-candidates,
@@ -183,13 +183,13 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 160970642049737,variable,80.4853234,-69.5026222,20.0,41,46.71,130.0,47.6,0.933,0.169,0.058,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 161252962047381,variable,80.6264821,-69.5261805,19.9,41,4.6,130.0,44.0,0.944,0.188,0.001,,roman-lmc-j052230-693134; roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 160816602047271,variable,80.4083001,-69.5272839,19.8,9,10.6,51.0,43.5,0.956,0.443,0.024,,,roman-lmc-short-brightening-event-search; roman-lmc-short-period-variable-candidates
-161022142054301,variable,80.5110768,-69.4569812,19.7,15,47.24,20.0,,,,,,,
+161022142054301,variable,80.5110768,-69.4569812,19.7,15,47.24,20.0,,,,,OGLE4:OGLE-LMC-RRLYR-12910:rrlyr/RRc; VMC-DR7:rrLy:vmc J052202.64-692725.12; GaiaDR3:4658082110626060800:RR,,
 161033462055036,variable,80.5167346,-69.4496361,19.7,21,4.28,130.0,45.7,0.968,0.172,0.434,,,
 160888482045364,variable,80.4442434,-69.5463598,19.6,26,13.61,130.0,42.6,0.956,0.182,0.0,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 160889602044608,variable,80.4448017,-69.5539146,19.6,62,11.37,126.0,55.5,0.895,0.153,0.059,,roman-lmc-short-period-variable-candidates,
 161107742054290,transient,80.5538727,-69.4570905,19.5,17,,,,,,,,,
 161202002050865,variable,80.601005,-69.4913486,19.5,64,4.97,130.0,52.1,0.918,0.138,0.008,,roman-lmc-j052224-692928; roman-lmc-short-period-variable-candidates,
-160954022049610,variable,80.4770163,-69.5038915,19.5,66,11.54,130.0,52.4,0.794,0.12,0.006,,,roman-lmc-short-period-variable-candidates
+160954022049610,variable,80.4770163,-69.5038915,19.5,66,11.54,130.0,52.4,0.794,0.12,0.006,OGLE4:OGLE-LMC-DSCT-08824:dsct/singlemode,,roman-lmc-short-period-variable-candidates
 160815282044711,variable,80.4076465,-69.5528871,19.4,66,56.8,99.0,104.4,0.967,0.1,0.004,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates
 161227542053174,variable,80.6137776,-69.4682583,19.4,92,18.18,130.0,122.5,0.934,0.067,0.039,,,
 160841242048338,variable,80.4206274,-69.516618,19.3,71,2.09,130.0,57.8,0.961,0.132,0.015,,,
@@ -197,8 +197,8 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 161202702055357,variable,80.6013508,-69.4464207,19.2,64,8.86,130.0,56.7,0.869,0.132,0.038,,roman-lmc-short-period-variable-candidates,
 161138402050477,variable,80.5692093,-69.4952289,19.2,88,43.48,130.0,102.8,0.91,0.079,0.0,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl; Gaia DR4 variable (nan),roman-lmc-rr-lyrae-eight-filter-pl,
 160961162051980,variable,80.4805873,-69.4801984,19.0,40,3.12,96.0,46.7,0.923,0.178,0.005,,,
-161156722055398,variable,80.5783685,-69.4460147,19.0,31,45.61,130.0,47.6,0.953,0.153,0.107,,,roman-lmc-short-brightening-event-search; roman-lmc-short-period-variable-candidates
-160792582052948,variable,80.3962926,-69.4705193,18.9,21,20.31,130.0,20.6,0.953,0.326,0.421,,,
+161156722055398,variable,80.5783685,-69.4460147,19.0,31,45.61,130.0,47.6,0.953,0.153,0.107,OGLE4:OGLE-LMC-ECL-13930:ecl/NC,,roman-lmc-short-brightening-event-search; roman-lmc-short-period-variable-candidates
+160792582052948,variable,80.3962926,-69.4705193,18.9,21,20.31,130.0,20.6,0.953,0.326,0.421,OGLE4:OGLE-LMC-ECL-32195:ecl/NC,,
 161009942050260,variable,80.5049746,-69.4973932,18.9,14,7.19,130.0,25.3,0.959,0.279,0.046,,roman-lmc-short-period-variable-candidates,
 161117602054901,variable,80.5588056,-69.4509819,18.6,8,6.93,51.0,26.9,0.942,0.575,0.082,,,roman-lmc-short-brightening-event-search
 161303482047341,variable,80.6517444,-69.5265847,18.6,16,57.87,120.0,23.8,0.939,0.278,0.142,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl; roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
@@ -217,7 +217,7 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 161239122044931,variable,80.619568,-69.5506861,17.5,86,21.85,130.0,68.1,0.946,0.09,0.028,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,
 161222262049856,variable,80.6111338,-69.5014361,17.5,56,3.68,130.0,44.9,0.932,0.144,0.003,,roman-lmc-j052226-693005; roman-lmc-short-period-variable-candidates,
 160883522056802,variable,80.4417698,-69.4319796,17.4,71,5.61,130.0,53.4,0.947,0.107,0.006,,roman-lmc-short-period-variable-candidates,
-161001622053193,variable,80.5008148,-69.4680607,17.3,29,54.28,120.0,31.5,0.902,0.192,0.657,,,roman-lmc-short-period-variable-candidates
+161001622053193,variable,80.5008148,-69.4680607,17.3,29,54.28,120.0,31.5,0.902,0.192,0.657,OGLE4:OGLE-LMC-ECL-13780:ecl/NC,,roman-lmc-short-period-variable-candidates
 160862722045873,variable,80.4313645,-69.5412676,17.2,11,2.96,56.0,30.6,0.93,0.435,0.0,,,
 161211942044557,variable,80.6059763,-69.5544267,17.0,80,9.47,130.0,72.5,0.95,0.083,0.003,,roman-lmc-short-period-variable-candidates,
 161154082049051,variable,80.5770495,-69.5094893,16.9,9,26.68,130.0,10.1,0.017,0.468,0.008,,,
@@ -230,7 +230,7 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 161157062054787,variable,80.5785301,-69.4521286,16.5,36,1.42,95.0,34.3,0.831,0.181,0.002,,,
 160728222045684,variable,80.3641112,-69.543155,16.5,15,4.4,130.0,14.9,0.966,0.322,0.001,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 161274922045670,variable,80.6374618,-69.5432909,16.5,14,8.1,130.0,17.0,0.941,0.319,0.005,,,
-160907442047441,variable,80.4537235,-69.525582,16.5,65,8.28,130.0,49.6,0.911,0.115,0.002,,roman-lmc-short-period-variable-candidates,
+160907442047441,variable,80.4537235,-69.525582,16.5,65,8.28,130.0,49.6,0.911,0.115,0.002,OGLE4:OGLE-LMC-DSCT-08808:dsct/singlemode,roman-lmc-short-period-variable-candidates,
 161058222045408,variable,80.5291142,-69.5459118,16.4,61,2.61,130.0,42.0,0.841,0.12,0.01,,,
 160622802046005,variable,80.3114016,-69.5399428,16.4,30,8.99,130.0,27.9,0.889,0.199,0.0,,,
 160750962052734,variable,80.3754874,-69.4726571,16.4,46,3.8,78.0,59.3,0.931,0.139,0.0,,,
@@ -247,7 +247,7 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 160685862051361,variable,80.3429341,-69.4863831,16.0,5,7.04,75.0,12.1,0.942,0.649,0.186,,,roman-lmc-short-period-variable-candidates
 160632822047379,variable,80.3164186,-69.526205,16.0,73,27.86,130.0,62.6,0.872,0.089,0.023,OGLE-LMC-RRLYR-12450 +2,roman-lmc-short-period-variable-candidates,
 161218162048135,variable,80.609087,-69.5186404,16.0,5,5.65,44.0,19.4,0.936,0.643,0.005,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
-160993582054201,variable,80.4967961,-69.4579854,16.0,3,29.9,130.0,6.0,0.753,0.671,0.067,,,roman-lmc-short-period-variable-candidates
+160993582054201,variable,80.4967961,-69.4579854,16.0,3,29.9,130.0,6.0,0.753,0.671,0.067,GaiaDR3:4658082110626635776:ECL,,roman-lmc-short-period-variable-candidates
 160802782045590,variable,80.4013974,-69.5440905,15.9,13,5.56,130.0,16.3,0.933,0.297,0.015,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 160781382046131,variable,80.3906905,-69.5386882,15.9,7,3.08,44.0,27.5,0.947,0.541,0.107,,,
 160811402050253,variable,80.4057091,-69.4974655,15.9,63,10.05,130.0,44.6,0.932,0.112,0.002,,roman-lmc-short-period-variable-candidates,
@@ -258,12 +258,12 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 160668342046303,variable,80.3341752,-69.5369658,15.4,32,3.17,130.0,33.0,0.959,0.15,0.002,,,
 161241702050255,variable,80.6208519,-69.4974484,15.3,34,9.45,130.0,27.6,0.891,0.161,0.287,,,
 160962602049047,variable,80.4813055,-69.5095222,15.3,8,6.55,55.0,18.0,-0.01,0.421,0.002,,,
-160986762053236,variable,80.4933809,-69.4676388,15.3,97,37.91,130.0,86.3,0.968,0.061,0.068,,,roman-lmc-short-period-variable-candidates
+160986762053236,variable,80.4933809,-69.4676388,15.3,97,37.91,130.0,86.3,0.968,0.061,0.068,OGLE4:OGLE-LMC-RRLYR-12865:rrlyr/RRab; VMC-DR7:rrLy:vmc J052158.40-692803.42; GaiaDR3:4657988274188350848:RR,,roman-lmc-short-period-variable-candidates
 161025602049345,variable,80.5128004,-69.5065488,15.3,9,44.86,127.0,12.7,0.142,0.351,0.001,,,
 160926562047406,variable,80.4632868,-69.5259374,15.3,9,3.53,130.0,9.7,0.931,0.43,0.058,,,
 161166622045133,variable,80.5833122,-69.5486646,15.2,28,6.32,130.0,24.8,0.906,0.18,0.001,,,
 161284102047260,variable,80.6420561,-69.5273968,15.1,70,15.49,130.0,49.9,0.942,0.095,0.001,Gaia DR4 variable (nan),roman-lmc-short-period-variable-candidates,
-161044302048085,variable,80.5221535,-69.5191429,15.1,32,5.78,130.0,30.8,0.866,0.156,0.015,,,
+161044302048085,variable,80.5221535,-69.5191429,15.1,32,5.78,130.0,30.8,0.866,0.156,0.015,,,roman-lmc-short-period-variable-candidates
 161239822050635,variable,80.6199105,-69.4936418,14.9,19,11.49,130.0,16.8,0.905,0.216,0.0,,,
 161334422052634,variable,80.6672172,-69.4736551,14.9,10,2.52,130.0,10.6,0.886,0.403,0.013,,,
 161128842050192,variable,80.5644204,-69.4980703,14.8,38,4.38,130.0,29.2,0.943,0.161,0.067,,roman-lmc-short-period-variable-candidates,
@@ -275,8 +275,8 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 160896142052343,variable,80.4480765,-69.4765671,14.5,3,18.56,90.0,7.2,0.592,0.656,0.139,,,roman-lmc-short-period-variable-candidates
 160783862050967,variable,80.391936,-69.4903287,14.3,6,13.11,98.0,10.5,0.842,0.423,0.021,,roman-commissioning-stellar-flare-candidates,roman-lmc-short-period-variable-candidates
 161324842052327,variable,80.6624205,-69.4767203,14.3,8,1.48,98.0,10.6,0.908,0.446,0.0,,,
-160829882057002,variable,80.4149456,-69.4299737,14.3,3,231.27,26.0,,,,,,,
-161098982044117,transient,80.5494978,-69.5588265,14.2,29,,,,,,,,,
+160829882057002,variable,80.4149456,-69.4299737,14.3,3,231.27,26.0,,,,,OGLE4:OGLE-LMC-ECL-13636:ecl/NC; GaiaDR3:4658082385471033344:ECL,,
+161098982044117,transient,80.5494978,-69.5588265,14.2,29,,,,,,,,,roman-lmc-short-period-variable-candidates
 161111202055144,variable,80.555607,-69.4485569,14.2,14,11.17,130.0,13.3,0.296,0.292,0.012,,,
 160730342052399,variable,80.3651781,-69.4760039,14.2,9,3.75,130.0,7.2,0.897,0.482,0.119,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 161098922044118,transient,80.5494687,-69.5588163,14.2,26,,,,,,,,roman-lmc-short-period-variable-candidates,

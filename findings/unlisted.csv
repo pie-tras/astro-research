@@ -1,3 +1,85 @@
 rank,id,kind,field,real,status,ra,dec,mjd_utc,mag_f146,distance_au,distance_err_au,detections,snr,evidence
-481,RXL0158,distant mover,Roman 1400 XMM-LSS,fair,unlisted,33.93109145,-5.57946118,61399.786601561,25.17,56.2,1.97,9,30.1,9 detections on 2 days over 2.0 days; seen in 100% of images outside F213; stacked S/N 30; mover grade D
-482,RXL0214,distant mover,Roman 1400 XMM-LSS,fair,unlisted,35.24053701,-3.20524533,61397.2392570934,26.08,58.05,0.35,6,12.7,"6 detections on 4 days over 4.6 days; seen in 57% of images outside F213; stacked S/N 13; mover grade C; seen in 2 of 8 images that the search did not use, which settles nothing: most of the misses are in the glare of brighter sources"
+443,RLMC-161248662054610,variable,Roman 1018 LMC,good,unlisted,80.6243328,-69.4538994,,,,,105,53.3,coherence 0.96; three brightest points hold 13% of the signal
+444,RLMC-161227542053174,variable,Roman 1018 LMC,good,unlisted,80.6137776,-69.4682583,,,,,92,19.4,coherence 0.93; three brightest points hold 7% of the signal
+445,RLMC-161116022046300,variable,Roman 1018 LMC,good,unlisted,80.5580114,-69.5369967,,,,,80,21.1,coherence 0.93; three brightest points hold 12% of the signal
+446,RLMC-161242502054366,variable,Roman 1018 LMC,good,unlisted,80.6212553,-69.456337,,,,,78,52.2,coherence 0.94; three brightest points hold 19% of the signal
+447,RLMC-161303882053074,variable,Roman 1018 LMC,good,unlisted,80.6519489,-69.4692535,,,,,78,38.7,coherence 0.95; three brightest points hold 17% of the signal
+448,RLMC-161232762049467,variable,Roman 1018 LMC,good,unlisted,80.6163828,-69.5053288,,,,,77,20.7,coherence 0.92; three brightest points hold 11% of the signal
+449,RLMC-160684682048459,variable,Roman 1018 LMC,good,unlisted,80.3423483,-69.5154052,,,,,73,22.7,coherence 0.90; three brightest points hold 15% of the signal
+450,RLMC-160760562057298,variable,Roman 1018 LMC,good,unlisted,80.3802814,-69.4270149,,,,,71,28.5,coherence 0.96; three brightest points hold 19% of the signal
+451,RLMC-160841242048338,variable,Roman 1018 LMC,good,unlisted,80.4206274,-69.516618,,,,,71,19.3,coherence 0.96; three brightest points hold 13% of the signal
+452,RLMC-160983362052887,variable,Roman 1018 LMC,good,unlisted,80.4916855,-69.4711298,,,,,69,16.3,coherence 0.92; three brightest points hold 10% of the signal
+453,RLMC-160777322053368,variable,Roman 1018 LMC,good,unlisted,80.388669,-69.4663116,,,,,62,13.6,coherence 0.95; three brightest points hold 10% of the signal
+454,RLMC-161058222045408,variable,Roman 1018 LMC,good,unlisted,80.5291142,-69.5459118,,,,,61,16.4,coherence 0.84; three brightest points hold 12% of the signal
+455,RLMC-161222562053782,variable,Roman 1018 LMC,good,unlisted,80.6112802,-69.462175,,,,,56,40.6,coherence 0.97; three brightest points hold 24% of the signal
+456,RLMC-161252082044850,variable,Roman 1018 LMC,good,unlisted,80.6260482,-69.5514918,,,,,54,13.9,coherence 0.91; three brightest points hold 11% of the signal
+457,RLMC-160766302047095,variable,Roman 1018 LMC,good,unlisted,80.3831535,-69.5290476,,,,,53,13.7,coherence 0.87; three brightest points hold 11% of the signal
+459,RLMC-160691042047020,variable,Roman 1018 LMC,good,unlisted,80.3455224,-69.5297907,,,,,49,30.6,coherence 0.96; three brightest points hold 19% of the signal
+460,RLMC-160750962052734,variable,Roman 1018 LMC,good,unlisted,80.3754874,-69.4726571,,,,,46,16.4,coherence 0.93; three brightest points hold 14% of the signal
+461,RLMC-160866122050926,variable,Roman 1018 LMC,good,unlisted,80.4330616,-69.4907399,,,,,41,14.6,coherence 0.88; three brightest points hold 14% of the signal
+462,RLMC-160961162051980,variable,Roman 1018 LMC,good,unlisted,80.4805873,-69.4801984,,,,,40,19.0,coherence 0.92; three brightest points hold 18% of the signal
+464,RLMC-161157062054787,variable,Roman 1018 LMC,good,unlisted,80.5785301,-69.4521286,,,,,36,16.5,coherence 0.83; three brightest points hold 18% of the signal
+465,RLMC-161241702050255,variable,Roman 1018 LMC,good,unlisted,80.6208519,-69.4974484,,,,,34,15.3,coherence 0.89; three brightest points hold 16% of the signal
+467,RLMC-160668342046303,variable,Roman 1018 LMC,good,unlisted,80.3341752,-69.5369658,,,,,32,15.4,coherence 0.96; three brightest points hold 15% of the signal
+469,RLMC-161246782049339,variable,Roman 1018 LMC,good,unlisted,80.6233952,-69.5066044,,,,,31,27.9,coherence 0.97; three brightest points hold 26% of the signal
+470,RLMC-160791602045296,variable,Roman 1018 LMC,good,unlisted,80.395806,-69.5470369,,,,,31,22.1,coherence 0.93; three brightest points hold 24% of the signal
+471,RLMC-161102462051252,variable,Roman 1018 LMC,good,unlisted,80.55123,-69.4874723,,,,,30,21.4,coherence 0.94; three brightest points hold 22% of the signal
+472,RLMC-160814322049440,variable,Roman 1018 LMC,good,unlisted,80.4071679,-69.5055933,,,,,30,20.6,coherence 0.96; three brightest points hold 18% of the signal
+473,RLMC-160622802046005,variable,Roman 1018 LMC,good,unlisted,80.3114016,-69.5399428,,,,,30,16.4,coherence 0.89; three brightest points hold 20% of the signal
+474,RLMC-160734682054190,variable,Roman 1018 LMC,good,unlisted,80.3673434,-69.4580956,,,,,29,18.0,coherence 0.90; three brightest points hold 24% of the signal
+475,RLMC-160990862055694,variable,Roman 1018 LMC,good,unlisted,80.4954353,-69.4430566,,,,,28,15.9,coherence 0.91; three brightest points hold 18% of the signal
+476,RLMC-161166622045133,variable,Roman 1018 LMC,good,unlisted,80.5833122,-69.5486646,,,,,28,15.2,coherence 0.91; three brightest points hold 18% of the signal
+477,RLMC-160738162055514,variable,Roman 1018 LMC,good,unlisted,80.3690893,-69.4448548,,,,,27,23.6,coherence 0.95; three brightest points hold 27% of the signal
+478,RLMC-161322602053133,variable,Roman 1018 LMC,good,unlisted,80.6613026,-69.4686649,,,,,27,18.5,coherence 0.92; three brightest points hold 28% of the signal
+479,RLMC-161338902053284,variable,Roman 1018 LMC,good,unlisted,80.6694501,-69.4671527,,,,,27,13.8,coherence 0.92; three brightest points hold 16% of the signal
+481,RLMC-160985342050332,variable,Roman 1018 LMC,good,unlisted,80.4926711,-69.4966755,,,,,24,18.1,coherence 0.88; three brightest points hold 25% of the signal
+482,RLMC-161113142045113,variable,Roman 1018 LMC,good,unlisted,80.5565773,-69.5488634,,,,,24,15.7,coherence 0.96; three brightest points hold 17% of the signal
+483,RLMC-161216822050645,variable,Roman 1018 LMC,good,unlisted,80.6084176,-69.493549,,,,,22,13.8,coherence 0.88; three brightest points hold 24% of the signal
+484,RLMC-161085902054117,variable,Roman 1018 LMC,good,unlisted,80.5429513,-69.4588262,,,,,22,13.5,coherence 0.93; three brightest points hold 16% of the signal
+485,RLMC-161112302048209,variable,Roman 1018 LMC,good,unlisted,80.5561524,-69.517901,,,,,21,22.3,coherence 0.96; three brightest points hold 20% of the signal
+486,RLMC-161033462055036,variable,Roman 1018 LMC,good,unlisted,80.5167346,-69.4496361,,,,,21,19.7,coherence 0.97; three brightest points hold 17% of the signal
+487,RLMC-160686002050023,variable,Roman 1018 LMC,good,unlisted,80.3430095,-69.4997693,,,,,20,30.5,coherence 0.98; three brightest points hold 28% of the signal
+489,RLMC-161178282053133,variable,Roman 1018 LMC,good,unlisted,80.5891499,-69.4686679,,,,,19,30.5,coherence 0.98; three brightest points hold 28% of the signal
+490,RLMC-161004502054487,variable,Roman 1018 LMC,good,unlisted,80.5022515,-69.4551224,,,,,19,16.1,coherence 0.89; three brightest points hold 24% of the signal
+491,RLMC-161239822050635,variable,Roman 1018 LMC,good,unlisted,80.6199105,-69.4936418,,,,,19,14.9,coherence 0.91; three brightest points hold 22% of the signal
+492,RLMC-161107602054293,variable,Roman 1018 LMC,good,unlisted,80.5538046,-69.4570657,,,,,17,18.3,coherence 0.90; three brightest points hold 27% of the signal
+493,RLMC-161249562044191,variable,Roman 1018 LMC,good,unlisted,80.6247826,-69.5580863,,,,,17,15.7,coherence 0.95; three brightest points hold 24% of the signal
+494,RLMC-161102902047015,variable,Roman 1018 LMC,good,unlisted,80.5514539,-69.5298469,,,,,16,17.9,coherence 0.97; three brightest points hold 27% of the signal
+495,RLMC-160901662049040,variable,Roman 1018 LMC,good,unlisted,80.4508303,-69.5095974,,,,,16,14.6,coherence 0.95; three brightest points hold 24% of the signal
+496,RLMC-161044822054403,variable,Roman 1018 LMC,good,unlisted,80.522416,-69.4559652,,,,,16,14.2,coherence 0.95; three brightest points hold 24% of the signal
+498,RXL0158,distant mover,Roman 1400 XMM-LSS,fair,unlisted,33.93109145,-5.57946118,61399.786601561,25.17,56.2,1.97,9,30.1,9 detections on 2 days over 2.0 days; seen in 100% of images outside F213; stacked S/N 30; mover grade D
+499,RXL0214,distant mover,Roman 1400 XMM-LSS,fair,unlisted,35.24053701,-3.20524533,61397.2392570934,26.08,58.05,0.35,6,12.7,"6 detections on 4 days over 4.6 days; seen in 57% of images outside F213; stacked S/N 13; mover grade C; seen in 2 of 8 images that the search did not use, which settles nothing: most of the misses are in the glare of brighter sources"
+500,RLMC-161012562048687,variable,Roman 1018 LMC,fair,unlisted,80.5062835,-69.5131266,,,,,78,27.8,coherence 0.98; three brightest points hold 9% of the signal
+501,RLMC-160745242046505,variable,Roman 1018 LMC,fair,unlisted,80.3726205,-69.534948,,,,,55,13.9,coherence 0.93; three brightest points hold 11% of the signal
+502,RLMC-161305502047210,variable,Roman 1018 LMC,fair,unlisted,80.6527549,-69.5278941,,,,,36,38.4,coherence 0.93; three brightest points hold 33% of the signal
+504,RLMC-161250502054428,variable,Roman 1018 LMC,fair,unlisted,80.6252563,-69.4557142,,,,,23,24.8,coherence 0.96; three brightest points hold 42% of the signal
+505,RLMC-160910282047185,variable,Roman 1018 LMC,fair,unlisted,80.4551462,-69.5281424,,,,,18,21.0,coherence 0.95; three brightest points hold 32% of the signal
+506,RLMC-161213542051497,variable,Roman 1018 LMC,fair,unlisted,80.6067739,-69.4850243,,,,,18,20.9,coherence 0.95; three brightest points hold 30% of the signal
+510,RLMC-161274922045670,variable,Roman 1018 LMC,fair,unlisted,80.6374618,-69.5432909,,,,,14,16.5,coherence 0.94; three brightest points hold 32% of the signal
+511,RLMC-161410902054068,variable,Roman 1018 LMC,fair,unlisted,80.7054521,-69.459317,,,,,13,16.8,coherence 0.95; three brightest points hold 34% of the signal
+512,RLMC-160880762048042,variable,Roman 1018 LMC,fair,unlisted,80.4403851,-69.5195747,,,,,12,23.6,coherence 0.97; three brightest points hold 42% of the signal
+513,RLMC-160862722045873,variable,Roman 1018 LMC,fair,unlisted,80.4313645,-69.5412676,,,,,11,17.2,coherence 0.93; three brightest points hold 44% of the signal
+514,RLMC-160735422047011,variable,Roman 1018 LMC,fair,unlisted,80.3677176,-69.5298888,,,,,11,13.8,coherence 0.94; three brightest points hold 39% of the signal
+515,RLMC-161328142053873,variable,Roman 1018 LMC,fair,unlisted,80.6640714,-69.4612647,,,,,10,20.0,coherence 0.94; three brightest points hold 42% of the signal
+516,RLMC-161334422052634,variable,Roman 1018 LMC,fair,unlisted,80.6672172,-69.4736551,,,,,10,14.9,coherence 0.89; three brightest points hold 40% of the signal
+518,RLMC-160926562047406,variable,Roman 1018 LMC,fair,unlisted,80.4632868,-69.5259374,,,,,9,15.3,coherence 0.93; three brightest points hold 43% of the signal
+519,RLMC-160978322054680,variable,Roman 1018 LMC,fair,unlisted,80.4891629,-69.4531956,,,,,9,14.1,coherence 0.90; three brightest points hold 42% of the signal
+522,RLMC-161109482047425,variable,Roman 1018 LMC,fair,unlisted,80.5547403,-69.5257462,,,,,8,16.8,coherence 0.93; three brightest points hold 42% of the signal
+523,RLMC-161324842052327,variable,Roman 1018 LMC,fair,unlisted,80.6624205,-69.4767203,,,,,8,14.3,coherence 0.91; three brightest points hold 45% of the signal
+525,RLMC-160781382046131,variable,Roman 1018 LMC,fair,unlisted,80.3906905,-69.5386882,,,,,7,15.9,coherence 0.95; three brightest points hold 54% of the signal
+533,RLMC-161070182049779,transient,Roman 1018 LMC,weak,unlisted,80.5350954,-69.5022041,,,,,58,14.0,too few good points to test
+537,RLMC-161183542048474,variable,Roman 1018 LMC,weak,unlisted,80.5917799,-69.5152528,,,,,45,22.0,coherence -0.09; three brightest points hold 17% of the signal
+538,RLMC-161282302054041,transient,Roman 1018 LMC,weak,unlisted,80.6411521,-69.4595854,,,,,35,18.1,too few good points to test
+540,RLMC-161274062044756,variable,Roman 1018 LMC,weak,unlisted,80.6370348,-69.5524394,,,,,21,16.2,coherence 0.29; three brightest points hold 25% of the signal
+541,RLMC-161107742054290,transient,Roman 1018 LMC,weak,unlisted,80.5538727,-69.4570905,,,,,17,19.5,too few good points to test
+542,RLMC-161092342055079,variable,Roman 1018 LMC,weak,unlisted,80.5461785,-69.4492009,,,,,15,13.7,coherence 0.23; three brightest points hold 30% of the signal
+543,RLMC-161111202055144,variable,Roman 1018 LMC,weak,unlisted,80.555607,-69.4485569,,,,,14,14.2,coherence 0.30; three brightest points hold 29% of the signal
+544,RLMC-161170022052032,variable,Roman 1018 LMC,weak,unlisted,80.5850153,-69.4796734,,,,,12,13.7,coherence 0.21; three brightest points hold 25% of the signal
+545,RLMC-161134182047777,variable,Roman 1018 LMC,weak,unlisted,80.5670983,-69.5222268,,,,,12,13.5,coherence 0.07; three brightest points hold 35% of the signal
+546,RLMC-160892802053250,variable,Roman 1018 LMC,weak,unlisted,80.4464084,-69.4674942,,,,,11,23.1,coherence -0.14; three brightest points hold 35% of the signal
+547,RLMC-161141022049490,variable,Roman 1018 LMC,weak,unlisted,80.5705111,-69.5050984,,,,,10,30.8,coherence -0.02; three brightest points hold 46% of the signal
+550,RLMC-161154082049051,variable,Roman 1018 LMC,weak,unlisted,80.5770495,-69.5094893,,,,,9,16.9,coherence 0.02; three brightest points hold 47% of the signal
+551,RLMC-161025602049345,variable,Roman 1018 LMC,weak,unlisted,80.5128004,-69.5065488,,,,,9,15.3,coherence 0.14; three brightest points hold 35% of the signal
+552,RLMC-160798362049140,variable,Roman 1018 LMC,weak,unlisted,80.3991899,-69.5085949,,,,,9,14.7,coherence -0.04; three brightest points hold 43% of the signal
+553,RLMC-160962602049047,variable,Roman 1018 LMC,weak,unlisted,80.4813055,-69.5095222,,,,,8,15.3,coherence -0.01; three brightest points hold 42% of the signal
+554,RLMC-160736762052033,variable,Roman 1018 LMC,weak,unlisted,80.3683869,-69.4796682,,,,,3,14.8,too few good points to test

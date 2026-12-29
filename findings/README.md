@@ -6,25 +6,30 @@ what others had published by then. Most were already listed by someone else.
 | File | What it holds |
 | --- | --- |
 | [ranked.csv](ranked.csv) | All 554, strongest evidence first, with position, both ratings, other people's names for it and the reasons |
-| [unlisted.csv](unlisted.csv) | The two that no list contains and we have not posted: RXL0158 and RXL0214 |
+| [unlisted.csv](unlisted.csv) | The 84 that no list contains and we have not posted: two XMM-LSS movers (RXL0158 and RXL0214) and 82 Roman 1018 LMC variable leads |
+| [roman_lmc_wfi01_two_visit.csv](roman_lmc_wfi01_two_visit.csv) | The 84 unlisted periodic variables from the upgraded 350,491-star Roman 1018 WFI01 search confirmed across both Nov 17 and Nov 29 visits ([report](../docs/roman-lmc-search.md)) |
 | [skydex/](skydex/findings/roman-xmm-lss-nine-distant.md) | Our Skydex entry for nine movers, as posted on 29 December 2026: [skydex.org/roman-xmm-lss-nine-distant](https://skydex.org/roman-xmm-lss-nine-distant). Changes go to Skydex by pull request, so change both |
 | [visuals/](visuals) | Our own page for each finding, with moving images, maps and how it was found: [the 11 movers](visuals/roman-xmm-lss-unlisted/README.md), [four known objects seen again](visuals/roman-xmm-lss-known/README.md) with their orbits, and [a variable star](visuals/roman-lmc-variable/README.md). Made by [python/visuals](../docs/visuals.md) |
 | [rank.py](rank.py), [input/](input) | The rules as code, and the measurements they use. `python3 findings/rank.py` rewrites both lists |
 
 ## What came out
 
-| Search | Candidates | Known before | Published by others | In no list before we posted | Not fully checked |
+| Search | Candidates | Known before | Published by others | In no list before we posted | Unvetted list / not checked |
 | --- | --- | --- | --- | --- | --- |
 | Distant movers, Roman program 1400 (XMM-LSS) | 232 | 7 | 214 | **11** | 0 |
 | Distant movers, Roman program 1083 (ecliptic) | 4 | 0 | 4 | 0 | 0 |
 | Asteroids in the same ecliptic images | 13 | 5 | 8 | 0 | 0 |
-| Variable stars and brief events, Roman program 1018 (LMC) | 300 | 63 | 89 | 0 | 148 |
+| Variable stars and brief events, Roman program 1018 (LMC) | 300 | 108 | 87 | **82** | 23 |
 | Variables, ZTF field 354 | 5 | 1 | 0 | 0 | 4 |
 
-* **Nine of the 11 are on Skydex as candidates.** They also show in images that the search did not use. RXL0158 has no such image outside
+* **Nine of the 11 XMM-LSS movers are on Skydex as candidates.** They also show in images that the search did not use. RXL0158 has no such image outside
   F213, and for RXL0214 the test settles nothing, so those two are not posted.
-* **The variable stars are leads, not finds.** The OGLE and VMC catalogues, the main lists for this field, could not be reached from here. 43 of the 148 are in
-  lists that their authors call unvetted, and 105 are in no list we could read. The list holds only the 300 strongest events, from the version of `diffphot` before its fix for slow variables.
+* **The 300 legacy LMC variable leads are now checked against OGLE-IV, OGLE-III, ESO VMC DR7, Gaia DR3/DR4 and live Skydex** (strict `<= 0.5"` counterpart
+  match, plus period-confirmed `RLMC-161012782054292` = `OGLE-LMC-ECL-48481` at `0.596"`). 45 additional leads matched catalogued variables — including the
+  top-SNR featured star `LMC-160930382053599` (`OGLE-LMC-ECL-13722` at `0.127"`) and the split transient pair `161380402051326`/`161380282051325`
+  (`OGLE-LMC-ECL-14154`). 23 remain in unvetted Skydex lists only, and 82 are unlisted leads (still candidates, not confirmed discoveries; VSX and SIMBAD TAP
+  were unreachable from this VM). This table still holds only the 300 legacy events from before `diffphot`'s unbounded-star and slow-variable upgrades; see
+  [roman-lmc-search.md](../docs/roman-lmc-search.md) for the full 350,491-star re-run and two-visit confirmation.
 * **No Gaia or lensing candidates.** The Gaia pilots saved rates, not events, and the full Gaia search has not run.
 
 ## Two ratings, kept apart
@@ -56,7 +61,7 @@ clean images that should show it.
 | published | Another person listed it from the same or later images |
 | unvetted list | Only in a list whose author did not vet it |
 | not checked | The main catalogues could not be reached |
-| unlisted | Not in Skydex, JPL's distant orbits, or the Minor Planet Center's orbits and isolated tracklets (nine also passed MPChecker, which covers all asteroids). **Not the same as new** |
+| unlisted | Not in the checked catalogues or Skydex (for movers: JPL, MPC orbits/tracklets, and MPChecker for the nine posted; for LMC variables: OGLE-IV, OGLE-III, ESO VMC DR7, Gaia DR3/DR4, and Skydex). **Not the same as new** |
 | posted by us | Unlisted until we posted it on Skydex on 29 December 2026 |
 
 ## Before anything is published
@@ -71,5 +76,8 @@ clean images that should show it.
 
 The Skydex repository on 29 December 2026 (tables CC BY 4.0). For program 1400: `roman-1400-xmm-lss-tnos` by @lbillings-pixel and its follow-ups by @guillochon and
 @VictorLiwentao, `sfjc-roman-xmm-lss-tnos` by @sfjc, `98au-object` by @WoshuaJolk, `roman-1400-j0225409m044643` by @obergnick, and `xmm35b`, `xmm38a` and
-`xmm40d` by @OortCloudd. For program 1083: entries by @Belzedar94, @twobitapps and @lbillings-pixel, and R. Pinho's list as quoted in them. For the LMC: mainly
-`roman-lmc-short-period-variable-candidates` by @pmcao and colleagues, and Gaia DR4. The match per object is in [input/published_matches.csv](input/published_matches.csv).
+`xmm40d` by @OortCloudd. For program 1083: entries by @Belzedar94, @twobitapps and @lbillings-pixel, and R. Pinho's list as quoted in them. For the LMC: OGLE-IV
+and OGLE-III variable-star catalogues (eclipsing binaries, RR Lyrae, Cepheids, delta Scuti, LPVs, anomalous/Type II Cepheids, heartbeat stars, CVs), ESO VMC DR7
+(`varCat_V3` plus typed RR Lyrae, Cepheid, AGB and QSO tables), Gaia DR3 `vari_classifier_result`, Gaia DR4, and Skydex (`roman-lmc-short-period-variable-candidates`
+by @pmcao and colleagues, `roman-lmc-rr-lyrae-eight-filter-pl`, `roman-lmc-short-brightening-event-search`, `roman-lmc-wfi01-shallow-dips` by @rubind, and individual
+`roman-lmc-j052*` entries). The match per mover is in [input/published_matches.csv](input/published_matches.csv).

@@ -97,8 +97,6 @@ def variables():
         else:
             real = "weak"
         s = status(x.known, x.published_as, x.unvetted_in)
-        # OGLE and VMC, the main lists of variable stars here, could not be reached
-        s = "not checked" if s == "unlisted" else s
         why = f"coherence {c:.2f}; three brightest points hold {100 * x.three_point_share:.0f}% of the signal" if c == c else "too few good points to test"
         rows.append(dict(id=f"RLMC-{x.event_id}", kind=x.kind, field="Roman 1018 LMC", ra=x.ra, dec=x.dec, real=real, status=s,
                          detections=x.n_detections, snr=x.snr, known_as=x.known,
