@@ -8,6 +8,7 @@ use anyhow::{Context, Result};
 use arrow::array::{ArrayRef, BooleanArray, Float32Array, Float64Array, Int64Array, RecordBatch, UInt32Array};
 use arrow::compute::{concat_batches, filter_record_batch};
 use gaiaphot::lightcurve::Summary;
+use gaiaphot::vet::{self, Status};
 use parquet::arrow::ArrowWriter;
 use parquet::basic::{Compression, ZstdLevel};
 use parquet::file::metadata::KeyValue;
@@ -136,15 +137,14 @@ fn events(c: &Curves, e: &[Found]) -> Result<RecordBatch> {
         ("amplitude", real(&amplitude)),
         ("amplitude_err", real(&|e| amplitude(e).abs() / e.event.snr.abs())),
         ("params", strings(params)),
-        // Null means that nobody checked, which is so until there is a filter.
-        ("vet_status", string_opt(e.iter().map(|e| e.rejected.as_ref().map(|_| "reject")))),
-        ("vet_reasons", string_opt(e.iter().map(|e| e.rejected.as_deref()))),
+        ("vet_status", strings(e.iter().map(|e| e.verdict.status.name()))),
+        ("vet_reasons", string_opt(e.iter().map(|e| Some(vet::reason_names(e.verdict.reasons)).filter(|r| !r.is_empty())))),
     ])
 }
 
 /// Light curves in all bands of the stars that have an event nobody rejected.
 fn measurements(c: &Curves, e: &[Found]) -> Result<RecordBatch> {
-    let mut ids: Vec<i64> = e.iter().filter(|e| e.rejected.is_none()).map(|e| c.sources[e.star]).collect();
+    let mut ids: Vec<i64> = e.iter().filter(|e| e.verdict.status != Status::Reject).map(|e| c.sources[e.star]).collect();
     ids.dedup();
     let mut kept = Vec::new();
     for b in &c.raw {

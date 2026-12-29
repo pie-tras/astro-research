@@ -106,13 +106,16 @@ fn unusual(recent: &VecDeque<Counts>, c: &Checks) -> Option<String> {
     recent.iter().for_each(|r| t += *r);
     let share = |a: u64, b: u64| if b == 0 { 1.0 } else { a as f64 / b as f64 };
     let (dips, periods) = (share(t.fake_dips_found, t.fake_dips), share(t.fake_periods_found, t.fake_periods));
-    let events = if t.points == 0 { 0.0 } else { 1e6 * t.events as f64 / t.points as f64 };
+    let rate = |n: u64| if t.points == 0 { 0.0 } else { 1e6 * n as f64 / t.points as f64 };
+    let (events, passed) = (rate(t.events), rate(t.events_passed));
     let what = if dips < c.min_dips_found {
         format!("only {:.1}% of fake dips were found", 100.0 * dips)
     } else if periods < c.min_periods_found {
         format!("only {:.1}% of fake periods were found", 100.0 * periods)
     } else if events > c.max_events_per_million_points {
         format!("{events:.0} events per million points")
+    } else if passed > c.max_passed_per_million_points {
+        format!("{passed:.0} events per million points passed the filter")
     } else {
         return None;
     };
@@ -255,8 +258,8 @@ pub fn run(store: &dyn Store, cfg: &Config, plan: &[Section], limits: &Limits, i
                         recent.pop_front();
                     }
                     eprintln!(
-                        "{}: {} stars, {} events, {:.1} s download, {:.1} s compute ({} of {})",
-                        s.id, counts.stars, counts.events, entry.download_s, entry.compute_s, finished + failures, jobs.len()
+                        "{}: {} stars, {} events, {} passed, {:.1} s download, {:.1} s compute ({} of {})",
+                        s.id, counts.stars, counts.events, counts.events_passed, entry.download_s, entry.compute_s, finished + failures, jobs.len()
                     );
                     if let Some(why) = unusual(&recent, &cfg.checks) {
                         return Ok(End::Stopped(why));
@@ -294,6 +297,8 @@ mod tests {
         let good = Counts { points: 1_000_000, events: 3000, fake_dips: 100, fake_dips_found: 99, fake_periods: 100, fake_periods_found: 97, ..Default::default() };
         let blind = Counts { fake_dips_found: 10, ..good };
         let noisy = Counts { events: 30_000, ..good };
+        let loose = Counts { events_passed: 2000, ..good };
+        assert!(unusual(&VecDeque::from(vec![loose; c.window]), &c).unwrap().contains("passed the filter"));
         let window = |x: Counts, n| VecDeque::from(vec![x; n]);
         assert!(unusual(&window(good, c.window), &c).is_none());
         assert!(unusual(&window(blind, c.window - 1), &c).is_none());

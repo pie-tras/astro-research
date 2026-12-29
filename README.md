@@ -253,6 +253,12 @@ transit, for all stars brighter than G = 16 in the HEALPix pixels given:
 gaiaphot ccd-events --pixels 1200,1201 --out events.parquet --stars searched.parquet
 ```
 
+### Which events are false
+
+`gaiaphot events` also judges each event, in the columns `vet_status` and `vet_reasons`. On 8 Gaia files
+that were not used for tuning, 1.0% of events pass, 8.5% cannot be confirmed and 90.5% are rejected. Of artificial events,
+8.7% are wrongly rejected. [Event filter](docs/event-filter.md) has the rules, tests and limits.
+
 ### Pilot on Gaia DR4 per-CCD fluxes
 
 Distant asteroids should leave more one-CCD dips near the ecliptic than far from it. They do not
@@ -291,6 +297,7 @@ light curves and real DR4 light curves. Largest differences found:
 | Box least squares, all seven outputs | none, bit for bit |
 | One-time events: position, length | none |
 | One-time events: signal-to-noise, height | 1.4e-13, relative |
+| Event filter: changes in G, BP and RP, against numpy | 6e-16 |
 
 Two things about astropy 8.0.3's `BoxLeastSquares(method="fast")` came up:
 

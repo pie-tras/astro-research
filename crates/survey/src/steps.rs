@@ -7,6 +7,7 @@ use arrow::array::{Array, AsArray, RecordBatch};
 use arrow::compute::cast;
 use arrow::datatypes::{DataType, Float64Type, Int64Type};
 use gaiaphot::events::{self, Event};
+use gaiaphot::vet::{self, Verdict};
 use gaiaphot::lightcurve::{self, Summary};
 use gaiaphot::remote::{self, RemoteParquet};
 use gaiaphot::mag;
@@ -21,23 +22,35 @@ pub struct Curves {
     pub time: Vec<f64>,
     pub flux: Vec<f64>,
     pub err: Vec<f64>,
+    /// BP and RP flux and error, CCDs per G flux, and how the pixels were read out. Empty if not read.
+    pub bp: [Vec<f64>; 2],
+    pub rp: [Vec<f64>; 2],
+    pub n_ccd: Vec<i32>,
+    pub window: Vec<i32>,
     /// The rows as they came, with every column that was read.
     pub raw: Vec<RecordBatch>,
 }
 
 const COLUMNS: [&str; 4] = ["source_id", "g_obs_time", "g_flux", "g_flux_error"];
 /// Read as well, to be saved with the stars that have an event.
-const MORE: [&str; 7] =
-    ["bp_obs_time", "bp_flux", "bp_flux_error", "rp_obs_time", "rp_flux", "rp_flux_error", "transit_proc_flags"];
+const SAVED: [&str; 3] = ["bp_obs_time", "rp_obs_time", "transit_proc_flags"];
+/// Used by the event filter. It skips the tests whose columns are missing.
+const FILTER: [&str; 6] = ["bp_flux", "bp_flux_error", "rp_flux", "rp_flux_error", "g_n_obs", "transit_acq_flags"];
 
 /// Download the light curves of a section. Nothing is written to disk.
 pub fn read(s: &Section) -> Result<Curves> {
     let size = remote::get_range(&s.url, "0-0")?.1;
     ensure!(size == s.bytes, "{} has {size} bytes and not the {} in the plan; `survey refresh` updates the plan", s.url, s.bytes);
-    let file = RemoteParquet::open(&s.url, COLUMNS[0], &[&COLUMNS[..], &MORE].concat())?;
+    let file = RemoteParquet::open(&s.url, COLUMNS[0], &[&COLUMNS[..], &SAVED, &FILTER].concat())?;
     let all = [(i64::MIN, i64::MAX)];
     let batches = file.prune(&all).into_iter().map(|g| file.read(g, &all)).collect::<Result<Vec<_>>>()?;
     Curves::new(batches)
+}
+
+/// A column as numbers, with NaN for null.
+fn numbers(b: &RecordBatch, name: &str) -> Result<Vec<f64>> {
+    let c = cast(b.column_by_name(name).with_context(|| format!("no column {name}"))?, &DataType::Float64)?;
+    Ok(c.as_primitive::<Float64Type>().iter().map(|x| x.unwrap_or(f64::NAN)).collect())
 }
 
 impl Curves {
@@ -46,12 +59,11 @@ impl Curves {
         let mut id: Vec<i64> = Vec::new();
         let mut columns: [Vec<f64>; 3] = Default::default();
         for b in &batches {
-            let column = |n: &str, t| Ok::<_, anyhow::Error>(cast(b.column_by_name(n).with_context(|| format!("no column {n}"))?, t)?);
-            let ids = column(COLUMNS[0], &DataType::Int64)?;
+            let ids = cast(b.column_by_name(COLUMNS[0]).context("no column source_id")?, &DataType::Int64)?;
             ensure!(ids.null_count() == 0, "source_id has nulls");
             id.extend_from_slice(ids.as_primitive::<Int64Type>().values());
             for (out, name) in columns.iter_mut().zip(&COLUMNS[1..]) {
-                out.extend(column(name, &DataType::Float64)?.as_primitive::<Float64Type>().iter().map(|x| x.unwrap_or(f64::NAN)));
+                out.extend(numbers(b, name)?);
             }
         }
         let [time, flux, err] = columns;
@@ -72,6 +84,20 @@ impl Curves {
         }
         let take = |v: &[f64]| order.iter().map(|&i| v[i]).collect();
         (c.time, c.flux, c.err) = (take(&time), take(&flux), take(&err));
+        // Columns are read one at a time, which bounds the memory.
+        let starts: Vec<usize> = batches.iter().scan(0, |n, b| { let s = *n; *n += b.num_rows(); Some(s) }).collect();
+        let pick = |name: &str| -> Result<Vec<f64>> {
+            if batches.iter().any(|b| b.column_by_name(name).is_none()) {
+                return Ok(Vec::new());
+            }
+            let parts = batches.iter().map(|b| numbers(b, name)).collect::<Result<Vec<_>>>()?;
+            Ok(order.iter().map(|&i| { let p = starts.partition_point(|&s| s <= i) - 1; parts[p][i - starts[p]] }).collect())
+        };
+        // Missing counts and flags become 0.
+        let whole = |v: Vec<f64>| v.into_iter().map(|x| x as i32).collect();
+        c.bp = [pick(FILTER[0])?, pick(FILTER[1])?];
+        c.rp = [pick(FILTER[2])?, pick(FILTER[3])?];
+        (c.n_ccd, c.window) = (whole(pick(FILTER[4])?), whole(pick(FILTER[5])?));
         c.raw = batches;
         Ok(c)
     }
@@ -93,8 +119,7 @@ impl Curves {
 pub struct Found {
     pub star: usize,
     pub event: Event,
-    /// Why the event is not believed. None if it is, or if nothing looked at it.
-    pub rejected: Option<String>,
+    pub verdict: Verdict,
 }
 
 pub struct Results {
@@ -103,24 +128,36 @@ pub struct Results {
     pub counts: Counts,
 }
 
-/// Raise when [`vet`] changes its verdicts.
-pub const VET_VERSION: u32 = 0;
-
-/// Decide which events are false. Every event is kept and marked, never removed.
-///
-/// Nothing is rejected yet: the rules are being written separately and are called from here. They see a whole
-/// section, so they can compare stars that were observed at the same moment.
-pub fn vet(_curves: &Curves, _events: &mut [Found]) {}
+/// Judge every event. All are kept and marked; none is removed.
+fn vet(c: &Curves, found: Vec<(events::Found, Vec<Event>)>) -> Vec<Found> {
+    let view = vet::Curves {
+        offsets: &c.offsets,
+        time: &c.time,
+        flux: &c.flux,
+        err: &c.err,
+        bp: [&c.bp[0], &c.bp[1]],
+        rp: [&c.rp[0], &c.rp[1]],
+        n_ccd: &c.n_ccd,
+        window: &c.window,
+    };
+    let limits = vet::Limits::default();
+    let measures = vet::measure(&view, &found, &limits);
+    let stars = found.into_iter().zip(measures).enumerate();
+    stars.flat_map(|(star, (f, m))| f.1.into_iter().zip(m).map(move |(event, m)| Found { star, event, verdict: vet::judge(&m, &limits) })).collect()
+}
 
 pub fn process(c: &Curves, cfg: &Config) -> Results {
     let summaries = summarize(c, cfg);
-    let (scales, mut events) = find(c, &cfg.events);
-    vet(c, &mut events);
+    let found = find(c, &cfg.events);
+    let scales: Vec<f64> = found.iter().map(|f| f.0.error_scale).collect();
+    let events = vet(c, found);
+    let count = |s| events.iter().filter(|e| e.verdict.status == s).count() as u64;
     let mut counts = Counts {
         stars: c.sources.len() as u64,
         points: c.time.len() as u64,
         events: events.len() as u64,
-        events_rejected: events.iter().filter(|e| e.rejected.is_some()).count() as u64,
+        events_passed: count(vet::Status::Pass),
+        events_unconfirmed: count(vet::Status::Unconfirmed),
         ..Default::default()
     };
     fakes(c, &scales, cfg, &mut counts);
@@ -133,18 +170,15 @@ fn summarize(c: &Curves, cfg: &Config) -> Vec<Summary> {
     lightcurve::summarize(&c.time, &c.flux, &c.err, &c.offsets, opt)
 }
 
-/// The factor applied to the errors of each star, and all events.
-fn find(c: &Curves, e: &Events) -> (Vec<f64>, Vec<Found>) {
+/// The events of each star.
+fn find(c: &Curves, e: &Events) -> Vec<(events::Found, Vec<Event>)> {
     let (mut groups, mut stars) = (vec![0], vec![0]);
     for w in c.offsets.windows(2) {
         groups.extend(events::split_at_gaps(&c.time[w[0]..w[1]], e.gap).iter().skip(1).map(|g| w[0] + g));
         stars.push(groups.len() - 1);
     }
     let opt = events::Options { max_width: e.max_width, side: e.side, min_outside: e.min_outside, threshold: e.threshold, scale_errors: true };
-    let found = events::find(&c.flux, &c.err, &groups, &stars, opt);
-    let scales = found.iter().map(|f| f.0.error_scale).collect();
-    let events = found.into_iter().enumerate().flat_map(|(star, f)| f.1.into_iter().map(move |event| Found { star, event, rejected: None })).collect();
-    (scales, events)
+    events::find(&c.flux, &c.err, &groups, &stars, opt)
 }
 
 /// Uniform in [0, 1), fixed by the star and `salt`, so that a repeated section gives the same result.
@@ -201,14 +235,10 @@ fn fakes(c: &Curves, scales: &[f64], cfg: &Config, counts: &mut Counts) {
             frequency.push(f);
         }
     }
-    let (_, found) = find(&dips, &cfg.events);
-    let mut seen = vec![false; dip_at.len()];
-    for f in found {
-        let (e, at) = (f.event, dip_at[f.star]);
-        seen[f.star] |= e.snr < 0.0 && (e.start..e.start + e.width).contains(&at);
-    }
-    counts.fake_dips = seen.len() as u64;
-    counts.fake_dips_found = seen.iter().filter(|&&s| s).count() as u64;
+    let found = find(&dips, &cfg.events);
+    let seen = |(f, at): &(&(events::Found, Vec<Event>), &usize)| f.1.iter().any(|e| e.snr < 0.0 && (e.start..e.start + e.width).contains(at));
+    counts.fake_dips = dip_at.len() as u64;
+    counts.fake_dips_found = found.iter().zip(&dip_at).filter(seen).count() as u64;
     if !frequency.is_empty() {
         let found = summarize(&sines, cfg);
         counts.fake_periods = found.len() as u64;

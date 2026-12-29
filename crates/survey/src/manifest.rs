@@ -75,7 +75,8 @@ pub struct Counts {
     pub stars: u64,
     pub points: u64,
     pub events: u64,
-    pub events_rejected: u64,
+    pub events_passed: u64,
+    pub events_unconfirmed: u64,
     pub fake_dips: u64,
     pub fake_dips_found: u64,
     pub fake_periods: u64,
@@ -87,7 +88,8 @@ impl std::ops::AddAssign for Counts {
         self.stars += o.stars;
         self.points += o.points;
         self.events += o.events;
-        self.events_rejected += o.events_rejected;
+        self.events_passed += o.events_passed;
+        self.events_unconfirmed += o.events_unconfirmed;
         self.fake_dips += o.fake_dips;
         self.fake_dips_found += o.fake_dips_found;
         self.fake_periods += o.fake_periods;

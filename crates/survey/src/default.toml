@@ -5,7 +5,7 @@
 fmax = 10.0               # highest frequency, cycles per day. 0 skips the period search, by far the slowest step
 samples_per_peak = 5.0
 
-[events]                  # one-time dips and brightenings
+[events]                  # one-time dips and brightenings. The false-event filter was only tested with these values
 gap = 4000.0              # days without data that split a light curve into separate groups
 side = 6                  # points on each side that set the level around an event. 0 uses the whole group
 max_width = 3             # longest event, in points
@@ -22,3 +22,4 @@ window = 20
 min_dips_found = 0.9
 min_periods_found = 0.8 
 max_events_per_million_points = 10000.0
+max_passed_per_million_points = 100.0     # after the filter; 13 to 39 is usual

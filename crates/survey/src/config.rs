@@ -2,6 +2,7 @@
 //! disk) is given on the command line instead, since it may differ on every start.
 
 use anyhow::{Result, ensure};
+use gaiaphot::vet;
 use serde::{Deserialize, Serialize};
 
 /// Raise when the same settings and input give different results than before.
@@ -48,6 +49,7 @@ pub struct Checks {
     pub min_dips_found: f64,
     pub min_periods_found: f64,
     pub max_events_per_million_points: f64,
+    pub max_passed_per_million_points: f64,
 }
 
 /// What `survey init` writes.
@@ -68,7 +70,7 @@ impl Config {
     /// out of date. The checks are left out, because they only watch.
     pub fn recipe(&self) -> String {
         let all = serde_json::json!({
-            "results": RESULTS_VERSION, "vet": crate::steps::VET_VERSION, "tables": [crate::tables::VERSION.to_string(), photdata::FORMAT_VERSION.to_string()],
+            "results": RESULTS_VERSION, "vet": [vet::VERSION.to_string(), format!("{:?}", vet::Limits::default())], "tables": [crate::tables::VERSION.to_string(), photdata::FORMAT_VERSION.to_string()],
             "period": self.period, "events": self.events, "save": self.save,
         });
         let hash = all.to_string().bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));

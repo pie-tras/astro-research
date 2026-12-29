@@ -45,7 +45,7 @@ pub fn report(store: &dyn Store, cfg: &Config, downloads: usize) -> Result<Strin
         let output: u64 = done.iter().map(|e| e.output_bytes()).sum();
         let scale = total as f64 / bytes_done as f64;
         writeln!(out, "Searched  {} stars, {} points", c.stars, c.points)?;
-        writeln!(out, "Events    {}, of which {} rejected; {:.0} per million points", c.events, c.events_rejected, 1e6 * c.events as f64 / c.points.max(1) as f64)?;
+        writeln!(out, "Events    {}, of which {} passed the filter, {} could not be confirmed and the rest were rejected; {:.0} per million points", c.events, c.events_passed, c.events_unconfirmed, 1e6 * c.events as f64 / c.points.max(1) as f64)?;
         for (what, found, all) in [("dips", c.fake_dips_found, c.fake_dips), ("periods", c.fake_periods_found, c.fake_periods)] {
             if all > 0 {
                 writeln!(out, "Check     {found} of {all} fake {what} found ({:.1}%)", 100.0 * found as f64 / all as f64)?;
