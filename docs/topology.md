@@ -21,6 +21,7 @@ needed for checking and benchmarks.
 | `python/bench.py` | Times every kernel against astropy |
 | `python/lens_validate.py`, `lens_known.py`, `lens_bench.py` | Check and time the [microlensing fit](microlensing.md) |
 | `python/photdata_validate.py` | Compares `photdata` with astropy and times both |
+| `python/quiet_dips.py`, `quiet_dips_check.py` | Find [single dips of quiet stars](rare-events.md#3-shallow-or-short-dips) in the results of a run, and test that |
 | `python/vet_check.py`, `pixel_check.py`, `diffphot_residuals.py` | Tests of the [event filter](event-filter.md) |
 | `python/visuals/` | Makes [every picture of a finding](visuals.md) from one description of it |
 | `python/common.py` | Inputs shared by the two scripts |
