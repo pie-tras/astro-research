@@ -86,6 +86,26 @@ eventview data/runs/lmc
 gaiaphot events data/epochs.parquet --gap 4000 --side 6 --out data/events.csv
 ```
 
+## Common tables
+
+`photdata` turns each telescope's output into the [tables shared by all](photometry-format.md), in the directory given by
+`--store` (default `data/store`). A section is a name you choose for the piece of data. Importing it again replaces it.
+
+```sh
+alias photdata=target/release/photdata
+gaiaphot cone --ra 80.42 --dec -69.46 --radius 0.1 --out data/lmc-gaia.parquet --columns \
+  source_id,ra,dec,ref_epoch,ra_error,dec_error,pmra,pmdec,pmra_error,pmdec_error,parallax,parallax_error,phot_g_mean_flux,phot_g_mean_flux_error
+photdata import-gaia --section lmc --sources data/lmc-gaia.parquet     # and --epochs for light curves
+photdata import-diffphot data/runs/lmc --dataset roman_1018 --section wfi01-f146
+photdata match --dataset roman_1018                       # the same stars in Gaia and Roman
+photdata coverage --ra 80.42 --dec -69.46                 # every exposure that looked there
+photdata check                                            # all files follow the layout
+gaiaphot lightcurves data/store/measurements/roman_1018/wfi01-f146.parquet --band F146 --out data/lmc.csv
+```
+
+`gaiaphot lightcurves` and `gaiaphot events` read `measurements` files directly. Magnitudes are then AB.
+For runs made before 29 December 2026, `coverage` uses cells around the measured stars, because the image outlines were not saved.
+
 ## Check and time it
 
 ```sh

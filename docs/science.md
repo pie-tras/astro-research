@@ -48,6 +48,36 @@ Limits:
   galaxies ([Holl et al. 2023](https://arxiv.org/abs/2212.11971)). DR4 has a `SpuriousSignal` table
   for filtering these; we do not use it yet.
 
+### The same star in two catalogues
+
+`photdata match` (in review) moves each Gaia star to the date of the other catalogue with its proper motion, takes out the
+offset between the two frames, and gives each pair within 1.5 arcsec the probability that it is one star. That compares how many pairs there
+are at each separation with how many chance would give, separately for bright and faint stars. Both come from the data,
+so no error bars are needed. Matches need a probability of 0.5. Other stars within 0.6 arcsec are kept as `blend`.
+
+Checks on Gaia DR4 and Roman program 1018 in the Large Magellanic Cloud, 0.25 Roman stars per square arcsec:
+
+| Check | Wrong matches |
+| --- | --- |
+| Sum of the probabilities | 1.1% |
+| Matching a sky shifted by 6 arcsec, where every match is wrong | 1.0% |
+| Brightness, which the matching does not use: pairs outside the usual G - F146 range | 0.1% within 0.03 arcsec, 1 to 4% from 0.03 to 0.2, 11% from 0.2 to 0.3, about half beyond |
+
+In a simulation at 0.15 stars per square arcsec, 99.6% of 12,056 common stars were matched correctly, and 0.3% of all matches were wrong.
+
+Limits:
+
+* Beyond 0.3 arcsec (68 matches here) half are wrong. Add a limit on `separation` where that matters.
+* Parallax is ignored. It moves the nearest stars by up to 0.8 arcsec.
+* Stars without a known proper motion are taken as fixed.
+* The offset is one shift for the whole field, not a rotation or a stretch.
+
+### Magnitudes from different places
+
+The common tables use the official DR4 conversion to µJy
+([table 5.1](https://gea.esac.esa.int/archive/documentation/GDR4/Data_processing/chap_cu5pho/cu5pho_sec_photProc/cu5pho_sssec_extPhotCal.html)).
+The same page says that the archive's own magnitudes, which `gaiaphot` reproduces, are 0.0036 (G) and 0.0060 (BP) too bright.
+
 ### Transit search
 
 Box least squares: a flat star with a box-shaped dip, at each trial period, duration and phase. By

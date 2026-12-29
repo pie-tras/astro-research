@@ -43,6 +43,7 @@ needed for checking and benchmarks.
 | [PR 3](https://github.com/pie-tras/astro-research/pull/3) | `eventview`: one brightness scale for reference and science images |
 | [PR 4](https://github.com/pie-tras/astro-research/pull/4) | `gaiaphot`: `events.rs` and `ccd.rs`, a search for one-time dips and brightenings |
 | [PR 5](https://github.com/pie-tras/astro-research/pull/5) | `crates/diffphot` and `crates/diffphot-py`: Roman and ZTF difference images; `docs/diffphot-format.md`, the run format |
+| Common tables | `crates/photdata` and `crates/photdata-py`: the [shared tables](photometry-format.md), converters, coverage, star matching. `python/photdata_validate.py` |
 
 ## How data moves between the parts
 
