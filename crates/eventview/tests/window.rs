@@ -127,7 +127,7 @@ fn bad_data_is_reported_and_does_not_crash() {
 #[ignore = "needs EVENTVIEW_RUN"]
 fn opens_a_given_run() {
     let source = Arc::new(eventview::run::Runs::open(&[std::env::var("EVENTVIEW_RUN").unwrap().into()]).unwrap());
-    let count = source.events().len().min(6);
+    let count = source.events().len().min(16);
     println!("{:?}", source.events().first());
     let mut h = open(source);
     for i in 0..count {

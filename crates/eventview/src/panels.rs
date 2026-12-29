@@ -57,11 +57,30 @@ pub struct Scene<'a> {
 }
 
 fn limits_around(image: &Image, e: &Epoch, plane: Plane) -> Limits {
-    let r = (4.0 * e.rings.annulus_out).max(30.0);
+    let r = (2.2 * e.rings.annulus_out).max(20.0); // what "Fit event" shows
     let start = |c: f64, n: usize| (c - r).clamp(0.0, (n - 1) as f64) as usize;
     let side = (2.0 * r) as usize;
     let (_, _, near) = image.read_rect(start(e.x - image.x0 as f64, image.width), start(e.y - image.y0 as f64, image.height), side, side);
     auto_limits(&near, plane == Plane::Difference)
+}
+
+/// The reference and science images get the same range, taken from the science image, so that they
+/// can be compared by eye.
+fn shared_limits(own: &Image, e: &Epoch, plane: Plane, frames: &mut Frames, limits: &mut LimitCache) -> Limits {
+    let group = if plane == Plane::Reference { Plane::Science } else { plane };
+    let cache = (group, e.band.clone());
+    if let Some(l) = limits.get(&cache) {
+        return *l;
+    }
+    let science = if plane == Plane::Reference { e.images[Plane::Science as usize].as_ref() } else { None };
+    let range = match science.map(|key| frames.get(key)) {
+        // Decide once the science image is open.
+        Some(Slot::Loading) => return limits_around(own, e, plane),
+        Some(Slot::Ready(f)) => limits_around(&f.image, e, group),
+        _ => limits_around(own, e, plane),
+    };
+    limits.insert(cache, range);
+    range
 }
 
 /// Side-by-side panels with a gap between them.
@@ -98,7 +117,7 @@ pub fn show(ui: &mut Ui, rect: Rect, plane: Plane, scene: &Scene, view: &mut Vie
             Slot::Failed(why) => message(ui, rect, &format!("Could not open this image\n{why}")),
             Slot::Ready(frame) => {
                 let frame = frame.clone();
-                let range = *limits.entry((plane, epoch.band.clone())).or_insert_with(|| limits_around(&frame.image, epoch, plane));
+                let range = shared_limits(&frame.image, epoch, plane, frames, limits);
                 let range = scene.settings.apply_contrast(plane, range);
                 match frames.draw(key, &frame, *view, rect, range, scene.settings.style(plane)) {
                     Some(draw) => {

@@ -144,7 +144,7 @@ pub fn auto_limits(pixels: &[f32], symmetric: bool) -> Limits {
         let m = (6.0 * sigma).max(at(0.998).abs()).max(at(0.002).abs());
         (-m, m)
     } else {
-        (median - 3.0 * sigma, at(0.998).max(median + 8.0 * sigma))
+        (median - 3.0 * sigma, at(0.998).clamp(median + 8.0 * sigma, median + 60.0 * sigma))
     };
     if hi > lo { Limits { lo, hi } } else { Limits { lo: lo - 0.5, hi: lo + 0.5 } }
 }
