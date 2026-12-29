@@ -208,23 +208,19 @@ impl Store {
             }
             // A section's fluxes go with that section's reference.
             let same = self.root.join(Table::Sources.name()).join(dataset).join(path.file_name().unwrap());
-            if relative && !out.is_empty() && !same.exists() {
-                // `survey` writes no sources table, so use each curve's own median.
-                for l in &mut out {
-                    let mut v: Vec<f64> = l.flux.iter().zip(&l.flag).filter(|(f, k)| f.is_finite() && **k == 0).map(|(f, _)| *f).collect();
-                    let k = v.len() / 2;
-                    let r = if v.is_empty() { f64::NAN } else { *v.select_nth_unstable_by(k, f64::total_cmp).1 };
-                    let r = if r > 0.0 { r } else { f64::NAN };
-                    l.flux.iter_mut().chain(&mut l.flux_err).for_each(|v| *v /= r);
-                }
-            } else if relative && !out.is_empty() {
+            if relative && !out.is_empty() {
                 let mut reference: HashMap<(i64, String), f64> = HashMap::new();
-                for b in read(&same, Table::Sources, &["source_id", "band", "ref_flux"], only)? {
-                    let rows = column::ids(&b, "source_id")?.into_iter().zip(column::texts(&b, "band")?).zip(column::numbers(&b, "ref_flux")?);
-                    reference.extend(rows.map(|((i, b), f)| ((i, b.unwrap_or_default()), f)));
+                if same.exists() {
+                    for b in read(&same, Table::Sources, &["source_id", "band", "ref_flux"], only)? {
+                        let rows = column::ids(&b, "source_id")?.into_iter().zip(column::texts(&b, "band")?).zip(column::numbers(&b, "ref_flux")?);
+                        reference.extend(rows.map(|((i, b), f)| ((i, b.unwrap_or_default()), f)));
+                    }
                 }
                 for l in &mut out {
-                    let r = reference.get(&(l.source_id, l.band.clone())).copied().filter(|r| *r > 0.0).unwrap_or(f64::NAN);
+                    // `survey` writes no sources and Gaia's list only G, so without a row use the curve's own median. A
+                    // row without a flux is a transient, which has no normal flux.
+                    let r = reference.get(&(l.source_id, l.band.clone())).copied().unwrap_or_else(|| median(l));
+                    let r = if r > 0.0 { r } else { f64::NAN };
                     l.flux.iter_mut().chain(&mut l.flux_err).for_each(|v| *v /= r);
                 }
             }
@@ -232,6 +228,13 @@ impl Store {
         });
         Ok(parts.collect::<Result<Vec<_>>>()?.into_iter().flatten().collect())
     }
+}
+
+/// Median of the good fluxes, NaN if there are none.
+fn median(l: &LightCurve) -> f64 {
+    let mut v: Vec<f64> = l.flux.iter().zip(&l.flag).filter(|(f, k)| f.is_finite() && **k == 0).map(|(f, _)| *f).collect();
+    let k = v.len() / 2;
+    if v.is_empty() { f64::NAN } else { *v.select_nth_unstable_by(k, f64::total_cmp).1 }
 }
 
 #[cfg(test)]
@@ -274,6 +277,18 @@ mod tests {
         assert_eq!(c.iter().map(|c| c.source_id).collect::<Vec<_>>(), [14, 7 * 2999]);
         assert!(c[0].time.len() == 100 && c[0].flux[5] == 2.0 && c[0].flux[3].is_nan() && c[0].flag[3] == 1);
         assert_eq!(s.light_curves("test", &[14], false).unwrap()[0].flux[0], 24.0);
+        // A band that the sources table does not list, as BP and RP of Gaia, is relative to its own median. A listed
+        // star without a flux is a transient and stays without a scale.
+        let list = |band: &str, flux: f64| {
+            let row = vec![
+                ("dataset", same("test", 1)), ("band", same(band, 1)), ("source_id", i64s([14])), ("healpix29", i64s([1])), ("ra", f64s([1.0])),
+                ("dec", f64s([1.0])), ("epoch", f64s([2016.0])), ("ref_flux", f64s([flux])),
+            ];
+            s.write(Table::Sources, &o, &Table::Sources.batch(row).unwrap()).unwrap();
+            s.light_curves("test", &[14], true).unwrap()[0].flux[5]
+        };
+        assert_eq!([list("g", 5.0), list("r", 48.0)], [1.0, 0.5]);
+        assert!(list("r", f64::NAN).is_nan());
         // Without a sources table, each curve is relative to its own median.
         std::fs::remove_file(s.path(Table::Sources, "test", "a-1").unwrap()).unwrap();
         let c = s.light_curves("test", &[14], true).unwrap();
