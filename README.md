@@ -6,6 +6,8 @@ Fast science tools in Rust for high-volume survey data.
   kernel is checked against astropy.
 * `diffphot` subtracts repeated images from the Roman Space Telescope or ZTF, finds what changed and
   measures light curves that `gaiaphot` can read. See [Difference images](#difference-images).
+* `photdata` holds the tables shared by all telescopes, converts Gaia and `diffphot` output to them, and finds the
+  same star in both. See [Common tables](#common-tables-and-star-matching).
 * `eventview` shows detected events: the images around each one, the photometry rings that were used
   and the light curve. See [Viewing events](#viewing-events).
 
@@ -205,6 +207,25 @@ Subtracting 130 Roman images of 4088 x 4088, finding events and measuring 50,133
 * Weak ZTF events on bright stars can be subtraction residuals. Look at the images before using one.
 * The brightness floor and the scatter come from the same stars, so scatter that matches the errors is
   partly by construction.
+
+## Common tables and star matching
+
+[docs/photometry-format.md](docs/photometry-format.md) describes the tables, and [docs/usage.md](docs/usage.md#common-tables)
+the commands. `python/photdata_validate.py` compares the steps with astropy and times them, here on 84,403 Gaia sources in
+the Large Magellanic Cloud and 4 cores:
+
+| Task | Compared with | Largest difference | astropy | photdata |
+| --- | --- | --- | --- | --- |
+| Gaia's TCB times to TDB | astropy.time | below 1 µs | | |
+| Order-29 HEALPix cell | astropy_healpix | none | 14 ms | 0.54 ms (25x) |
+| Proper motion over 9.4 years | SkyCoord.apply_space_motion | 1e-10 arcsec | 89 ms | 1.5 ms (61x) |
+| 216,856 pairs within 1.5 arcsec | search_around_sky | same pairs, 3e-11 arcsec | 191 ms | 12 ms (16x) |
+| 1,513,715 pairs within 5 arcsec | search_around_sky | same pairs, 3e-11 arcsec | 647 ms | 29 ms (22x) |
+
+The astropy times are its usual calls, which run on one core.
+
+**Gaia against Roman** in that field: 32,747 of the 39,326 Gaia sources in the field have a Roman match, half of them within 0.026 arcsec, in
+0.2 s. About 1% are expected to be wrong. [How that was checked](docs/science.md#the-same-star-in-two-catalogues).
 
 ## Photometry kernels
 

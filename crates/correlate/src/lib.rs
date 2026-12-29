@@ -3,6 +3,7 @@
 //! - [`link`]: finds unknown orbits through single dips or moving detections.
 //! - [`track`]: adds up the dips along the predicted track of a known object.
 //! - [`lens`]: distance and mass from one lensing event seen from two places.
+//! - [`tables`]: reads events from the common tables and writes the links there.
 //! - [`sim`]: made-up surveys with known answers, to measure what each of these finds.
 //!
 //! Units: au, days and radians inside; milliarcseconds and km where a name says so. Times are TDB at
@@ -12,6 +13,7 @@ pub mod link;
 pub mod orbit;
 pub mod rng;
 pub mod sim;
+pub mod tables;
 pub mod track;
 
 pub const MAS: f64 = std::f64::consts::PI / 180.0 / 3600.0e3;

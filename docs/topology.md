@@ -3,16 +3,23 @@
 A Cargo workspace of Rust crates, plus Python scripts that compare them with astropy. Python is only
 needed for checking and benchmarks.
 
-## On main
+## Contents
 
 | Path | What it is |
 | --- | --- |
 | `crates/gaiaphot` | Library and command-line tool: Gaia downloads and light curve kernels |
 | `crates/gaiaphot-py` | Python bindings to `gaiaphot`, used by the scripts in `python/` |
+| `crates/diffphot` | Library and command-line tool: Roman and ZTF downloads, difference images, photometry, events |
+| `crates/diffphot-py` | Python bindings to `diffphot`, for checking |
+| `crates/photdata` | Library and command-line tool: the [tables shared by all telescopes](photometry-format.md), converters, coverage and star matching |
+| `crates/photdata-py` | Python bindings to `photdata`, for checking |
 | `crates/eventview` | Desktop viewer (wgpu, egui) for events, photometry rings and light curves |
 | `python/validate.py` | Compares every kernel with astropy; exits non-zero on a mismatch |
 | `python/bench.py` | Times every kernel against astropy |
+| `python/photdata_validate.py` | Compares `photdata` with astropy and times both |
 | `python/common.py` | Inputs shared by the two scripts |
+| `python/diffphot_validate.py`, `diffphot_bench.py` | The same two jobs for `diffphot` |
+| `python/diffphot_recovery.py` | Adds artificial stars and counts how many come back |
 
 ### `gaiaphot`
 
@@ -24,7 +31,30 @@ needed for checking and benchmarks.
 | `mag.rs`, `clip.rs` | Flux to magnitude; sigma clipping |
 | `ls.rs`, `nufft.rs` | Lomb-Scargle by direct sums or a non-uniform FFT |
 | `bls.rs` | Box least squares. Reachable from Rust and Python, not from the command line |
+| `events.rs`, `ccd.rs` | Search for one-time dips and brightenings; the same on Gaia's per-CCD fluxes |
 | `simd.rs` | Vectorised sine, exponential and logarithm |
+
+### `diffphot`
+
+| Module | Role |
+| --- | --- |
+| `fetch.rs` | Downloads Roman images from the public bucket and ZTF images from IRSA |
+| `asdf.rs`, `fits.rs`, `frame.rs`, `wcs.rs`, `time.rs` | Reading images, sky positions and barycentric times |
+| `phase.rs` | Roman reference: brightness of each pixel against the sub-pixel shift |
+| `kernel.rs`, `resample.rs`, `linalg.rs` | ZTF: align the images and match their blur |
+| `detect.rs`, `events.rs` | Find changes, group them and link moving objects |
+| `aperture.rs`, `clip.rs` | Photometry in rings |
+| `pipeline.rs`, `output.rs` | The whole run, and its files |
+
+### `photdata`
+
+| Module | Role |
+| --- | --- |
+| `schema.rs`, `store.rs`, `column.rs` | The tables, their checks, and reading and writing files |
+| `id.rs`, `time.rs`, `sky.rs` | Identifiers, time scales, HEALPix cells and outlines |
+| `gaia.rs`, `diffphot.rs` | Converters. Gaia's works on batches, so that files can be streamed |
+| `matching.rs` | The same star in two catalogues |
+| `coverage.rs` | Which exposures looked at a place |
 
 ### `eventview`
 
@@ -36,26 +66,21 @@ needed for checking and benchmarks.
 | `app.rs`, `panels.rs`, `curve.rs`, `view.rs`, `theme.rs` | Window, image panels, graph and table |
 | `frames.rs`, `gpu.rs`, `image.rs`, `shader.wgsl` | Tiled image loading and drawing |
 
-## In review
-
-| Work | Adds |
-| --- | --- |
-| [PR 3](https://github.com/pie-tras/astro-research/pull/3) | `eventview`: one brightness scale for reference and science images |
-| [PR 4](https://github.com/pie-tras/astro-research/pull/4) | `gaiaphot`: `events.rs` and `ccd.rs`, a search for one-time dips and brightenings |
-| [PR 5](https://github.com/pie-tras/astro-research/pull/5) | `crates/diffphot` and `crates/diffphot-py`: Roman and ZTF difference images; `docs/diffphot-format.md`, the run format |
-
 ## How data moves between the parts
 
 ```mermaid
 flowchart LR
   gaia[Gaia DR4 bulk Parquet] -->|cone, epochs| gp[gaiaphot]
-  img[Roman and ZTF images] -->|fetch, run| dp[diffphot, in review]
+  img[Roman and ZTF images] -->|fetch, run| dp[diffphot]
   dp -->|flux.parquet| gp
   dp -->|run directory| ev[eventview]
+  gp -->|import-gaia| ct[Common tables, photdata]
+  dp -->|import-diffphot| ct
+  ct -->|measurements| gp
   gp --> sum[Summary table, Parquet or CSV]
 ```
 
-* `eventview` does not depend on the other crates. It reads files, so the format is the contract
+* `diffphot` uses `gaiaphot` for downloads. `eventview` does not depend on the other crates. It reads files, so the format is the contract
   between them. It refuses a run whose `format_version` is not `1`.
 * `gaiaphot` results do not reach the viewer yet. Its searches write tables that nothing else reads.
 * Git ignores `data/`, `target/`, `.venv/` and `python/*.so`. Keep downloads in `data/`.

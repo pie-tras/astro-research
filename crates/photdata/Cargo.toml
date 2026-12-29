@@ -1,0 +1,13 @@
+[package]
+name = "photdata"
+version = "0.1.0"
+edition = "2024"
+description = "Common photometry tables for every telescope: schema, readers, writers, converters and star matching"
+
+[dependencies]
+anyhow = "1"
+arrow = { version = "60", default-features = false }
+cdshealpix = "0.10"
+clap = { version = "4", features = ["derive"] }
+parquet = { version = "60", default-features = false, features = ["arrow", "zstd", "snap", "lz4", "flate2-rust_backend"] }
+rayon = "1"
