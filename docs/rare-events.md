@@ -12,7 +12,7 @@ folded on a known period.
 | --- | --- | --- | --- | --- |
 | 1 | **Eclipses that stop, start or change depth.** An unseen third body tilts the orbit of a pair | Yes, for changes of half the depth or more | In TESS, for bright stars. We found no search of Gaia's own light curves | Extra pass |
 | 2 | **Stars that vanish.** Gaia stops seeing a star but still sees its neighbours | Yes, to G = 19 | 12,851 stars, none found | Same extra pass |
-| 3 | **Shallow or short single dips.** Rings or dust, 10 to 30% deep, 30 to 100 days | Yes, to G = 18 | Deeper and longer dips: heavily. These: little | Tables of the full run |
+| 3 | **Shallow single dips.** Rings or dust, 10 to 30% deep, 60 to 200 days | From 100 days on; shorter ones need a second telescope | Deeper and longer dips: heavily. These: little | Tables of the full run |
 | 4 | **The same star magnified twice, months or years apart.** A planet far from its star, or a wide pair | Only long events | Rarely, and not in Gaia as far as we found | Extra pass, better with Roman |
 
 The extra pass reads times and G fluxes only: about 1.4 TB, 5 to 6 hours at 74 MB/s. It is a separate program, so the full run and its `run.toml` stay as they are.
@@ -37,21 +37,41 @@ The extra pass reads times and G fluxes only: about 1.4 TB, 5 to 6 hours at 74 M
 
 ### 3. Shallow or short dips
 
-* **Searched:** an [all-sky search to G = 19](https://github.com/Frostbyrne/gaia-dr4-fading-stars) lists 76 new long dips. It needs a depth of 0.3 mag and does not aim at dips under
-  100 days. Another list has [46,337 stars with sudden changes](https://zenodo.org/records/25637048); its limits are not stated on its page, so compare with it first.
-* **Test:** fake dips through our search and filter. "Kept" means passed or unconfirmed.
+* **Searched by others:** an [all-sky search to G = 19](https://github.com/Frostbyrne/gaia-dr4-fading-stars) lists 76 new long dips. It needs a depth of 0.3 mag and does not aim at dips under
+  100 days. Another list has [46,337 stars with sudden changes](https://zenodo.org/records/25637048); its limits are not stated on its page.
+* **Built:** `python/quiet_dips.py` reads the results of a run, without a download, and may be used while `survey` runs. 1% of the sky takes 10 seconds.
 
-| Fake dip | Kept, G < 16 | G 16 to 18 | G 18 to 19 |
-| --- | --- | --- | --- |
-| 30%, 30 days | 95% | 92% | 88% |
-| 30%, 100 days | 91% | 93% | 91% |
-| 30%, 300 days | 86% | 86% | 78% |
-| 30%, 700 days | 78% | 69% | 52% |
-| 10%, 100 days | 88% | 86% | 74% |
+```sh
+pip install numpy pyarrow
+python python/quiet_dips.py data/gaia -o dips.csv
+python python/quiet_dips.py data/gaia -o gentle.csv --min-visits 3 --max-days 1500 --quiet 4 --max-strays 0.2 --max-change 1 --max-drift 1
+```
 
-* **Expect:** in 8 files, 15 stars' dips brighter than G = 18 pass, last over 5 days and are not eclipsing binaries. Most are ordinary variables. The deepest,
-  Gaia DR4 4285850974514866688 at 25%, turned out to vary all the time. **So also require a quiet star**, with `clipped_std` in the `stars` table.
-* This can start on the finished 1% test.
+The first command wants a flat star with one dip of 8% or more in all colours, over within 200 days. The second also takes slow, uneven dips of stars that vary a little.
+
+**Result for 1% of the sky** (the 335 files of `./survey test`, made again without the period search; 4.1 million stars brighter than G = 18.5 with 20 or more measurements):
+
+| | Found | What they are |
+| --- | --- | --- |
+| Flat star, dip in three or more visits | 0 | |
+| Flat star, dip in two visits | 6 | About 6 are expected from ordinary eclipsing pairs |
+| Gentle setting, three or more visits | 5 | Slow, uneven dips. Two are probably quasars (blue, no motion on the sky) and two very red giants, which often do this. The fifth, 6020066508444205952, is a 10% dip that recovers over a year |
+
+* **Two visits prove little.** A pair that eclipses about once a month can show two eclipses in a row and no others. Gaia DR4 535278239346789632 looked perfect: 14% deep, 32 days apart.
+  It is a [known pair](https://skydex.org/gaia-dr4-tess-long-period-eclipsing-binaries) with a period of 31.96 days. The estimate of 6 comes from the 101 flat stars whose two low visits are not neighbours.
+* **Nothing here is ready to publish.** Besides that pair, none of the 11 is on Skydex or in two other DR4 dip lists. ZTF answered for only two of them: both keep changing slowly, so they are not single dips.
+* **Recovery:** fake dips in 4 files (`python/quiet_dips_check.py`), found out of all / found in three or more visits:
+
+| Fake dip | G < 15 | G 15 to 17 | G 17 to 18 | G 18 to 18.5 |
+| --- | --- | --- | --- | --- |
+| 10%, 60 days | 40% / 4% | 40% / 3% | 33% / 2% | 20% / 2% |
+| 10%, 100 days | 58% / 40% | 55% / 38% | 48% / 32% | 32% / 23% |
+| 20%, 100 days | 68% / 47% | 67% / 47% | 63% / 42% | 54% / 38% |
+| 20%, 200 days | 71% / 70% | 73% / 71% | 69% / 68% | 58% / 57% |
+| 30%, 30 days | 7% / 0% | 8% / 0% | 8% / 0% | 7% / 0% |
+
+* **So Gaia cannot settle dips under about 100 days alone.** For those, another telescope must look at the two-visit list. From 100 days on, three visits are common and the list is nearly free of false alarms.
+* **Not covered:** dips that touch the first or last visit of the star, and fakes with soft edges. A real dip of 95% over about 100 days, already on Skydex, passes as strong; the published four-month eclipse is missed because it runs into the end of the data.
 
 ### 4. The same star magnified twice
 
@@ -82,4 +102,4 @@ The extra pass reads times and G fluxes only: about 1.4 TB, 5 to 6 hours at 74 M
 
 * The tests use 8 files with all bands, and 60 more with G only, of 33,470. Fake events were added to real light curves; they change all colours alike.
 * "Not found" means our searches did not find it. We read several papers and pages as summaries only.
-* The test scripts are in the project files under `rare-events/`, not in this repository. They are pilots, not tools.
+* The other test scripts are in the project files under `rare-events/`, not in this repository. They are pilots, not tools. Item 3 has a tool.
