@@ -5,3 +5,6 @@ astropy
 astropy-healpix
 photutils
 pyarrow
+matplotlib
+pandas
+pillow

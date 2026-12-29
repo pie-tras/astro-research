@@ -1,0 +1,9 @@
+astropy
+lz4
+matplotlib
+numpy
+pandas
+pillow
+pyarrow
+requests
+scipy
