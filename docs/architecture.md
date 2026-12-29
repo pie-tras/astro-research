@@ -81,7 +81,7 @@ In order of how much trouble each would cause if left late.
 ## Common photometry
 
 `diffphot`'s run format, version 1, is the starting point, because the viewer already reads it.
-Proposed tables for version 2, all Parquet, divided by sky position (HEALPix, as Gaia's own files are):
+Version 2 is settled in [photometry-format.md](photometry-format.md). In short:
 
 | Table | One row per | Main columns |
 | --- | --- | --- |
