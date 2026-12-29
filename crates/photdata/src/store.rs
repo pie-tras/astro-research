@@ -30,6 +30,11 @@ pub struct Origin {
 
 /// Write one file of a table to exactly this path, sorted and checked. Renaming it into place is up to the caller.
 pub fn write(path: &Path, table: Table, origin: &Origin, rows: &RecordBatch) -> Result<()> {
+    std::fs::write(path, encode(table, origin, rows)?).with_context(|| path.display().to_string())
+}
+
+/// The bytes of one file of a table, sorted and checked, for storage that is not a local path.
+pub fn encode(table: Table, origin: &Origin, rows: &RecordBatch) -> Result<Vec<u8>> {
     table.check(rows)?;
     let rows = table.sorted(rows)?;
     let mut notes = vec![
@@ -47,11 +52,9 @@ pub fn write(path: &Path, table: Table, origin: &Origin, rows: &RecordBatch) -> 
         .set_max_row_group_row_count(Some(1 << 17))
         .set_key_value_metadata(Some(notes.into_iter().map(|(k, v)| KeyValue::new(k, v)).collect()))
         .build();
-    let file = File::create(path).with_context(|| path.display().to_string())?;
-    let mut w = ArrowWriter::try_new(file, rows.schema(), Some(props))?;
+    let mut w = ArrowWriter::try_new(Vec::new(), rows.schema(), Some(props))?;
     w.write(&rows)?;
-    w.close()?;
-    Ok(())
+    Ok(w.into_inner()?)
 }
 
 /// Read some columns of a file. With `only`, keep the rows whose key column is one of the sorted values, and skip the
@@ -256,6 +259,7 @@ mod tests {
         let o = Origin { dataset: "test".into(), section: "a-1".into(), software: "test".into(), more: vec![] };
         let path = s.write(Table::Measurements, &o, &rows).unwrap();
         s.write(Table::Sources, &o, &sources).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), encode(Table::Measurements, &o, &rows).unwrap());
         std::fs::write(path.with_file_name("_draft.parquet"), "not a table").unwrap();
         let c = s.light_curves("test", &[7 * 2999, 14, 15], true).unwrap();
         assert_eq!(c.iter().map(|c| c.source_id).collect::<Vec<_>>(), [14, 7 * 2999]);
