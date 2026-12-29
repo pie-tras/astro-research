@@ -39,6 +39,7 @@ needed for checking and benchmarks.
 | `events.rs`, `ccd.rs` | Search for one-time dips and brightenings; the same on Gaia's per-CCD fluxes |
 | `events.rs`, `vet.rs` | One-time events, and the filter for false ones |
 | `lens.rs` | Fits microlensing and flares, and says which describes a star better |
+| `lens_events.rs` | Runs that fit on a dataset in the common store, and writes its events |
 | `simd.rs` | Vectorised sine, exponential and logarithm |
 
 ### `diffphot`
@@ -108,7 +109,7 @@ flowchart LR
   gp --> sum[Summary table, Parquet or CSV]
 ```
 
-* `diffphot` uses `gaiaphot` for downloads. `eventview` uses `photdata` and `correlate` for linked events. For runs it reads files, so the format is the contract
+* `diffphot` uses `gaiaphot` for downloads. `gaiaphot` uses `photdata` to save lens events. `eventview` uses `photdata` and `correlate` for linked events. For runs it reads files, so the format is the contract
   between them. It refuses a run whose `format_version` is not `1`.
 * `gaiaphot` results do not reach the viewer yet. Its searches write tables that nothing else reads.
 * Git ignores `data/`, `target/`, `.venv/` and `python/*.so`. Keep downloads in `data/`.

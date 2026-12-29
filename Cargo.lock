@@ -1156,6 +1156,7 @@ dependencies = [
  "anyhow",
  "arrow",
  "clap",
+ "gaiaphot",
  "photdata",
  "rayon",
  "serde_json",
@@ -1926,8 +1927,10 @@ dependencies = [
  "clap",
  "libm",
  "parquet",
+ "photdata",
  "rayon",
  "rustfft",
+ "serde_json",
  "ureq",
 ]
 

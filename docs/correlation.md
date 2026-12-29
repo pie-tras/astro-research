@@ -26,7 +26,7 @@ within a day, even after vetting, so several at once are weak evidence of one ca
 | `orbits` | Assumes a distance, turns pairs of events into orbits, and grows each into a group while a new event fits. Repeats this for distances 28 to 1000 au. The same search on shuffled times counts chance groups | One field up to about 5°, one season, observer position to about 30 km for dips |
 | `track` | Adds the evidence of every star the body passed, deep dip or not, with its own light taken out. 200 tracks beside it are the control | A barycentric orbit good to a few mas |
 | `same` | Events of matched stars that overlap in time | `photdata match` |
-| `lenses` | The time shift and the change of the closest approach give the parallax. With the size of the source star, that gives mass and distance | Fits `t0`, `te`, `u0`, `rho`, `cov` in the event's `params`, and both observer positions. Gaia has no observer position in the tables yet, so its pairs are skipped |
+| `lenses` | The time shift and the change of the closest approach give the parallax. With the size of the source star, that gives mass and distance | Events from [`gaiaphot lens-events`](microlensing.md#events-in-the-common-store), and both observer positions. Gaia has no observer position in the tables yet, so its pairs are skipped |
 
 ## What works, in simulations of a Roman bulge season
 

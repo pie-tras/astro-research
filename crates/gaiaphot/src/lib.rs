@@ -5,6 +5,7 @@ pub mod ccd;
 pub mod clip;
 pub mod events;
 pub mod lens;
+pub mod lens_events;
 pub mod lightcurve;
 pub mod ls;
 pub mod mag;
