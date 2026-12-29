@@ -50,6 +50,9 @@ gaiaphot lightcurves epochs.parquet --out summary.csv
 
 # Dips and brightenings that happen once
 gaiaphot events epochs.parquet --gap 4000 --side 6 --out events.csv
+
+# Microlensing or a stellar flare?
+gaiaphot microlens epochs.parquet --only-events --out lenses.csv
 ```
 
 `cone` takes `--release dr3` for the older catalogue, and `--columns` for any other columns. Times
@@ -262,6 +265,11 @@ gaiaphot ccd-events --pixels 1200,1201 --out events.parquet --stars searched.par
 `gaiaphot events` also judges each event, in the columns `vet_status` and `vet_reasons`. On 8 Gaia files
 that were not used for tuning, 0.7% of events pass, 10.0% cannot be confirmed and 89.3% are rejected. Of artificial events,
 9.8% are wrongly rejected. [Event filter](docs/event-filter.md) has the rules, tests and limits.
+
+### Microlensing
+
+`gaiaphot microlens` fits a lens and a flare to each star and says which describes it better. Checks,
+timings and known failures are in [docs/microlensing.md](docs/microlensing.md).
 
 ### Pilot on Gaia DR4 per-CCD fluxes
 

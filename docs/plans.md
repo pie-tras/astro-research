@@ -19,6 +19,9 @@ scaled from that.
 | Transit search, 5,000 periods | About 11,000 core-hours | 13.7 ms per star, 2.8 billion stars |
 | Output, one row per star | About 0.4 TB | Measured on 2 files |
 
+These are early figures for the G band alone. The run manager also reads BP and RP and saves more, so its
+[measured needs](run-manager.md#what-it-needs) replace them for planning: 3.9 TB to download and about 420 GB of results.
+
 So the period search fits in about 32 hours on 64 cores. At a listed
 [$0.18 per hour for 4 virtual cores](https://aws-pricing.com/us-east-1.html), renting that is
 around $90, before storage. The figures rest on two of 33,470 files.
@@ -79,8 +82,10 @@ regions, then everything. Decide the thresholds on the 1% and do not change them
 **Decided:** long runs start on Alex's own computer, and may move to cloud machines later. What follows from that:
 
 * **Gaia comes first.** It is the full dataset that fits a home machine. Roman stays at test fields until the cloud step.
-* **Stream, do not store.** The G columns are about 1.5 TB to download, but only the sections in progress
+* **Stream, do not store.** The columns used are about 3.9 TB to download, but only the sections in progress
   need disk space. Results take about 0.4 TB at one row per star, or far less if quiet stars are only counted.
+* **The computer is strong enough.** 12 cores (Ryzen 9 5900X), 64 GB of memory and 1.6 TB of free disk. Scaled by cores from
+  the measured 24 days on 4, the full run with periods takes roughly 8 days. The 1% sample will replace this estimate. Its RTX 3080 is not used yet.
 * **Survive interruptions.** The computer will sleep, restart and be used for other things. The run
   manager must resume by itself, and take limits on cores, disk and download speed.
 * **Keep the way to the cloud open.** A section must depend only on its manifest row, and all file access must go
@@ -101,8 +106,8 @@ regions, then everything. Decide the thresholds on the 1% and do not change them
 Each step is useful by itself.
 
 1. **Automatic checks** on every pull request: Rust tests and `validate.py` on a small saved sample.
-2. **Common tables, version 2,** with `gaiaphot` writing events that `eventview` can open.
-3. **Run manager and a 1% Gaia run,** on Alex's computer. Compare with Gaia's own variable star tables, which include
+2. **Gaia events in the viewer:** the common tables exist, and `eventview` should open them.
+3. **A 1% Gaia run,** on Alex's computer. The [run manager](run-manager.md) is built. Compare with Gaia's own variable star tables, which include
    transits and microlensing, and filter with its `SpuriousSignal` table (180 GB).
 4. **Full Gaia run,** if the 1% gives a believable false-alarm rate.
 5. **TESS or Kepler light curves,** to show that the transit search recovers known planets, and a faster
@@ -114,7 +119,7 @@ Each step is useful by itself.
 
 ## Open questions
 
-* **How strong is the computer?** Cores, free disk space and download speed decide whether the full Gaia run takes days or weeks.
+* **How fast is the home connection?** The full Gaia run needs about 6 MB/s on average to finish in 8 days, and 3.9 TB may exceed a data cap.
 * **Which target leads?** Gaia first favours variable stars and a proof of scale. Free-floating planets
   and TNOs need Roman, so they favour moving steps 6 and 7, and the cloud, up.
 * **Is there Rubin data-rights access?** Without it, only alerts and published orbits are usable.

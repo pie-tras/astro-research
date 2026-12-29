@@ -34,12 +34,12 @@ additions: image photometry as its own stage, object identity, and a run manager
 | Image photometry | Exists | `diffphot` | Remove its size limits (see gap 2) |
 | Common photometry | Exists | `photdata`: [shared tables](photometry-format.md), with converters for Gaia DR4 and `diffphot` | Searches that write their events there |
 | Detection: periodic | Exists | Lomb-Scargle command; box least squares as a library | A command for transits; events as output |
-| Detection: one-time | Exists | Box-shaped dips and brightenings | Microlensing fit, flare rejection |
+| Detection: one-time | Exists | Box-shaped dips and brightenings, false-event filter, microlensing and flare fits | Lens events in the common tables |
 | Detection: in images | Exists | New, variable and moving sources | Linking over more than one run |
 | Event viewer | Exists | `diffphot` runs and simulated events | Events from light curves without images |
 | Object identity | Exists | `photdata match`: Gaia to one other dataset, one filter at a time | Joining the same star from overlapping detectors and filters |
 | Correlation and its viewer | Exists | `correlate` and the linked events page of `eventview`: [methods and results](correlation.md) | More than one season or field; real lens pairs; Gaia's position |
-| Run manager | Planned | Nothing | See [plans.md](plans.md#how-a-long-run-should-work) |
+| Run manager | Exists | `survey`: all Gaia DR4 light curves, in sections, with stop and restart. See [run-manager.md](run-manager.md) | Other datasets, cloud storage |
 
 ## What the outline was missing
 
@@ -105,12 +105,12 @@ Rules:
 
 | Crate | Content |
 | --- | --- |
-| `photdata` (new) | Schema, times, readers and writers shared by all crates |
+| `photdata` | Schema, times, readers and writers shared by all crates |
 | `gaiaphot` | Split over time: Gaia access stays, the kernels move to a crate without "gaia" in its name |
 | `diffphot` | Image photometry, one reader per telescope |
 | `correlate` | Event linking. Object matching is in `photdata` |
 | `followup` | Hubble and JWST measurements of places and events found elsewhere |
-| `survey` (new) | Run manager |
+| `survey` | Run manager |
 | `eventview` | Same `EventSource` trait, plus linked events |
 
 The split can wait until a second dataset needs it. The schema cannot, since every later stage reads it.
