@@ -15,6 +15,7 @@
 | [science.md](science.md) | What does each method compute, how was it checked, and where does it stop being valid? |
 | [microlensing.md](microlensing.md) | How are microlensing events told apart from flares, and how often does it go wrong? |
 | [two-telescopes.md](two-telescopes.md) | Did Gaia and a survey on the ground catch the same free-floating planet, and which pairs could? |
+| [rare-events.md](rare-events.md) | Which rare events can Gaia still show, and who has searched for them already? |
 | [diffphot-format.md](diffphot-format.md) | What files does `diffphot` write? |
 | [event-filter.md](event-filter.md) | Which one-time events are rejected, why, and how well does that work? |
 | [../findings/](../findings/README.md) | Which candidates have we found, how strong is each, and who else has listed it? |
