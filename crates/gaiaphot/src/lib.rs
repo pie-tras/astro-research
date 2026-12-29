@@ -1,7 +1,9 @@
 //! Fast access to Gaia data and fast photometry kernels.
 pub mod bls;
 pub mod catalog;
+pub mod ccd;
 pub mod clip;
+pub mod events;
 pub mod lightcurve;
 pub mod ls;
 pub mod mag;
