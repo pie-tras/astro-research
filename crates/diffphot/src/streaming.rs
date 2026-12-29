@@ -1,0 +1,2096 @@
+//! Two-stage streaming Roman difference imaging (`build-ref` -> `subtract`).
+//!
+//! Stage A (`build_ref`) selects a stratified subset of exposures across dither phase and time, fits the
+//! per-pixel dither-phase polynomial in cache-friendly 2-D tiles, and persists the full coefficient cube,
+//! reference image, noise maps, and reference star catalog.
+//!
+//! Stage B (`subtract`) memory-maps the persisted model read-only and streams arbitrarily many exposures
+//! in bounded parallel batches with zero full-frame scratch files, bounded-RAM shard-transposed star
+//! photometry (`flux.parquet` grouped contiguously by `source_id`), streamed Parquet row groups, and
+//! stamp-only event photometry and compact epoch-centered cutouts.
+
+use crate::aperture::{self, Phot, Radii};
+use crate::detect::{self, Detection};
+use crate::events::{Hit, Track};
+use crate::fits::{self, Image};
+use crate::frame::{self, Frame, RomanMeta};
+use crate::output::{self, ROW_GROUP_ROWS, TableWriter, bools, f64s, i32_opt, i32s, i64_opt, i64s, strings};
+use crate::pipeline::{
+    Alignment, Event, Fake, Floor, MAX_STATIC_CUTOUT_SIDE, Place, Plane, SharedF32, Star, TempDir, align_wcs, alignment_points,
+    flux_schema, group_from_scores, inject, outline, residue, scatter_row, shifted, star_drift_score, star_like,
+    temporal, tile_shape, tiles, typical_pointing_meta, write_detections_stream, write_sources_table,
+};
+use crate::wcs::{Distortion, Tan, Wcs};
+use crate::phase;
+use anyhow::{Context, Result, bail, ensure};
+use arrow::array::{Array, AsArray};
+use arrow::datatypes::{Float64Type, Int64Type};
+use half::f16;
+use half::slice::HalfFloatSliceExt;
+use memmap2::{Mmap, MmapMut};
+use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+use std::fs::{File, OpenOptions};
+use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
+use std::ops::Range;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+const DEFAULT_ROMAN_RADII: Radii = Radii { ap: 2.5, inner: 5.0, outer: 9.0 };
+const IN_MEM_PLANE_LIMIT: usize = 256 * 1024 * 1024;
+const FLUX_SHARD_TARGET_BYTES: usize = 128 * 1024 * 1024;
+const MAX_FLUX_SHARDS: usize = 64;
+const STAMP7_MEM_LIMIT: usize = 256 * 1024 * 1024;
+const CUTOUT_EVENT_CHUNK: usize = 512;
+
+#[derive(Debug, Clone)]
+pub struct BuildRefConfig {
+    pub inputs: Vec<PathBuf>,
+    pub out: PathBuf,
+    pub work: Option<PathBuf>,
+    /// Maximum number of exposures used to fit the dither-phase model (`0` uses all usable exposures).
+    pub max_ref_images: usize,
+    pub degree: Option<usize>,
+    pub radii: Option<Radii>,
+    pub star_threshold: f64,
+    /// Optional explicit cap on reference stars (`None` = unbounded).
+    pub max_stars: Option<usize>,
+    pub inject: Vec<Fake>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SubtractConfig {
+    pub dataset: String,
+    pub inputs: Vec<PathBuf>,
+    pub ref_model: PathBuf,
+    pub out: PathBuf,
+    pub work: Option<PathBuf>,
+    /// Number of exposures processed concurrently per streaming batch.
+    pub batch_size: Option<usize>,
+    pub threshold: f64,
+    pub min_detections: usize,
+    pub rate: Option<(f64, f64)>,
+    /// Optional explicit cap on stationary events (`None` = unbounded).
+    pub max_events: Option<usize>,
+    pub save_frames: bool,
+    /// Half-width in pixels of event cutouts (`20` produces `41 x 41` stamps).
+    pub cutout_half: usize,
+    pub inject: Vec<Fake>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct SavedTan {
+    crval: [f64; 2],
+    crpix: [f64; 2],
+    cd: [f64; 4],
+    tpv: Option<[Vec<f64>; 2]>,
+    sip: Option<[Vec<f64>; 2]>,
+}
+
+impl SavedTan {
+    fn from_tan(t: &Tan) -> SavedTan {
+        let (tpv, sip) = match &t.distortion {
+            Distortion::None => (None, None),
+            Distortion::Tpv(c) => (Some([c[0].to_vec(), c[1].to_vec()]), None),
+            Distortion::Sip(c) => (None, Some([c[0].to_vec(), c[1].to_vec()])),
+        };
+        SavedTan { crval: t.crval, crpix: t.crpix, cd: t.cd, tpv, sip }
+    }
+
+    fn to_tan(&self) -> Result<Tan> {
+        let distortion = match (&self.tpv, &self.sip) {
+            (Some([a, b]), None) => {
+                let c = [a.as_slice().try_into().context("bad TPV_1 length")?, b.as_slice().try_into().context("bad TPV_2 length")?];
+                Distortion::Tpv(Box::new(c))
+            }
+            (None, Some([a, b])) => {
+                let c = [a.as_slice().try_into().context("bad SIP_A length")?, b.as_slice().try_into().context("bad SIP_B length")?];
+                Distortion::Sip(Box::new(c))
+            }
+            (None, None) => Distortion::None,
+            _ => bail!("invalid WCS distortion in model.json"),
+        };
+        Ok(Tan { crval: self.crval, crpix: self.crpix, cd: self.cd, distortion })
+    }
+}
+
+/// Persisted metadata of a built Roman reference model (`<ref_dir>/model.json`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RefModelMeta {
+    pub version: u32,
+    pub instrument: String,
+    pub filter: String,
+    pub nx: usize,
+    pub ny: usize,
+    pub degree: usize,
+    pub n_terms: usize,
+    pub n_ref: usize,
+    pub ujy: f64,
+    pub fwhm: f64,
+    pub r_ap: f64,
+    pub r_in: f64,
+    pub r_out: f64,
+    wcs: SavedTan,
+    pub points: [(f64, f64); 5],
+    pub sky: [(f64, f64); 5],
+    pub stars_detected: usize,
+    pub stars_measured: usize,
+    pub stars_dropped: usize,
+}
+
+impl RefModelMeta {
+    fn radii(&self) -> Radii {
+        Radii { ap: self.r_ap, inner: self.r_in, outer: self.r_out }
+    }
+}
+
+struct MmapF32(Mmap);
+
+impl MmapF32 {
+    fn open(path: &Path, expected_len: usize) -> Result<MmapF32> {
+        let f = File::open(path).with_context(|| path.display().to_string())?;
+        // SAFETY: persisted reference model files are immutable while mapped read-only by `subtract`.
+        let map = unsafe { Mmap::map(&f)? };
+        ensure!(map.len() == expected_len * 4, "{}: expected {} bytes, got {}", path.display(), expected_len * 4, map.len());
+        Ok(MmapF32(map))
+    }
+
+    fn slice(&self) -> &[f32] {
+        // SAFETY: mmap is page-aligned and every 4-byte pattern is a valid f32.
+        let (a, v, b) = unsafe { self.0.align_to::<f32>() };
+        assert!(a.is_empty() && b.is_empty());
+        v
+    }
+}
+
+fn write_f32_file(path: &Path, data: &[f32]) -> Result<()> {
+    let mut f = BufWriter::new(File::create(path).with_context(|| path.display().to_string())?);
+    #[cfg(target_endian = "little")]
+    {
+        // SAFETY: native little-endian f32 slice has plain byte layout.
+        let bytes = unsafe { std::slice::from_raw_parts(data.as_ptr().cast::<u8>(), std::mem::size_of_val(data)) };
+        f.write_all(bytes)?;
+    }
+    #[cfg(not(target_endian = "little"))]
+    {
+        for &v in data {
+            f.write_all(&v.to_le_bytes())?;
+        }
+    }
+    f.flush()?;
+    Ok(())
+}
+
+/// Select up to `max_k` usable exposures stratified evenly across 2-D dither phase `(fx, fy)` and time.
+pub(crate) fn select_stratified(items: &[(usize, f64, (f64, f64))], max_k: usize) -> Vec<usize> {
+    if max_k == 0 || items.len() <= max_k {
+        let mut all: Vec<(usize, f64)> = items.iter().map(|&(idx, t, _)| (idx, t)).collect();
+        all.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+        return all.into_iter().map(|(i, _)| i).collect();
+    }
+    const GRID: usize = 5;
+    let mut bins: Vec<Vec<(usize, f64)>> = vec![Vec::new(); GRID * GRID];
+    for &(idx, t, (fx, fy)) in items {
+        let bx = ((fx + 0.5) * GRID as f64).floor().clamp(0.0, (GRID - 1) as f64) as usize;
+        let by = ((fy + 0.5) * GRID as f64).floor().clamp(0.0, (GRID - 1) as f64) as usize;
+        bins[by * GRID + bx].push((idx, t));
+    }
+    for b in &mut bins {
+        b.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+    }
+    // Fair water-filling across populated phase cells so rare dither phases are never starved.
+    let mut quotas = vec![0usize; bins.len()];
+    let mut rem = max_k;
+    while rem > 0 {
+        let active: Vec<usize> = (0..bins.len()).filter(|&b| quotas[b] < bins[b].len()).collect();
+        if active.is_empty() {
+            break;
+        }
+        let share = (rem / active.len()).max(1);
+        let mut progressed = false;
+        for b in active {
+            if rem == 0 {
+                break;
+            }
+            let add = share.min(bins[b].len() - quotas[b]).min(rem);
+            quotas[b] += add;
+            rem -= add;
+            progressed |= add > 0;
+        }
+        if !progressed {
+            break;
+        }
+    }
+    let mut picked: Vec<(usize, f64)> = Vec::with_capacity(max_k);
+    for (bin, &q) in bins.iter().zip(&quotas) {
+        if q == 0 {
+            continue;
+        }
+        let l = bin.len();
+        for j in 0..q {
+            let pos = ((j * 2 + 1) * l) / (2 * q);
+            picked.push(bin[pos.min(l - 1)]);
+        }
+    }
+    picked.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+    picked.into_iter().map(|(i, _)| i).collect()
+}
+
+enum RefPlanes {
+    InMem(Vec<Vec<f16>>, Vec<Vec<f16>>),
+    OnDisk(Vec<Plane>, Vec<Plane>),
+}
+
+impl RefPlanes {
+    fn slices(&self) -> (Vec<&[f16]>, Vec<&[f16]>) {
+        match self {
+            RefPlanes::InMem(sci, sig) => (sci.iter().map(Vec::as_slice).collect(), sig.iter().map(Vec::as_slice).collect()),
+            RefPlanes::OnDisk(sci, sig) => (sci.iter().map(Plane::half).collect(), sig.iter().map(Plane::half).collect()),
+        }
+    }
+}
+
+/// Stage A: build and persist a reusable Roman dither-phase reference model in `c.out`.
+pub fn build_ref(c: &BuildRefConfig) -> Result<RefModelMeta> {
+    ensure!(c.inputs.len() >= 5, "need at least 5 images, got {}", c.inputs.len());
+    ensure!(c.inputs.iter().all(|p| p.extension().is_some_and(|e| e == "asdf")), "build-ref expects Roman .asdf images");
+    std::fs::create_dir_all(&c.out).with_context(|| c.out.display().to_string())?;
+    let start = Instant::now();
+
+    let metas: Vec<RomanMeta> = c.inputs.par_iter().map(|p| frame::roman_meta(p)).collect::<Result<_>>()?;
+    let anchor_idx = typical_pointing_meta(&metas);
+    let first = &metas[anchor_idx];
+    let (nx, ny) = (first.nx, first.ny);
+    let points = alignment_points(nx, ny);
+    let sky = points.map(|(x, y)| first.wcs.to_world(x, y));
+
+    let aligned: Vec<Option<(usize, Alignment)>> = metas
+        .par_iter()
+        .enumerate()
+        .map(|(i, m)| -> Result<_> {
+            ensure!((m.nx, m.ny) == (nx, ny) && m.filter == first.filter && m.instrument == first.instrument, "{}: another size, filter or detector", m.name);
+            let a = align_wcs(&m.wcs, points, sky, &m.name)?;
+            let mx = (a.shift.0 as f64 + a.offset.0).abs().max((a.shift.1 as f64 + a.offset.1).abs());
+            if a.spread > 0.1 || mx > nx as f64 / 2.0 {
+                eprintln!("{}: left out of reference, rotated or far from pointing", m.name);
+                return Ok(None);
+            }
+            Ok(Some((i, a)))
+        })
+        .collect::<Result<_>>()?;
+    let usable: Vec<(usize, Alignment)> = aligned.into_iter().flatten().collect();
+    ensure!(usable.len() >= 5, "only {} images line up", usable.len());
+
+    let stratify_in: Vec<(usize, f64, (f64, f64))> = usable.iter().map(|&(i, a)| (i, metas[i].mjd_utc, a.offset)).collect();
+    let chosen_inputs = select_stratified(&stratify_in, c.max_ref_images);
+    let align_by_input: std::collections::HashMap<usize, Alignment> = usable.iter().copied().collect();
+    let offsets: Vec<(f64, f64)> = chosen_inputs.iter().map(|i| align_by_input[i].offset).collect();
+    let n = chosen_inputs.len();
+    let degree = c.degree.unwrap_or_else(|| phase::auto_degree(&offsets));
+    ensure!(degree <= 5 && phase::terms(degree) + 3 <= n, "degree {degree} needs more images (got {n})");
+    let k = phase::terms(degree);
+    let fwhm = frame::roman_fwhm(&first.filter);
+    eprintln!("build-ref: fitting degree {degree} ({k} terms) from {n} of {} usable images ({nx} x {ny})", usable.len());
+
+    let work_base = c.work.clone().unwrap_or_else(std::env::temp_dir);
+    let scratch = TempDir::create(&work_base, "diffphot-ref")?;
+    let use_mem = n.saturating_mul(nx).saturating_mul(ny).saturating_mul(4) <= IN_MEM_PLANE_LIMIT;
+    let planes = if use_mem {
+        let loaded: Vec<(Vec<f16>, Vec<f16>)> = chosen_inputs
+            .par_iter()
+            .map(|&idx| -> Result<_> {
+                let mut f = frame::roman(&c.inputs[idx])?;
+                inject(&mut f, &c.inject, fwhm);
+                let shift = align_by_input[&idx].shift;
+                let sci = shifted(&f.image.data, nx, shift, f32::NAN);
+                let sig = shifted(&f.sigma, nx, shift, 0.0);
+                let mut sh = vec![f16::ZERO; sci.len()];
+                let mut eh = vec![f16::ZERO; sig.len()];
+                sh.convert_from_f32_slice(&sci);
+                eh.convert_from_f32_slice(&sig);
+                Ok((sh, eh))
+            })
+            .collect::<Result<_>>()?;
+        let (sci, sig): (Vec<_>, Vec<_>) = loaded.into_iter().unzip();
+        RefPlanes::InMem(sci, sig)
+    } else {
+        let loaded: Vec<(Plane, Plane)> = chosen_inputs
+            .par_iter()
+            .enumerate()
+            .map(|(slot, &idx)| -> Result<_> {
+                let mut f = frame::roman(&c.inputs[idx])?;
+                inject(&mut f, &c.inject, fwhm);
+                let shift = align_by_input[&idx].shift;
+                let sci = shifted(&f.image.data, nx, shift, f32::NAN);
+                let sig = shifted(&f.sigma, nx, shift, 0.0);
+                let sp = Plane::save(&scratch.path().join(format!("{slot:05}.sci")), &sci)?;
+                let ep = Plane::save(&scratch.path().join(format!("{slot:05}.err")), &sig)?;
+                Ok((sp, ep))
+            })
+            .collect::<Result<_>>()?;
+        let (sci, sig): (Vec<_>, Vec<_>) = loaded.into_iter().unzip();
+        RefPlanes::OnDisk(sci, sig)
+    };
+    let (sci, sig) = planes.slices();
+
+    let fit = phase::Fit::new(&offsets, degree);
+    let npix = nx * ny;
+    let coef_path = c.out.join("coef.f32");
+    let coef_file = OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&coef_path).with_context(|| coef_path.display().to_string())?;
+    coef_file.set_len((k * npix * 4) as u64)?;
+    // SAFETY: `coef.f32` belongs exclusively to this process and tile workers write strictly disjoint rectangles.
+    let mut coef_map = unsafe { MmapMut::map_mut(&coef_file)? };
+    let coef_shared = SharedF32(coef_map.as_mut_ptr().cast(), k * npix);
+
+    let mut reference = Image::new(nx, ny, f32::NAN);
+    let mut ref_sigma = vec![0f32; npix];
+    let mut excess = vec![1f32; npix];
+    let gain = (k as f32 / n as f32).sqrt();
+    let (tx, ty) = tile_shape(nx, ny, n);
+    let tile_list = tiles(nx, ny, tx, ty);
+    let max_tile_px = tx * ty;
+    let ref_out = SharedF32(reference.data.as_mut_ptr(), npix);
+    let rs_out = SharedF32(ref_sigma.as_mut_ptr(), npix);
+    let ex_out = SharedF32(excess.as_mut_ptr(), npix);
+
+    tile_list.into_par_iter().for_each_init(
+        || {
+            (
+                vec![0f32; max_tile_px * n],
+                vec![0f32; max_tile_px * n],
+                vec![0f32; max_tile_px * n],
+                vec![0f32; max_tile_px],
+                vec![0f32; max_tile_px],
+                vec![0f32; k * max_tile_px],
+                vec![0f32; tx],
+                phase::Work::default(),
+                Vec::new(),
+            )
+        },
+        |(val, err, res, floors, rtile, ctile, line, w, tmp), (x0, y0, tw, th)| {
+            let tpix = tw * th;
+            let (val, err, res) = (&mut val[..tpix * n], &mut err[..tpix * n], &mut res[..tpix * n]);
+            let (floors, rtile, ctile, line) = (&mut floors[..tpix], &mut rtile[..tpix], &mut ctile[..k * tpix], &mut line[..tw]);
+            for (e, s) in sci.iter().enumerate() {
+                for dy in 0..th {
+                    s[(y0 + dy) * nx + x0..][..tw].convert_to_f32_slice(line);
+                    scatter_row(line, &mut val[dy * tw * n..(dy + 1) * tw * n], e, n);
+                }
+            }
+            for (e, s) in sig.iter().enumerate() {
+                for dy in 0..th {
+                    s[(y0 + dy) * nx + x0..][..tw].convert_to_f32_slice(line);
+                    scatter_row(line, &mut err[dy * tw * n..(dy + 1) * tw * n], e, n);
+                }
+            }
+            for p in 0..tpix {
+                let s = &err[p * n..(p + 1) * n];
+                let good = s.iter().filter(|s| **s > 0.0 && s.is_finite());
+                floors[p] = good.clone().sum::<f32>() / good.count().max(1) as f32;
+            }
+            fit.fit_batch_coefs(val, floors, w, rtile, res, ctile);
+            for dy in 0..th {
+                let row_off = (y0 + dy) * nx + x0;
+                // SAFETY: tiles cover strictly disjoint rectangles of every plane.
+                unsafe {
+                    ref_out.slice(row_off, tw).copy_from_slice(&rtile[dy * tw..(dy + 1) * tw]);
+                    let rs = rs_out.slice(row_off, tw);
+                    let ex = ex_out.slice(row_off, tw);
+                    for dx in 0..tw {
+                        let p = dy * tw + dx;
+                        rs[dx] = floors[p] * gain;
+                        let s = &err[p * n..(p + 1) * n];
+                        ex[dx] = temporal(&res[p * n..(p + 1) * n], |i| s[i], tmp);
+                    }
+                    for t in 0..k {
+                        let src = &ctile[t * tpix + dy * tw..][..tw];
+                        coef_shared.slice(t * npix + row_off, tw).copy_from_slice(src);
+                    }
+                }
+            }
+        },
+    );
+    coef_map.flush()?;
+    drop(coef_map);
+    drop(planes);
+
+    excess.iter_mut().filter(|v| !v.is_finite()).for_each(|v| *v = 1.0);
+    let bg = detect::background(&reference.data, nx, 64);
+    let flat64: Vec<f32> = reference.data.iter().zip(&bg).map(|(a, b)| a - b).collect();
+    let res_map = residue(&flat64, nx, 0.01, 0);
+    drop(bg);
+    drop(flat64);
+
+    let (tan_wcs, worst) = Tan::fit(&first.wcs, nx, ny)?;
+    eprintln!("TAN-SIP fit to the Roman WCS: largest error {worst:.1e} px");
+    let wcs = Wcs::Tan(tan_wcs.clone());
+    let radii = c.radii.unwrap_or(DEFAULT_ROMAN_RADII);
+
+    let mut found = detect::stars(&reference.data, |i| ref_sigma[i], nx, fwhm, c.star_threshold as f32);
+    let sky32 = detect::background(&reference.data, nx, 32);
+    let flat32: Vec<f32> = reference.data.par_iter().zip(&sky32).map(|(d, b)| d - b).collect();
+    drop(sky32);
+    found.retain(|d| star_like(&flat32, nx, ny, d));
+    drop(flat32);
+    let stars_detected = found.len();
+    if let Some(cap) = c.max_stars {
+        found.truncate(cap);
+    }
+    let mut stars: Vec<Star> = found
+        .par_iter()
+        .map_init(aperture::Scratch::default, |w, d| {
+            let p = aperture::measure(nx, ny, |i| reference.data[i], |i| ref_sigma[i], d.x, d.y, radii, w);
+            let (ra, dec) = wcs.to_world(d.x, d.y);
+            Star { d: *d, ra, dec, flux: p.flux, err: p.err }
+        })
+        .filter(|s| s.flux > 0.0)
+        .collect();
+    stars.sort_by(|a, b| b.flux.total_cmp(&a.flux));
+    let ids: Vec<i64> = stars.iter().map(|s| output::position_id(s.ra, s.dec)).collect();
+    let mut seen = std::collections::HashSet::new();
+    let keep: Vec<usize> = (0..stars.len()).filter(|&i| seen.insert(ids[i])).collect();
+    let stars_measured = keep.len();
+    let stars_dropped = stars_detected.saturating_sub(stars_measured);
+    eprintln!("build-ref: {stars_detected} stars detected, {stars_measured} kept ({stars_dropped} dropped)");
+
+    let pixel_scale = wcs.pixel_scale_arcsec(nx as f64 / 2.0, ny as f64 / 2.0);
+    let pq_meta = [
+        ("format_version", "1".to_string()),
+        ("dataset", "reference".to_string()),
+        ("instrument", first.instrument.clone()),
+        ("filter", first.filter.clone()),
+        ("flux_unit", "uJy".to_string()),
+        ("pixel_scale_arcsec", format!("{pixel_scale:.6}")),
+        ("stars_detected", stars_detected.to_string()),
+        ("stars_measured", stars_measured.to_string()),
+        ("stars_dropped", stars_dropped.to_string()),
+    ];
+    write_sources_table(&c.out.join("sources.parquet"), &pq_meta, &stars, &ids, &keep, radii, first.ujy)?;
+
+    let mut ref_fits = Vec::new();
+    fits::hdu(&mut ref_fits, None, &[nx, ny], &reference.data, &tan_wcs.cards(0.0, 0.0));
+    fits::write(&c.out.join("reference.fits"), &ref_fits)?;
+    write_f32_file(&c.out.join("ref_sigma.f32"), &ref_sigma)?;
+    write_f32_file(&c.out.join("excess.f32"), &excess)?;
+    write_f32_file(&c.out.join("residue.f32"), &res_map)?;
+
+    let model = RefModelMeta {
+        version: 1,
+        instrument: first.instrument.clone(),
+        filter: first.filter.clone(),
+        nx,
+        ny,
+        degree,
+        n_terms: k,
+        n_ref: n,
+        ujy: first.ujy,
+        fwhm,
+        r_ap: radii.ap,
+        r_in: radii.inner,
+        r_out: radii.outer,
+        wcs: SavedTan::from_tan(&tan_wcs),
+        points,
+        sky,
+        stars_detected,
+        stars_measured,
+        stars_dropped,
+    };
+    let json = serde_json::to_string_pretty(&model)?;
+    std::fs::write(c.out.join("model.json"), json)?;
+    eprintln!("build-ref finished in {:.1?}, saved to {}", start.elapsed(), c.out.display());
+    Ok(model)
+}
+
+fn load_sources(path: &Path, ujy: f64) -> Result<(Vec<Star>, Vec<i64>)> {
+    let reader = ParquetRecordBatchReaderBuilder::try_new(File::open(path).with_context(|| path.display().to_string())?)?.build()?;
+    let (mut stars, mut ids) = (Vec::new(), Vec::new());
+    for batch in reader {
+        let b = batch?;
+        let col_i64 = |name: &str| -> Result<&[i64]> {
+            Ok(b.column_by_name(name).with_context(|| format!("missing {name}"))?.as_primitive::<Int64Type>().values())
+        };
+        let col_f64 = |name: &str| -> Result<Vec<f64>> {
+            let a = b.column_by_name(name).with_context(|| format!("missing {name}"))?.as_primitive::<Float64Type>();
+            Ok((0..b.num_rows()).map(|i| if a.is_valid(i) { a.value(i) } else { f64::NAN }).collect())
+        };
+        let sid = col_i64("source_id")?;
+        let (ra, dec, x, y, rf, re) = (col_f64("ra")?, col_f64("dec")?, col_f64("x")?, col_f64("y")?, col_f64("ref_flux")?, col_f64("ref_flux_err")?);
+        for i in 0..b.num_rows() {
+            ids.push(sid[i]);
+            stars.push(Star {
+                d: Detection { x: x[i], y: y[i], snr: 0.0, pixels: 1 },
+                ra: ra[i],
+                dec: dec[i],
+                flux: rf[i] / ujy,
+                err: re[i] / ujy,
+            });
+        }
+    }
+    Ok((stars, ids))
+}
+
+// ---- Bounded-RAM shard-transposed star photometry ----
+
+#[derive(Clone, Copy)]
+struct PackedPhot {
+    flux: f32,
+    err: f32,
+    flag: u32,
+}
+
+impl PackedPhot {
+    const REJECTED: PackedPhot = PackedPhot { flux: f32::NAN, err: f32::NAN, flag: aperture::REJECTED as u32 };
+
+    fn from_phot(p: Phot) -> PackedPhot {
+        PackedPhot { flux: p.flux as f32, err: p.err as f32, flag: p.flag as u32 }
+    }
+
+    fn to_bytes(self) -> [u8; 12] {
+        let mut b = [0u8; 12];
+        b[0..4].copy_from_slice(&self.flux.to_le_bytes());
+        b[4..8].copy_from_slice(&self.err.to_le_bytes());
+        b[8..12].copy_from_slice(&self.flag.to_le_bytes());
+        b
+    }
+
+    fn from_bytes(b: &[u8]) -> PackedPhot {
+        PackedPhot {
+            flux: f32::from_le_bytes(b[0..4].try_into().unwrap()),
+            err: f32::from_le_bytes(b[4..8].try_into().unwrap()),
+            flag: u32::from_le_bytes(b[8..12].try_into().unwrap()),
+        }
+    }
+}
+
+enum FluxBackend {
+    InMem(Vec<PackedPhot>),
+    Sharded {
+        ranges: Vec<Range<usize>>,
+        paths: Vec<PathBuf>,
+        writers: Vec<BufWriter<File>>,
+        _dir: TempDir,
+    },
+}
+
+pub(crate) struct FluxStore {
+    n_stars: usize,
+    n_epochs: usize,
+    backend: FluxBackend,
+}
+
+impl FluxStore {
+    pub(crate) fn create(n_stars: usize, n_epochs: usize, work_base: &Path, mem_limit: usize) -> Result<FluxStore> {
+        let total_bytes = n_stars.saturating_mul(n_epochs).saturating_mul(12);
+        if n_stars == 0 || n_epochs == 0 || total_bytes <= mem_limit {
+            return Ok(FluxStore {
+                n_stars,
+                n_epochs,
+                backend: FluxBackend::InMem(vec![PackedPhot::REJECTED; n_stars * n_epochs]),
+            });
+        }
+        let n_shards = total_bytes.div_ceil(mem_limit.max(1)).clamp(1, MAX_FLUX_SHARDS).min(n_stars);
+        let dir = TempDir::create(work_base, "diffphot-flux")?;
+        let step = n_stars.div_ceil(n_shards);
+        let (mut ranges, mut paths, mut writers) = (Vec::with_capacity(n_shards), Vec::with_capacity(n_shards), Vec::with_capacity(n_shards));
+        for s in 0..n_shards {
+            let start = s * step;
+            let end = (start + step).min(n_stars);
+            if start >= end {
+                break;
+            }
+            let p = dir.path().join(format!("shard-{s:03}.bin"));
+            let f = File::create(&p).with_context(|| p.display().to_string())?;
+            ranges.push(start..end);
+            paths.push(p);
+            writers.push(BufWriter::with_capacity(64 * 1024, f));
+        }
+        Ok(FluxStore {
+            n_stars,
+            n_epochs,
+            backend: FluxBackend::Sharded { ranges, paths, writers, _dir: dir },
+        })
+    }
+
+    pub(crate) fn push_epoch(&mut self, epoch: usize, phots: Option<&[Phot]>) -> Result<()> {
+        if self.n_stars == 0 {
+            return Ok(());
+        }
+        match &mut self.backend {
+            FluxBackend::InMem(mem) => match phots {
+                Some(ps) => {
+                    assert_eq!(ps.len(), self.n_stars);
+                    for (s, &p) in ps.iter().enumerate() {
+                        mem[s * self.n_epochs + epoch] = PackedPhot::from_phot(p);
+                    }
+                }
+                None => {
+                    for s in 0..self.n_stars {
+                        mem[s * self.n_epochs + epoch] = PackedPhot::REJECTED;
+                    }
+                }
+            },
+            FluxBackend::Sharded { ranges, writers, .. } => {
+                for (r, w) in ranges.iter().zip(writers.iter_mut()) {
+                    match phots {
+                        Some(ps) => {
+                            for &p in &ps[r.clone()] {
+                                w.write_all(&PackedPhot::from_phot(p).to_bytes())?;
+                            }
+                        }
+                        None => {
+                            let rej = PackedPhot::REJECTED.to_bytes();
+                            for _ in r.clone() {
+                                w.write_all(&rej)?;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn finish_writes(&mut self) -> Result<()> {
+        if let FluxBackend::Sharded { writers, .. } = &mut self.backend {
+            for w in writers.iter_mut() {
+                w.flush()?;
+            }
+            writers.clear();
+        }
+        Ok(())
+    }
+
+    pub(crate) fn num_shards(&self) -> usize {
+        match &self.backend {
+            FluxBackend::InMem(_) => usize::from(self.n_stars > 0),
+            FluxBackend::Sharded { ranges, .. } => ranges.len(),
+        }
+    }
+
+    pub(crate) fn shard_range(&self, shard: usize) -> Range<usize> {
+        match &self.backend {
+            FluxBackend::InMem(_) => 0..self.n_stars,
+            FluxBackend::Sharded { ranges, .. } => ranges[shard].clone(),
+        }
+    }
+
+    /// Read one star shard transposed into star-major `[shard_stars, n_epochs]` layout, applying final `used` mask.
+    fn read_shard(&self, shard: usize, used: &[bool]) -> Result<Vec<PackedPhot>> {
+        let m = self.n_epochs;
+        match &self.backend {
+            FluxBackend::InMem(mem) => {
+                let mut out = mem.clone();
+                for s in 0..self.n_stars {
+                    for (e, &u) in used.iter().enumerate() {
+                        if !u {
+                            out[s * m + e] = PackedPhot::REJECTED;
+                        }
+                    }
+                }
+                Ok(out)
+            }
+            FluxBackend::Sharded { ranges, paths, .. } => {
+                let ns = ranges[shard].len();
+                let mut out = vec![PackedPhot::REJECTED; ns * m];
+                let mut reader = BufReader::with_capacity(256 * 1024, File::open(&paths[shard])?);
+                let mut raw = vec![0u8; ns * 12];
+                for (e, &u) in used.iter().enumerate() {
+                    reader.read_exact(&mut raw)?;
+                    if !u {
+                        continue;
+                    }
+                    for s in 0..ns {
+                        out[s * m + e] = PackedPhot::from_bytes(&raw[s * 12..(s + 1) * 12]);
+                    }
+                }
+                Ok(out)
+            }
+        }
+    }
+}
+
+// ---- Streaming cutout writer ----
+
+struct CutoutSpec {
+    path: PathBuf,
+    w: usize,
+    h: usize,
+    sci_data_off: u64,
+    diff_data_off: u64,
+    plane_bytes: u64,
+    /// Static origin `(x0, y0)` if `per_plane` is empty, otherwise per-live-plane origins.
+    static_origin: (usize, usize),
+    plane_origins: Vec<(usize, usize)>,
+}
+
+impl CutoutSpec {
+    fn origin(&self, plane: usize) -> (usize, usize) {
+        self.plane_origins.get(plane).copied().unwrap_or(self.static_origin)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn prepare_cutout(
+    path: PathBuf, e: &Event, peak_xy: (f64, f64), live_epochs: &[usize], spot: &(dyn Fn(&Event, usize) -> (f64, f64) + Sync),
+    reference: &Image, wcs: &Tan, half: usize,
+) -> Result<CutoutSpec> {
+    let (nx, ny) = (reference.nx, reference.ny);
+    let n = live_epochs.len();
+    let (mut a, mut b) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
+    for &k in live_epochs {
+        let (x, y) = spot(e, k);
+        a = (a.0.min(x), a.1.min(y));
+        b = (b.0.max(x), b.1.max(y));
+    }
+    let lo = |v: f64| (v.round() - half as f64).max(0.0) as usize;
+    let hi = |v: f64, lim: usize| ((v.round() + half as f64).max(0.0) as usize + 1).min(lim);
+    let (x0, y0, x1, y1) = (lo(a.0), lo(a.1), hi(b.0, nx), hi(b.1, ny));
+    ensure!(x0 < x1 && y0 < y1, "cutout {} is off the image", path.display());
+
+    let per_plane = matches!(e.path, Place::Moving(_)) && (x1 - x0).max(y1 - y0) > MAX_STATIC_CUTOUT_SIDE;
+    let (w, h, rx0, ry0, plane_origins, offsets_f32) = if per_plane {
+        let (w, h) = ((2 * half + 1).min(nx), (2 * half + 1).min(ny));
+        let clamp = |x: f64, y: f64| {
+            let ox = (x.round() as i64 - half as i64).clamp(0, (nx - w) as i64) as usize;
+            let oy = (y.round() as i64 - half as i64).clamp(0, (ny - h) as i64) as usize;
+            (ox, oy)
+        };
+        let (rx0, ry0) = clamp(peak_xy.0, peak_xy.1);
+        let mut origins = Vec::with_capacity(n);
+        let mut off_f32 = Vec::with_capacity(2 * n);
+        for &k in live_epochs {
+            let (cx, cy) = spot(e, k);
+            let (ox, oy) = clamp(cx, cy);
+            origins.push((ox, oy));
+            off_f32.push(ox as f32);
+            off_f32.push(oy as f32);
+        }
+        (w, h, rx0, ry0, origins, Some(off_f32))
+    } else {
+        (x1 - x0, y1 - y0, x0, y0, Vec::new(), None)
+    };
+
+    let mut ref_cards = wcs.cards(rx0 as f64, ry0 as f64);
+    ref_cards.push(("X0".into(), rx0.to_string()));
+    ref_cards.push(("Y0".into(), ry0.to_string()));
+    let mut cube_cards = ref_cards.clone();
+    if per_plane {
+        cube_cards.push(("PERPLANE".into(), "T".into()));
+    }
+    let mut rdata = Vec::with_capacity(w * h);
+    for y in ry0..ry0 + h {
+        rdata.extend_from_slice(&reference.data[y * nx + rx0..][..w]);
+    }
+
+    let plane_bytes = (w * h * 4) as u64;
+    let cube_bytes = plane_bytes * n as u64;
+    let cube_padded = cube_bytes.next_multiple_of(2880);
+
+    let mut head = Vec::new();
+    fits::hdu(&mut head, None, &[], &[], &[]);
+    fits::hdu(&mut head, Some("REF"), &[w, h], &rdata, &ref_cards);
+    fits::hdu_header(&mut head, Some("SCI"), &[w, h, n], &cube_cards);
+    let sci_data_off = head.len() as u64;
+
+    let mut diff_head = Vec::new();
+    fits::hdu_header(&mut diff_head, Some("DIFF"), &[w, h, n], &cube_cards);
+    let diff_head_off = sci_data_off + cube_padded;
+    let diff_data_off = diff_head_off + diff_head.len() as u64;
+    let tail_off = diff_data_off + cube_padded;
+
+    let mut off_hdu = Vec::new();
+    if let Some(off) = &offsets_f32 {
+        fits::hdu(&mut off_hdu, Some("OFFSETS"), &[2, n], off, &[]);
+    }
+    let total_len = tail_off + off_hdu.len() as u64;
+
+    let mut f = OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&path).with_context(|| path.display().to_string())?;
+    f.set_len(total_len)?;
+    f.write_all(&head)?;
+    f.seek(SeekFrom::Start(diff_head_off))?;
+    f.write_all(&diff_head)?;
+    if !off_hdu.is_empty() {
+        f.seek(SeekFrom::Start(tail_off))?;
+        f.write_all(&off_hdu)?;
+    }
+
+    Ok(CutoutSpec { path, w, h, sci_data_off, diff_data_off, plane_bytes, static_origin: (rx0, ry0), plane_origins })
+}
+
+struct EpochInfo {
+    path: PathBuf,
+    name: String,
+    mjd_utc: f64,
+    time: f64,
+    exposure: f64,
+    shift: (i32, i32),
+    offset: (f64, f64),
+    corners: Vec<f64>,
+    observer: [f64; 3],
+    version: Option<String>,
+    usable: bool,
+    noise: f64,
+    scale: f64,
+    frame_paths: (Option<String>, Option<String>),
+}
+
+/// Stage B: stream Roman exposures against a persisted `build-ref` model with bounded RAM and zero full-frame scratch.
+pub fn subtract(c: &SubtractConfig) -> Result<()> {
+    ensure!(c.inputs.len() >= 5, "need at least 5 images, got {}", c.inputs.len());
+    ensure!(c.inputs.iter().all(|p| p.extension().is_some_and(|e| e == "asdf")), "subtract expects Roman .asdf images");
+    let start = Instant::now();
+
+    let model: RefModelMeta = serde_json::from_str(
+        &std::fs::read_to_string(c.ref_model.join("model.json")).with_context(|| format!("missing model.json in {}", c.ref_model.display()))?,
+    )?;
+    ensure!(model.version == 1, "unsupported reference model version {}", model.version);
+    let (nx, ny) = (model.nx, model.ny);
+    let npix = nx * ny;
+    let tan_wcs = model.wcs.to_tan()?;
+    let wcs = Wcs::Tan(tan_wcs.clone());
+    let radii = model.radii();
+
+    let (_, reference) = fits::read(&c.ref_model.join("reference.fits"))?;
+    ensure!(reference.nx == nx && reference.ny == ny, "reference.fits shape mismatch");
+    let (stars, star_ids) = load_sources(&c.ref_model.join("sources.parquet"), model.ujy)?;
+    let coef_map = MmapF32::open(&c.ref_model.join("coef.f32"), model.n_terms * npix)?;
+    let ref_sigma_map = MmapF32::open(&c.ref_model.join("ref_sigma.f32"), npix)?;
+    let excess_map = MmapF32::open(&c.ref_model.join("excess.f32"), npix)?;
+    let residue_map = MmapF32::open(&c.ref_model.join("residue.f32"), npix)?;
+    let (coefs, ref_sigma, excess, res_map) = (coef_map.slice(), ref_sigma_map.slice(), excess_map.slice(), residue_map.slice());
+
+    // Pre-scan headers in parallel to sort chronologically and check alignment without unpacking pixel arrays.
+    let mut epochs: Vec<EpochInfo> = c
+        .inputs
+        .par_iter()
+        .map(|path| -> Result<EpochInfo> {
+            let m = frame::roman_meta(path)?;
+            let time = crate::time::barycentric(m.mjd_utc, m.observer, model.sky[0].0, model.sky[0].1);
+            let corners = outline(&m.wcs, m.nx, m.ny);
+            let same_setup = (m.nx, m.ny) == (nx, ny) && m.filter == model.filter && m.instrument == model.instrument;
+            let (shift, offset, usable) = if same_setup {
+                let a = align_wcs(&m.wcs, model.points, model.sky, &m.name)?;
+                let mx = (a.shift.0 as f64 + a.offset.0).abs().max((a.shift.1 as f64 + a.offset.1).abs());
+                if a.spread > 0.1 || mx > nx as f64 / 2.0 {
+                    eprintln!("{}: left out, rotated or far from reference", m.name);
+                    (a.shift, a.offset, false)
+                } else {
+                    (a.shift, a.offset, true)
+                }
+            } else {
+                eprintln!("{}: left out, different size, filter or detector", m.name);
+                ((0, 0), (0.0, 0.0), false)
+            };
+            Ok(EpochInfo {
+                path: path.clone(),
+                name: m.name,
+                mjd_utc: m.mjd_utc,
+                time,
+                exposure: m.exposure,
+                shift,
+                offset,
+                corners,
+                observer: m.observer,
+                version: m.version,
+                usable,
+                noise: 1.0,
+                scale: 1.0,
+                frame_paths: (None, None),
+            })
+        })
+        .collect::<Result<_>>()?;
+    epochs.sort_by(|a, b| a.time.total_cmp(&b.time).then_with(|| a.name.cmp(&b.name)));
+    let m = epochs.len();
+    let times: Vec<f64> = epochs.iter().map(|e| e.time).collect();
+
+    std::fs::create_dir_all(c.out.join("cutouts"))?;
+    if c.save_frames {
+        std::fs::create_dir_all(c.out.join("frames"))?;
+    }
+
+    let work_base = c.work.clone().unwrap_or_else(std::env::temp_dir);
+    let mut flux_store = FluxStore::create(stars.len(), m, &work_base, FLUX_SHARD_TARGET_BYTES)?;
+    let batch_size = c.batch_size.unwrap_or_else(|| rayon::current_num_threads().clamp(4, 16)).max(1);
+    let bright = stars.len().min(2000);
+    let mut epoch_hits: Vec<Vec<Hit>> = vec![Vec::new(); m];
+
+    // Pass 1: stream exposures in bounded parallel batches.
+    for batch_start in (0..m).step_by(batch_size) {
+        let batch_end = (batch_start + batch_size).min(m);
+        struct BatchOut {
+            hits: Vec<Hit>,
+            phots: Option<Vec<Phot>>,
+            noise: f64,
+            scale: f64,
+            frame_paths: (Option<String>, Option<String>),
+        }
+        let results: Vec<BatchOut> = (batch_start..batch_end)
+            .into_par_iter()
+            .map(|e| -> Result<BatchOut> {
+                let ep = &epochs[e];
+                if !ep.usable {
+                    return Ok(BatchOut { hits: Vec::new(), phots: None, noise: 1.0, scale: 1.0, frame_paths: (None, None) });
+                }
+                let mut f = frame::roman(&ep.path)?;
+                inject(&mut f, &c.inject, model.fwhm);
+                let basis_f32: Vec<f32> = phase::basis(ep.offset.0, ep.offset.1, model.degree).into_iter().map(|v| v as f32).collect();
+                let mut diff = vec![0f32; npix];
+                phase::eval_frame(coefs, nx, ny, ep.shift, &basis_f32, &f.image.data, &mut diff);
+                let sigma = shifted(&f.sigma, nx, ep.shift, 0.0);
+
+                let mut snr = detect::snr_map(&diff, |i| (sigma[i] * excess[i]).hypot(res_map[i]), nx, model.fwhm);
+                let noise = detect::scatter(&snr);
+                let inv_noise = 1.0 / noise as f32;
+                snr.iter_mut().for_each(|v| *v *= inv_noise);
+                let hits: Vec<Hit> = detect::groups(&snr, nx, 3.0, c.threshold as f32, 400)
+                    .iter()
+                    .filter(|h| star_like(&diff, nx, ny, h))
+                    .map(|h| Hit::new(e, h, ep.offset, ep.shift))
+                    .collect();
+
+                let noise_mult = noise.max(1.0);
+                let mut phots: Vec<Phot> = stars
+                    .par_iter()
+                    .with_min_len(256)
+                    .map_init(aperture::Scratch::default, |w, s| {
+                        let mut q = aperture::measure(nx, ny, |i| diff[i], |i| sigma[i], s.d.x + ep.offset.0, s.d.y + ep.offset.1, radii, w);
+                        q.err *= noise_mult;
+                        q
+                    })
+                    .collect();
+
+                let mut ratios: Vec<f64> = (0..bright)
+                    .filter(|&i| phots[i].flag == 0)
+                    .map(|i| phots[i].flux / stars[i].flux)
+                    .collect();
+                let scale = if ratios.len() >= 50 {
+                    ratios.sort_unstable_by(f64::total_cmp);
+                    1.0 + ratios[ratios.len() / 2]
+                } else {
+                    1.0
+                };
+                for (p, s) in phots.iter_mut().zip(&stars) {
+                    p.flux = (p.flux + s.flux) / scale - s.flux;
+                    p.err /= scale;
+                }
+
+                let frame_paths = if c.save_frames {
+                    let cards = tan_wcs.cards(-ep.offset.0, -ep.offset.1);
+                    let sci_shifted = shifted(&f.image.data, nx, ep.shift, f32::NAN);
+                    let save = |kind: &str, d: &[f32]| -> Result<Option<String>> {
+                        let name = format!("frames/{e:05}_{kind}.fits");
+                        let mut b = Vec::new();
+                        fits::hdu(&mut b, None, &[nx, ny], d, &cards);
+                        fits::write(&c.out.join(&name), &b)?;
+                        Ok(Some(name))
+                    };
+                    (save("sci", &sci_shifted)?, save("diff", &diff)?)
+                } else {
+                    (None, None)
+                };
+
+                Ok(BatchOut { hits, phots: Some(phots), noise, scale, frame_paths })
+            })
+            .collect::<Result<_>>()?;
+
+        for (offset_i, r) in results.into_iter().enumerate() {
+            let e = batch_start + offset_i;
+            epochs[e].noise = r.noise;
+            epochs[e].scale = r.scale;
+            epochs[e].frame_paths = r.frame_paths;
+            epoch_hits[e] = r.hits;
+            flux_store.push_epoch(e, r.phots.as_deref())?;
+        }
+    }
+    flux_store.finish_writes()?;
+    eprintln!("subtract pass 1: {m} images x {} stars streamed in {:.1?}", stars.len(), start.elapsed());
+
+    // Reject noisy or flooded frames with the same rule as `pipeline::find`.
+    let typical = |mut v: Vec<f64>| {
+        v.sort_unstable_by(f64::total_cmp);
+        v.get(v.len() / 2).copied().unwrap_or(0.0)
+    };
+    let med_noise = typical(epochs.iter().filter(|e| e.usable).map(|e| e.noise).collect());
+    let med_count = typical(epochs.iter().zip(&epoch_hits).filter(|(e, _)| e.usable).map(|(_, h)| h.len() as f64).collect());
+    let mut hits = Vec::new();
+    for (e, f) in epochs.iter_mut().zip(epoch_hits) {
+        if e.usable && (e.noise > 3.0 * med_noise || f.len() as f64 > 20.0 * med_count + 200.0) {
+            eprintln!("{}: left out, noise {:.1} and {} detections against {med_noise:.1} and {med_count}", e.name, e.noise, f.len());
+            e.usable = false;
+        } else if e.usable {
+            hits.extend(f);
+        }
+    }
+    let used: Vec<bool> = epochs.iter().map(|e| e.usable).collect();
+    let live_epochs: Vec<usize> = (0..m).filter(|&e| used[e]).collect();
+    ensure!(live_epochs.len() >= 5, "too few usable images ({})", live_epochs.len());
+    eprintln!("{} usable images, {} single-image detections", live_epochs.len(), hits.len());
+
+    // Build empirical scatter floor across all stars (one shard in memory at a time).
+    let mut floor_samples: Vec<(f64, f64)> = Vec::new();
+    for shard in 0..flux_store.num_shards() {
+        let range = flux_store.shard_range(shard);
+        let data = flux_store.read_shard(shard, &used)?;
+        let part: Vec<(f64, f64)> = (0..range.len())
+            .into_par_iter()
+            .filter_map(|local| {
+                let s = &stars[range.start + local];
+                let row = &data[local * m..(local + 1) * m];
+                let (fluxes, errs): (Vec<f64>, Vec<f64>) = row.iter().filter(|p| p.flag == 0).map(|p| (p.flux as f64, p.err as f64)).unzip();
+                Floor::star_sample(s.flux, fluxes, errs)
+            })
+            .collect();
+        floor_samples.extend(part);
+    }
+    let floor = Floor::from_samples(floor_samples);
+
+    let pixel_scale = wcs.pixel_scale_arcsec(nx as f64 / 2.0, ny as f64 / 2.0);
+    let pq_meta = [
+        ("format_version", "1".to_string()),
+        ("dataset", c.dataset.clone()),
+        ("instrument", model.instrument.clone()),
+        ("filter", model.filter.clone()),
+        ("flux_unit", "uJy".to_string()),
+        ("pixel_scale_arcsec", format!("{pixel_scale:.6}")),
+        ("stars_detected", model.stars_detected.to_string()),
+        ("stars_measured", model.stars_measured.to_string()),
+        ("stars_dropped", model.stars_dropped.to_string()),
+    ];
+    let at = |n: &str| c.out.join(n);
+    std::fs::copy(c.ref_model.join("reference.fits"), at("reference.fits"))?;
+    let all_star_idx: Vec<usize> = (0..stars.len()).collect();
+    write_sources_table(&at("sources.parquet"), &pq_meta, &stars, &star_ids, &all_star_idx, radii, model.ujy)?;
+
+    // Stream `flux.parquet` grouped contiguously by `source_id` and simultaneously compute slow-drift scores.
+    let mut drift_scores = vec![(f64::NAN, 0.0, 0usize); stars.len()];
+    {
+        let mut fw = TableWriter::create(&at("flux.parquet"), &pq_meta, flux_schema())?;
+        let stars_per_batch = (ROW_GROUP_ROWS / m.max(1)).max(1);
+        for shard in 0..flux_store.num_shards() {
+            let range = flux_store.shard_range(shard);
+            let mut data = flux_store.read_shard(shard, &used)?;
+            let scores_part: Vec<(f64, f64, usize)> = data
+                .par_chunks_mut(m)
+                .enumerate()
+                .map(|(local, row)| {
+                    let st = &stars[range.start + local];
+                    let f = floor.at(st.flux) * st.flux;
+                    let mut good = Vec::new();
+                    for (e, p) in row.iter_mut().enumerate() {
+                        let err = (p.err as f64).hypot(f);
+                        p.err = err as f32;
+                        if p.flag == 0 {
+                            good.push((e, p.flux as f64, err));
+                        }
+                    }
+                    star_drift_score(&good)
+                })
+                .collect();
+            drift_scores[range.clone()].copy_from_slice(&scores_part);
+
+            for chunk_start in (0..range.len()).step_by(stars_per_batch) {
+                let chunk_end = (chunk_start + stars_per_batch).min(range.len());
+                let rows = || (chunk_start..chunk_end).flat_map(|local| (0..m).map(move |e| (local, e)));
+                let good_val = |local: usize, e: usize, v: f64| if data[local * m + e].flag == 0 { v } else { f64::NAN };
+                fw.write(vec![
+                    i64s(rows().map(|(local, _)| star_ids[range.start + local])),
+                    i32s(rows().map(|(_, e)| e as i32)),
+                    f64s(rows().map(|(_, e)| times[e])),
+                    f64s(rows().map(|(local, e)| {
+                        let st = &stars[range.start + local];
+                        good_val(local, e, 1.0 + data[local * m + e].flux as f64 / st.flux)
+                    })),
+                    f64s(rows().map(|(local, e)| {
+                        let st = &stars[range.start + local];
+                        good_val(local, e, data[local * m + e].err as f64 / st.flux)
+                    })),
+                    i32s(rows().map(|(local, e)| data[local * m + e].flag as i32)),
+                ])?;
+            }
+        }
+        fw.finish()?;
+    }
+    drop(flux_store);
+
+    output::table(
+        &at("images.parquet"),
+        &pq_meta,
+        vec![
+            ("epoch", i32s(0..m as i32)),
+            ("name", strings(epochs.iter().map(|e| Some(e.name.clone())))),
+            ("time", f64s(times.iter().copied())),
+            ("mjd_utc", f64s(epochs.iter().map(|e| e.mjd_utc))),
+            ("exposure_s", f64s(epochs.iter().map(|e| e.exposure))),
+            ("fwhm_px", f64s(std::iter::repeat_n(f64::NAN, m))),
+            ("used", bools(epochs.iter().map(|e| e.usable))),
+            ("science_path", strings(epochs.iter().map(|e| e.frame_paths.0.clone()))),
+            ("diff_path", strings(epochs.iter().map(|e| e.frame_paths.1.clone()))),
+            ("noise", f64s(epochs.iter().map(|e| e.noise))),
+            ("throughput", f64s(epochs.iter().map(|e| e.scale))),
+            ("obs_x", f64s(epochs.iter().map(|e| e.observer[0] / crate::time::AU_KM))),
+            ("obs_y", f64s(epochs.iter().map(|e| e.observer[1] / crate::time::AU_KM))),
+            ("obs_z", f64s(epochs.iter().map(|e| e.observer[2] / crate::time::AU_KM))),
+            ("corners", output::f64_lists(epochs.iter().map(|e| &e.corners[..]))),
+            ("input_version", strings(epochs.iter().map(|e| e.version.clone()))),
+        ],
+    )?;
+    write_detections_stream(&at("detections.parquet"), &pq_meta, &hits, &wcs, |e| epochs[e].offset)?;
+
+    let found = group_from_scores(&hits, &stars, &drift_scores, &times, c.rate, epochs[0].exposure, c.min_detections, 1.0);
+    eprintln!("{} candidate events grouped", found.len());
+    if found.is_empty() {
+        write_empty_event_tables(&c.out, &pq_meta)?;
+        eprintln!("subtract finished in {:.1?}", start.elapsed());
+        return Ok(());
+    }
+
+    // Pass 2a: lightweight stamp-only forced photometry + star-shape vetting.
+    let offsets: Vec<(f64, f64)> = epochs.iter().map(|e| e.offset).collect();
+    let spot = |e: &Event, k: usize| match &e.path {
+        Place::Fixed(x, y) => (x + offsets[k].0, y + offsets[k].1),
+        Place::Moving(t) => {
+            let (x, y) = t.at(times[k]);
+            (x + offsets[k].0, y + offsets[k].1)
+        }
+    };
+    let n_cand = found.len();
+    let mut ev_ref_bg = Vec::with_capacity(n_cand);
+    let mut ev_ref = Vec::with_capacity(n_cand);
+    {
+        let mut work = aperture::Scratch::default();
+        for e in &found {
+            let r = match (&e.path, e.star) {
+                (Place::Fixed(..), Some(i)) => (stars[i].flux, stars[i].err),
+                (Place::Fixed(x, y), None) => {
+                    let p = aperture::measure(nx, ny, |i| reference.data[i], |i| ref_sigma[i], *x, *y, radii, &mut work);
+                    (p.flux.max(0.0), f64::NAN)
+                }
+                _ => (0.0, f64::NAN),
+            };
+            ev_ref_bg.push(r.0);
+            ev_ref.push(if e.star.is_some() { r } else { (f64::NAN, f64::NAN) });
+        }
+    }
+
+    let fixed_map: Vec<Option<usize>> = {
+        let mut count = 0usize;
+        found
+            .iter()
+            .map(|e| match e.path {
+                Place::Fixed(..) => {
+                    let id = count;
+                    count += 1;
+                    Some(id)
+                }
+                Place::Moving(_) => None,
+            })
+            .collect()
+    };
+    let n_fixed = fixed_map.iter().flatten().count();
+    let n_live = live_epochs.len();
+    let keep_stamps7_in_mem = n_fixed.saturating_mul(n_live).saturating_mul(49 * 4) <= STAMP7_MEM_LIMIT;
+    let mut stamps7 = if keep_stamps7_in_mem { vec![f32::NAN; n_fixed * n_live * 49] } else { Vec::new() };
+    let mut ev_curves = vec![Phot { flux: f64::NAN, err: f64::NAN, background: f64::NAN, flag: aperture::REJECTED }; n_cand * m];
+    let box_half = (radii.outer.ceil() as usize + 2).max(4);
+
+    type CandBatch = (Vec<Phot>, Vec<(usize, [f32; 49])>);
+    for batch_start in (0..n_live).step_by(batch_size) {
+        let batch_end = (batch_start + batch_size).min(n_live);
+        let batch_res: Vec<CandBatch> = (batch_start..batch_end)
+            .into_par_iter()
+            .map(|pidx| -> Result<_> {
+                let e = live_epochs[pidx];
+                let ep = &epochs[e];
+                let mut f = frame::roman(&ep.path)?;
+                inject(&mut f, &c.inject, model.fwhm);
+                let basis_f32: Vec<f32> = phase::basis(ep.offset.0, ep.offset.1, model.degree).into_iter().map(|v| v as f32).collect();
+                let mut bsci = Vec::new();
+                let mut bdiff = Vec::new();
+                let mut bsig = Vec::new();
+                let mut scratch = aperture::Scratch::default();
+                let mut phots = Vec::with_capacity(n_cand);
+                let mut s7_local = Vec::new();
+                for (ci, ev) in found.iter().enumerate() {
+                    let (x, y) = spot(ev, e);
+                    let mut q = if x < 0.0 || y < 0.0 || x >= nx as f64 || y >= ny as f64 {
+                        Phot { flux: f64::NAN, err: f64::NAN, background: f64::NAN, flag: aperture::OFF_IMAGE }
+                    } else {
+                        let x0 = (x.floor() as isize - box_half as isize).max(0) as usize;
+                        let y0 = (y.floor() as isize - box_half as isize).max(0) as usize;
+                        let x1 = (x.ceil() as isize + box_half as isize + 1).min(nx as isize) as usize;
+                        let y1 = (y.ceil() as isize + box_half as isize + 1).min(ny as isize) as usize;
+                        let (bw, bh) = (x1 - x0, y1 - y0);
+                        bsci.resize(bw * bh, 0.0);
+                        bdiff.resize(bw * bh, 0.0);
+                        bsig.resize(bw * bh, 0.0);
+                        phase::eval_box(coefs, nx, ny, ep.shift, &basis_f32, &f.image.data, &f.sigma, x0, y0, bw, bh, &mut bsci, &mut bdiff, &mut bsig);
+                        if keep_stamps7_in_mem && let (Place::Fixed(fx, fy), Some(fi)) = (&ev.path, fixed_map[ci]) {
+                            let (cx, cy) = (fx.round() as i64, fy.round() as i64);
+                            if cx >= 3 && cy >= 3 && cx + 3 < nx as i64 && cy + 3 < ny as i64 {
+                                let mut s7 = [f32::NAN; 49];
+                                for j in 0..7usize {
+                                    for i in 0..7usize {
+                                        let gx = (cx - 3 + i as i64) as usize;
+                                        let gy = (cy - 3 + j as i64) as usize;
+                                        if gx >= x0 && gx < x1 && gy >= y0 && gy < y1 {
+                                            s7[j * 7 + i] = bdiff[(gy - y0) * bw + (gx - x0)];
+                                        }
+                                    }
+                                }
+                                s7_local.push((fi, s7));
+                            }
+                        }
+                        let mut q = aperture::measure(bw, bh, |i| bdiff[i], |i| bsig[i], x - x0 as f64, y - y0 as f64, radii, &mut scratch);
+                        q.err *= ep.noise.max(1.0);
+                        q
+                    };
+                    let r0 = ev_ref_bg[ci];
+                    q.flux = (q.flux + r0) / ep.scale - r0;
+                    q.err /= ep.scale;
+                    q.err = q.err.hypot(floor.at(r0) * r0);
+                    phots.push(q);
+                }
+                Ok((phots, s7_local))
+            })
+            .collect::<Result<_>>()?;
+        for (bi, (phots, s7_local)) in batch_res.into_iter().enumerate() {
+            let pidx = batch_start + bi;
+            let e = live_epochs[pidx];
+            for (ci, q) in phots.into_iter().enumerate() {
+                ev_curves[ci * m + e] = q;
+            }
+            if keep_stamps7_in_mem {
+                for (fi, s7) in s7_local {
+                    stamps7[(fi * n_live + pidx) * 49..][..49].copy_from_slice(&s7);
+                }
+            }
+        }
+    }
+
+    // Star-shape vetting (matches `pipeline::keep_star_shaped`).
+    let sigma2 = (model.fwhm / 2.3548).powi(2);
+    let shape_ok: Vec<bool> = if keep_stamps7_in_mem {
+        found
+            .par_iter()
+            .enumerate()
+            .map(|(ci, ev)| {
+                let Place::Fixed(x, y) = ev.path else { return true };
+                let (cx, cy) = (x.round() as i64, y.round() as i64);
+                if cx < 3 || cy < 3 || cx + 3 >= nx as i64 || cy + 3 >= ny as i64 {
+                    return false;
+                }
+                let fi = fixed_map[ci].unwrap();
+                let c = &ev_curves[ci * m..(ci + 1) * m];
+                let good = |p: &&Phot| p.flag & !aperture::MASKED == 0 && p.err > 0.0 && p.flux.is_finite();
+                let mut v: Vec<f64> = c.iter().filter(good).map(|p| p.flux).collect();
+                if v.len() < 3 {
+                    return false;
+                }
+                v.sort_unstable_by(f64::total_cmp);
+                let mid = v[v.len() / 2];
+                let (mut sum, mut plain) = ([0f64; 49], [0f64; 49]);
+                let (mut total, mut count) = (0.0, 0.0);
+                for (pidx, &e) in live_epochs.iter().enumerate() {
+                    let k = &c[e];
+                    if !good(&k) {
+                        continue;
+                    }
+                    let z = (k.flux - mid) / k.err;
+                    let w = if z.abs() > 2.0 { z / k.err } else { 0.0 };
+                    total += w;
+                    count += 1.0;
+                    let st = &stamps7[(fi * n_live + pidx) * 49..][..49];
+                    for (i, (a, b)) in sum.iter_mut().zip(&mut plain).enumerate() {
+                        let d = st[i] as f64;
+                        if d.is_finite() {
+                            *a += w * d;
+                            *b += d;
+                        }
+                    }
+                }
+                eval_star_shape(sum, plain, total, count, x, y, cx, cy, sigma2)
+            })
+            .collect()
+    } else {
+        // Streaming fallback when `n_fixed * n_live` exceeds 256 MiB: accumulate weighted 7x7 sums on the fly.
+        let mids: Vec<Option<f64>> = (0..n_cand)
+            .map(|ci| {
+                let c = &ev_curves[ci * m..(ci + 1) * m];
+                let mut v: Vec<f64> = c.iter().filter(|p| p.flag & !aperture::MASKED == 0 && p.err > 0.0 && p.flux.is_finite()).map(|p| p.flux).collect();
+                if v.len() < 3 {
+                    return None;
+                }
+                v.sort_unstable_by(f64::total_cmp);
+                Some(v[v.len() / 2])
+            })
+            .collect();
+        let mut sums = vec![[0f64; 49]; n_cand];
+        let mut plains = vec![[0f64; 49]; n_cand];
+        let mut totals = vec![0.0f64; n_cand];
+        let mut counts = vec![0.0f64; n_cand];
+        for batch_start in (0..n_live).step_by(batch_size) {
+            let batch_end = (batch_start + batch_size).min(n_live);
+            let partial: Vec<Vec<(usize, f64, [f32; 49])>> = (batch_start..batch_end)
+                .into_par_iter()
+                .map(|pidx| -> Result<_> {
+                    let e = live_epochs[pidx];
+                    let ep = &epochs[e];
+                    let mut f = frame::roman(&ep.path)?;
+                    inject(&mut f, &c.inject, model.fwhm);
+                    let basis_f32: Vec<f32> = phase::basis(ep.offset.0, ep.offset.1, model.degree).into_iter().map(|v| v as f32).collect();
+                    let (mut bsci, mut bdiff, mut bsig) = ([0f32; 49], [0f32; 49], [0f32; 49]);
+                    let mut out = Vec::new();
+                    for (ci, ev) in found.iter().enumerate() {
+                        let Place::Fixed(x, y) = ev.path else { continue };
+                        let Some(mid) = mids[ci] else { continue };
+                        let (cx, cy) = (x.round() as i64, y.round() as i64);
+                        if cx < 3 || cy < 3 || cx + 3 >= nx as i64 || cy + 3 >= ny as i64 {
+                            continue;
+                        }
+                        let k = &ev_curves[ci * m + e];
+                        if !(k.flag & !aperture::MASKED == 0 && k.err > 0.0 && k.flux.is_finite()) {
+                            continue;
+                        }
+                        let z = (k.flux - mid) / k.err;
+                        let w = if z.abs() > 2.0 { z / k.err } else { 0.0 };
+                        phase::eval_box(coefs, nx, ny, ep.shift, &basis_f32, &f.image.data, &f.sigma, (cx - 3) as usize, (cy - 3) as usize, 7, 7, &mut bsci, &mut bdiff, &mut bsig);
+                        out.push((ci, w, bdiff));
+                    }
+                    Ok(out)
+                })
+                .collect::<Result<_>>()?;
+            for frame_out in partial {
+                for (ci, w, bdiff) in frame_out {
+                    totals[ci] += w;
+                    counts[ci] += 1.0;
+                    for i in 0..49 {
+                        let d = bdiff[i] as f64;
+                        if d.is_finite() {
+                            sums[ci][i] += w * d;
+                            plains[ci][i] += d;
+                        }
+                    }
+                }
+            }
+        }
+        found
+            .iter()
+            .enumerate()
+            .map(|(ci, ev)| {
+                let Place::Fixed(x, y) = ev.path else { return true };
+                let (cx, cy) = (x.round() as i64, y.round() as i64);
+                if cx < 3 || cy < 3 || cx + 3 >= nx as i64 || cy + 3 >= ny as i64 || counts[ci] < 3.0 {
+                    return false;
+                }
+                eval_star_shape(sums[ci], plains[ci], totals[ci], counts[ci], x, y, cx, cy, sigma2)
+            })
+            .collect()
+    };
+    drop(stamps7);
+
+    let mut found: Vec<Event> = found;
+    let detected_all: Vec<Vec<bool>> = ev_curves.chunks(m).map(|c_row| c_row.iter().map(|p| p.flag == 0 && (p.flux / p.err).abs() >= c.threshold).collect()).collect();
+    for (e, c_row) in found.iter_mut().zip(ev_curves.chunks(m)) {
+        let best = c_row.iter().enumerate().filter(|(_, p)| p.flag == 0 && p.err > 0.0).map(|(k, p)| (k, (p.flux / p.err).abs())).max_by(|a, b| a.1.total_cmp(&b.1));
+        if let Some((k, snr)) = best {
+            (e.peak, e.snr) = (k, snr);
+        }
+    }
+    let is_moving = |e: &Event| matches!(e.path, Place::Moving(_));
+    let mut order: Vec<usize> = (0..found.len())
+        .filter(|&i| shape_ok[i] && (is_moving(&found[i]) || found[i].slow || detected_all[i].iter().filter(|v| **v).count() >= c.min_detections))
+        .collect();
+    order.sort_by(|&a, &b| found[b].snr.total_cmp(&found[a].snr));
+    let total_kept = order.len();
+    if let Some(cap) = c.max_events {
+        let mut fixed = 0usize;
+        order.retain(|&i| {
+            fixed += usize::from(!is_moving(&found[i]));
+            is_moving(&found[i]) || fixed <= cap
+        });
+        if order.len() < total_kept {
+            eprintln!("saving the strongest {} of {total_kept} events; raise or omit --max-events for the rest", order.len());
+        }
+    }
+    let kept_curves: Vec<Phot> = order.iter().flat_map(|&i| ev_curves[i * m..(i + 1) * m].iter().copied()).collect();
+    let kept_refs: Vec<(f64, f64)> = order.iter().map(|&i| ev_ref[i]).collect();
+    let kept_det: Vec<Vec<bool>> = order.iter().map(|&i| detected_all[i].clone()).collect();
+    let mut old: Vec<Option<Event>> = found.into_iter().map(Some).collect();
+    let found: Vec<Event> = order.iter().map(|&i| old[i].take().unwrap()).collect();
+    eprintln!("{} events saved", found.len());
+
+    if found.is_empty() {
+        write_empty_event_tables(&c.out, &pq_meta)?;
+        eprintln!("subtract finished in {:.1?}", start.elapsed());
+        return Ok(());
+    }
+
+    let u = model.ujy;
+    let home = |e: &Event| match &e.path {
+        Place::Fixed(x, y) => (*x, *y),
+        Place::Moving(t) => t.at(times[e.peak]),
+    };
+    let sky: Vec<(f64, f64)> = found.iter().map(&home).map(|(x, y)| wcs.to_world(x, y)).collect();
+    let mut taken = std::collections::HashSet::new();
+    let id: Vec<i64> = sky
+        .iter()
+        .map(|p| {
+            let mut i = output::position_id(p.0, p.1);
+            while !taken.insert(i) {
+                i += 1;
+            }
+            i
+        })
+        .collect();
+    let mut plane_idx = vec![None; m];
+    for (k, &e) in live_epochs.iter().enumerate() {
+        plane_idx[e] = Some(k as i32);
+    }
+    let rate = |e: &Event, f: fn(&Track) -> f64| match &e.path {
+        Place::Moving(t) => f(t) / 24.0,
+        _ => f64::NAN,
+    };
+    output::table(
+        &at("events.parquet"),
+        &pq_meta,
+        vec![
+            ("event_id", i64s(id.iter().copied())),
+            ("kind", strings(found.iter().map(|e| {
+                Some(match (&e.path, e.star) {
+                    (Place::Moving(_), _) => "moving",
+                    (_, Some(_)) => "variable",
+                    _ => "transient",
+                }.to_string())
+            }))),
+            ("ra", f64s(sky.iter().map(|p| p.0))),
+            ("dec", f64s(sky.iter().map(|p| p.1))),
+            ("x", f64s(found.iter().map(|e| home(e).0))),
+            ("y", f64s(found.iter().map(|e| home(e).1))),
+            ("snr", f64s(found.iter().map(|e| e.snr))),
+            ("n_detections", i32s(kept_det.iter().map(|d| d.iter().filter(|v| **v).count() as i32))),
+            ("peak_epoch", i32s(found.iter().map(|e| e.peak as i32))),
+            ("ref_flux", f64s(kept_refs.iter().map(|r| r.0 * u))),
+            ("ref_flux_err", f64s(kept_refs.iter().map(|r| r.1 * u))),
+            ("rate_x", f64s(found.iter().map(|e| rate(e, |t| t.vx)))),
+            ("rate_y", f64s(found.iter().map(|e| rate(e, |t| t.vy)))),
+            ("source_id", i64_opt(found.iter().map(|e| e.star.map(|i| star_ids[i])))),
+            ("cutout_path", strings(id.iter().map(|i| Some(format!("cutouts/{i}.fits"))))),
+        ],
+    )?;
+
+    let mut ev_order: Vec<usize> = (0..found.len()).collect();
+    ev_order.sort_by_key(|&i| id[i]);
+    let p = |i: usize, e: usize| &kept_curves[i * m + e];
+    let place = |i: usize, e: usize| {
+        let (x, y) = spot(&found[i], e);
+        wcs.to_world(x - epochs[e].offset.0, y - epochs[e].offset.1)
+    };
+    let rf = |i: usize| if kept_refs[i].0 > 0.0 { kept_refs[i].0 } else { f64::NAN };
+    let mut ew = TableWriter::create(&at("event_epochs.parquet"), &pq_meta, crate::pipeline::event_epochs_schema())?;
+    let events_per_batch = (ROW_GROUP_ROWS / m.max(1)).max(1);
+    for ev_chunk in ev_order.chunks(events_per_batch) {
+        let rows = || ev_chunk.iter().flat_map(|&i| (0..m).map(move |e| (i, e)));
+        ew.write(vec![
+            i64s(rows().map(|(i, _)| id[i])),
+            i32s(rows().map(|(_, e)| e as i32)),
+            f64s(rows().map(|(_, e)| times[e])),
+            f64s(rows().map(|(_, e)| epochs[e].mjd_utc)),
+            f64s(rows().map(|(i, e)| spot(&found[i], e).0)),
+            f64s(rows().map(|(i, e)| spot(&found[i], e).1)),
+            f64s(rows().map(|_| radii.ap)),
+            f64s(rows().map(|_| radii.inner)),
+            f64s(rows().map(|_| radii.outer)),
+            f64s(rows().map(|(i, e)| p(i, e).flux * u)),
+            f64s(rows().map(|(i, e)| p(i, e).err * u)),
+            f64s(rows().map(|(i, e)| 1.0 + p(i, e).flux / rf(i))),
+            f64s(rows().map(|(i, e)| p(i, e).err / rf(i))),
+            bools(rows().map(|(i, e)| kept_det[i][e])),
+            i32s(rows().map(|(i, e)| p(i, e).flag)),
+            i32_opt(rows().map(|(_, e)| plane_idx[e])),
+            f64s(rows().map(|(i, e)| place(i, e).0)),
+            f64s(rows().map(|(i, e)| place(i, e).1)),
+        ])?;
+    }
+    ew.finish()?;
+
+    // Pass 2b: stream compact cutouts directly into pre-allocated FITS cubes (bounded RAM for unlimited epochs).
+    let specs: Vec<CutoutSpec> = found
+        .par_iter()
+        .zip(&id)
+        .map(|(ev, eid)| {
+            let peak_xy = spot(ev, ev.peak);
+            prepare_cutout(at(&format!("cutouts/{eid}.fits")), ev, peak_xy, &live_epochs, &spot, &reference, &tan_wcs, c.cutout_half)
+        })
+        .collect::<Result<_>>()?;
+
+    for batch_start in (0..n_live).step_by(batch_size) {
+        let batch_end = (batch_start + batch_size).min(n_live);
+        let bcount = batch_end - batch_start;
+        // Load the batch's frames once, then extract and write cutout planes in bounded event chunks.
+        let loaded: Vec<(usize, Frame, Vec<f32>)> = (batch_start..batch_end)
+            .into_par_iter()
+            .map(|pidx| -> Result<_> {
+                let e = live_epochs[pidx];
+                let ep = &epochs[e];
+                let mut f = frame::roman(&ep.path)?;
+                inject(&mut f, &c.inject, model.fwhm);
+                let basis_f32: Vec<f32> = phase::basis(ep.offset.0, ep.offset.1, model.degree).into_iter().map(|v| v as f32).collect();
+                Ok((pidx, f, basis_f32))
+            })
+            .collect::<Result<_>>()?;
+
+        for spec_chunk in specs.chunks(CUTOUT_EVENT_CHUNK) {
+            spec_chunk.par_iter().try_for_each(|spec| -> Result<()> {
+                let np = spec.w * spec.h;
+                let mut sci_buf = vec![0f32; np * bcount];
+                let mut diff_buf = vec![0f32; np * bcount];
+                let mut sig_tmp = vec![0f32; np];
+                for (bi, (pidx, f, basis_f32)) in loaded.iter().enumerate() {
+                    let e = live_epochs[*pidx];
+                    let (ox, oy) = spec.origin(*pidx);
+                    phase::eval_box(
+                        coefs, nx, ny, epochs[e].shift, basis_f32, &f.image.data, &f.sigma,
+                        ox, oy, spec.w, spec.h,
+                        &mut sci_buf[bi * np..(bi + 1) * np],
+                        &mut diff_buf[bi * np..(bi + 1) * np],
+                        &mut sig_tmp,
+                    );
+                }
+                let mut sci_be = Vec::with_capacity(sci_buf.len() * 4);
+                let mut diff_be = Vec::with_capacity(diff_buf.len() * 4);
+                fits::be_bytes(&sci_buf, &mut sci_be);
+                fits::be_bytes(&diff_buf, &mut diff_be);
+                let mut file = OpenOptions::new().write(true).open(&spec.path)?;
+                file.seek(SeekFrom::Start(spec.sci_data_off + batch_start as u64 * spec.plane_bytes))?;
+                file.write_all(&sci_be)?;
+                file.seek(SeekFrom::Start(spec.diff_data_off + batch_start as u64 * spec.plane_bytes))?;
+                file.write_all(&diff_be)?;
+                Ok(())
+            })?;
+        }
+    }
+
+    eprintln!("subtract finished in {:.1?}, saved to {}", start.elapsed(), c.out.display());
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn eval_star_shape(sum: [f64; 49], plain: [f64; 49], total: f64, count: f64, x: f64, y: f64, cx: i64, cy: i64, sigma2: f64) -> bool {
+    const R: i64 = 3;
+    const W: usize = 7;
+    if !(count > 0.0) {
+        return false;
+    }
+    let v: Vec<f64> = sum.iter().zip(&plain).map(|(a, b)| a - total / count * b).collect();
+    let mut edge: Vec<f64> = (0..W * W).filter(|i| i % W == 0 || i % W == W - 1 || i / W == 0 || i / W == W - 1).map(|i| v[i]).collect();
+    edge.sort_unstable_by(f64::total_cmp);
+    let bg = edge[edge.len() / 2];
+    let (mut vg, mut vv, mut gg, mut top, mut near) = (0.0, 0.0, 0.0, 0f64, 0.0);
+    for (i, v) in v.iter().enumerate() {
+        let (px, py) = (cx - R + (i % W) as i64, cy - R + (i / W) as i64);
+        let v = v - bg;
+        let g = (-((px as f64 - x).powi(2) + (py as f64 - y).powi(2)) / (2.0 * sigma2)).exp();
+        vg += v * g;
+        vv += v * v;
+        gg += g * g;
+        if (px - cx).abs() <= 1 && (py - cy).abs() <= 1 {
+            top = top.max(v);
+            near += v;
+        }
+    }
+    vg / (vv * gg).sqrt() > 0.75 && top < 0.65 * near
+}
+
+fn write_empty_event_tables(out: &Path, meta: &[(&str, String)]) -> Result<()> {
+    output::table(
+        &out.join("events.parquet"),
+        meta,
+        vec![
+            ("event_id", i64s(std::iter::empty())),
+            ("kind", strings(std::iter::empty())),
+            ("ra", f64s(std::iter::empty())),
+            ("dec", f64s(std::iter::empty())),
+            ("x", f64s(std::iter::empty())),
+            ("y", f64s(std::iter::empty())),
+            ("snr", f64s(std::iter::empty())),
+            ("n_detections", i32s(std::iter::empty())),
+            ("peak_epoch", i32s(std::iter::empty())),
+            ("ref_flux", f64s(std::iter::empty())),
+            ("ref_flux_err", f64s(std::iter::empty())),
+            ("rate_x", f64s(std::iter::empty())),
+            ("rate_y", f64s(std::iter::empty())),
+            ("source_id", i64_opt(std::iter::empty())),
+            ("cutout_path", strings(std::iter::empty())),
+        ],
+    )?;
+    let ew = TableWriter::create(&out.join("event_epochs.parquet"), meta, crate::pipeline::event_epochs_schema())?;
+    ew.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pipeline::{Config, run};
+    use arrow::datatypes::Int32Type;
+
+    fn write_asdf_block(out: &mut Vec<u8>, payload: &[u8]) {
+        out.extend_from_slice(b"\xd3BLK");
+        out.extend_from_slice(&48u16.to_be_bytes());
+        out.extend_from_slice(&0u32.to_be_bytes()); // flags
+        out.extend_from_slice(b"\0\0\0\0"); // uncompressed
+        let len = payload.len() as u64;
+        out.extend_from_slice(&len.to_be_bytes()); // allocated_size
+        out.extend_from_slice(&len.to_be_bytes()); // used_size
+        out.extend_from_slice(&len.to_be_bytes()); // data_size
+        out.extend_from_slice(&[0u8; 16]); // checksum
+        out.extend_from_slice(payload);
+    }
+
+    fn iso_from_mjd(mjd: f64) -> String {
+        // Simple ISO formatter valid for MJD 60000..60030 (2023-02-25 + days).
+        let base_mjd = 60000.0;
+        let secs_total = ((mjd - base_mjd) * 86400.0).round() as i64;
+        let days = secs_total.div_euclid(86400);
+        let rem = secs_total.rem_euclid(86400);
+        let (hh, mm, ss) = (rem / 3600, (rem % 3600) / 60, rem % 60);
+        // 2023-03-01 is MJD 60004.
+        let (month, day) = if days < 4 { (2, 25 + days) } else { (3, 1 + (days - 4)) };
+        format!("2023-{month:02}-{day:02}T{hh:02}:{mm:02}:{ss:02}.000")
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn write_synthetic_roman_asdf(
+        path: &Path, nx: usize, ny: usize, data: &[f32], dq: &[u32], err: &[f32], mjd_mid: f64, shift_x: f64, shift_y: f64,
+    ) {
+        let scale = 0.11 / 3600.0; // deg/px
+        let ra0 = 80.0 - shift_x * scale;
+        let dec0 = 0.0 - shift_y * scale;
+        let start = iso_from_mjd(mjd_mid - 30.0 / 86400.0);
+        let end = iso_from_mjd(mjd_mid + 30.0 / 86400.0);
+        let yaml = format!(
+            concat!(
+                "#ASDF 1.0.0\n",
+                "#ASDF_STANDARD 1.5.0\n",
+                "%YAML 1.1\n",
+                "%TAG ! tag:stsci.edu:asdf/\n",
+                "---\n",
+                "roman:\n",
+                "  data:\n",
+                "    source: 0\n",
+                "    datatype: float32\n",
+                "    byteorder: little\n",
+                "    shape: [{ny}, {nx}]\n",
+                "  dq:\n",
+                "    source: 1\n",
+                "    datatype: uint32\n",
+                "    byteorder: little\n",
+                "    shape: [{ny}, {nx}]\n",
+                "  err:\n",
+                "    source: 2\n",
+                "    datatype: float16\n",
+                "    byteorder: little\n",
+                "    shape: [{ny}, {nx}]\n",
+                "  meta:\n",
+                "    calibration_software_version: test-1.0\n",
+                "    instrument:\n",
+                "      detector: WFI01\n",
+                "      optical_element: F146\n",
+                "    exposure:\n",
+                "      start_time: '{start}'\n",
+                "      end_time: '{end}'\n",
+                "      exposure_time: 60.0\n",
+                "    ephemeris:\n",
+                "      ephemeris_reference_frame: ICRS/BCRS\n",
+                "      spatial_x: 100000000.0\n",
+                "      spatial_y: 100000000.0\n",
+                "      spatial_z: 0.0\n",
+                "    photometry:\n",
+                "      conversion_megajanskys: 1.0\n",
+                "      pixel_area: 1.0e-12\n",
+                "    wcs:\n",
+                "      steps:\n",
+                "        - transform: !transform/affine-1.3.0\n",
+                "            matrix: [[{scale:.12e}, 0.0], [0.0, {scale:.12e}]]\n",
+                "            translation: [{ra0:.12}, {dec0:.12}]\n",
+                "...\n",
+            ),
+            ny = ny,
+            nx = nx,
+            start = start,
+            end = end,
+            scale = scale,
+            ra0 = ra0,
+            dec0 = dec0,
+        );
+        let mut bytes = yaml.into_bytes();
+        let data_bytes: Vec<u8> = data.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let dq_bytes: Vec<u8> = dq.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let err_bytes: Vec<u8> = err.iter().flat_map(|&v| f16::from_f32(v).to_le_bytes()).collect();
+        write_asdf_block(&mut bytes, &data_bytes);
+        write_asdf_block(&mut bytes, &dq_bytes);
+        write_asdf_block(&mut bytes, &err_bytes);
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    fn make_synthetic_stack(dir: &Path, n: usize, nx: usize, ny: usize) -> (Vec<PathBuf>, (f64, f64)) {
+        let fwhm = frame::roman_fwhm("F146");
+        let k = 2.3548200450309493 / (fwhm * std::f64::consts::SQRT_2);
+        let share = |p: usize, c: f64| 0.5 * (libm::erf((p as f64 + 0.5 - c) * k) - libm::erf((p as f64 - 0.5 - c) * k));
+        let stars = [(28.3, 29.7, 250.0), (54.6, 26.2, 420.0), (92.1, 34.4, 310.0), (35.5, 88.2, 380.0), (84.8, 91.5, 290.0), (63.4, 62.7, 500.0)];
+        // Deterministic LCG noise (small, realistic ~0.05 sigma).
+        let mut seed = 0x1234_5678_9abc_def0u64;
+        let mut next_gauss = || {
+            let mut u = || {
+                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                ((seed >> 11) as f64 / (1u64 << 53) as f64).max(1e-12)
+            };
+            (-2.0 * u().ln()).sqrt() * (std::f64::consts::TAU * u()).cos()
+        };
+
+        let mut paths = Vec::with_capacity(n);
+        for e in 0..n {
+            // 2-D quasi-random dithers spanning ~3 pixels.
+            let sx = (((e as f64 * 0.6180339887).fract() - 0.5) * 3.0).clamp(-1.45, 1.45);
+            let sy = (((e as f64 * 0.7548776662).fract() - 0.5) * 3.0).clamp(-1.45, 1.45);
+            let mut data = vec![10.0f32; nx * ny];
+            let dq = vec![0u32; nx * ny];
+            let err = vec![0.08f32; nx * ny];
+            for &(x, y, flux) in &stars {
+                let (cx, cy) = (x + sx, y + sy);
+                let x0 = (cx.floor() as isize - 6).max(0) as usize;
+                let x1 = (cx.ceil() as isize + 7).min(nx as isize) as usize;
+                let y0 = (cy.floor() as isize - 6).max(0) as usize;
+                let y1 = (cy.ceil() as isize + 7).min(ny as isize) as usize;
+                for j in y0..y1 {
+                    let sy_w = share(j, cy);
+                    for i in x0..x1 {
+                        data[j * nx + i] += (flux * share(i, cx) * sy_w) as f32;
+                    }
+                }
+            }
+            for v in &mut data {
+                *v += (0.04 * next_gauss()) as f32;
+            }
+            let path = dir.join(format!("roman_{e:04}.asdf"));
+            write_synthetic_roman_asdf(&path, nx, ny, &data, &dq, &err, 60000.0 + e as f64 * 0.01, sx, sy);
+            paths.push(path);
+        }
+        // Sky position of a blank-sky transient at reference pixel (48.2, 72.6).
+        let first = frame::roman_meta(&paths[typical_pointing_meta(&paths.iter().map(|p| frame::roman_meta(p).unwrap()).collect::<Vec<_>>())]).unwrap();
+        let transient_sky = first.wcs.to_world(48.2, 72.6);
+        (paths, transient_sky)
+    }
+
+    #[test]
+    fn stratified_selection_covers_phase_and_time() {
+        let mut items = Vec::new();
+        for i in 0..400 {
+            let fx = (i as f64 * 0.6180339).fract() - 0.5;
+            let fy = (i as f64 * 0.7548776).fract() - 0.5;
+            items.push((i, 60000.0 + i as f64 * 0.1, (fx, fy)));
+        }
+        let picked = select_stratified(&items, 50);
+        assert_eq!(picked.len(), 50);
+        // Selected indices must be strictly unique and ordered in time.
+        assert!(picked.windows(2).all(|w| w[0] < w[1]));
+        // Every cell of the 5x5 dither phase grid should be represented.
+        let mut cells = std::collections::HashSet::new();
+        for &i in &picked {
+            let (_, _, (fx, fy)) = items[i];
+            cells.insert((((fx + 0.5) * 5.0).floor() as usize, ((fy + 0.5) * 5.0).floor() as usize));
+        }
+        assert_eq!(cells.len(), 25);
+    }
+
+    #[test]
+    fn flux_store_sharded_matches_in_memory() {
+        let dir = TempDir::create(&std::env::temp_dir(), "diffphot-fluxstore-test").unwrap();
+        let (ns, m) = (37, 25);
+        let mut mem = FluxStore::create(ns, m, dir.path(), 1 << 20).unwrap();
+        let mut sharded = FluxStore::create(ns, m, dir.path(), 2000).unwrap();
+        assert!(sharded.num_shards() >= 4, "expected multiple shards, got {}", sharded.num_shards());
+        for e in 0..m {
+            let phots: Vec<Phot> = (0..ns)
+                .map(|s| Phot { flux: (s * 100 + e) as f64 * 0.25, err: 0.1 + s as f64 * 0.01, background: 0.0, flag: if e == 7 { 1 } else { 0 } })
+                .collect();
+            let opt = (e != 13).then_some(phots.as_slice());
+            mem.push_epoch(e, opt).unwrap();
+            sharded.push_epoch(e, opt).unwrap();
+        }
+        mem.finish_writes().unwrap();
+        sharded.finish_writes().unwrap();
+
+        let mut used = vec![true; m];
+        used[3] = false;
+        used[13] = false;
+        let full = mem.read_shard(0, &used).unwrap();
+        let mut reassembled = Vec::with_capacity(ns * m);
+        for sh in 0..sharded.num_shards() {
+            reassembled.extend(sharded.read_shard(sh, &used).unwrap());
+        }
+        assert_eq!(full.len(), reassembled.len());
+        for (a, b) in full.iter().zip(&reassembled) {
+            assert_eq!(a.flag, b.flag);
+            if a.flux.is_nan() {
+                assert!(b.flux.is_nan());
+            } else {
+                assert_eq!(a.flux.to_bits(), b.flux.to_bits());
+                assert_eq!(a.err.to_bits(), b.err.to_bits());
+            }
+        }
+    }
+
+    #[test]
+    fn build_ref_and_subtract_match_full_stack_and_recover_transient() {
+        let tmp = TempDir::create(&std::env::temp_dir(), "diffphot-streaming-e2e").unwrap();
+        let (nx, ny, n) = (128, 128, 40);
+        let asdf_dir = tmp.path().join("asdf");
+        std::fs::create_dir_all(&asdf_dir).unwrap();
+        let (inputs, (tra, tdec)) = make_synthetic_stack(&asdf_dir, n, nx, ny);
+        // 6 epochs (15% of the stack): well above min_detections=3, and cleanly clipped out of the reference.
+        let fake = Fake { ra: tra, dec: tdec, flux: 60.0, start: 60000.15, end: 60000.20 };
+
+        let ref_dir = tmp.path().join("ref_model");
+        let meta = build_ref(&BuildRefConfig {
+            inputs: inputs.clone(),
+            out: ref_dir.clone(),
+            work: Some(tmp.path().join("work_ref")),
+            max_ref_images: 0,
+            degree: Some(2),
+            radii: None,
+            star_threshold: 25.0,
+            max_stars: None,
+            inject: vec![fake],
+        })
+        .unwrap();
+        assert_eq!(meta.degree, 2);
+        assert_eq!(meta.n_ref, n);
+        assert_eq!(meta.stars_measured, 6, "all 6 synthetic stars should be detected");
+
+        let stream_out = tmp.path().join("stream_out");
+        subtract(&SubtractConfig {
+            dataset: "Synthetic".into(),
+            inputs: inputs.clone(),
+            ref_model: ref_dir.clone(),
+            out: stream_out.clone(),
+            work: Some(tmp.path().join("work_sub")),
+            batch_size: Some(4),
+            threshold: 5.5,
+            min_detections: 3,
+            rate: None,
+            max_events: None,
+            save_frames: false,
+            cutout_half: 20,
+            inject: vec![fake],
+        })
+        .unwrap();
+
+        let run_out = tmp.path().join("run_out");
+        let run_work = tmp.path().join("work_run");
+        run(&Config {
+            dataset: "Synthetic".into(),
+            inputs,
+            reference: None,
+            region: None,
+            out: run_out.clone(),
+            work: run_work,
+            degree: Some(2),
+            radii: None,
+            threshold: 5.5,
+            star_threshold: 25.0,
+            max_stars: 50_000,
+            max_events: 500,
+            min_detections: 3,
+            rate: None,
+            save_frames: false,
+            inject: vec![fake],
+        })
+        .unwrap();
+
+        // 1. Reference frames must match closely (< 1e-4 relative to star peak).
+        let (_, r_stream) = fits::read(&stream_out.join("reference.fits")).unwrap();
+        let (_, r_run) = fits::read(&run_out.join("reference.fits")).unwrap();
+        let mut max_ref_diff = 0.0f32;
+        for (a, b) in r_stream.data.iter().zip(&r_run.data) {
+            if a.is_finite() && b.is_finite() {
+                max_ref_diff = max_ref_diff.max((a - b).abs());
+            }
+        }
+        assert!(max_ref_diff < 1e-4, "reference max diff {max_ref_diff}");
+
+        // 2. Both runs must recover the injected transient with matching flux and a valid cutout FITS.
+        let read_events = |dir: &Path| -> Vec<(String, f64, f64, i32, String)> {
+            let r = ParquetRecordBatchReaderBuilder::try_new(File::open(dir.join("events.parquet")).unwrap()).unwrap().build().unwrap();
+            let mut out = Vec::new();
+            for b in r {
+                let b = b.unwrap();
+                let kind = b.column_by_name("kind").unwrap().as_string::<i32>();
+                let ra = b.column_by_name("ra").unwrap().as_primitive::<Float64Type>();
+                let dec = b.column_by_name("dec").unwrap().as_primitive::<Float64Type>();
+                let ndet = b.column_by_name("n_detections").unwrap().as_primitive::<Int32Type>();
+                let cut = b.column_by_name("cutout_path").unwrap().as_string::<i32>();
+                for i in 0..b.num_rows() {
+                    out.push((kind.value(i).to_string(), ra.value(i), dec.value(i), ndet.value(i), cut.value(i).to_string()));
+                }
+            }
+            out
+        };
+        let ev_stream = read_events(&stream_out);
+        let ev_run = read_events(&run_out);
+        assert_eq!(ev_stream.len(), 1, "streaming should recover exactly the 1 injected transient: {ev_stream:?}");
+        assert_eq!(ev_run.len(), 1, "full run should recover exactly the 1 injected transient: {ev_run:?}");
+        assert_eq!(ev_stream[0].0, "transient");
+        assert!((ev_stream[0].1 - tra).abs() < 1e-4 && (ev_stream[0].2 - tdec).abs() < 1e-4);
+        assert!(ev_stream[0].3 >= 5, "transient should be detected across ~6 epochs, got {}", ev_stream[0].3);
+        assert!(stream_out.join(&ev_stream[0].4).exists(), "cutout file missing");
+
+        // 3. `flux.parquet` must be grouped contiguously by `source_id` (required by `gaiaphot lightcurves`).
+        let fr = ParquetRecordBatchReaderBuilder::try_new(File::open(stream_out.join("flux.parquet")).unwrap()).unwrap().build().unwrap();
+        let mut seen_ids = std::collections::HashSet::new();
+        let mut prev: Option<i64> = None;
+        let mut total_rows = 0usize;
+        for b in fr {
+            let b = b.unwrap();
+            let sids = b.column_by_name("source_id").unwrap().as_primitive::<Int64Type>().values();
+            for &sid in sids {
+                if prev != Some(sid) {
+                    assert!(seen_ids.insert(sid), "flux.parquet is not grouped contiguously by source_id");
+                    prev = Some(sid);
+                }
+                total_rows += 1;
+            }
+        }
+        assert_eq!(seen_ids.len(), 6);
+        assert_eq!(total_rows, 6 * n);
+    }
+
+    #[test]
+    fn moving_object_writes_epoch_centered_per_plane_cutout() {
+        let tmp = TempDir::create(&std::env::temp_dir(), "diffphot-mover-perplane").unwrap();
+        let (nx, ny, n) = (220, 128, 30);
+        let asdf_dir = tmp.path().join("asdf");
+        std::fs::create_dir_all(&asdf_dir).unwrap();
+        let fwhm = frame::roman_fwhm("F146");
+        let k = 2.3548200450309493 / (fwhm * std::f64::consts::SQRT_2);
+        let share = |p: usize, c: f64| 0.5 * (libm::erf((p as f64 + 0.5 - c) * k) - libm::erf((p as f64 - 0.5 - c) * k));
+        let stars = [(28.3, 29.7, 300.0), (170.5, 95.2, 350.0), (110.2, 24.4, 280.0)];
+        let mut seed = 0xfeed_face_cafe_babe_u64;
+        let mut next_gauss = || {
+            let mut u = || {
+                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                ((seed >> 11) as f64 / (1u64 << 53) as f64).max(1e-12)
+            };
+            (-2.0 * u().ln()).sqrt() * (std::f64::consts::TAU * u()).cos()
+        };
+
+        // Mover crosses 150 px (> MAX_STATIC_CUTOUT_SIDE = 128) at 25 px/hr (6 px per 0.01-day step).
+        let mut inputs = Vec::with_capacity(n);
+        for e in 0..n {
+            let sx = (((e as f64 * 0.6180339887).fract() - 0.5) * 2.4).clamp(-1.15, 1.15);
+            let sy = (((e as f64 * 0.7548776662).fract() - 0.5) * 2.4).clamp(-1.15, 1.15);
+            let mut data = vec![10.0f32; nx * ny];
+            let dq = vec![0u32; nx * ny];
+            let err = vec![0.08f32; nx * ny];
+            let mut add_psf = |cx: f64, cy: f64, flux: f64| {
+                let x0 = (cx.floor() as isize - 6).max(0) as usize;
+                let x1 = (cx.ceil() as isize + 7).min(nx as isize) as usize;
+                let y0 = (cy.floor() as isize - 6).max(0) as usize;
+                let y1 = (cy.ceil() as isize + 7).min(ny as isize) as usize;
+                for j in y0..y1 {
+                    let sy_w = share(j, cy);
+                    for i in x0..x1 {
+                        data[j * nx + i] += (flux * share(i, cx) * sy_w) as f32;
+                    }
+                }
+            };
+            for &(x, y, flux) in &stars {
+                add_psf(x + sx, y + sy, flux);
+            }
+            // Plant mover across epochs 2..27 (25 detections, 150 px span).
+            if (2..27).contains(&e) {
+                let mx = 22.0 + (e - 2) as f64 * 6.0;
+                let my = 64.0 + (e - 2) as f64 * 0.25;
+                add_psf(mx + sx, my + sy, 80.0);
+            }
+            for v in &mut data {
+                *v += (0.04 * next_gauss()) as f32;
+            }
+            let path = asdf_dir.join(format!("mover_{e:04}.asdf"));
+            write_synthetic_roman_asdf(&path, nx, ny, &data, &dq, &err, 60000.0 + e as f64 * 0.01, sx, sy);
+            inputs.push(path);
+        }
+
+        let ref_dir = tmp.path().join("ref");
+        build_ref(&BuildRefConfig {
+            inputs: inputs.clone(),
+            out: ref_dir.clone(),
+            work: None,
+            max_ref_images: 0,
+            degree: Some(2),
+            radii: None,
+            star_threshold: 25.0,
+            max_stars: None,
+            inject: Vec::new(),
+        })
+        .unwrap();
+
+        let out_dir = tmp.path().join("sub");
+        subtract(&SubtractConfig {
+            dataset: "Mover".into(),
+            inputs,
+            ref_model: ref_dir,
+            out: out_dir.clone(),
+            work: None,
+            batch_size: Some(4),
+            threshold: 5.5,
+            min_detections: 3,
+            rate: Some((10.0, 40.0)),
+            max_events: None,
+            save_frames: false,
+            cutout_half: 20,
+            inject: Vec::new(),
+        })
+        .unwrap();
+
+        let r = ParquetRecordBatchReaderBuilder::try_new(File::open(out_dir.join("events.parquet")).unwrap()).unwrap().build().unwrap();
+        let mut movers = Vec::new();
+        for b in r {
+            let b = b.unwrap();
+            let kind = b.column_by_name("kind").unwrap().as_string::<i32>();
+            let cut = b.column_by_name("cutout_path").unwrap().as_string::<i32>();
+            for i in 0..b.num_rows() {
+                if kind.value(i) == "moving" {
+                    movers.push(cut.value(i).to_string());
+                }
+            }
+        }
+        assert_eq!(movers.len(), 1, "expected 1 moving event");
+        // Verify the cutout is compact 41x41 with PERPLANE=T and an OFFSETS HDU.
+        let bytes = std::fs::read(out_dir.join(&movers[0])).unwrap();
+        let mut pos = 0usize;
+        let mut saw_perplane = false;
+        let mut saw_offsets = false;
+        while pos < bytes.len() {
+            let (h, data_off) = fits::Header::parse(&bytes[pos..]).unwrap();
+            let naxis = h.f64("NAXIS").unwrap() as usize;
+            let mut count = if naxis == 0 { 0usize } else { 1usize };
+            for a in 1..=naxis {
+                count *= h.f64(&format!("NAXIS{a}")).unwrap() as usize;
+            }
+            if h.get("EXTNAME").is_some_and(|e| e.trim() == "DIFF") {
+                assert_eq!(h.f64("NAXIS1"), Some(41.0));
+                assert_eq!(h.f64("NAXIS2"), Some(41.0));
+                assert_eq!(h.get("PERPLANE"), Some("T"));
+                saw_perplane = true;
+            }
+            if h.get("EXTNAME").is_some_and(|e| e.trim() == "OFFSETS") {
+                assert_eq!(h.f64("NAXIS1"), Some(2.0));
+                assert_eq!(h.f64("NAXIS2"), Some(n as f64));
+                saw_offsets = true;
+            }
+            pos += data_off + (count * 4).next_multiple_of(2880);
+        }
+        assert!(saw_perplane && saw_offsets, "expected compact epoch-centered PERPLANE + OFFSETS cutout");
+    }
+}

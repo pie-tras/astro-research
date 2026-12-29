@@ -97,7 +97,10 @@ HDU 0 has no data. The image extensions are named, and each carries a WCS for it
 * `DIFF` 3-D (plane, ny, nx), science minus reference
 
 Header keywords `X0` and `Y0` give the reference-frame pixel of cutout pixel (0, 0), so a position in the cutout is
-`x - X0`, `y - Y0`. For `moving` events the box covers the whole track.
+`x - X0`, `y - Y0`. For short `moving` tracks the box covers the whole track; when a moving track spans more than
+128 pixels, `SCI` and `DIFF` store epoch-centered stamps (`41 x 41` by default) with header keyword `PERPLANE = T`,
+`X0`/`Y0` set to the peak epoch, and a 2-D float32 `OFFSETS` extension of shape `(2, n_planes)` giving `(X0, Y0)` for
+each plane.
 
 ## sources.parquet and flux.parquet
 

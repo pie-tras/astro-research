@@ -92,6 +92,18 @@ per-CCD search are in the [main README](../README.md#difference-images).
 `diffphot run` measures at most 50,000 stars and saves at most 500 stationary events by default. Raise
 `--max-stars` and `--max-events` for crowded fields.
 
+For long Roman seasons (hundreds to thousands of exposures), use the two-stage streaming pipeline instead of
+`diffphot run` to avoid full-stack scratch disk and keep memory bounded:
+
+```sh
+diffphot build-ref --out data/models/lmc-wfi01-f146 --max-ref-images 200 data/lmc/*.asdf
+diffphot subtract --ref-model data/models/lmc-wfi01-f146 --dataset "Roman LMC" --out data/runs/lmc data/lmc/*.asdf
+```
+
+`build-ref` fits the dither-phase polynomial from a stratified subset of exposures (covering dither phase and time)
+and persists the coefficient cube and star catalogue (unbounded by default). `subtract` streams all exposures in
+bounded parallel batches (`--batch-size`) with zero full-frame scratch and writes the same [format version 1](diffphot-format.md) run directory.
+
 ## Common tables
 
 `photdata` turns each telescope's output into the [tables shared by all](photometry-format.md), in the directory given by

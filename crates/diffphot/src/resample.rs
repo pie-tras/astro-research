@@ -54,22 +54,32 @@ fn table() -> &'static [[f32; 6]] {
 const TABLE: usize = 4096;
 
 #[inline(always)]
+fn fma32<const FMA: bool>(a: f32, b: f32, c: f32) -> f32 {
+    if FMA { a.mul_add(b, c) } else { a * b + c }
+}
+
+#[inline(always)]
 fn sample_body<const FMA: bool>(src: &Image, line: &[(f64, f64)], row: &mut [f32]) {
     let table = table();
     for (i, o) in row.iter_mut().enumerate() {
         let (k, t) = (i / STEP, (i % STEP) as f64 / STEP as f64);
         let (a, b) = (line[k], line[k + 1]);
-        let (x, y) = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+        let x = gaiaphot::simd::fma::<FMA>(b.0 - a.0, t, a.0);
+        let y = gaiaphot::simd::fma::<FMA>(b.1 - a.1, t, a.1);
         let (fx, fy) = (x.floor(), y.floor());
         if !(fx >= 2.0 && fy >= 2.0 && fx + 3.0 < src.nx as f64 && fy + 3.0 < src.ny as f64) {
             continue;
         }
         let (wx, wy) = (&table[((x - fx) * TABLE as f64 + 0.5) as usize], &table[((y - fy) * TABLE as f64 + 0.5) as usize]);
         let (x0, y0) = (fx as usize - 2, fy as usize - 2);
-        let mut s = 0.0;
-        for (j, wy) in wy.iter().enumerate() {
+        let mut s = 0.0f32;
+        for (j, &wy) in wy.iter().enumerate() {
             let r: &[f32; 6] = src.data[(y0 + j) * src.nx + x0..][..6].try_into().unwrap();
-            s += wy * (0..6).map(|i| r[i] * wx[i]).sum::<f32>();
+            let mut row_sum = r[0] * wx[0];
+            for l in 1..6 {
+                row_sum = fma32::<FMA>(r[l], wx[l], row_sum);
+            }
+            s = fma32::<FMA>(wy, row_sum, s);
         }
         *o = s;
     }

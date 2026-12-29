@@ -126,9 +126,7 @@ fn phase_model<'py>(
                         v[x * n + e] = *p;
                     }
                 }
-                for x in 0..nx {
-                    r[x] = fit.pixel(&v[x * n..][..n], s[y * nx + x], w, &mut o[x * n..][..n]);
-                }
+                fit.fit_batch(v, &s[y * nx..][..nx], w, r, o);
             },
         )
     })?;

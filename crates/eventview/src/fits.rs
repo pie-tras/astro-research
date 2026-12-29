@@ -136,7 +136,7 @@ pub fn find(path: &Path, name: &str) -> Result<(File, Header)> {
     bail!("{} has no image {name}", path.display())
 }
 
-/// Maps one plane of an image, placed by its X0 and Y0 keywords.
+/// Maps one plane of an image, placed by its X0 and Y0 keywords (or the OFFSETS extension when PERPLANE=T).
 pub fn open(path: &Path, name: &str, plane: usize) -> Result<Image> {
     let (file, h) = find(path, name)?;
     let (width, height, planes) = match h.axes()?[..] {
@@ -150,7 +150,85 @@ pub fn open(path: &Path, name: &str, plane: usize) -> Result<Image> {
     ensure!(plane < planes, "plane {plane} is missing, the image has {planes}");
     let skip = width.checked_mul(height).and_then(|n| n.checked_mul(4 * plane)).and_then(|n| n.checked_add(h.data_start as usize));
     let mut image = Image::from_file(&file, skip.context("image size overflows")?, width, height, true)?;
-    image.x0 = h.number("X0").unwrap_or(0.0) as i64;
-    image.y0 = h.number("Y0").unwrap_or(0.0) as i64;
+    if h.cards.get("PERPLANE").is_some_and(|v| v == "T")
+        && let Ok((x0, y0)) = plane_offset(path, plane)
+    {
+        image.x0 = x0;
+        image.y0 = y0;
+    } else {
+        image.x0 = h.number("X0").unwrap_or(0.0) as i64;
+        image.y0 = h.number("Y0").unwrap_or(0.0) as i64;
+    }
     Ok(image)
+}
+
+fn plane_offset(path: &Path, plane: usize) -> Result<(i64, i64)> {
+    let (mut file, h) = find(path, "OFFSETS")?;
+    ensure!(h.integer("BITPIX") == Some(-32), "OFFSETS is not float32");
+    let [cols, rows] = h.axes()?[..] else { bail!("OFFSETS is not 2-D") };
+    ensure!(cols == 2 && plane < rows, "OFFSETS has no entry for plane {plane}");
+    file.seek(SeekFrom::Start(h.data_start + (plane * 8) as u64))?;
+    let mut buf = [0u8; 8];
+    file.read_exact(&mut buf)?;
+    let x0 = f32::from_be_bytes(buf[0..4].try_into().unwrap()).round() as i64;
+    let y0 = f32::from_be_bytes(buf[4..8].try_into().unwrap()).round() as i64;
+    Ok((x0, y0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    fn card(out: &mut Vec<u8>, key: &str, value: &str) {
+        let v = if value.starts_with('\'') { format!("{key:<8}= {value}") } else { format!("{key:<8}= {value:>20}") };
+        out.extend(format!("{v:<80.80}").bytes());
+    }
+
+    fn hdu(out: &mut Vec<u8>, name: Option<&str>, shape: &[usize], data: &[f32], cards: &[(&str, &str)]) {
+        let start = out.len();
+        if start == 0 {
+            card(out, "SIMPLE", "T");
+        } else {
+            card(out, "XTENSION", "'IMAGE   '");
+        }
+        card(out, "BITPIX", "-32");
+        card(out, "NAXIS", &shape.len().to_string());
+        for (i, n) in shape.iter().enumerate() {
+            card(out, &format!("NAXIS{}", i + 1), &n.to_string());
+        }
+        if start == 0 {
+            card(out, "EXTEND", "T");
+        } else {
+            card(out, "PCOUNT", "0");
+            card(out, "GCOUNT", "1");
+        }
+        if let Some(n) = name {
+            card(out, "EXTNAME", &format!("'{n:<8}'"));
+        }
+        for &(k, v) in cards {
+            card(out, k, v);
+        }
+        out.extend(format!("{:<80}", "END").bytes());
+        out.resize(start + (out.len() - start).next_multiple_of(BLOCK), b' ');
+        for v in data {
+            out.extend_from_slice(&v.to_be_bytes());
+        }
+        out.resize(start + (out.len() - start).next_multiple_of(BLOCK), 0);
+    }
+
+    #[test]
+    fn reads_per_plane_offsets_when_present() {
+        let path = std::env::temp_dir().join(format!("eventview-perplane-{}.fits", std::process::id()));
+        let mut bytes = Vec::new();
+        hdu(&mut bytes, None, &[], &[], &[]);
+        hdu(&mut bytes, Some("DIFF"), &[4, 4, 2], &[1.0; 32], &[("X0", "10"), ("Y0", "20"), ("PERPLANE", "T")]);
+        hdu(&mut bytes, Some("OFFSETS"), &[2, 2], &[100.0, 200.0, 350.0, 425.0], &[]);
+        File::create(&path).unwrap().write_all(&bytes).unwrap();
+        let p0 = open(&path, "DIFF", 0).unwrap();
+        let p1 = open(&path, "DIFF", 1).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!((p0.x0, p0.y0), (100, 200));
+        assert_eq!((p1.x0, p1.y0), (350, 425));
+    }
 }

@@ -1,6 +1,7 @@
 //! Group detections of single frames into events: things that stay in place, and things that move.
 
 use crate::detect::Detection;
+use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 
 /// One detection placed on the reference grid.
@@ -114,42 +115,53 @@ pub fn moving(hits: &[Hit], used: &mut [bool], times: &[f64], rate: (f64, f64), 
             })
             .collect()
     };
-    let mut found: Vec<(Track, Vec<usize>)> = Vec::new();
     // Pairs a few frames apart fix the speed well enough to look for the rest.
-    for e in 0..times.len() {
-        for f in e + 2..(e + 6).min(times.len()) {
-            let dt = times[f] - times[e];
-            let (lo, hi) = (rate.0 * dt * 24.0, rate.1 * dt * 24.0);
-            for &a in &by_epoch[e] {
-                let reach = (hi / size).ceil() as i32;
-                let (ca, cb) = ((hits[a].x / size).floor() as i32, (hits[a].y / size).floor() as i32);
-                for i in ca - reach..=ca + reach {
-                    for j in cb - reach..=cb + reach {
-                        for &b in grids[f].get(&(i, j)).into_iter().flatten() {
-                            let (dx, dy) = (hits[b].x - hits[a].x, hits[b].y - hits[a].y);
-                            if !(lo..=hi).contains(&dx.hypot(dy)) {
-                                continue;
-                            }
-                            let mut t = Track { t0: times[e], x: hits[a].x, y: hits[a].y, vx: dx / dt, vy: dy / dt };
-                            // Widen from the nearby frames to all of them, refitting as it goes.
-                            let mut m = follow(&t, used);
-                            for _ in 0..4 {
-                                if m.len() < 3 {
-                                    break;
+    let mut found: Vec<(Track, Vec<usize>)> = (0..times.len())
+        .into_par_iter()
+        .flat_map_iter(|e| {
+            let mut local = Vec::new();
+            for f in e + 2..(e + 6).min(times.len()) {
+                let dt = times[f] - times[e];
+                let (lo, hi) = (rate.0 * dt * 24.0, rate.1 * dt * 24.0);
+                for &a in &by_epoch[e] {
+                    let reach = (hi / size).ceil() as i32;
+                    let (ca, cb) = ((hits[a].x / size).floor() as i32, (hits[a].y / size).floor() as i32);
+                    for i in ca - reach..=ca + reach {
+                        for j in cb - reach..=cb + reach {
+                            for &b in grids[f].get(&(i, j)).into_iter().flatten() {
+                                let (dx, dy) = (hits[b].x - hits[a].x, hits[b].y - hits[a].y);
+                                if !(lo..=hi).contains(&dx.hypot(dy)) {
+                                    continue;
                                 }
-                                t = line(hits, &m, times);
-                                m = follow(&t, used);
-                            }
-                            if m.len() >= min {
-                                found.push((t, m));
+                                let mut t = Track { t0: times[e], x: hits[a].x, y: hits[a].y, vx: dx / dt, vy: dy / dt };
+                                // Widen from the nearby frames to all of them, refitting as it goes.
+                                let mut m = follow(&t, used);
+                                for _ in 0..4 {
+                                    if m.len() < 3 {
+                                        break;
+                                    }
+                                    t = line(hits, &m, times);
+                                    m = follow(&t, used);
+                                }
+                                if m.len() >= min {
+                                    local.push((t, m));
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-    }
-    found.sort_by_key(|(_, m)| std::cmp::Reverse(m.len()));
+            local
+        })
+        .collect();
+    found.sort_by(|(ta, ma), (tb, mb)| {
+        mb.len()
+            .cmp(&ma.len())
+            .then_with(|| ma.cmp(mb))
+            .then_with(|| ta.t0.total_cmp(&tb.t0))
+            .then_with(|| ta.x.total_cmp(&tb.x))
+            .then_with(|| ta.y.total_cmp(&tb.y))
+    });
     let mut out: Vec<(Track, Vec<usize>)> = Vec::new();
     for (t, m) in found {
         let left: Vec<usize> = m.into_iter().filter(|&i| !used[i]).collect();
