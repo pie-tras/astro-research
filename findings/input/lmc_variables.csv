@@ -155,7 +155,7 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 160799102056286,variable,80.3995587,-69.4371373,23.2,67,11.94,85.0,136.2,0.966,0.128,0.001,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160732042047174,variable,80.366022,-69.5282527,23.2,110,34.51,130.0,162.8,0.945,0.073,0.007,OGLE-LMC-RRLYR-12577 +3,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161263742049330,variable,80.6318795,-69.5066927,23.1,47,39.69,58.0,139.0,0.961,0.173,0.016,OGLE-LMC-RRLYR-13186 +2; RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl; Gaia DR4 variable (nan),roman-lmc-rr-lyrae-eight-filter-pl; roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160892802053250,variable,80.4464084,-69.4674942,23.1,11,59.2,90.0,38.5,-0.14,0.346,0.0,,,
+160892802053250,variable,80.4464084,-69.4674942,23.1,11,59.2,90.0,38.5,-0.14,0.346,0.0,,,"Gaia DR4 (flagged as variable, no type)"
 161107722048811,variable,80.5538651,-69.5118863,22.9,68,33.78,130.0,69.4,0.954,0.153,0.007,OGLE-LMC-ECL-48547; RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl; roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160684682048459,variable,80.3423483,-69.5154052,22.7,73,3.02,130.0,64.3,0.9,0.154,0.002,,,
 161112302048209,variable,80.5561524,-69.517901,22.3,21,10.68,130.0,50.4,0.961,0.2,0.418,,,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
@@ -191,7 +191,7 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 161202002050865,variable,80.601005,-69.4913486,19.5,64,4.97,130.0,52.1,0.918,0.138,0.008,,roman-lmc-j052224-692928; roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160954022049610,variable,80.4770163,-69.5038915,19.5,66,11.54,130.0,52.4,0.794,0.12,0.006,,,roman-lmc-short-period-variable-candidates
 160815282044711,variable,80.4076465,-69.5528871,19.4,66,56.8,99.0,104.4,0.967,0.1,0.004,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161227542053174,variable,80.6137776,-69.4682583,19.4,92,18.18,130.0,122.5,0.934,0.067,0.039,,,
+161227542053174,variable,80.6137776,-69.4682583,19.4,92,18.18,130.0,122.5,0.934,0.067,0.039,,,"Gaia DR4 (flagged as variable, no type)"
 160841242048338,variable,80.4206274,-69.516618,19.3,71,2.09,130.0,57.8,0.961,0.132,0.015,,,
 161309022050721,variable,80.6545105,-69.4927826,19.3,20,7.12,130.0,30.7,0.928,0.238,0.296,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161202702055357,variable,80.6013508,-69.4464207,19.2,64,8.86,130.0,56.7,0.869,0.132,0.038,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
@@ -220,7 +220,7 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 161001622053193,variable,80.5008148,-69.4680607,17.3,29,54.28,120.0,31.5,0.902,0.192,0.657,,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160862722045873,variable,80.4313645,-69.5412676,17.2,11,2.96,56.0,30.6,0.93,0.435,0.0,,,
 161211942044557,variable,80.6059763,-69.5544267,17.0,80,9.47,130.0,72.5,0.95,0.083,0.003,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161154082049051,variable,80.5770495,-69.5094893,16.9,9,26.68,130.0,10.1,0.017,0.468,0.008,,,
+161154082049051,variable,80.5770495,-69.5094893,16.9,9,26.68,130.0,10.1,0.017,0.468,0.008,,,"Gaia DR4 (flagged as variable, no type)"
 161001082043718,variable,80.5005443,-69.562818,16.8,9,21.33,75.0,21.4,0.951,0.406,0.227,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 161410902054068,variable,80.7054521,-69.459317,16.8,13,3.67,130.0,15.3,0.953,0.337,0.146,,,
 161162682045542,variable,80.5813473,-69.544574,16.8,12,3.81,114.0,13.3,0.927,0.383,0.122,,roman-lmc-short-period-variable-candidates,
@@ -259,7 +259,7 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 161241702050255,variable,80.6208519,-69.4974484,15.3,34,9.45,130.0,27.6,0.891,0.161,0.287,,,scope-ml
 160962602049047,variable,80.4813055,-69.5095222,15.3,8,6.55,55.0,18.0,-0.01,0.421,0.002,,,
 160986762053236,variable,80.4933809,-69.4676388,15.3,97,37.91,130.0,86.3,0.968,0.061,0.068,,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161025602049345,variable,80.5128004,-69.5065488,15.3,9,44.86,127.0,12.7,0.142,0.351,0.001,,,
+161025602049345,variable,80.5128004,-69.5065488,15.3,9,44.86,127.0,12.7,0.142,0.351,0.001,,,"Gaia DR4 (flagged as variable, no type)"
 160926562047406,variable,80.4632868,-69.5259374,15.3,9,3.53,130.0,9.7,0.931,0.43,0.058,,,
 161166622045133,variable,80.5833122,-69.5486646,15.2,28,6.32,130.0,24.8,0.906,0.18,0.001,,doi:10.5281/zenodo.25522371,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161284102047260,variable,80.6420561,-69.5273968,15.1,70,15.49,130.0,49.9,0.942,0.095,0.001,Gaia DR4 variable (nan),roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
@@ -268,7 +268,7 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 161334422052634,variable,80.6672172,-69.4736551,14.9,10,2.52,130.0,10.6,0.886,0.403,0.013,,,
 161128842050192,variable,80.5644204,-69.4980703,14.8,38,4.38,130.0,29.2,0.943,0.161,0.067,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160736762052033,variable,80.3683869,-69.4796682,14.8,3,2.37,23.0,,,,,,,
-160798362049140,variable,80.3991899,-69.5085949,14.7,9,43.0,130.0,10.4,-0.036,0.43,0.002,,,
+160798362049140,variable,80.3991899,-69.5085949,14.7,9,43.0,130.0,10.4,-0.036,0.43,0.002,,,"Gaia DR4 (flagged as variable, no type)"
 160901662049040,variable,80.4508303,-69.5095974,14.6,16,3.59,130.0,18.3,0.952,0.236,0.055,,,
 160866122050926,variable,80.4330616,-69.4907399,14.6,41,3.12,130.0,29.3,0.881,0.139,0.004,,,scope-ml
 160830622055805,variable,80.4153199,-69.4419414,14.5,21,4.48,130.0,22.6,0.958,0.185,0.009,,roman-lmc-short-period-variable-candidates,
@@ -286,7 +286,7 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 161070182049779,transient,80.5350954,-69.5022041,14.0,58,,,,,,,,,
 160627682047397,variable,80.3138437,-69.5260227,14.0,15,17.0,120.0,21.6,0.935,0.204,0.003,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 161252082044850,variable,80.6260482,-69.5514918,13.9,54,2.4,130.0,36.9,0.91,0.113,0.0,,,
-160745242046505,variable,80.3726205,-69.534948,13.9,55,29.93,130.0,28.7,0.93,0.107,0.727,,,
+160745242046505,variable,80.3726205,-69.534948,13.9,55,29.93,130.0,28.7,0.93,0.107,0.727,,,"Gaia DR4 (flagged as variable, no type)"
 160974342044138,variable,80.4871773,-69.5586161,13.9,14,4.58,130.0,12.4,0.931,0.282,0.033,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161338902053284,variable,80.6694501,-69.4671527,13.8,27,5.28,130.0,25.5,0.917,0.16,0.001,,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161216822050645,variable,80.6084176,-69.493549,13.8,22,2.0,44.0,42.6,0.882,0.244,0.029,,,
@@ -297,5 +297,5 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 160774982051998,variable,80.387497,-69.4800167,13.7,21,10.09,130.0,22.3,0.949,0.164,0.0,,roman-lmc-short-period-variable-candidates,
 160777322053368,variable,80.388669,-69.4663116,13.6,62,13.12,130.0,43.2,0.954,0.097,0.21,,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161085902054117,variable,80.5429513,-69.4588262,13.5,22,13.01,130.0,22.9,0.926,0.158,0.071,,,scope-ml
-161134182047777,variable,80.5670983,-69.5222268,13.5,12,106.21,130.0,10.3,0.072,0.351,0.0,,,
+161134182047777,variable,80.5670983,-69.5222268,13.5,12,106.21,130.0,10.3,0.072,0.351,0.0,,,"Gaia DR4 (flagged as variable, no type)"
 160926402044703,variable,80.4632076,-69.5529687,13.4,46,7.33,130.0,31.0,0.95,0.121,0.054,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
