@@ -1,0 +1,39 @@
+#!/bin/sh
+# Builds the run manager if needed, and starts it. Try: ./survey test
+set -e
+root=$(cd "$(dirname "$0")" && pwd)
+PATH="$HOME/.cargo/bin:$PATH"
+
+if ! command -v cc >/dev/null 2>&1; then
+    echo "A C compiler is needed to build this. Install one, then try again:" >&2
+    echo "  Ubuntu, Debian:  sudo apt install build-essential" >&2
+    echo "  Fedora:          sudo dnf install gcc" >&2
+    echo "  macOS:           xcode-select --install" >&2
+    exit 1
+fi
+if ! command -v cargo >/dev/null 2>&1; then
+    if ! command -v curl >/dev/null 2>&1 || ! [ -t 0 ]; then
+        echo "Rust is needed to build this. Install it from https://rustup.rs, then try again." >&2
+        exit 1
+    fi
+    printf 'Rust is needed to build this. Install it for your user account, from https://rustup.rs? [Y/n] ' >&2
+    read -r answer
+    case $answer in
+        '' | y | Y | yes) ;;
+        *) exit 1 ;;
+    esac
+    installer=$(mktemp)
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o "$installer"
+    sh "$installer" -y --profile minimal
+    rm -f "$installer"
+fi
+
+program="$root/target/release/survey"
+[ -x "$program" ] || echo "Building, which takes a few minutes the first time ..." >&2
+if ! cargo build --quiet --release -p survey --manifest-path "$root/Cargo.toml" --target-dir "$root/target"; then
+    echo "The build failed. If it asks for a newer Rust, run: rustup update stable" >&2
+    exit 1
+fi
+export SURVEY_HOME="$root"
+# Lets everything else on the computer go first.
+exec nice "$program" "$@"
