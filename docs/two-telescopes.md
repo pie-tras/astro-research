@@ -1,14 +1,18 @@
 # One brightening, two telescopes
 
 A free-floating planet brightens a star for hours. Seen from two places, it peaks at slightly different times, and that gives
-the planet's mass and distance. We searched Gaia DR4 and the ROME/REA survey for such a pair. **We found none, and expected
-about 0.02.** Gaia looks at a star too rarely for this pair to work by itself. Work of 29 December 2026.
+the planet's mass and distance. We looked for such pairs in Gaia DR4 in two ways, on 29 December 2026:
+
+* **Against the event lists of OGLE and KMTNet.** Gaia saw 35 stars brighten in events shorter than 5 days, but none in an event shorter than a day.
+  No shift between the two views survives our checks, so there is no planet's mass yet.
+* **Blind, against the ROME/REA survey.** Nothing found, and about 0.02 planets expected.
 
 ```sh
 pip install -r python/requirements-ci.txt pandas pyarrow   # and cargo build --release
 python python/two_telescopes.py plan   --work data/two    # 12 GB of downloads the first time
 python python/two_telescopes.py search --work data/two
 python python/two_telescopes.py lenses --work data/two
+python python/event_lists.py find --work data/lists      # 20 minutes, one Gaia query per event
 ```
 
 ## Why Gaia at all
@@ -28,6 +32,34 @@ Over 1 au, as with Kepler or Spitzer, the shift would be 4 to 70 rings, so only 
 It has worked once: Gaia happened to look six times in 16 hours at
 [KMT-2024-BLG-0792](https://arxiv.org/abs/2601.00057), which gave 0.22 Jupiter masses. That was in May 2024, and DR4
 ends in January 2020.
+
+## Events that OGLE and KMTNet found
+
+Their lists for 2014 to 2019 (KMTNet from 2016) have 22,770 entries. Many events are in both.
+
+| Einstein time | Entries | Gaia looked within one Einstein time of the peak |
+| --- | --- | --- |
+| below 1 day | 154 | 0 |
+| below 2 days | 426 | 6 |
+| below 3 days | 809 | 20 |
+| below 5 days | 1,784 | 86, of them 14 at least 3 times |
+
+In 35 stars Gaia measured a rise of more than 4 errors, in 28 of them within a factor of 2 of what the ground survey's published fit predicts.
+Most have one or two looks, which cannot show a shift. We fitted those with the most looks together with the ground light curves. Two more,
+OGLE-2017-BLG-1526 and OGLE-2016-BLG-0667, turned out to last weeks and are left out.
+
+| Event | Einstein time | Gaia's looks near it | Does one shape fit all telescopes? |
+| --- | --- | --- | --- |
+| OGLE-2017-BLG-0010 | 4.9 d | 12 | Yes, all within 1 error |
+| KMT-2017-BLG-0158 | 2.3 d | 3 | Yes, all within 0.2 errors |
+| KMT-2017-BLG-1119 | 3.9 d | 3 | Yes, all within 0.3 errors |
+| OGLE-2017-BLG-0805 (KMT-2017-BLG-0957) | 3.1 d | 16 | No, but a false alarm |
+
+**The false alarm.** For OGLE-2017-BLG-0805 a shift of about one Einstein radius improves chi-squared by 87. It would mean a very light, near lens. But another star is 0.7 arcsec away,
+and Gaia adds its light at some scan angles. The star is also 17 to 29% too bright in three weeks without any event. Gaia has no separate measurement of the neighbour during the event.
+So a shift only counts if the star is alone within about 1 arcsec, or steady at all other times.
+
+37% of the short events have no Gaia star within 1 arcsec and could not be checked. MOA's list was not found at its old address. Do not reproduce OGLE's light curves without its permission.
 
 ## How often both look
 
@@ -114,8 +146,6 @@ Nor did it during the five [Kepler candidates](https://arxiv.org/abs/2107.02746)
 
 ## Which pairs are better
 
-1. **Gaia with the full event lists of OGLE, KMTNet and MOA,** 2014 to 2020. They found thousands of events, over far more stars than ROME/REA.
-   Checking which short ones Gaia looked at takes minutes once their sites can be reached. This is the best use of existing data.
-2. **Roman with telescopes on the ground.** Roman is also about 0.01 au away, and looks at the bulge every 12 minutes for weeks instead of
+1. **Roman with telescopes on the ground.** Roman is also about 0.01 au away, and looks at the bulge every 12 minutes for weeks instead of
    once a month. Nearly every planet that the ground sees in its fields would be covered twice. `correlate lenses` is made for this.
-3. **Gaia DR5,** which will contain the years to 2025 and the one event known to have worked.
+2. **Gaia DR5,** which will contain the years to 2025 and the one event known to have worked. `event_lists.py` then needs only new years.
