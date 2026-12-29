@@ -55,11 +55,7 @@ pub fn bands() -> Result<(String, Vec<u8>)> {
 }
 
 fn common(table: Table, rows: &RecordBatch, o: &Origin) -> Result<(String, Vec<u8>)> {
-    // `photdata` writes to a path, while a store wants the content.
-    let scratch = std::env::temp_dir().join(format!("survey-{}-{}-{}.parquet", std::process::id(), table.name(), o.section));
-    let data = photdata::store::write(&scratch, table, o, rows).and_then(|()| Ok(std::fs::read(&scratch)?));
-    std::fs::remove_file(&scratch).ok();
-    Ok((path(table.name(), &o.section), data?))
+    Ok((path(table.name(), &o.section), photdata::store::encode(table, o, rows)?))
 }
 
 fn own(table: &str, b: &RecordBatch, o: &Origin) -> Result<Vec<u8>> {
