@@ -1,8 +1,9 @@
 //! Thin bindings: the same numpy arrays go to astropy and to these functions.
-use ::gaiaphot::{bls, catalog, clip, events, lightcurve, ls, mag};
+use ::gaiaphot::{bls, catalog, clip, events, lens, lightcurve, ls, mag};
 use numpy::{IntoPyArray, PyArray1, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use pyo3::types::PyDict;
 use rayon::prelude::*;
 
 type Vec64<'py> = Bound<'py, PyArray1<f64>>;
@@ -10,6 +11,13 @@ type In<'py> = PyReadonlyArray1<'py, f64>;
 
 fn same_len(lens: &[usize]) -> PyResult<()> {
     if lens.windows(2).all(|w| w[0] == w[1]) { Ok(()) } else { Err(PyValueError::new_err("arrays differ in length")) }
+}
+
+fn bounds(b: &[i64], max: usize) -> PyResult<Vec<usize>> {
+    if !b.is_sorted() || b.first().is_some_and(|&x| x < 0) || b.last().is_some_and(|&x| x as usize > max) {
+        return Err(PyValueError::new_err("bounds must be increasing and within the arrays"));
+    }
+    Ok(b.iter().map(|&x| x as usize).collect())
 }
 
 #[pyfunction]
@@ -128,12 +136,6 @@ fn single_events<'py>(
 ) -> PyResult<(Vec<Vec64<'py>>, Vec64<'py>)> {
     let (f, e) = (flux.as_slice()?, err.as_slice()?);
     same_len(&[f.len(), e.len()])?;
-    let bounds = |b: &[i64], max: usize| -> PyResult<Vec<usize>> {
-        if !b.is_sorted() || b.first().is_some_and(|&x| x < 0) || b.last().is_some_and(|&x| x as usize > max) {
-            return Err(PyValueError::new_err("bounds must be increasing and within the arrays"));
-        }
-        Ok(b.iter().map(|&x| x as usize).collect())
-    };
     let groups = bounds(groups.as_slice()?, f.len())?;
     let sources = bounds(sources.as_slice()?, groups.len().saturating_sub(1))?;
     if max_width == 0 || min_outside == 0 {
@@ -154,6 +156,75 @@ fn single_events<'py>(
     ))
 }
 
+/// Magnification of a disc of radius `rho` with linear limb darkening `gamma` at each `u`.
+#[pyfunction]
+#[pyo3(signature = (u, rho, gamma=0.0, parallel=true))]
+fn lens_magnification<'py>(py: Python<'py>, u: In, rho: f64, gamma: f64, parallel: bool) -> PyResult<Vec64<'py>> {
+    let u = u.as_slice()?;
+    let f = |&u: &f64| lens::magnification(u, rho, gamma);
+    let out: Vec<f64> = if parallel { u.par_iter().map(f).collect() } else { u.iter().map(f).collect() };
+    Ok(out.into_pyarray(py))
+}
+
+/// Fit lensing and flare shapes. `bands` are point bounds of the light curves and `stars` are bounds
+/// in `bands`. Returns one dict per star, or None for a star with too few points.
+#[pyfunction]
+#[pyo3(signature = (t, flux, err, bands, stars, gamma=0.0, parallel=true))]
+#[allow(clippy::too_many_arguments)]
+fn microlens<'py>(
+    py: Python<'py>, t: In, flux: In, err: In, bands: PyReadonlyArray1<i64>, stars: PyReadonlyArray1<i64>, gamma: f64,
+    parallel: bool,
+) -> PyResult<Vec<Option<Bound<'py, PyDict>>>> {
+    let (t, f, e) = (t.as_slice()?, flux.as_slice()?, err.as_slice()?);
+    same_len(&[t.len(), f.len(), e.len()])?;
+    let bands = bounds(bands.as_slice()?, t.len())?;
+    let stars = bounds(stars.as_slice()?, bands.len().saturating_sub(1))?;
+    let curves: Vec<Vec<lens::Band>> = stars
+        .windows(2)
+        .map(|s| {
+            bands[s[0]..=s[1]].windows(2).map(|b| lens::Band { time: &t[b[0]..b[1]], flux: &f[b[0]..b[1]], err: &e[b[0]..b[1]] }).collect()
+        })
+        .collect();
+    let opt = lens::Options { gamma, ..Default::default() };
+    let run = || lens::classify_all(&curves, opt);
+    let out = if parallel { run() } else { rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap().install(run) };
+    let fit = |f: &lens::Fit| -> PyResult<Bound<'py, PyDict>> {
+        let d = PyDict::new(py);
+        d.set_item("t0", f.t0)?;
+        d.set_item("te", f.te)?;
+        d.set_item("u0", f.u0)?;
+        d.set_item("rho", f.rho)?;
+        d.set_item("covariance", f.covariance.map(|r| r.to_vec()).to_vec())?;
+        d.set_item("source_flux", &f.source_flux)?;
+        d.set_item("blend_flux", &f.blend_flux)?;
+        d.set_item("chi2", f.chi2)?;
+        d.set_item("n", f.n)?;
+        Ok(d)
+    };
+    out.iter()
+        .map(|r| {
+            let Some(r) = r else { return Ok(None) };
+            let d = PyDict::new(py);
+            d.set_item("verdict", r.verdict.name())?;
+            d.set_item("point", fit(&r.point)?)?;
+            d.set_item("disc", r.disc.as_ref().map(&fit).transpose()?)?;
+            d.set_item("flare_peak", r.flare.peak)?;
+            d.set_item("flare_width", r.flare.width)?;
+            d.set_item("flare_rise", r.flare.rise)?;
+            d.set_item("flare_height", &r.flare.height)?;
+            d.set_item("flare_chi2", r.flare.chi2)?;
+            d.set_item("constant_chi2", r.chi2_constant)?;
+            d.set_item("elsewhere", r.elsewhere)?;
+            d.set_item("at_limit", r.at_limit)?;
+            d.set_item("noise", r.noise)?;
+            d.set_item("preference", r.preference)?;
+            d.set_item("points", r.points)?;
+            d.set_item("misfit", r.misfit)?;
+            Ok(Some(d))
+        })
+        .collect()
+}
+
 #[pyfunction]
 fn separation<'py>(py: Python<'py>, ra0: f64, dec0: f64, ra: In, dec: In) -> PyResult<Vec64<'py>> {
     let (r, d) = (ra.as_slice()?, dec.as_slice()?);
@@ -170,5 +241,7 @@ fn gaiaphot(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(box_least_squares, m)?)?;
     m.add_function(wrap_pyfunction!(summarize, m)?)?;
     m.add_function(wrap_pyfunction!(single_events, m)?)?;
+    m.add_function(wrap_pyfunction!(lens_magnification, m)?)?;
+    m.add_function(wrap_pyfunction!(microlens, m)?)?;
     m.add_function(wrap_pyfunction!(separation, m)?)
 }

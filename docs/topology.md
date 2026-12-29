@@ -12,6 +12,7 @@ needed for checking and benchmarks.
 | `crates/eventview` | Desktop viewer (wgpu, egui) for events, photometry rings and light curves |
 | `python/validate.py` | Compares every kernel with astropy; exits non-zero on a mismatch |
 | `python/bench.py` | Times every kernel against astropy |
+| `python/lens_validate.py`, `lens_known.py`, `lens_bench.py` | Check and time the [microlensing fit](microlensing.md) |
 | `python/common.py` | Inputs shared by the two scripts |
 
 ### `gaiaphot`

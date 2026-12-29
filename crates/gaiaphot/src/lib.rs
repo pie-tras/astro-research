@@ -4,6 +4,7 @@ pub mod catalog;
 pub mod ccd;
 pub mod clip;
 pub mod events;
+pub mod lens;
 pub mod lightcurve;
 pub mod ls;
 pub mod mag;
