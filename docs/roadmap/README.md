@@ -1,5 +1,7 @@
 # Phased Improvement Roadmap
 
+> Corrected on 29 December 2026 after the [review of the audit](../audit.md#review-of-this-audit-29-december-2026). Many items of phase 1 are done; the review lists them.
+
 This roadmap translates the [December 2026 codebase audit](../audit.md) into concrete, independently mergeable engineering packages aimed at turning `astro-research` into a Roman Space Telescope–scale multi-phenomenon photometry suite (exoplanets, free-floating planets / microlensing, TNOs / KBOs, and general time-series variability).
 
 ## Phases at a Glance
@@ -7,16 +9,16 @@ This roadmap translates the [December 2026 codebase audit](../audit.md) into con
 | Phase | Document | Goal | Target Horizon |
 | --- | --- | --- | --- |
 | **Phase 1** | [phase-1-foundation.md](phase-1-foundation.md) | Fix verified correctness/soundness bugs, add CI + offline tests, package Python wheels with GIL release & Arrow interchange, deduplicate workspace | 1–2 weeks |
-| **Phase 2** | [phase-2-roman-scale.md](phase-2-roman-scale.md) | Remove Roman-season FD/RAM/scratch/roll-angle walls, add forced ePSF photometry, scale `photdata` to HATS/partitioned stores, generalize `survey` for Roman + cloud | 3–5 weeks |
+| **Phase 2** | [phase-2-roman-scale.md](phase-2-roman-scale.md) | Remove Roman-season RAM and scratch-disk walls, add forced ePSF photometry, scale `photdata` to HATS/partitioned stores, generalize `survey` for Roman + cloud | 3–5 weeks |
 | **Phase 3** | [phase-3-science-engines.md](phase-3-science-engines.md) | Deliver high-speed science engines for exoplanets (dense BLS/FFA + detrending + TLS), FFPs/microlensing (extending PR #11/#12), TNOs (`wgpu` GPU shift-and-stack + curved linking + L1 occultations), and multi-band variability | Ongoing (parallel tracks) |
 
 ## Dependency Flow & Open PR Coordination
 
-Two substantive PRs are already open against `main`:
+Two substantive PRs were open when this was written, and are merged:
 - **PR #11** (`gaiaphot microlens`): adds PSPL/FSPL + flare fitting (`crates/gaiaphot/src/lens.rs`).
-- **PR #12** (`correlate`, `followup`, `eventview --store`): stacked on PR #11; adds orbit/track/lens linking, Hubble/JWST follow-up, and `photdata` v2 viewing in `eventview`.
+- **PR #12** (`correlate`, `followup`, `eventview --store`): adds orbit/track/lens linking, Hubble/JWST follow-up, and `photdata` v2 viewing in `eventview`.
 
-To minimize rebase churn, **merge PR #11 and PR #12 before Phase 1 structural refactors (`P1.6`)**, while executing targeted bug-fix PRs (`P1.1`–`P1.5`) cleanly in parallel or immediately after:
+So nothing below waits for them:
 
 ```mermaid
 flowchart TD
@@ -29,7 +31,7 @@ flowchart TD
   P1_4 --> P1_6
 
   P1_2 --> P2_1["P2.1: diffphot streaming f32 reference"]
-  P2_1 --> P2_2["P2.2: Multi-roll Roman, 18-SCA & forced ePSF"]
+  P2_1 --> P2_2["P2.2: 18-SCA Roman, joined seasons & forced ePSF"]
   P1_3 --> P2_3["P2.3: Partitioned HATS photdata v3 & coverage index"]
   P2_3 --> P2_4["P2.4: Non-Gaia multi-band matching"]
   P2_1 --> P2_5["P2.5: Generic cloud-ready survey orchestrator"]

@@ -1,8 +1,60 @@
 # Codebase Audit (December 2026)
 
-Baseline audited: commit `1378d26` on `main` (~17,200 LOC across 8 Rust crates, Python validation/benchmark scripts, and `docs/`). Also accounts for in-flight PRs [#11](https://github.com/pie-tras/astro-research/pull/11) (`gaiaphot microlens`) and [#12](https://github.com/pie-tras/astro-research/pull/12) (`correlate`, `followup`, and `eventview --store`), plus the target hardware profile recorded in [plans.md](plans.md#where-to-run) (local 12-core Ryzen 9 5900X / 64 GB RAM / RTX 3080, scaling to `us-east-1` cloud compute next to MAST/Roman public buckets).
+Baseline audited: commit `1378d26` on `main` (~17,200 LOC across 8 Rust crates, Python validation/benchmark scripts, and `docs/`). Also accounts for PRs [#11](https://github.com/pie-tras/astro-research/pull/11) (`gaiaphot microlens`) and [#12](https://github.com/pie-tras/astro-research/pull/12) (`correlate`, `followup`, and `eventview --store`), both merged since, plus the target hardware profile recorded in [plans.md](plans.md#where-to-run) (local 12-core Ryzen 9 5900X / 64 GB RAM / RTX 3080, scaling to `us-east-1` cloud compute next to MAST/Roman public buckets).
 
 See [roadmap/README.md](roadmap/README.md) for the detailed 3-phase execution plan derived from this audit.
+
+---
+
+## Review of this audit (29 December 2026)
+
+The audit was checked against the code, the saved runs, a fresh run on 130 Roman images, a real Roman file, one Gaia
+DR4 file and the Roman documentation. It found real faults, and those marked **fixed** are fixed with this review. Some
+of its claims are wrong, among them two of its three headline Roman limits. The text below is corrected where it would
+mislead; its severities are the audit's own.
+
+### Real, and fixed
+
+| Fault | What was measured | Fix |
+| --- | --- | --- |
+| Transit search loses long dips at phase zero (copied from astropy) | At 8 times the shortest duration, 13% of phases lose over 5% of the signal-to-noise; the worst keeps 67% | `wrap` option, about 3% slower. The default stays bit-identical to astropy, so set `wrap` and `keep_last_bin` for science |
+| Slow variables were found, then dropped | 258 more events in the Roman LMC run (916 instead of 658). They pass the shape test, so the audit's `0/0` explanation is wrong: only the demand for single-image detections dropped them | They no longer need single-image detections. They rank last, so raise `--max-events` to see them. How many are real is not known |
+| Hot pixels pass as stars when the sky is not subtracted | 6% of the stars in the ecliptic field, 1.9% in the LMC | Tested above the sky |
+| ZTF distortion missing from saved images | Positions off by 0.28 arcsec (median) to 1.03 arcsec (corners), a pixel | TPV terms are written |
+| ZTF download uses one folder for all fields | The archive has folders 000, 001, 700 and 908 | Folder from the field number; rows without seeing or flags are skipped |
+| `gaiaphot events --band bp` confirms BP with BP | By reading | A band no longer checks itself. `survey` searches G, so it was never affected |
+| Lomb-Scargle infinite or NaN on an even cadence or a perfect sine | Test fails without the fix | Zero where the power is undefined |
+| `eventview --store` fails on stars from `survey` | `survey` writes no `sources` table | Relative to the star's own median |
+| `Wcs::to_pixel` accepts the opposite side of the sky | Test | No pixel is given |
+| Smaller ones | | AVX2 checked at run time; difference planes mapped after they are written; infinite errors kept out of the reference; diagonal dithers; barycentric frame checked; the Gaia epoch test (off by a day); the viewer test that timed out in debug builds |
+
+### Wrong or overstated
+
+| Claim | What is true |
+| --- | --- |
+| Open files run out at 250 to 340 images | A mapped file is closed at once, so none stay open (now tested). The limit is the kernel's 65,530 maps, about 16,000 images. The disk and memory limits are real |
+| Roman rolls about 1 degree a day in the bulge survey | The orientation is [fixed within a season](https://roman-docs.stsci.edu/roman-community-defined-surveys/galactic-bulge-time-domain-survey) and turns by 180 degrees between spring and autumn. One reference can serve a season; several are needed only to join seasons |
+| Half precision adds 500 to 1,000 ppm, more than a small planet | At most 488 ppm and typically 200 ppm in one pixel, independent between pixels, so tens of ppm in an aperture. The errors are half precision in the file already |
+| Roman times may be off by 500 s | The files give `ICRS/BCRS`, one astronomical unit from the barycentre. Times are right |
+| Missing flags `CHARGELOSS`, `OPEN`, `ADJ_OPEN`, `RC` | These are JWST flags; Roman has none of them (`roman_datamodels` 1.2.0) |
+| The pixel area map `roman.area` is ignored | The files have no such array. The area can be computed from the WCS; it affects absolute fluxes, not changes |
+| `star_like` rejects sharp Roman stars | In F146 nearly all real stars have 10 to 50% of the light in the brightest pixel, far below the 65% limit. Bluer filters are not tested |
+| `transit_acq_flags` is corrupted by conversion | The column is int32 in DR4, with values near 8,400 |
+| Null `g_n_obs` and zero errors break the filter | Neither occurs in 2.15 million transits of one DR4 file |
+| 35% chance of an identifier collision | Right for 2.8 billion hashes, but no table has that many: about 0.6% for all Gaia events |
+| `position_id` collisions in crowded fields | Needs two stars within a third of a pixel; the closest pair found is 1.2 pixels apart |
+| One moving track off the image stops the run | The cut-out covers all epochs, including those on the image |
+| `events.rs` loses precision; `clip.rs` diverges | About 1e-4 even after a million-sigma first point; impossible for limits above 1.41 sigma (3 is used) |
+| AVX2 and mapping faults are critical | Neither could give a wrong result on Linux and existing processors. Fixed as good practice |
+
+### Added by this review
+
+* `[checks]` in `survey` has only an upper limit on the events that pass, and its artificial dips skip the filter. A
+  filter that rejects everything would go unnoticed.
+* `parts` of different sizes can run together in one directory and repeat work. The results are the same either way.
+* The transit search's log-likelihood leaves out a factor, as astropy's does, which favours long dips. Use `snr`.
+* PRs 11 and 12 are merged, so nothing in the roadmap waits for them.
+* Nothing found here makes the results of a Gaia run wrong.
 
 ---
 
@@ -12,8 +64,8 @@ The repository starts from a strong low-level engineering base: runtime AVX-512/
 
 Three structural gaps separate the current codebase from a Roman-scale multi-phenomenon discovery suite (exoplanets, TNOs/KBOs, free-floating planets / microlensing, and general variability):
 
-1. **Roman Space Telescope scale & geometry blockers:** `diffphot` rejects any Roman frame rolled by more than ~10 arcsec (`pipeline.rs:201`) even though Roman rolls ~1 deg/day (~72 deg/season); holds `4 * N` open FDs/mmaps simultaneously (hitting default Linux `ulimit -n = 1024` at ~250–340 exposures); requires 842 GB of `f16` scratch per SCA per 8,400-exposure bulge season (quantizing raw science frames to ~500–1,000 ppm/px before subtraction and overflowing pixels above 65,504); materializes 161 GB of light curves in RAM and ~100 GB in a single Arrow `RecordBatch`; and loses ~20% of Roman star measurements to single masked pixels touching circular apertures.
-2. **Verified correctness and soundness defects:** BLS misses transits longer than `d_min` wrapping around phase 0 (`bls.rs:158-176`); `simd.rs` enables `avx2` in `#[target_feature]` without checking `is_x86_feature_detected!("avx2")`; `diffphot` opens `.diff` scratch files under concurrent `MAP_PRIVATE` + `MAP_SHARED` mappings (`pipeline.rs:208-222`), silently strips ZTF TPV WCS distortion on FITS export (`wcs.rs:113-143`), converges to antipodal coordinates in `Wcs::to_pixel` (`wcs.rs:41-46, 223-241`), and effectively kills its own autocorrelation slow-variable finder (`pipeline.rs:745-775, 888-897`); `gaiaphot events --band bp` self-vets BP against itself; `survey` has a concurrent `--part` temp-file race and `f64 as i32` flag saturation; and `eventview` permanently leaks memory-mapped FITS VMAs.
+1. **Roman Space Telescope scale & geometry blockers:** `diffphot` rejects any Roman frame rolled by more than ~10 arcsec (`pipeline.rs:201`), so the spring and autumn seasons, 180 deg apart, need separate references; requires 842 GB of `f16` scratch per SCA per 8,400-exposure bulge season (rounding each pixel by at most 488 ppm); materializes 161 GB of light curves in RAM and ~100 GB in a single Arrow `RecordBatch`; and loses ~20% of Roman star measurements to single masked pixels touching circular apertures.
+2. **Verified correctness and soundness defects:** BLS misses transits longer than `d_min` wrapping around phase 0 (`bls.rs:158-176`); `simd.rs` enables `avx2` in `#[target_feature]` without checking `is_x86_feature_detected!("avx2")`; `diffphot` opens `.diff` scratch files under concurrent `MAP_PRIVATE` + `MAP_SHARED` mappings (`pipeline.rs:208-222`), silently strips ZTF TPV WCS distortion on FITS export (`wcs.rs:113-143`), converges to antipodal coordinates in `Wcs::to_pixel` (`wcs.rs:41-46, 223-241`), and effectively kills its own autocorrelation slow-variable finder (`pipeline.rs:745-775, 888-897`); `gaiaphot events --band bp` self-vets BP against itself; `survey` has a concurrent `--part` temp-file race; and `eventview` permanently leaks memory-mapped FITS VMAs.
 3. **Science engine gaps beyond PRs #11 and #12:** Dense Roman-like BLS is currently only 1.0x `astropy` on 1 core with no detrending/systematics removal, limb-darkened TLS, or transit vetting; PR #11's microlensing fitter needs cross-star simultaneous-brightening rejection, slow-variable rejection, binary-lens/parallax support, and prevention of reference self-subtraction in `diffphot`; and faint sub-threshold TNO discovery needs GPU/SIMD shift-and-stack plus curved barycentric/heliocentric orbit linking with measured astrometric centroids.
 
 ---
@@ -89,7 +141,7 @@ Three structural gaps separate the current codebase from a Roman-scale multi-phe
 One 72-day Roman Galactic Bulge Time Domain Survey (GBTDS) season generates **~8,400 exposures x 18 SCAs = ~151,000 images (~31 TB of L2 pixel data; ~1.4 TB/day overall)** and **~300k–500k stars per SCA**.
 
 1. **`diffphot` FD, Scratch Disk & RAM Blowups:**
-   - **FD/mmap ceiling (`pipeline.rs:209, 219-222`):** `4 * N` live FDs/mmaps -> fails around `N = 250–340` under default Linux `ulimit -n = 1024` (8,400 exposures needs 33,600 FDs).
+   - **Map ceiling (`pipeline.rs:209, 219-222`):** `4 * N` live mmaps against `vm.max_map_count = 65,530`, so about 16,000 exposures. No file descriptors are held.
    - **Page-cache thrashing (`pipeline.rs:236-262`):** Row-major pass across `3 * N` scratch files (`842 GB/SCA`) causes 4,088 random-I/O sweeps over disk once working set exceeds RAM; per-thread scratch alone uses `412 MB/thread` at `N = 8,400` (~26 GB on 64 cores).
    - **Light-curve & Parquet RAM spikes (`pipeline.rs:579-604`, `output.rs:45-56`):** `light_curves()` holds `by_epoch` + transposed `out` simultaneously (**161 GB** for 300k stars x 8,400 epochs); `output::table()` builds all 2.52B rows of `flux.parquet` as a single Arrow `RecordBatch` (~100 GB).
    - **Moving-object cutout explosion (`pipeline.rs:1186-1219`):** Full-track bounding box across all epochs allocates ~10–20 GB RAM/disk for a single fast mover.
@@ -108,9 +160,9 @@ One 72-day Roman Galactic Bulge Time Domain Survey (GBTDS) season generates **~8
 
 ## 5. Science Readiness Matrix (Accounting for PRs #11 & #12)
 
-| Domain | On `main` (`1378d26`) | In-Flight PRs #11 & #12 | Remaining Gaps for Roman-Scale Science |
+| Domain | At `1378d26` | PRs #11 & #12 (merged) | Remaining Gaps for Roman-Scale Science |
 | --- | --- | --- | --- |
-| **Roman Image Photometry** | ASDF+gWCS reader, fixed-roll dither-phase reference, circular aperture photometry | — | Multi-roll-angle / multi-season subtraction (ZOGY / roll-binned / ePSF), streaming reference-then-subtract, crowded-field forced ePSF photometry (recovers ~20% masked-pixel loss), 18-SCA + `roman.area` + full DQ + Gaia astrometric registration. |
+| **Roman Image Photometry** | ASDF+gWCS reader, fixed-roll dither-phase reference, circular aperture photometry | — | Multi-season (180 deg roll) subtraction (ZOGY / roll-binned / ePSF), streaming reference-then-subtract, crowded-field forced ePSF photometry (recovers ~20% masked-pixel loss), 18-SCA + pixel area from the WCS + full DQ + Gaia astrometric registration. |
 | **Exoplanet Transits** | Fast sparse BLS (`gaiaphot::bls`), GLS (`ls.rs`) | JWST transit-depth follow-up validation (PR #12 `followup`) | Fix BLS phase-wrap bug; 15–50x faster dense BLS + Fast Folding Algorithm (FFA); detrending (biweight/SG, PCA/CBV/SysRem, 1D GP); limb-darkened TLS; red-noise SDE/FAP; transit vetting (odd/even, secondary, V-vs-U, centroid shift); CLI + TESS/Kepler benchmark harness. |
 | **FFPs & Microlensing** | Boxcar one-time events (`gaiaphot::events`), Gaia color vetting (`vet.rs`) | `gaiaphot microlens` PSPL/FSPL + flare fitter (PR #11); `correlate lenses` two-site mass/distance on sims (PR #12) | Cross-star simultaneous-brightening rejection (318/812 MOA artifacts passed in PR #11); slow-variable rejection (47/196 `v` objects passed); prevent `phase::Fit` self-subtraction; multi-band achromaticity & blending; binary-lens (`2L1S`) anomaly detector; real Gaia/Roman ephemerides (`obs_x/y/z`) for two-site parallax; sub-mas astrometric microlensing centroids. |
 | **TNOs / KBOs / Moving Objects** | Single-frame bright-hit linear pixel linker (`diffphot::events::moving`), Gaia per-CCD search | `correlate orbits` / `track` curved linking & known-body dip stacking (PR #12) | **GPU (`wgpu` / RTX 3080) shift-and-stack (KBMOD-style)** for sub-threshold faint TNOs (25–28 mag); multi-SCA / multi-season curved linking with real measured per-epoch centroids + covariances; trailed-source pill apertures; Roman L1 ramp-group read-by-read photometry for sub-second occultations; integrate `pixel_check.py` + bad-CCD exclusion into `ccd-events`. |

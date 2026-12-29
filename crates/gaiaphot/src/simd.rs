@@ -21,6 +21,7 @@ macro_rules! dispatch {
                 #[target_feature(enable = "avx2,fma")]
                 fn avx2($($a: $t),*) { $body::<true>($($a),*) }
                 if is_x86_feature_detected!("avx512f")
+                    && is_x86_feature_detected!("avx2")
                     && is_x86_feature_detected!("avx512dq")
                     && is_x86_feature_detected!("avx512vl")
                     && is_x86_feature_detected!("avx512bw")

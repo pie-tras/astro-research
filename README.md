@@ -311,10 +311,13 @@ light curves and real DR4 light curves. Largest differences found:
 | One-time events: signal-to-noise, height | 1.4e-13, relative |
 | Event filter: changes in G, BP and RP, against numpy | 6e-16 |
 
-Two things about astropy 8.0.3's `BoxLeastSquares(method="fast")` came up:
+Three things about astropy 8.0.3's `BoxLeastSquares(method="fast")` came up:
 
 * It drops observations that fall in the last, partly filled phase bin, so it can miss a transit
   there. `gaiaphot` reproduces this by default to stay comparable; set `keep_last_bin` to keep them.
+* It copies only as many phase bins past the end of the period as the shortest duration has, so a longer transit that
+  crosses phase zero is seen in part. `gaiaphot` reproduces this too; set `wrap` to search every duration at every
+  phase. With 5,000 epochs the search takes 3% longer.
 * Where no box fits, its outputs other than `power` are uninitialised memory. `gaiaphot` gives NaN.
 
 ## Speed

@@ -23,8 +23,8 @@ mod tests {
 
     #[test]
     fn gaia_epoch() {
-        // 2016.0 is JD 2457388.5, less half a day.
-        assert!((julian_year(2191.0 - 0.5) - 2016.0).abs() < 0.003);
+        // J2016.0 is JD 2457389.0.
+        assert!((julian_year(2191.5) - 2016.0).abs() < 1e-9);
         let late = -86400.0 * (tcb_to_tdb(2500.0) - 2500.0);
         assert!((late - 19.4959).abs() < 1e-3, "{late}");
     }

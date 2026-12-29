@@ -59,7 +59,7 @@ to the run directory.
 | ra, dec | float64 | ICRS degrees; for `moving`, at the brightest detection |
 | x, y | float64 | reference pixel of the same position |
 | snr | float64 | largest `abs(flux) / flux_err` of the light curve; rows are sorted by it |
-| n_detections | int32 | epochs with `detected` set |
+| n_detections | int32 | epochs with `detected` set; may be below `--min-detections` for a `variable` found by its slow drift |
 | peak_epoch | int32 | epoch of the strongest detection; for `moving`, the epoch of ra and dec |
 | ref_flux, ref_flux_err | float64, null | flux in the reference |
 | rate_x, rate_y | float64, null | motion in pixels per hour, `moving` only |

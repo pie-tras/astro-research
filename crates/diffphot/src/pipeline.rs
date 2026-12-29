@@ -246,7 +246,7 @@ fn roman_stack(c: &Config) -> Result<Stack> {
             }
             for x in 0..nx {
                 let (v, s, d) = (&val[x * n..][..n], &err[x * n..][..n], &mut res[x * n..][..n]);
-                let good = s.iter().filter(|s| **s > 0.0);
+                let good = s.iter().filter(|s| **s > 0.0 && s.is_finite());
                 let floor = good.clone().sum::<f32>() / good.count().max(1) as f32;
                 r[x] = fit.pixel(v, floor, w, d);
                 rs[x] = floor * gain;
@@ -262,6 +262,12 @@ fn roman_stack(c: &Config) -> Result<Stack> {
     );
     drop(out);
     drop(maps);
+    // Map the finished planes again: whether an older private map shows what was written since is not specified.
+    for (i, e) in epochs.iter_mut().enumerate() {
+        if let Some(p) = &mut e.planes {
+            p.diff = Plane::open(&c.work.join(format!("{i:05}.diff")))?;
+        }
+    }
     // A single defect near the frame's edge can lack a scatter; treat its neighbours normally.
     excess.iter_mut().filter(|v| !v.is_finite()).for_each(|v| *v = 1.0);
     epochs.sort_by(|a, b| a.time.total_cmp(&b.time));
@@ -664,6 +670,8 @@ struct Event {
     star: Option<usize>,
     snr: f64,
     peak: usize,
+    /// Found because its light curve drifts, not by detections in single images.
+    slow: bool,
 }
 
 /// An object that crosses only a few pixels an hour is itself in many of the images its reference is made from. Fit the
@@ -788,8 +796,13 @@ fn measure_and_save(s: &mut Stack, hits: Vec<Hit>, c: &Config, roman: bool) -> R
     let t = Instant::now();
     let floor_sigma = &s.ref_sigma;
     let mut found = detect::stars(&s.reference.data, |i| floor_sigma[i], nx, s.fwhm, c.star_threshold as f32);
-    // A bad pixel that stays in place through every image looks like a star, but only one pixel wide.
-    found.retain(|d| star_like(&s.reference.data, nx, ny, d));
+    // A bad pixel that stays in place through every image looks like a star, but only one pixel wide. That shows only
+    // above the sky, which Roman images still contain.
+    let sky = detect::background(&s.reference.data, nx, 32);
+    let flat: Vec<f32> = s.reference.data.par_iter().zip(&sky).map(|(d, b)| d - b).collect();
+    drop(sky);
+    found.retain(|d| star_like(&flat, nx, ny, d));
+    drop(flat);
     // Keep the most significant stars, and any other star that something was detected on.
     let radius = if roman { 1.0 } else { 0.6 * s.fwhm };
     let mut busy: std::collections::HashMap<(i32, i32), Vec<(f64, f64)>> = Default::default();
@@ -892,9 +905,12 @@ fn measure_and_save(s: &mut Stack, hits: Vec<Hit>, c: &Config, roman: bool) -> R
             (e.peak, e.snr) = (k, snr);
         }
     }
+    // A slow change need not pass the threshold in any one image, so it is not asked for detections. Its single-image
+    // significance is low, which puts it last in line for the space that `max_events` leaves.
+    let enough = |i: usize| found[i].slow || detected[i].iter().filter(|v| **v).count() >= c.min_detections;
     // Moving objects are few and what their search is for, so the limit does not drop them.
     let moving = |e: &Event| matches!(e.path, Place::Moving(_));
-    let mut order: Vec<usize> = (0..found.len()).filter(|&i| moving(&found[i]) || detected[i].iter().filter(|v| **v).count() >= c.min_detections).collect();
+    let mut order: Vec<usize> = (0..found.len()).filter(|&i| moving(&found[i]) || enough(i)).collect();
     order.sort_by(|&a, &b| found[b].snr.total_cmp(&found[a].snr));
     let total = order.len();
     let mut fixed = 0;
@@ -1003,7 +1019,7 @@ fn group(s: &Stack, hits: &[Hit], stars: &[Star], curves: &[Phot], times: &[f64]
         let trail = s.epochs[0].exposure / 86400.0;
         for (t, g) in events::moving(hits, &mut used, times, rate, 1.0, trail, c.min_detections.max(6)) {
             let p = *g.iter().max_by(|&&a, &&b| hits[a].snr.total_cmp(&hits[b].snr)).unwrap();
-            out.push(Event { path: Place::Moving(t), star: None, snr: hits[p].snr, peak: hits[p].epoch });
+            out.push(Event { path: Place::Moving(t), star: None, snr: hits[p].snr, peak: hits[p].epoch, slow: false });
         }
     }
     for g in events::stationary(hits, &mut used, radius, c.min_detections) {
@@ -1012,7 +1028,7 @@ fn group(s: &Stack, hits: &[Hit], stars: &[Star], curves: &[Phot], times: &[f64]
         let p = *g.iter().max_by(|&&a, &&b| hits[a].snr.abs().total_cmp(&hits[b].snr.abs())).unwrap();
         let star = star_at(x, y);
         let (x, y) = star.map_or((x, y), |i| (stars[i].d.x, stars[i].d.y));
-        out.push(Event { path: Place::Fixed(x, y), star, snr: hits[p].snr.abs(), peak: hits[p].epoch });
+        out.push(Event { path: Place::Fixed(x, y), star, snr: hits[p].snr.abs(), peak: hits[p].epoch, slow: false });
     }
     let known: std::collections::HashSet<usize> = out.iter().filter_map(|e| e.star).collect();
     // Slow changes too faint for any single image: neighbouring epochs of a constant star are not correlated.
@@ -1040,7 +1056,7 @@ fn group(s: &Stack, hits: &[Hit], stars: &[Star], curves: &[Phot], times: &[f64]
         for (i, (v, _, peak)) in score.iter().enumerate() {
             let z = (v - mid) / width;
             if z > 8.0 && !known.contains(&i) {
-                out.push(Event { path: Place::Fixed(stars[i].d.x, stars[i].d.y), star: Some(i), snr: z, peak: *peak });
+                out.push(Event { path: Place::Fixed(stars[i].d.x, stars[i].d.y), star: Some(i), snr: z, peak: *peak, slow: true });
             }
         }
     }
@@ -1217,4 +1233,40 @@ fn save_events(
         fits::hdu(&mut f, Some("DIFF"), &[w, h, n], &diff, &cards);
         fits::write(&c.out.join(format!("cutouts/{id}.fits")), &f)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Runs hold three planes per image open, so they must not use up the limit on open files, often 1024.
+    #[test]
+    fn planes_hold_no_open_files() {
+        let path = std::env::temp_dir().join(format!("diffphot-plane-{}", std::process::id()));
+        let p = Plane::save(&path, &[1.5; 4096]).unwrap();
+        let open = std::fs::read_dir("/proc/self/fd").map(|d| d.flatten().filter(|f| std::fs::read_link(f.path()).is_ok_and(|t| t == path)).count());
+        std::fs::remove_file(&path).unwrap();
+        assert!(p.full().iter().all(|v| *v == 1.5));
+        assert_eq!(open.unwrap_or(0), 0);
+    }
+
+    /// A pixel that is always bright stands out from its neighbours only once the sky is taken away.
+    #[test]
+    fn hot_pixels_are_not_stars() {
+        let n = 128;
+        let mut d = vec![2f32; n * n];
+        d[40 * n + 40] += 3.0;
+        for j in 0..n {
+            for i in 0..n {
+                let r2 = (i as f32 - 90.0).powi(2) + (j as f32 - 90.0).powi(2);
+                d[j * n + i] += 3.0 * (-r2 / (2.0 * 0.68 * 0.68)).exp();
+            }
+        }
+        let at = |x: f64, y: f64| Detection { x, y, snr: 50.0, pixels: 1 };
+        let sky = detect::background(&d, n, 32);
+        let flat: Vec<f32> = d.iter().zip(&sky).map(|(d, b)| d - b).collect();
+        assert!(star_like(&d, n, n, &at(40.0, 40.0)), "the sky hides it");
+        assert!(!star_like(&flat, n, n, &at(40.0, 40.0)));
+        assert!(star_like(&flat, n, n, &at(90.0, 90.0)));
+    }
 }

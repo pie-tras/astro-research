@@ -69,6 +69,9 @@ fn roman_from(bytes: &[u8], name: String) -> Result<Frame> {
     let text = |p: &str| m.at(p).and_then(|n| n.str());
     let iso = |p: &str| text(p).and_then(|s| time::parse_iso(s).with_context(|| format!("bad time {s}")));
     let num = |p: &str| m.at(p).and_then(|n| n.f64());
+    // The times of all images are moved to the centre of the solar system, which takes the position from there.
+    let origin = text("ephemeris.ephemeris_reference_frame").unwrap_or("ICRS/BCRS");
+    ensure!(origin.contains("BCRS"), "telescope position is given in {origin}, not from the solar system's barycentre");
     Ok(Frame {
         name,
         instrument: text("instrument.detector").map(|d| format!("Roman {d}"))?,

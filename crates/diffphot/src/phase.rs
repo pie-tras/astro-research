@@ -28,11 +28,11 @@ pub fn basis(fx: f64, fy: f64, degree: usize) -> Vec<f64> {
 /// Degree the frames can support: at least 8 frames per term, and offsets that vary.
 pub fn auto_degree(offsets: &[(f64, f64)]) -> usize {
     let n = offsets.len() as f64;
-    let var = |f: fn(&(f64, f64)) -> f64| {
-        let m = offsets.iter().map(f).sum::<f64>() / n;
-        offsets.iter().map(|o| (f(o) - m).powi(2)).sum::<f64>() / n
-    };
-    let spread = var(|o| o.0).min(var(|o| o.1)).sqrt();
+    let (mx, my) = (offsets.iter().map(|o| o.0).sum::<f64>() / n, offsets.iter().map(|o| o.1).sum::<f64>() / n);
+    let var = |f: &dyn Fn(f64, f64) -> f64| offsets.iter().map(|o| f(o.0 - mx, o.1 - my)).sum::<f64>() / n;
+    let (xx, yy, xy) = (var(&|x, _| x * x), var(&|_, y| y * y), var(&|x, y| x * y));
+    // Spread along the direction that varies least, which need not be an axis: dithers along a diagonal are a line too.
+    let spread = (0.5 * (xx + yy) - (0.5 * (xx - yy)).hypot(xy)).max(0.0).sqrt();
     let limit = if spread < 0.005 { 0 } else if spread < 0.15 { 1 } else { 4 };
     (0..=limit).rev().find(|&d| offsets.len() >= 8 * terms(d)).unwrap_or(0)
 }
@@ -174,6 +174,14 @@ fn predict_body<const FMA: bool>(bt: &[f32], c: &[f64], model: &mut [f32], y: &[
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dithers_along_any_line_get_no_slope() {
+        let line = |a: f64, b: f64| (0..200).map(|i| (i as f64 * 0.618).fract() - 0.5).map(|t| (a * t, b * t)).collect::<Vec<_>>();
+        assert_eq!([line(1.0, 0.0), line(0.0, 1.0), line(0.7, 0.7), line(0.7, -0.7)].map(|o| auto_degree(&o)), [0; 4]);
+        let square: Vec<_> = (0..200).map(|i| ((i as f64 * 0.618).fract() - 0.5, (i as f64 * 0.755).fract() - 0.5)).collect();
+        assert_eq!(auto_degree(&square), 4);
+    }
 
     #[test]
     fn removes_phase_dependence_and_keeps_a_flash() {

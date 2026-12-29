@@ -7,12 +7,12 @@
 ## P2.1 — Streaming Reference-Then-Subtract Engine in `diffphot`
 
 ### Problem Being Solved
-Today `diffphot` opens `4 * N` files/mmaps simultaneously (`pipeline.rs:209, 219-222`), writes `842 GB` of `f16` scratch per SCA per 8,400-image season, sweeps 4,088 rows across all `3N` files (severe page-cache thrashing), buffers `161 GB` of light curves in RAM (`pipeline.rs:579-604`), materializes a single `~100 GB` Arrow `RecordBatch` for `flux.parquet` (`output.rs:45-56`), and writes multi-GB full-track bounding-box cutouts for fast movers (`pipeline.rs:1186-1219`).
+Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season, sweeps 4,088 rows across all `3N` files (severe page-cache thrashing), buffers `161 GB` of light curves in RAM (`pipeline.rs:579-604`), materializes a single `~100 GB` Arrow `RecordBatch` for `flux.parquet` (`output.rs:45-56`), and writes multi-GB full-track bounding-box cutouts for fast movers (`pipeline.rs:1186-1219`).
 
 ### Architecture & Implementation Plan
 1. **Two-stage Roman pipeline (`build-ref` -> `subtract`):**
    - **Stage A — Reference Model (`diffphot build-ref`):** Select a representative subset of `K` exposures (e.g., `K = 80–200`, stratified across dither phases `(fx, fy)` and time to avoid absorbing transient/microlensing events). Fit the per-pixel dither-phase polynomial (in `f32`, tiled in `256 x 256` or `512 x 512` tiles so each tile's `K` slices fit comfortably in L3 cache / RAM without 4,088-pass random disk I/O). Persist the reference model (`coef` cube `[n_terms, ny, nx]`, `reference.fits`, `ref_sigma`, per-pixel `excess` scatter, `residue`, and reference star catalog) to disk/object storage.
-   - **Stage B — Streaming Subtraction (`diffphot subtract`):** Process each of the remaining 8,400+ exposures **independently in streaming batches** of `B` frames (e.g., `B = num_threads`, constant $O(B)$ open FDs and bounded ~4–8 GB RAM):
+   - **Stage B — Streaming Subtraction (`diffphot subtract`):** Process each of the remaining 8,400+ exposures **independently in streaming batches** of `B` frames (e.g., `B = num_threads`, bounded ~4–8 GB RAM):
      1. Read ASDF (directly from local disk or S3 HTTP range request).
      2. Register astrometry, subtract sky background, evaluate the pre-built reference model at the frame's dither phase, and compute `diff` and `sigma` in `f32`.
      3. Run matched-filter detection (`snr_map` + `groups` + `star_like` + dipole score) and stream single-frame detections into `detections.parquet`.
@@ -27,24 +27,24 @@ Today `diffphot` opens `4 * N` files/mmaps simultaneously (`pipeline.rs:209, 219
    - Batch `phase::Fit::pixel` across 8/16 adjacent pixels in SoA layout for SIMD utilization; parallelize `without_movers`, `events::stationary`, and `detect::groups`.
 
 **Acceptance criteria (`P2.1`):**
-- Processing 1,000+ synthetic Roman 4088x4088 exposures uses `< 128` open FDs, `< 8 GB` peak RSS, zero `f16` quantization noise, and matches the full-stack reference residuals to `< 1e-4` on synthetic stationary/transient injections.
+- Processing 1,000+ synthetic Roman 4088x4088 exposures uses `< 8 GB` peak RSS and matches the full-stack reference residuals to `< 1e-4` on synthetic stationary/transient injections.
 - Benchmarks confirm linear scaling in exposure count `N` with zero page-cache thrashing.
 
 ---
 
-## P2.2 — Multi-Roll-Angle, Multi-SCA & Crowded-Field Roman Photometry
+## P2.2 — Joined Seasons, Multi-SCA & Crowded-Field Roman Photometry
 
 ### Problem Being Solved
-- `roman_stack` rejects any frame with `spread > 0.1 px` (`pipeline.rs:201`)—just ~10 arcsec of roll—while Roman GBTDS rotates ~1 deg/day (~72 deg over a season, 180 deg between seasons).
+- `roman_stack` rejects any frame with `spread > 0.1 px` (`pipeline.rs:201`)—just ~10 arcsec of roll. The bulge survey keeps one orientation within a season and turns by 180 deg between spring and autumn, so this blocks joining seasons, not a season. Real frames of one season must still be checked for small roll errors.
 - Circular aperture photometry drops ~20% of Roman measurements touching a single masked pixel (4% of stars lost completely) and suffers severe neighbor blending in crowded Galactic Bulge fields (300k–500k stars/SCA).
 - Single-SCA, single-filter runs do not combine the 18 WFI detectors (`WFI01`–`WFI18`) or multi-band exposures (`F146`, `F087`, `F213`, `F062`).
 
 ### Architecture & Implementation Plan
 1. **Per-exposure astrometric & photometric registration:**
    - Fit a fast 6-parameter affine (plus optional low-order SIP/polynomial) tweak per exposure against Gaia DR4 (or a deep Roman F146 master catalog) to remove guide-star jitter, velocity aberration (~0.2 px), and per-pointing WCS offsets to `< 0.01 px` (~1 mas).
-   - Apply the spatially varying Pixel Area Map (`roman.area`) and sky-background subtraction (zodiacal light drifts substantially across a 72-day season) *before* reference construction.
-2. **Multi-roll-angle subtraction strategy (two complementary modes):**
-   - **Mode 1 — Roll-angle-binned dither-phase references (fast, zero-resampling):** Partition a season into roll-angle bins (or short ~1–3 day blocks where intra-bin rotation across the SCA is `< 0.05 px`, or fit local 512x512 patches where roll shear across a patch is 8x smaller than across the full 4088x4088 SCA!). Over a 512x512 patch, `0.05 px` allows ~8x larger roll tolerance, dramatically extending single-reference validity while keeping unresampled undersampled PSF fidelity.
+   - Apply the spatially varying Pixel Area Map (computed from the WCS) and sky-background subtraction (zodiacal light drifts substantially across a 72-day season) *before* reference construction.
+2. **Subtraction across orientations (only for joining seasons and for other programs):**
+   - **Mode 1 — Roll-angle-binned dither-phase references (fast, zero-resampling):** Use one reference per orientation, so one per season for the bulge survey (for programs that do roll: short ~1–3 day blocks where intra-bin rotation across the SCA is `< 0.05 px`, or fit local 512x512 patches where roll shear across a patch is 8x smaller than across the full 4088x4088 SCA!). Over a 512x512 patch, `0.05 px` allows ~8x larger roll tolerance, dramatically extending single-reference validity while keeping unresampled undersampled PSF fidelity.
    - **Mode 2 — Forward ePSF / ZOGY proper image subtraction (roll-invariant, cross-season):** Implement:
      - Empirical undersampled PSF (**ePSF**, Anderson & King 2000) construction directly from isolated bright stars in dithered L2 exposures (spatially varying across the SCA on a 3x3 or 5x5 grid, evaluated at arbitrary sub-pixel `(dx, dy)` and detector roll angle).
      - **ZOGY proper image subtraction** (Zackay, Ofek & Gal-Yam 2016) for ground-based (ZTF/Rubin) and well-sampled/resampled cross-season coadds: produces uncorrelated white-noise difference images and exact propagated variance maps without Bramich kernel deconvolution ringing.

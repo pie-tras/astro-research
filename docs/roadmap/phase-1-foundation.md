@@ -2,7 +2,12 @@
 
 **Goal:** Eliminate every verified correctness/soundness bug from the [December 2026 audit](../audit.md), establish automated CI + offline regression tests, turn the Python bindings into safe installable packages, and untangle cross-crate duplication before scaling to full Roman seasons.
 
-**Recommended execution order:** `P1.1`, `P1.2`, and `P1.3` can proceed in parallel as focused bug-fix PRs; `P1.4` locks them in with CI; `P1.5` hardens and packages Python bindings; `P1.6` performs structural refactoring after open PRs #11 and #12 land.
+**Done with the audit's review:** the phase-zero fix (as `Config::wrap`, off by default), the AVX2 guard, clamped
+Lomb-Scargle power, `--band` self-vetting, TPV export, the opposite-sky guard, difference-plane mapping, hot pixels,
+slow variables, diagonal dithers, the ZTF download, the ephemeris check, `relative` curves without a sources table, the
+Gaia epoch test and the debug viewer test.
+
+**Recommended execution order:** `P1.1`, `P1.2`, and `P1.3` can proceed in parallel as focused bug-fix PRs; `P1.4` locks them in with CI; `P1.5` hardens and packages Python bindings; `P1.6` performs structural refactoring (PRs #11 and #12 have landed).
 
 ---
 
@@ -65,7 +70,7 @@
 
 ### 1. Memory Safety & Numerical Precision (`crates/diffphot/src/pipeline.rs`)
 - **Eliminate `MAP_PRIVATE` + `MAP_SHARED` aliasing (`pipeline.rs:208-222, 255-264`):** Do not open `e.planes.diff` inside `load()`. Write all `.diff` files via `MmapMut::map_mut`, flush and drop `maps`, and *only then* open read-only `Plane` mappings for `diff`.
-- **Replace `f16` scratch with configurable `f32` (default) or scaled `f16` (`pipeline.rs:71-103`):** Make `f32` the default scratch representation for scientific precision (eliminating the `65,504` overflow and 500–1,000 ppm pre-fit quantization noise), with `--compact-scratch` opt-in for disk-constrained experiments until Phase 2's streaming mode replaces full-stack scratch entirely.
+- **Replace `f16` scratch with configurable `f32` (default) or scaled `f16` (`pipeline.rs:71-103`):** Low priority: rounding is at most 488 ppm of a pixel and averages out over an aperture, and `f32` doubles a scratch size that is already the limit. Measure the gain on a bright star first, then offer `f32`, with `--compact-scratch` opt-in for disk-constrained experiments until Phase 2's streaming mode replaces full-stack scratch entirely.
 - **RAII scratch directory cleanup (`main.rs:163, 183`):** Wrap `/tmp/diffphot-<pid>` in a `TempDir` drop guard + Ctrl-C cleanup hook so aborted runs do not leak tens of GB of temp files.
 
 ### 2. WCS, Astrometry & Time (`wcs.rs`, `asdf.rs`, `time.rs`, `fits.rs`)
@@ -78,18 +83,18 @@
 
 ### 3. Roman L2 Calibration, DQ Masking & Detection (`frame.rs`, `pipeline.rs`, `kernel.rs`, `phase.rs`, `fetch.rs`, `output.rs`)
 - **Complete Roman L2 ingestion (`frame.rs:34-87`):**
-  - Check `meta.ephemeris.ephemeris_reference_frame` (convert GCRS/geocentric spacecraft coordinates by adding Earth barycentric position, or explicitly verify barycentric/ICRS frame before trusting `spatial_x/y/z`).
-  - Expand `ROMAN_BAD` to cover `NONLINEAR`, `UNRELIABLE_SLOPE`, `UNRELIABLE_ERROR`, `AD_FLOOR`, `CHARGELOSS`, `OPEN`, `ADJ_OPEN`, `RC`, `DROPOUT`, `OUTLIER`, `NO_FLAT_FIELD`, `NO_SAT_CHECK`, and `REFERENCE_PIXEL` (configurable via bitmask preset).
+  - Check `meta.ephemeris.ephemeris_reference_frame` (done: files say `ICRS/BCRS`, and anything else is refused).
+  - Expand `ROMAN_BAD` to cover `NONLINEAR`, `UNRELIABLE_SLOPE`, `UNRELIABLE_ERROR`, `AD_FLOOR`, `DROPOUT`, `OUTLIER`, `NO_FLAT_FIELD`, `NO_SAT_CHECK`, `NO_GAIN_VALUE` and `REFERENCE_PIXEL` (configurable via bitmask preset). First count how many pixels each flag marks, since a common one would throw away good data.
   - Support both `float16` and `float32` for `roman.err`; check `(nx, ny)` equality; require `data.is_finite()` and zero out `sigma` at masked pixels so `Inf` cannot poison `phase::Fit` floor.
-  - Read `roman.area` (Pixel Area Map) when present and multiply pixel fluxes (or `ujy` per star position) to remove 1–10% intra-/inter-SCA flux bias; verify `roman.data` unit metadata.
+  - Compute the pixel area at each star from the WCS (files hold no `roman.area`) and scale its absolute flux; relative changes do not need it; verify `roman.data` unit metadata.
 - **Fix `star_like`, `keep_star_shaped`, and revive slow-variable detection (`pipeline.rs:548-566, 711-780, 792, 888-897, 1018-1046`):**
-  - Make `star_like` sky-subtracted when run on Roman `reference.data`, and scale the peak-concentration limit (`top < c * sum`) from `s.fwhm` (e.g., `0.85` for undersampled `F062`–`F146` vs `0.65` for oversampled ground seeing).
+  - Make `star_like` sky-subtracted when run on Roman `reference.data`, and scale the peak-concentration limit (`top < c * sum`) from `s.fwhm` for the blue filters, if a test on real `F062` to `F106` stars shows losses (in `F146` nearly all real stars stay below 0.5).
   - In `keep_star_shaped`, shift the Gaussian template center by per-epoch `(x + offset.0, y + offset.1)` and track per-pixel valid weight sums when subtracting the constant component.
   - Keep autocorrelation-discovered slow variables (`z > 8.0`) by using a separate `EventOrigin::{SingleEpoch, SlowVariable, Moving}` tag that uses `|z| > 0.5` weighting in `keep_star_shaped` and bypasses the single-epoch `5.5 sigma` `min_detections` filter.
 - **Fix `phase::Fit`, `kernel::fit`, `typical_pointing`, `fetch::ztf` & `position_id`:**
   - `phase.rs`: Recompute the Gram matrix directly from `good` epochs whenever `kept < n / 2` (avoiding catastrophic downdate cancellation); use covariance eigenvalues (not marginal `min(var_x, var_y)`) in `auto_degree` so diagonal dithers choose degree 1 instead of failing Cholesky.
   - `kernel.rs`: Accumulate stamp `gram`/`rhs` in `f64` (or compute residual norm directly instead of `yy - 2 r^T k + k^T G k`), add small ridge regularization (`lambda * I`) for stability, require `stamps.len() >= max(3 * terms, 2 * m / 5)`, guard `scale > 0.0`, and propagate reference variance `sum(k^2) * sigma_ref^2`.
-  - `pipeline.rs`: Read actual `(nx, ny)` in `typical_pointing` and pick the median RA/Dec (not `corners[0]`) as tangent origin; reject `NaN`-noise frames in `find()`; guard `ep.scale > 0.0`; filter finite sigmas in `without_movers`; skip off-image epochs gracefully in `save_events` instead of aborting the whole run; fix ZTF `f.sigma` resampling (bilinear/nearest variance propagation instead of Lanczos-3 ringing) and ZTF `-Inf` masking.
+  - `pipeline.rs`: Read actual `(nx, ny)` in `typical_pointing` and pick the median RA/Dec (not `corners[0]`) as tangent origin; reject `NaN`-noise frames in `find()`; guard `ep.scale > 0.0`; filter finite sigmas in `without_movers`; fix ZTF `f.sigma` resampling (bilinear/nearest variance propagation instead of Lanczos-3 ringing) and ZTF `-Inf` masking.
   - `fetch.rs`: Use `field / 1000` in ZTF URL (`/{:03}/field{:06}`), skip/default nullable IRSA rows, and validate date string length.
   - `output.rs` & `pipeline.rs`: Use `.round()` (and `rem_euclid` wrap-to-0 clamp) in `position_id`, and assign stable deterministic `source_id`s from the deduplicated star table so `events.source_id` always points to the exact matched star.
 
@@ -116,12 +121,12 @@
   - Use unique temp names `.{name}.{pid}.{tid}.part` in `Local::put`.
   - Acquire a shared lock on `.lock-manifest` for `init`/`refresh`, write `bands/gaia_dr4/all.parquet` under a lock (or only if absent), and store active partition specs `(part, parts)` inside a lock metadata file to reject overlapping runs (e.g., `1/2` vs `1/4`).
 - **Fix flag bitmask corruption & validation (`steps.rs`, `tables.rs`, `config.rs`, `status.rs`):**
-  - Extract `g_n_obs` and `transit_acq_flags` as integer Arrow arrays (`Int64`/`Int32`/`Int16`), not `f64 as i32`.
+  - Optional: read `g_n_obs` and `transit_acq_flags` as integers. Both are int32 in DR4, so the present route through `f64` is exact.
   - Actually make `FILTER` columns optional in `RemoteParquet::open` (check schema before projecting).
   - Explicitly sort `ids` before `dedup()`/`binary_search()` in `tables::measurements` and handle empty sections cleanly.
   - Guard `level == 0.0` in `tables::events`, label Vega vs AB explicitly in `stars` metadata, reject `NaN`/`Inf` in `Config::parse` and `--min-free-gb`, and guard zero denominators in `status.rs`.
 - **Improve reliability (`run.rs`, `steps.rs`):**
-  - Run `vet()` on synthetic dips in `fakes()` so broken vetting rules trip `[checks]`.
+  - Run `vet()` on synthetic dips in `fakes()`, and give `[checks]` a lower limit on passing events, so broken vetting rules trip it.
   - Write section files under a section-versioned staging prefix or verify manifest-before-cleanup during `--redo`, and add a checksum (BLAKE3/CRC32) to `manifest/<section>.json` alongside byte size.
   - Configure shorter HTTP read/connect timeouts with retry loop checking `stop: &AtomicBool` so Ctrl-C exits within seconds instead of waiting up to 600 s.
 
@@ -134,7 +139,7 @@
 - **Fix flaky debug test (`tests/window.rs:17-68`):** Make `Synthetic::with_size(nx, ny)` configurable so `keys_table_and_whole_frame` uses a 1024x1024 (or 512x512) frame in debug tests (still testing multi-tile mipmaps deterministically in <2 s) while keeping 4088x4088 for `--demo` and `examples/timing.rs`.
 
 **Acceptance criteria (`P1.3`):**
-- `cargo test --workspace` passes 100% cleanly in both debug and release builds, including new tests for concurrent `--part` writes, integer flag preservation (`>= 2^31`), `Store::read` nullable/unsorted keys, `photdata::sky` invalid inputs, and `eventview` LRU eviction of mapped frames.
+- `cargo test --workspace` passes 100% cleanly in both debug and release builds, including new tests for concurrent `--part` writes, `Store::read` nullable/unsorted keys, `photdata::sky` invalid inputs, and `eventview` LRU eviction of mapped frames.
 
 ---
 

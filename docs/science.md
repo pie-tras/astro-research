@@ -79,8 +79,8 @@ The same page says that the archive's own magnitudes, which `gaiaphot` reproduce
 ## Transit search
 
 Box least squares: a flat star with a box-shaped dip, at each trial period, duration and phase. By
-default it copies an astropy fault that ignores points in the last phase bin; `keep_last_bin` turns
-that off. **A science run should keep them.** Slow changes of the star must be removed
+default it copies two astropy faults. It ignores points in the last phase bin, which `keep_last_bin` turns off, and
+it sees only part of a long transit that crosses phase zero, which `wrap` turns off. **A science run should set both.** Slow changes of the star must be removed
 before the search, and nothing here does that yet.
 
 ## Difference images (`diffphot`)

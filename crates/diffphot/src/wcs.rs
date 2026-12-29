@@ -37,11 +37,14 @@ fn deproject(xi: f64, eta: f64, crval: [f64; 2]) -> (f64, f64) {
     (ra.rem_euclid(360.0), (s0 + eta * c0).atan2(xi.hypot(d)).to_degrees())
 }
 
-/// Tangent plane coordinates in degrees.
+/// Tangent plane coordinates in degrees. NaN for a point 90 degrees or more away, which has none.
 pub fn project(ra: f64, dec: f64, crval: [f64; 2]) -> (f64, f64) {
     let ((s0, c0), (s, c)) = (crval[1].to_radians().sin_cos(), dec.to_radians().sin_cos());
     let (sa, ca) = (ra - crval[0]).to_radians().sin_cos();
     let d = s * s0 + c * c0 * ca;
+    if d <= 0.0 {
+        return (f64::NAN, f64::NAN);
+    }
     ((c * sa / d).to_degrees(), ((s * c0 - c * s0 * ca) / d).to_degrees())
 }
 
@@ -112,10 +115,14 @@ impl Tan {
     /// Header cards, for an image whose pixel (0, 0) is `(x0, y0)` of this one.
     pub fn cards(&self, x0: f64, y0: f64) -> Vec<(String, String)> {
         let s = |v: f64| format!("{v:.15E}");
-        let suffix = if matches!(self.distortion, Distortion::Sip(_)) { "-SIP" } else { "" };
+        let (ra, dec) = match self.distortion {
+            Distortion::None => ("RA---TAN", "DEC--TAN"),
+            Distortion::Tpv(_) => ("RA---TPV", "DEC--TPV"),
+            Distortion::Sip(_) => ("RA---TAN-SIP", "DEC--TAN-SIP"),
+        };
         let mut c = vec![
-            ("CTYPE1".into(), format!("'RA---TAN{suffix}'")),
-            ("CTYPE2".into(), format!("'DEC--TAN{suffix}'")),
+            ("CTYPE1".into(), format!("'{ra}'")),
+            ("CTYPE2".into(), format!("'{dec}'")),
             ("CUNIT1".into(), "'deg     '".into()),
             ("CUNIT2".into(), "'deg     '".into()),
             ("RADESYS".into(), "'ICRS    '".into()),
@@ -126,6 +133,13 @@ impl Tan {
         ];
         for (k, v) in ["CD1_1", "CD1_2", "CD2_1", "CD2_2"].iter().zip(self.cd) {
             c.push((k.to_string(), s(v)));
+        }
+        if let Distortion::Tpv(k) = &self.distortion {
+            for (i, k) in k.iter().enumerate() {
+                // The linear term is 1 when absent, so it is always written.
+                let used = k.iter().enumerate().filter(|(j, v)| *j == 1 || **v != 0.0);
+                c.extend(used.map(|(j, v)| (format!("PV{}_{j}", i + 1), s(*v))));
+            }
         }
         if let Distortion::Sip(k) = &self.distortion {
             for (n, k) in ["A", "B"].iter().zip(k.iter()) {
@@ -257,5 +271,29 @@ mod tests {
         let (x, y) = w.to_pixel(ra, dec, (1500.0, 1500.0)).unwrap();
         assert!((x - 10.25).abs() < 1e-5 && (y - 2900.5).abs() < 1e-5, "{x} {y}");
         assert!(Tan::fit(&w, 3000, 3000).unwrap().1 < 1e-4);
+        // A point on the other side of the sky has no pixel.
+        let far = |k: f64| w.to_pixel((ra + 180.0).rem_euclid(360.0), -dec + k, (1500.0, 1500.0));
+        assert!(far(0.0).is_none() && far(0.1).is_none());
+    }
+
+    #[test]
+    fn cards_keep_the_distortion() {
+        let mut p = [[0.0; 17]; 2];
+        p[0][..3].copy_from_slice(&[1e-5, 1.00004, -3e-4]);
+        p[1][..3].copy_from_slice(&[5e-5, 1.0001, -9e-5]);
+        (p[0][4], p[1][12]) = (-4e-4, 4e-4);
+        let mut s = [[0.0; 36]; 2];
+        (s[0][2], s[1][7]) = (3e-6, -2e-6);
+        for distortion in [Distortion::None, Distortion::Tpv(Box::new(p)), Distortion::Sip(Box::new(s))] {
+            let t = Tan { crval: [359.99, -70.0], crpix: [1500.0, 1500.0], cd: [-2.8e-4, 3e-6, -3e-6, -2.8e-4], distortion };
+            let mut bytes = Vec::new();
+            crate::fits::hdu(&mut bytes, None, &[2, 2], &[0.0; 4], &t.cards(100.0, 200.0));
+            let path = std::env::temp_dir().join(format!("diffphot-cards-{}.fits", std::process::id()));
+            std::fs::write(&path, &bytes).unwrap();
+            let back = Tan::from_header(&crate::fits::read(&path).unwrap().0).unwrap();
+            std::fs::remove_file(&path).unwrap();
+            let ((a, b), (c, d)) = (t.world(2500.0, 300.0), back.world(2400.0, 100.0));
+            assert!((a - c).abs() < 1e-10 && (b - d).abs() < 1e-10, "{:?}", t.distortion);
+        }
     }
 }

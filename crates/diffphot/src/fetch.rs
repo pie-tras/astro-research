@@ -89,7 +89,12 @@ pub fn ztf(ra: f64, dec: f64, filter: &str, max_seeing: f64, every: usize, dense
     for r in rows {
         let c: Vec<&str> = r.split(',').collect();
         // Bits 25 and up of infobits mark images with bad calibration.
-        if c.len() == names.len() && c[cb] == filter && c[cs].parse::<f64>()? < max_seeing && c[ci].parse::<u64>()? < 1 << 25 {
+        // A few rows have empty cells; without a seeing or a flag word the image cannot be judged, so skip it.
+        let judged = |k: usize| c.get(k).is_some_and(|v| !v.is_empty() && *v != "null");
+        if c.len() != names.len() || !judged(cs) || !judged(ci) {
+            continue;
+        }
+        if c[cb] == filter && c[cs].parse::<f64>()? < max_seeing && c[ci].parse::<u64>()? < 1 << 25 {
             by_field.entry((c[cf].parse()?, c[cc].parse()?, c[cq].parse()?)).or_default().push((c[cj].parse::<f64>()? - 2400000.5, c[cd].to_string()));
         }
     }
@@ -104,7 +109,8 @@ pub fn ztf(ra: f64, dec: f64, filter: &str, max_seeing: f64, every: usize, dense
         Ok(out)
     };
     let reference = one(format!(
-        "{ZTF}/data/ztf/products/ref/000/field{field:06}/{filter}/ccd{ccd:02}/q{quad}/ztf_{field:06}_{filter}_c{ccd:02}_q{quad}_refimg.fits"
+        "{ZTF}/data/ztf/products/ref/{:03}/field{field:06}/{filter}/ccd{ccd:02}/q{quad}/ztf_{field:06}_{filter}_c{ccd:02}_q{quad}_refimg.fits",
+        field / 1000
     ))?;
     let urls: Vec<String> = images
         .iter()

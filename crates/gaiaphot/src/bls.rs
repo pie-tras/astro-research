@@ -24,6 +24,9 @@ pub struct Config<'a> {
     /// astropy overwrites the last, partly filled phase bin with a copy of the first, which drops
     /// the observations that fall in it. `false` reproduces that; `true` keeps them.
     pub keep_last_bin: bool,
+    /// astropy copies only the first `oversample` bins past the end of the period, so a dip longer than the shortest
+    /// duration loses points when it crosses phase zero. `false` reproduces that; `true` lets every duration cross.
+    pub wrap: bool,
 }
 
 /// Best box at one trial period. All fields but `power` are NaN if no box had points in and out of
@@ -155,7 +158,10 @@ impl Search<'_> {
         let os = self.cfg.oversample;
         let first_pad = (period / self.bin).ceil() as usize;
         let shift = self.cfg.keep_last_bin as usize;
-        let n_bins = first_pad + os + shift;
+        let bins = |d: f64| (d / self.bin).round() as usize;
+        // Durations are no longer than the period, so the copy never needs more than one turn.
+        let pad = if self.cfg.wrap { self.cfg.durations.iter().map(|&d| bins(d)).fold(os, usize::max).min(first_pad) } else { os };
+        let n_bins = first_pad + pad + shift;
         if s.bins.len() < n_bins + 1 {
             s.bins.resize(n_bins + 1, [0.0; 2]);
             s.bits.resize(n_bins / 64 + 1, 0);
@@ -168,7 +174,7 @@ impl Search<'_> {
             s.bits[b / 64] |= 1 << (b % 64);
         }
         // Pad past the end of the period with a copy of its first bins.
-        for n in 1..=os {
+        for n in 1..=pad {
             let to = first_pad + shift + n - 1;
             s.bins[to] = s.bins[n];
             let bit = s.bits[n / 64] >> (n % 64) & 1;
@@ -206,19 +212,21 @@ impl Search<'_> {
 
         let mut best = EMPTY;
         for &d in self.cfg.durations {
-            let dur = (d / self.bin).round() as usize;
+            let dur = bins(d);
             if dur > n_bins {
                 continue;
             }
+            // Later starts than the end of the period would only repeat the first ones.
+            let n_max = if self.cfg.wrap { (n_bins - dur).min(first_pad + shift) } else { n_bins - dur };
             let count = if dense {
-                let count = n_bins - dur + 1;
+                let count = n_max + 1;
                 s.y_in.resize(count.max(s.y_in.len()), 0.0);
                 s.ivar_in.resize(count.max(s.ivar_in.len()), 0.0);
                 differences(&s.dense[0], dur, &mut s.y_in[..count]);
                 differences(&s.dense[1], dur, &mut s.ivar_in[..count]);
                 count
             } else {
-                windows(dur as u32, (n_bins - dur) as u32, s)
+                windows(dur as u32, n_max as u32, s)
             };
             self.choose(period, dur, count, dense, s, &mut best);
         }
@@ -328,4 +336,39 @@ pub fn power(t: &[f64], y: &[f64], dy: &[f64], periods: &[f64], cfg: Config) -> 
 pub fn power_par(t: &[f64], y: &[f64], dy: &[f64], periods: &[f64], cfg: Config) -> Result<Vec<BoxFit>, String> {
     let s = search(t, y, dy, periods, cfg)?;
     Ok(periods.par_iter().with_min_len(64).map_init(Scratch::default, |sc, &p| s.one(p, sc)).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A transit five times the shortest duration, at every phase: only `wrap` recovers the same depth and power
+    /// everywhere. Dense and sparse curves take different paths through the search.
+    #[test]
+    fn long_dips_across_phase_zero() {
+        let (period, dur) = (3.0, 0.25);
+        let durations = [0.05, dur];
+        for n in [90, 6000] {
+            let t: Vec<f64> = (0..n).map(|i| 60.0 * (i as f64 * 0.618_033_988_749_895).fract()).collect();
+            let dy = vec![0.01; n];
+            let run = |phase: f64, wrap: bool| {
+                let y: Vec<f64> = t.iter().map(|t| if (t - phase + 0.5 * dur).rem_euclid(period) < dur { 0.9 } else { 1.0 }).collect();
+                let cfg = Config { durations: &durations, oversample: 10, objective: Objective::Snr, keep_last_bin: true, wrap };
+                (power(&t, &y, &dy, &[period], cfg).unwrap()[0], y.iter().filter(|y| **y < 0.95).count())
+            };
+            let mut lost = 1.0f64;
+            for k in 0..60 {
+                let phase = k as f64 * 0.05;
+                let ((b, inside), (a, _)) = (run(phase, true), run(phase, false));
+                let ideal = 0.1 / 0.01 * (inside as f64 * (n - inside) as f64 / n as f64).sqrt();
+                // Bins are a tenth of the shortest duration, so an edge can cost a few points.
+                assert!(b.power > 0.93 * ideal, "n {n} phase {phase}: {} of {ideal}", b.power);
+                assert!(b.power >= a.power - 1e-9);
+                let off = (b.transit_time - t.iter().copied().fold(f64::MAX, f64::min) - phase + 0.5 * period).rem_euclid(period) - 0.5 * period;
+                assert!(off.abs() < 0.05 || n < 1000, "n {n} phase {phase}: centre off by {off}");
+                lost = lost.min(a.power / ideal);
+            }
+            assert!(lost < 0.85, "without wrap the worst phase keeps {lost}");
+        }
+    }
 }
