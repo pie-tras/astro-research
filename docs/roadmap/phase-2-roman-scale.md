@@ -13,7 +13,7 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
 1. **Two-stage Roman pipeline (`build-ref` -> `subtract`):**
    - **Stage A — Reference Model (`diffphot build-ref`):** Select a representative subset of `K` exposures (e.g., `K = 80–200`, stratified across dither phases `(fx, fy)` and time to avoid absorbing transient/microlensing events). Fit the per-pixel dither-phase polynomial (in `f32`, tiled in `256 x 256` or `512 x 512` tiles so each tile's `K` slices fit comfortably in L3 cache / RAM without 4,088-pass random disk I/O). Persist the reference model (`coef` cube `[n_terms, ny, nx]`, `reference.fits`, `ref_sigma`, per-pixel `excess` scatter, `residue`, and reference star catalog) to disk/object storage.
    - **Stage B — Streaming Subtraction (`diffphot subtract`):** Process each of the remaining 8,400+ exposures **independently in streaming batches** of `B` frames (e.g., `B = num_threads`, bounded ~4–8 GB RAM):
-     1. Read ASDF (directly from local disk or S3 HTTP range request).
+     1. Read ASDF (directly from local disk, GCS, or S3 HTTP range request).
      2. Register astrometry, subtract sky background, evaluate the pre-built reference model at the frame's dither phase, and compute `diff` and `sigma` in `f32`.
      3. Run matched-filter detection (`snr_map` + `groups` + `star_like` + dipole score) and stream single-frame detections into `detections.parquet`.
      4. Run forced photometry (aperture + ePSF from `P2.2`) on all catalog stars and stream epoch rows into a partitioned `measurements` Parquet writer (flushing row groups every 131,072 rows instead of holding all epochs in RAM).
@@ -22,9 +22,11 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
    - Extend `cutouts/<event_id>.fits` (or `photdata` cutout format) to store per-plane `(X0_k, Y0_k)` offsets in a small table/header so a fast mover crossing 2,000 px needs only `41 x 41 x N` (~5 MB) instead of `2000 x 2000 x N` (>10 GB).
 3. **Remove silent catalog caps & add explicit reporting:**
    - Remove the hardcoded defaults `max_stars = 50_000` and `max_events = 500` (replace with optional explicit limits, unbounded by default in streaming mode) and log exact counts of detected, measured, masked, and dropped sources into Parquet metadata and run manifests.
-4. **Vectorize remaining hot loops:**
-   - Wire `FMA` properly into `phase::predict_body`, `resample::sample_body`, and `linalg::{cholesky, solve_factored, dot}` via `dispatch!`.
+4. **Vectorize remaining hot loops & tune for 32–64+ vCPU AVX-512 Spot VMs:**
+   - Wire `FMA` + runtime `dispatch!` (AVX-512 / AVX2+FMA) properly into `phase::predict_body`, `resample::sample_body`, and `linalg::{cholesky, solve_factored, dot}` so `x86_64` AVX-512 Spot VMs (`c3`/`c3d`/`c4`) see full vector throughput alongside `gaiaphot/src/simd.rs`.
    - Batch `phase::Fit::pixel` across 8/16 adjacent pixels in SoA layout for SIMD utilization; parallelize `without_movers`, `events::stationary`, and `detect::groups`.
+   - Add workspace `[profile.release]` tuning (`lto = "thin"`, `codegen-units = 1`) and a low-contention workspace allocator (`mimalloc`) to reduce cross-thread allocator contention on 32–64+ vCPU VMs.
+   - Target `--work` at ephemeral Local NVMe SSD on cloud VMs whenever scratch storage is needed (until `P2.1` streaming eliminates full-stack scratch completely).
 
 **Acceptance criteria (`P2.1`):**
 - Processing 1,000+ synthetic Roman 4088x4088 exposures uses `< 8 GB` peak RSS and matches the full-stack reference residuals to `< 1e-4` on synthetic stationary/transient injections.
@@ -72,7 +74,7 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
 1. **Hierarchical spatial/temporal partitioning & catalog index (`store.rs`):**
    - Adopt **HATS-compatible HEALPix partitioning** (dynamic order `k` keeping ~1M–5M rows per partition, plus a single `_index.parquet` partition manifest recording each file's `(healpix_order, pixel, time_min, time_max, source_id_min, source_id_max, row_count, byte_size, blake3)`).
    - Enable `Store::read` to prune files via `_index.parquet` (spatial cone/MOC, time range `[t0, t1]`, or `source_id` set) *before* touching individual Parquet footers, and wire **Parquet Page Index (`ColumnIndex`/`OffsetIndex`) pruning** into `photdata` (reusing the proven logic from `gaiaphot::remote`).
-   - Abstract `photdata::Store` over a pluggable storage backend (`Local` + `S3`/HTTP range via `object_store` or `ureq`), and stream writes directly to Parquet row groups rather than buffering full files in `Vec<u8>`.
+   - Abstract `photdata::Store` over a pluggable storage backend (`Local` + `GCS` + `S3`/HTTP range via `object_store` or `ureq`), and stream writes directly to Parquet row groups rather than buffering full files in `Vec<u8>`.
 2. **Schema refinements (`schema.rs`, `id.rs`, `docs/photometry-format.md`):**
    - Add `Float32` storage option (or default in format v3) for `Measurements.{flux, flux_err}` (cutting multi-billion-row storage and memory bandwidth ~2x while preserving `Float64` `time` and `ra`/`dec`).
    - Upgrade deterministic identifiers from 63-bit FNV-1a to **128-bit truncated BLAKE3 / xxHash128** (stored as `FixedSizeBinary(16)` or `(i64, i64)` / composite `(dataset_id: u16, native_id: i64)`), eliminating billion-row collision risk and sub-mas/sub-ms jitter instability.
@@ -118,13 +120,17 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
      - `GaiaDr4Epochs` (existing streaming Gaia pipeline, plus PR #11's `microlens` stage and Gaia `SpuriousSignal` filtering),
      - `RomanScaSeason` (running `diffphot` Phase 2 streaming reference + subtraction + forced ePSF + `photdata` export for one field/SCA/filter/season), or
      - `PostProcess` (cross-section matching, transit search, or correlation).
-2. **Object-store backend (`store.rs`):**
-   - Implement an `S3Store` backend (with multipart upload, conditional PUT / `If-None-Match` for lock/lease safety, exponential backoff + jitter, and direct in-region reading from `s3://stpubdata/roman/...` in `us-east-1`).
-3. **Dynamic lease-based work queue & compacted manifest:**
-   - Replace static `--part k/N` (which severely load-imbalances dense Galactic Bulge vs sparse halo sections) with lease files (`leases/<section>.json` with worker ID + expiry heartbeat, atomically claimed via S3 conditional PUT or local `O_CREAT | O_EXCL`). Interruptible spot instances can join/leave freely without manual repartitioning.
-   - Maintain a compacted `manifest.parquet` / summary checkpoint alongside per-section deltas so startup and `survey status` do not issue 150,000+ `HEAD` requests on S3.
+2. **Object-store backends (`store.rs`):**
+   - Implement **`GcsStore`** (primary backend for AI Ultra GCP Spot VMs and Google Colab binary/checkpoint sync, using resumable uploads and `ifGenerationMatch=0` for atomic lease creation) alongside **`S3Store`** (multipart upload, conditional PUT / `If-None-Match` for lock/lease safety, and direct in-region reading from `s3://stpubdata/roman/...` in `us-east-1`), both with exponential backoff + jitter.
+3. **Dynamic lease-based work queue, Spot preemption & compacted manifest:**
+   - Replace static `--part k/N` (which severely load-imbalances dense Galactic Bulge vs sparse halo sections) with lease files (`leases/<section>.json` with worker ID + expiry heartbeat, atomically claimed via GCS `ifGenerationMatch=0`, S3 `If-None-Match`, or local `O_CREAT | O_EXCL`). Interruptible Spot VMs can join/leave freely without manual repartitioning.
+   - **Clean 30-second Spot preemption exit:** `survey/src/main.rs` already traps `SIGTERM` via `ctrlc` (with `termination` enabled), matching GCP Compute Engine Spot's 30-second preemption notice. Add short HTTP connect/read timeouts and periodic `stop`-flag checks inside `gaiaphot/src/remote.rs` range reads so a stalled remote fetch never causes GCP to `SIGKILL` a worker before it flushes the active section and releases its lease.
+   - Maintain a compacted `manifest.parquet` / summary checkpoint alongside per-section deltas so startup, Spot restarts, and `survey status` do not issue tens or hundreds of thousands of `HEAD` requests on GCS/S3.
 4. **Atomic section commits & end-to-end provenance:**
    - Commit a section's multi-table outputs under a deterministic generation/checksum recorded in the manifest; downstream readers (`photdata`) consult committed manifest entries so crashes during `--redo` never expose half-written sections.
+5. **Prebuilt `x86_64` binaries & regional Spot placement:**
+   - Upload prebuilt `x86_64-unknown-linux-gnu` release binaries (and Python wheels for Colab) to GCS (`gs://<bucket>/bin/`), keeping runtime SIMD dispatch (`AVX-512` / `AVX2` / scalar) enabled rather than `-C target-cpu=native`, so GCP Spot VMs (`c3`/`c3d`/`c4`) and Colab GPUs start in seconds instead of spending 3–5 minutes compiling Rust on every boot or GPU session.
+   - Prefer `x86_64` AVX-512 Spot instances (`c3`/`c3d`/`c4`) in `europe-west4` for Gaia DR4 (near the ESA CDN) and `us-east4` (next to AWS `us-east-1`, free GCP ingress) for Roman test and multi-SCA runs; reserve AWS `us-east-1` Spot EC2 / Roman Research Nexus for full 190 TB/season bulge ingestion.
 
 ---
 
@@ -132,6 +138,6 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
 
 Building on PR #12's `eventview --store DIR` (`stored.rs` + `link_view.rs`):
 - **First-class `photdata` v2/v3 inspection:** Browse image-less light curves (Gaia DR4, TESS, Kepler, Roman `measurements` without cutouts) smoothly alongside cutout-backed `diffphot` events, showing multi-band overlaid light curves on a shared TDB axis (`F146` + `F087` + `Gaia G/BP/RP`).
-- **Format & remote support:** Reuse the unified FITS + Roman ASDF reader (from `P1.6`) so `eventview` can directly inspect Roman L2 `.asdf` frames, tile-compressed `.fits.fz`, and scaled integer FITS, plus lazy HTTP/S3 range-fetched cutouts for cloud-resident Roman runs.
+- **Format & remote support:** Reuse the unified FITS + Roman ASDF reader (from `P1.6`) so `eventview` can directly inspect Roman L2 `.asdf` frames, tile-compressed `.fits.fz`, and scaled integer FITS, plus lazy HTTP/GCS/S3 range-fetched cutouts for cloud-resident Roman runs.
 - **Interactive vetting workflow:** Add keyboard-driven human labels (`real`, `artifact`, `variable`, `flare`, `lens`, `mover`, free-text note) saved to an append-only `labels.parquet` / JSONL sidecar so visual inspection directly trains and audits automated vetting thresholds.
 - **Pagination & async indexing:** Stream/index large event tables (`> 100k` events) with server-side/DuckDB-like filter predicates (`vet_status == "pass"`, `kind`, `snr`, `dataset`) instead of loading every row synchronously at startup.
