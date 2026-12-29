@@ -11,3 +11,4 @@ pub mod mag;
 pub mod nufft;
 pub mod remote;
 pub mod simd;
+pub mod vet;

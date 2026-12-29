@@ -1,7 +1,7 @@
 //! Write the run directory described in docs/diffphot-format.md.
 
 use anyhow::{Context, Result};
-use arrow::array::{ArrayRef, BooleanArray, Float64Array, Int32Array, Int64Array, StringArray};
+use arrow::array::{ArrayRef, BooleanArray, Float64Array, Float64Builder, Int32Array, Int64Array, ListBuilder, StringArray};
 use arrow::record_batch::RecordBatch;
 use parquet::arrow::ArrowWriter;
 use parquet::basic::{Compression, ZstdLevel};
@@ -31,6 +31,15 @@ pub fn bools(v: impl IntoIterator<Item = bool>) -> ArrayRef {
 }
 pub fn strings(v: impl IntoIterator<Item = Option<String>>) -> ArrayRef {
     Arc::new(v.into_iter().collect::<StringArray>())
+}
+
+pub fn f64_lists<'a>(v: impl IntoIterator<Item = &'a [f64]>) -> ArrayRef {
+    let mut b = ListBuilder::new(Float64Builder::new());
+    for l in v {
+        b.values().append_slice(l);
+        b.append(true);
+    }
+    Arc::new(b.finish())
 }
 
 pub fn table(path: &Path, meta: &[(&str, String)], columns: Vec<(&str, ArrayRef)>) -> Result<()> {

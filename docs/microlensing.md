@@ -7,7 +7,8 @@ flare. `gaiaphot microlens` fits both and says which describes the light curve b
 gaiaphot microlens epochs.parquet --only-events --out lenses.csv
 ```
 
-The input is the table that `gaiaphot epochs` and `diffphot` write. From Rust use `gaiaphot::lens::classify`,
+The input is the table that `gaiaphot epochs` and `diffphot` write, or the common `measurements`
+[table](photometry-format.md). From Rust use `gaiaphot::lens::classify`,
 from Python `gaiaphot.microlens`.
 
 ## Models

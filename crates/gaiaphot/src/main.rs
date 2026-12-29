@@ -5,7 +5,7 @@ use arrow::datatypes::{DataType, Float64Type, Int64Type};
 use clap::{Args, Parser, Subcommand};
 use gaiaphot::catalog::{self, Cone, Release};
 use gaiaphot::lightcurve::{self, Options};
-use gaiaphot::{ccd, events, lens, mag, remote};
+use gaiaphot::{ccd, events, lens, mag, remote, vet};
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -61,7 +61,7 @@ enum Command {
     /// Summarise the light curves in an epoch photometry parquet file: clipped magnitudes,
     /// variability and best period for each source
     Lightcurves(Lightcurves),
-    /// Find one-time dips and brightenings in light curves, with no period assumed
+    /// Find one-time dips and brightenings in light curves, with no period assumed, and judge which are false
     Events(Events),
     /// Fit microlensing and a stellar flare to each star, and say which describes it better
     Microlens(Microlens),
@@ -84,12 +84,13 @@ const EPOCH_COLUMNS: &[&str] = &[
 
 #[derive(Args)]
 struct Lightcurves {
-    /// Parquet with source_id and <band>_obs_time, <band>_flux, <band>_flux_error (the DR4 layout)
+    /// Parquet with source_id and <band>_obs_time, <band>_flux, <band>_flux_error (the DR4 layout), or a file of the
+    /// common `measurements` table
     input: PathBuf,
-    /// g, bp or rp
+    /// g, bp or rp; in a `measurements` file, the band as it is written there
     #[arg(long, default_value = "g")]
     band: String,
-    /// Vega zero point; defaults to the Gaia DR4 value for the band
+    /// Zero point; defaults to the Gaia DR4 Vega value for the band, or AB for a `measurements` file
     #[arg(long)]
     zero_point: Option<f64>,
     /// Highest trial frequency, cycles per day (0 skips the period search)
@@ -117,9 +118,10 @@ struct SearchArgs {
 
 #[derive(Args)]
 struct Events {
-    /// Parquet with source_id and <band>_obs_time, <band>_flux, <band>_flux_error (the DR4 layout)
+    /// Parquet with source_id and <band>_obs_time, <band>_flux, <band>_flux_error (the DR4 layout), or a file of the
+    /// common `measurements` table
     input: PathBuf,
-    /// g, bp or rp
+    /// g, bp or rp; in a `measurements` file, the band as it is written there
     #[arg(long, default_value = "g")]
     band: String,
     /// A gap longer than this many days starts a new group; an event never spans two groups
@@ -137,7 +139,8 @@ struct Events {
 
 #[derive(Args)]
 struct Microlens {
-    /// Parquet with source_id and <band>_obs_time, <band>_flux, <band>_flux_error (the DR4 layout)
+    /// Parquet with source_id and <band>_obs_time, <band>_flux, <band>_flux_error (the DR4 layout), or
+    /// the common `measurements` table
     input: PathBuf,
     /// Comma-separated bands, fitted together with one shape and their own fluxes
     #[arg(long, value_delimiter = ',', default_value = "g")]
@@ -207,15 +210,15 @@ fn f64_column(b: &RecordBatch, name: &str) -> Result<Vec<f64>> {
 }
 
 fn lightcurves(a: &Lightcurves) -> Result<()> {
-    let zero_point = match (a.zero_point, a.band.as_str()) {
-        (Some(z), "g" | "bp" | "rp") => z,
-        (None, "g") => mag::DR4.g,
-        (None, "bp") => mag::DR4.bp,
-        (None, "rp") => mag::DR4.rp,
-        _ => anyhow::bail!("band must be g, bp or rp"),
-    };
     let start = Instant::now();
-    let Curves { sources, offsets, t, f, e } = read_curves(&a.input, &a.band)?;
+    let Curves { sources, offsets, t, f, e, common } = read_curves(&a.input, &a.band, &[])?.0;
+    let zero_point = a.zero_point.unwrap_or(match a.band.as_str() {
+        // The common tables are in microjansky.
+        _ if common => 23.9,
+        "bp" => mag::DR4.bp,
+        "rp" => mag::DR4.rp,
+        _ => mag::DR4.g,
+    });
     let read = start.elapsed();
     let opt = Options { zero_point, sigma: 3.0, maxiters: 5, fmax: a.fmax, samples_per_peak: a.samples_per_peak };
     let start = Instant::now();
@@ -251,25 +254,54 @@ struct Curves {
     t: Vec<f64>,
     f: Vec<f64>,
     e: Vec<f64>,
+    /// The file holds the common `measurements` table (docs/photometry-format.md).
+    common: bool,
 }
 
-fn read_curves(input: &Path, band: &str) -> Result<Curves> {
-    ensure!(["g", "bp", "rp"].contains(&band), "band must be g, bp or rp");
-    let names = ["source_id".to_string(), format!("{}_obs_time", band), format!("{}_flux", band), format!("{}_flux_error", band)];
+fn one_band(b: &RecordBatch, band: &str) -> Result<RecordBatch> {
+    let c = cast(b.column_by_name("band").context("no column band")?, &DataType::Utf8)?;
+    let keep = c.as_string::<i32>().iter().map(|v| Some(v == Some(band))).collect();
+    Ok(arrow::compute::filter_record_batch(b, &keep)?)
+}
+
+/// What the event filter uses besides the light curve, where the file has it.
+const VET_COLUMNS: &[&str] = &["bp_flux", "bp_flux_error", "rp_flux", "rp_flux_error", "g_n_obs", "transit_acq_flags"];
+
+/// Also returns the `extra` columns, empty for those that the file lacks.
+fn read_curves(input: &Path, band: &str, extra: &[&str]) -> Result<(Curves, Vec<Vec<f64>>)> {
     let reader = parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder::try_new(
         File::open(input).with_context(|| input.display().to_string())?,
     )?;
-    let mask = parquet::arrow::ProjectionMask::columns(reader.parquet_schema(), names.iter().map(String::as_str));
+    let common = ["time", "flux", "flux_err", "band", "flag"].iter().all(|c| reader.schema().index_of(c).is_ok());
+    ensure!(common || ["g", "bp", "rp"].contains(&band), "band must be g, bp or rp");
+    let mut names = if common {
+        ["source_id", "time", "flux", "flux_err", "band", "flag"].map(String::from).to_vec()
+    } else {
+        vec!["source_id".to_string(), format!("{band}_obs_time"), format!("{band}_flux"), format!("{band}_flux_error")]
+    };
+    let wanted = names.iter().map(String::as_str).chain(extra.iter().copied());
+    let mask = parquet::arrow::ProjectionMask::columns(reader.parquet_schema(), wanted);
+    let mut more = vec![Vec::new(); extra.len()];
+    names.truncate(4);
     let (mut id, mut t, mut f, mut e) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for b in reader.with_projection(mask).with_batch_size(1 << 16).build()? {
-        let b = b?;
+        let b = if common { one_band(&b?, band)? } else { b? };
         let ids = b.column_by_name(&names[0]).context("no column source_id")?;
         ensure!(ids.null_count() == 0, "source_id has nulls");
         id.extend_from_slice(cast(ids, &DataType::Int64)?.as_primitive::<Int64Type>().values());
         t.extend(f64_column(&b, &names[1])?);
+        let from = f.len();
         f.extend(f64_column(&b, &names[2])?);
+        if common {
+            let flag = f64_column(&b, "flag")?;
+            f[from..].iter_mut().zip(flag).filter(|(_, flag)| *flag != 0.0).for_each(|(f, _)| *f = f64::NAN);
+        }
         e.extend(f64_column(&b, &names[3])?);
+        for (v, name) in more.iter_mut().zip(extra).filter(|x| b.column_by_name(x.1).is_some()) {
+            v.extend(f64_column(&b, name)?);
+        }
     }
+    ensure!(!common || !id.is_empty(), "{} has no measurements in band {band}", input.display());
     let mut offsets = vec![0];
     offsets.extend((1..id.len()).filter(|&i| id[i] != id[i - 1]));
     if !id.is_empty() {
@@ -278,15 +310,15 @@ fn read_curves(input: &Path, band: &str) -> Result<Curves> {
     let sources: Vec<i64> = offsets[..offsets.len() - 1].iter().map(|&o| id[o]).collect();
     let distinct: std::collections::HashSet<_> = sources.iter().collect();
     ensure!(distinct.len() == sources.len(), "rows of one source must be next to each other");
-    Ok(Curves { sources, offsets, t, f, e })
+    Ok((Curves { sources, offsets, t, f, e, common }, more))
 }
 
 fn events(a: &Events) -> Result<()> {
     let start = Instant::now();
     ensure!(a.search.max_width > 0 && a.search.min_outside > 0, "max-width and min-outside must be at least 1");
-    let c = read_curves(&a.input, &a.band)?;
+    let (c, x) = read_curves(&a.input, &a.band, VET_COLUMNS)?;
     let (mut t, mut f, mut e) = (Vec::with_capacity(c.t.len()), Vec::with_capacity(c.t.len()), Vec::with_capacity(c.t.len()));
-    let (mut groups, mut sources) = (vec![0], vec![0]);
+    let (mut groups, mut sources, mut offsets, mut orders) = (vec![0], vec![0], vec![0], Vec::with_capacity(c.t.len()));
     for w in c.offsets.windows(2) {
         let mut order: Vec<usize> = (w[0]..w[1]).filter(|&i| c.t[i].is_finite()).collect();
         order.sort_by(|&i, &j| c.t[i].total_cmp(&c.t[j]));
@@ -296,21 +328,41 @@ fn events(a: &Events) -> Result<()> {
         e.extend(order.iter().map(|&i| c.e[i]));
         groups.extend(events::split_at_gaps(&t[first..], a.gap).iter().skip(1).map(|g| first + g));
         sources.push(groups.len() - 1);
+        offsets.push(t.len());
+        orders.append(&mut order);
     }
     let found = events::find(&f, &e, &groups, &sources, a.search.options(a.side));
-    let rows: Vec<(i64, usize, &events::Event)> = found
+    let sorted = |v: &[f64]| -> Vec<f64> { if v.is_empty() { Vec::new() } else { orders.iter().map(|&i| v[i]).collect() } };
+    let int = |v: &[f64]| -> Vec<i32> { sorted(v).iter().map(|x| *x as i32).collect() };
+    let [bp, bp_err, rp, rp_err] = [0, 1, 2, 3].map(|k| sorted(&x[k]));
+    let (n_ccd, window) = (int(&x[4]), int(&x[5]));
+    let curves = vet::Curves {
+        offsets: &offsets, time: &t, flux: &f, err: &e, bp: [&bp, &bp_err], rp: [&rp, &rp_err], n_ccd: &n_ccd, window: &window,
+    };
+    let limits = vet::Limits::default();
+    let measures = vet::measure(&curves, &found, &limits);
+    let rows: Vec<(i64, usize, &events::Event, vet::Verdict)> = found
         .iter()
+        .zip(&measures)
         .zip(&c.sources)
-        .flat_map(|((_, ev), &id)| ev.iter().map(move |x| (id, ev.len(), x)))
+        .flat_map(|(((_, ev), m), &id)| ev.iter().zip(m).map(move |(x, m)| (id, ev.len(), x, vet::judge(m, &limits))))
         .collect();
     let table = RecordBatch::try_from_iter([
         ("source_id", Arc::new(Int64Array::from_iter_values(rows.iter().map(|r| r.0))) as ArrayRef),
         ("events_of_source", Arc::new(UInt32Array::from_iter_values(rows.iter().map(|r| r.1 as u32))) as ArrayRef),
         ("start_time", Arc::new(Float64Array::from_iter_values(rows.iter().map(|r| t[r.2.start]))) as ArrayRef),
         ("end_time", Arc::new(Float64Array::from_iter_values(rows.iter().map(|r| t[r.2.start + r.2.width - 1]))) as ArrayRef),
-    ].into_iter().chain(event_columns(rows.iter().map(|r| r.2))))?;
+    ].into_iter().chain(event_columns(rows.iter().map(|r| r.2))).chain([
+        ("vet_status", Arc::new(StringArray::from_iter_values(rows.iter().map(|r| r.3.status.name()))) as ArrayRef),
+        ("vet_reasons", Arc::new(StringArray::from_iter_values(rows.iter().map(|r| vet::reason_names(r.3.reasons)))) as ArrayRef),
+    ]))?;
     write(&a.out, &[table])?;
-    eprintln!("{} events in {} sources, {} points, {:.2?}", rows.len(), c.sources.len(), t.len(), start.elapsed());
+    let count = |s| rows.iter().filter(|r| r.3.status == s).count();
+    eprintln!(
+        "{} events in {} sources, {} points: {} pass, {} unconfirmed, {} rejected, {:.2?}",
+        rows.len(), c.sources.len(), t.len(), count(vet::Status::Pass), count(vet::Status::Unconfirmed), count(vet::Status::Reject),
+        start.elapsed()
+    );
     Ok(())
 }
 
@@ -318,13 +370,20 @@ fn microlens(a: &Microlens) -> Result<()> {
     let start = Instant::now();
     ensure!((0.0..=1.0).contains(&a.limb_darkening), "limb-darkening must be between 0 and 1");
     ensure!(!a.bands.is_empty() && a.bands.iter().enumerate().all(|(i, b)| !a.bands[..i].contains(b)), "bands must be given once each");
-    let curves = a.bands.iter().map(|b| read_curves(&a.input, b)).collect::<Result<Vec<_>>>()?;
-    let stars: Vec<Vec<lens::Band>> = (0..curves[0].sources.len())
-        .map(|i| {
+    let curves = a.bands.iter().map(|b| Ok(read_curves(&a.input, b, &[])?.0)).collect::<Result<Vec<_>>>()?;
+    // In the common tables each band has its own rows, and may lack some of the stars.
+    let rows_of: Vec<std::collections::HashMap<i64, std::ops::Range<usize>>> =
+        curves.iter().map(|c| c.sources.iter().zip(c.offsets.windows(2)).map(|(&id, w)| (id, w[0]..w[1])).collect()).collect();
+    let mut seen = std::collections::HashSet::new();
+    let ids: Vec<i64> = curves.iter().flat_map(|c| &c.sources).copied().filter(|&id| seen.insert(id)).collect();
+    let stars: Vec<Vec<lens::Band>> = ids
+        .iter()
+        .map(|id| {
             curves
                 .iter()
-                .map(|c| {
-                    let r = c.offsets[i]..c.offsets[i + 1];
+                .zip(&rows_of)
+                .map(|(c, rows)| {
+                    let r = rows.get(id).cloned().unwrap_or(0..0);
                     lens::Band { time: &c.t[r.clone()], flux: &c.f[r.clone()], err: &c.e[r] }
                 })
                 .collect()
@@ -332,8 +391,7 @@ fn microlens(a: &Microlens) -> Result<()> {
         .collect();
     let opt = lens::Options { gamma: a.limb_darkening, min_improvement: a.min_improvement, ..Default::default() };
     let found = lens::classify_all(&stars, opt);
-    let rows: Vec<(i64, &lens::Report)> = curves[0]
-        .sources
+    let rows: Vec<(i64, &lens::Report)> = ids
         .iter()
         .zip(&found)
         .filter_map(|(&id, r)| Some((id, r.as_ref()?)))
