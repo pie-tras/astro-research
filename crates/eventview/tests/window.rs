@@ -15,7 +15,9 @@ fn open(source: Arc<dyn EventSource>) -> Harness<'static, App> {
 
 /// Repaints until worker threads have delivered their images.
 fn settle(h: &mut Harness<'static, App>) {
-    for _ in 0..600 {
+    // Without optimization the whole frame takes many seconds to make, more on a busy computer.
+    let start = std::time::Instant::now();
+    while start.elapsed() < Duration::from_secs(120) {
         h.step();
         if h.state().idle() {
             break;

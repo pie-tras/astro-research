@@ -1,0 +1,177 @@
+# Codebase Audit (December 2026)
+
+Baseline audited: commit `1378d26` on `main` (~17,200 LOC across 8 Rust crates, Python validation/benchmark scripts, and `docs/`). Also accounts for PRs [#11](https://github.com/pie-tras/astro-research/pull/11) (`gaiaphot microlens`) and [#12](https://github.com/pie-tras/astro-research/pull/12) (`correlate`, `followup`, and `eventview --store`), both merged since, plus the target hardware profile recorded in [plans.md](plans.md#where-to-run) (local 12-core Ryzen 9 5900X / 64 GB RAM / RTX 3080, scaling to `us-east-1` cloud compute next to MAST/Roman public buckets).
+
+See [roadmap/README.md](roadmap/README.md) for the detailed 3-phase execution plan derived from this audit.
+
+---
+
+## Review of this audit (29 December 2026)
+
+The audit was checked against the code, the saved runs, a fresh run on 130 Roman images, a real Roman file, one Gaia
+DR4 file and the Roman documentation. It found real faults, and those marked **fixed** are fixed with this review. Some
+of its claims are wrong, among them two of its three headline Roman limits. The text below is corrected where it would
+mislead; its severities are the audit's own.
+
+### Real, and fixed
+
+| Fault | What was measured | Fix |
+| --- | --- | --- |
+| Transit search loses long dips at phase zero (copied from astropy) | At 8 times the shortest duration, 13% of phases lose over 5% of the signal-to-noise; the worst keeps 67% | `wrap` option, about 3% slower. The default stays bit-identical to astropy, so set `wrap` and `keep_last_bin` for science |
+| Slow variables were found, then dropped | 258 more events in the Roman LMC run (916 instead of 658). They pass the shape test, so the audit's `0/0` explanation is wrong: only the demand for single-image detections dropped them | They no longer need single-image detections. They rank last, so raise `--max-events` to see them. How many are real is not known |
+| Hot pixels pass as stars when the sky is not subtracted | 6% of the stars in the ecliptic field, 1.9% in the LMC | Tested above the sky |
+| ZTF distortion missing from saved images | Positions off by 0.28 arcsec (median) to 1.03 arcsec (corners), a pixel | TPV terms are written |
+| ZTF download uses one folder for all fields | The archive has folders 000, 001, 700 and 908 | Folder from the field number; rows without seeing or flags are skipped |
+| `gaiaphot events --band bp` confirms BP with BP | By reading | A band no longer checks itself. `survey` searches G, so it was never affected |
+| Lomb-Scargle infinite or NaN on an even cadence or a perfect sine | Test fails without the fix | Zero where the power is undefined |
+| `eventview --store` fails on stars from `survey` | `survey` writes no `sources` table | Relative to the star's own median |
+| `Wcs::to_pixel` accepts the opposite side of the sky | Test | No pixel is given |
+| Smaller ones | | AVX2 checked at run time; difference planes mapped after they are written; infinite errors kept out of the reference; diagonal dithers; barycentric frame checked; the Gaia epoch test (off by a day); the viewer test that timed out in debug builds |
+
+### Wrong or overstated
+
+| Claim | What is true |
+| --- | --- |
+| Open files run out at 250 to 340 images | A mapped file is closed at once, so none stay open (now tested). The limit is the kernel's 65,530 maps, about 16,000 images. The disk and memory limits are real |
+| Roman rolls about 1 degree a day in the bulge survey | The orientation is [fixed within a season](https://roman-docs.stsci.edu/roman-community-defined-surveys/galactic-bulge-time-domain-survey) and turns by 180 degrees between spring and autumn. One reference can serve a season; several are needed only to join seasons |
+| Half precision adds 500 to 1,000 ppm, more than a small planet | At most 488 ppm and typically 200 ppm in one pixel, independent between pixels, so tens of ppm in an aperture. The errors are half precision in the file already |
+| Roman times may be off by 500 s | The files give `ICRS/BCRS`, one astronomical unit from the barycentre. Times are right |
+| Missing flags `CHARGELOSS`, `OPEN`, `ADJ_OPEN`, `RC` | These are JWST flags; Roman has none of them (`roman_datamodels` 1.2.0) |
+| The pixel area map `roman.area` is ignored | The files have no such array. The area can be computed from the WCS; it affects absolute fluxes, not changes |
+| `star_like` rejects sharp Roman stars | In F146 nearly all real stars have 10 to 50% of the light in the brightest pixel, far below the 65% limit. Bluer filters are not tested |
+| `transit_acq_flags` is corrupted by conversion | The column is int32 in DR4, with values near 8,400 |
+| Null `g_n_obs` and zero errors break the filter | Neither occurs in 2.15 million transits of one DR4 file |
+| 35% chance of an identifier collision | Right for 2.8 billion hashes, but no table has that many: about 0.6% for all Gaia events |
+| `position_id` collisions in crowded fields | Needs two stars within a third of a pixel; the closest pair found is 1.2 pixels apart |
+| One moving track off the image stops the run | The cut-out covers all epochs, including those on the image |
+| `events.rs` loses precision; `clip.rs` diverges | About 1e-4 even after a million-sigma first point; impossible for limits above 1.41 sigma (3 is used) |
+| AVX2 and mapping faults are critical | Neither could give a wrong result on Linux and existing processors. Fixed as good practice |
+
+### Added by this review
+
+* The artificial dips in `survey` skip the filter, and `[checks]` limits passing events only from above. Since PR 16
+  `survey status` also warns when too few pass, so a filter that rejects everything shows up there.
+* Shares of different sizes can run together in one directory and repeat work. The results are the same either way.
+* The transit search's log-likelihood leaves out a factor, as astropy's does, which favours long dips. Use `snr`.
+* PRs 11 and 12 are merged, so nothing in the roadmap waits for them.
+* Nothing found here makes the results of a Gaia run wrong.
+
+---
+
+## 1. Executive Summary
+
+The repository starts from a strong low-level engineering base: runtime AVX-512/AVX2+FMA dispatch (`gaiaphot::simd`), a custom Kaiser–Bessel Type-1 NUFFT for Lomb–Scargle (up to 263x faster than default `astropy`), exact circular aperture overlap, Bramich spatially varying DIA, direct HTTP range-request Parquet streaming, a tiled `wgpu`/`egui` viewer (`eventview`), and a crash-resumable survey runner (`survey`). Every numeric kernel passes Level-1 arithmetic parity against `astropy`/`photutils`/`numpy`.
+
+Three structural gaps separate the current codebase from a Roman-scale multi-phenomenon discovery suite (exoplanets, TNOs/KBOs, free-floating planets / microlensing, and general variability):
+
+1. **Roman Space Telescope scale & geometry blockers:** `diffphot` rejects any Roman frame rolled by more than ~10 arcsec (`pipeline.rs:201`), so the spring and autumn seasons, 180 deg apart, need separate references; requires 842 GB of `f16` scratch per SCA per 8,400-exposure bulge season (rounding each pixel by at most 488 ppm); materializes 161 GB of light curves in RAM and ~100 GB in a single Arrow `RecordBatch`; and loses ~20% of Roman star measurements to single masked pixels touching circular apertures.
+2. **Verified correctness and soundness defects:** BLS misses transits longer than `d_min` wrapping around phase 0 (`bls.rs:158-176`); `simd.rs` enables `avx2` in `#[target_feature]` without checking `is_x86_feature_detected!("avx2")`; `diffphot` opens `.diff` scratch files under concurrent `MAP_PRIVATE` + `MAP_SHARED` mappings (`pipeline.rs:208-222`), silently strips ZTF TPV WCS distortion on FITS export (`wcs.rs:113-143`), converges to antipodal coordinates in `Wcs::to_pixel` (`wcs.rs:41-46, 223-241`), and effectively kills its own autocorrelation slow-variable finder (`pipeline.rs:745-775, 888-897`); `gaiaphot events --band bp` self-vets BP against itself; `survey` has a concurrent `--part` temp-file race; and `eventview` permanently leaks memory-mapped FITS VMAs.
+3. **Science engine gaps beyond PRs #11 and #12:** Dense Roman-like BLS is currently only 1.0x `astropy` on 1 core with no detrending/systematics removal, limb-darkened TLS, or transit vetting; PR #11's microlensing fitter needs cross-star simultaneous-brightening rejection, slow-variable rejection, binary-lens/parallax support, and prevention of reference self-subtraction in `diffphot`; and faint sub-threshold TNO discovery needs GPU/SIMD shift-and-stack plus curved barycentric/heliocentric orbit linking with measured astrometric centroids.
+
+---
+
+## 2. Workspace Inventory & Verification Status
+
+| Crate | Approx. LOC | Role | Unit/Integration Tests | Clippy Warnings | Maturity |
+| --- | ---: | --- | --- | ---: | --- |
+| `crates/diffphot` | 3,470 | Roman ASDF & ZTF FITS differencing, aperture photometry, detection, tracklet linking | 10 pass (0 in 8 files incl. `pipeline.rs`) | 12 lib / 13 test | Small-field prototype; not Roman-season scalable |
+| `crates/gaiaphot` | 3,140 | Gaia DR3/DR4 HTTP-range Parquet streaming; BLS, GLS/NUFFT, one-time events & vetting | 18 pass (0 in 6 files incl. `bls.rs`) | 29 | Strong kernels; Gaia-coupled; dense BLS needs overhaul |
+| `crates/photdata` | 2,160 | Format v2 Arrow/Parquet schema, sky/HEALPix math, coverage, Bayesian star matching | 11 pass (1 buggy epoch test) | 4 | Clean schema foundation; flat layout; Gaia-anchor only |
+| `crates/survey` | 1,530 | Resumable section-by-section run manager with synthetic injection self-checks | 13 pass (5 unit + 8 restart) | 2 test | Solid single-node crash recovery; hardcoded to Gaia DR4 |
+| `crates/eventview` | 2,520 | `wgpu`/`egui` tiled viewer for cutouts, full frames, rings & light curves | 14 pass, **1 fail**, 1 ignored | 0 | Fast tiled UI; locked to `diffphot` v1 (extended in PR #12) |
+| `crates/*-py` | 460 | PyO3 0.30 / NumPy bindings (`diffphot-py`, `gaiaphot-py`, `photdata-py`) | 0 | 2 | Manual `.so` copy; no GIL release, packaging, or Arrow bridge |
+| `python/*.py` | 1,290 | Level 1–4 parity, benchmark, recovery & vetting scripts | — | — | Good methodology; requires external downloads; no CI |
+
+### Live Diagnostic Run (`1378d26` / `e9243f7`)
+
+- **`cargo test --workspace --no-fail-fast`**: 66 passed, **1 failed**, 1 ignored, 0 doc-tests.
+  - Failure: `crates/eventview/tests/window.rs::keys_table_and_whole_frame` panicked at `window.rs:25:5: images never arrived`. Pressing `F` requests full 4088x4088 synthetic mipmap pyramids; in unoptimized debug builds on software rendering, CPU pyramid construction exceeds `settle()`'s hardcoded 12 s wall-clock loop (`600 * 20 ms`).
+- **`cargo clippy --workspace --all-targets`**: 0 errors, ~49 warnings (`excessive_precision` in `simd.rs`, `neg_cmp_op_on_partial_ord`, `chunks_exact_to_as_chunks`, `collapsible_if`, `too_many_arguments`, `ptr_arg`).
+- **Build & CI:** No `.github/workflows` CI, no `LICENSE`, no `[workspace.dependencies]` or `[profile.release]` tuning in root `Cargo.toml`, `clap` compiled unconditionally into library crates, and `crates/survey/build.rs:17` emits `cargo:rerun-if-changed=../` (rebuilding `survey` on any workspace edit).
+
+---
+
+## 3. Verified Bugs, Edge Cases & Soundness Risks
+
+### 3.1 `crates/diffphot` & `crates/diffphot-py`
+
+| Severity | Issue | Location | Details |
+| --- | --- | --- | --- |
+| Critical | POSIX/Rust `mmap` aliasing hazard on `.diff` | `crates/diffphot/src/pipeline.rs:208-222, 255-264` | Opens `{i:05}.diff` via `MAP_PRIVATE` (`Plane::open`) before opening the same file via `MAP_SHARED` (`MmapMut::map_mut`) to write residuals. Visibility of `MAP_SHARED` writes in an existing `MAP_PRIVATE` map is POSIX-unspecified and violates Rust aliasing guarantees. |
+| Critical | TPV WCS distortion silently stripped on FITS export | `crates/diffphot/src/wcs.rs:113-143` | `Tan::cards` writes only `Distortion::Sip`. ZTF `Distortion::Tpv` is written as plain `RA---TAN`, corrupting corner astrometry in all ZTF `reference.fits`, `frames/`, and `cutouts/`. |
+| Critical | Antipodal false convergence in `Wcs::to_pixel` | `crates/diffphot/src/wcs.rs:41-46, 223-241` | `project()` never checks `d = s*s0 + c*c0*ca > 0`. A point 180 deg opposite `start` produces `(0, 0)`, so Newton iteration immediately returns `Some(start)`. |
+| Critical | `f16` scratch quantization overflows & adds ~500–1,000 ppm noise | `crates/diffphot/src/pipeline.rs:71-103, 209, 240` | IEEE binary16 overflows at `65,504` (`-> Inf`), underflows small sigmas to `0.0` (masking pixels), and injects 10-bit quantization error *before* `phase::Fit`, exceeding small-planet transit depths. |
+| High | Lag-1 autocorrelation slow-variable finder is dead code | `crates/diffphot/src/pipeline.rs:745, 775, 888, 897, 1018-1046` | `group()` adds slow variables too faint for single frames; `keep_star_shaped` zeros weights for `|z| <= 2` (`0/0 = NaN` -> dropped), and `measure_and_save` filters all non-moving events by `min_detections` single epochs at `>= 5.5 sigma`. |
+| High | Roman metadata, DQ flags, ephemeris frame & PAM omissions | `crates/diffphot/src/frame.rs:34, 50-65, 81, 84` | Never checks `ephemeris_reference_frame` (geocentric vs barycentric = ~500 s BJD error); ignores Pixel Area Map (`roman.area`, 1–10% flux variation); hardcodes `roman.err` as `float16`; omits `NONLINEAR`, `UNRELIABLE_SLOPE`, `UNRELIABLE_ERROR`, `AD_FLOOR`, `CHARGELOSS`, `OPEN`, `ADJ_OPEN`, `RC`, `DROPOUT`, `OUTLIER`, `NO_FLAT_FIELD`, `NO_SAT_CHECK`, `REFERENCE_PIXEL` from `ROMAN_BAD`; lets `±Inf` pixels/sigmas poison `phase::Fit` floor (`pipeline.rs:249-250`). |
+| High | `star_like` & `keep_star_shaped` fail on undersampled Roman stars | `crates/diffphot/src/pipeline.rs:548-566, 748-775, 792` | `top < 0.65 * sum` rejects sharp centered blue Roman PSFs (`F062`/`F087`/`F106`/`F146`); line 792 runs on sky-unsubtracted Roman `reference.data` (letting hot pixels pass); `keep_star_shaped` stacks Roman `diff` frames without aligning sub-pixel `offset` and corrupts constant subtraction at masked pixels. |
+| High | ZTF fetch fails on fields >= 1000 & nullable IRSA rows | `crates/diffphot/src/fetch.rs:92, 107, 114` | Hardcodes `/000/field{field:06}` instead of `field / 1000` (404 on fields 1000–1895); fails entire fetch on any `null` IRSA CSV field; unchecked date slice `&d[..4]`. |
+| High | Crowded-field `position_id` collisions corrupt `source_id` links | `crates/diffphot/src/output.rs:59-61`, `pipeline.rs:1056-1060, 1113, 1148` | Truncates (not rounds) to `1e-5` deg (0.036", 0.33 Roman px); `save_stars` drops colliding stars while `save_events` maps `events.source_id` to the colliding ID (pointing faint-star events to brighter neighbors). |
+| High | FFI panic vectors in `diffphot-py` | `crates/diffphot-py/src/lib.rs:22-147` | Unchecked `degree > 5`, `r_ap <= 0`, `cell == 0`, zero dimensions, and mismatched array shapes panic across Python FFI. |
+| Medium | Numerical & edge-case defects in DIA, phase, WCS, ASDF, FITS & time | `kernel.rs:62-105, 252, 268`, `phase.rs:29-38, 97-105`, `asdf.rs:136-181, 251-286`, `time.rs:9-45`, `pipeline.rs:280, 441, 519, 700, 832, 1198` | Expanded `y^T y - 2 y^T D k + k^T D^T D k` from `f32` dots can produce negative chi-squared; unregularized 732-parameter kernel allows as few as 18 stamps and ignores ref noise/scale<=0; `phase::auto_degree` fails on diagonal dithers and Gram downdating loses SPD when >50% frames clip; `asdf.rs` lacks `zlib`/`blsc`, streamed blocks, non-`[-1,1]` polynomial domains, and non-square `Poly2`; `time.rs` hardcodes `TT_UTC = 69.184` and field-center-only BJD; `typical_pointing` hardcodes `4087.0`; `find` fails to reject `NaN`-noise frames; ZTF `f.sigma` resampled with Lanczos-3; `save_events` bails whole run if one moving track extrapolates off-image; `/tmp/diffphot-<pid>` leaked on Ctrl-C/panic. |
+
+### 3.2 `crates/gaiaphot` & `crates/gaiaphot-py`
+
+| Severity | Issue | Location | Details |
+| --- | --- | --- | --- |
+| Critical | BLS phase-wrap blind spot for every duration `d > d_min` | `crates/gaiaphot/src/bls.rs:155-225, 292-301` | Pads only `1..=oversample` bins (`d_min`), not `(d_max / bin).round()`, leaving up to ~36% of phases untested for longer durations wrapping across phase 0. Also inherits astropy's biased `0.5 * iv * depth^2` log-likelihood (omitting `w_out / (w_in + w_out)`), accepts `NaN` in `durations`, and allows `1e9` bins = 16 GB/thread OOM. |
+| Critical | Missing `avx2` runtime guard in `dispatch!` | `crates/gaiaphot/src/simd.rs:19-31` | `avx512` enables `#[target_feature(enable = "...avx2,fma")]` but omits `is_x86_feature_detected!("avx2")`, violating Rust's explicit target-feature safety contract. Also `exp_small` wraps exponent bits to `-inf`/`NaN` for `|x| >= 709`. |
+| High | `gaiaphot events --band bp/rp` self-vets against itself | `crates/gaiaphot/src/main.rs:244, 295, 313-319` | Always loads `bp_flux`/`rp_flux` as auxiliary color bands regardless of `--band`, so `--band bp` confirms every BP glitch against itself. |
+| High | `events.rs` zero-baseline, `outside_chi2` cancellation & NaN-bridging | `crates/gaiaphot/src/events.rs:114-158` | `height / (level + zero)` produces `±Inf`/`NaN` or flips sign when baseline <= 0 (difference-imaging flux); anchoring prefix sums at `flux[0]` causes catastrophic cancellation in `outside_chi2`; `Event.width` spans raw indices across skipped NaNs (bridging months/years in a `max_width = 2` search); strong spikes emit opposite-sign echo events in adjacent local-background windows. |
+| High | Lomb–Scargle `NaN`/`+Inf` on clean sines, Nyquist aliases & `n = 0` | `crates/gaiaphot/src/ls.rs:24-32, 86-91, 195-220, 243-254`, `nufft.rs:106-111` | NUFFT rounding `z = 1 + 1e-12` causes `fap_baluev` to return `NaN` (also breaks for `n <= 3`); singular denominator at regular-cadence Nyquist aliases (Roman 12.1 min) yields `+Inf` picked by `best_peak`; `power_par` lacks `grid.n == 0` guard and passes `n = 0` to `Nufft::run`; `turns` silently corrupts for `|f * t| >= 2^51`. |
+| High | Remote Parquet, catalog & CCD data integrity bugs | `crates/gaiaphot/src/remote.rs:25-39, 66-104, 246-248`, `catalog.rs:171-172, 207-221, 247-257`, `ccd.rs:31-40, 80-97` | `remote::select` silently drops non-null pages lacking min/max stats; `get_range` rejects HTTP 200 on small files, bypasses rate limiter, and has no retry jitter or `Retry-After`; `in_cone` reads NULL `(ra, dec)` as `(0, 0)`; `dr4_ccd_events` splits stars straddling Parquet row groups; `ccd::fixed` ignores inner list nulls (NULL CCD flags read as `0` = good). |
+| Medium | Vetting, clipping, mag, summary & PyO3 bugs | `vet.rs:68-207, 442`, `clip.rs:49-55`, `mag.rs:33-52`, `lightcurve.rs:62-92`, `gaiaphot-py/src/lib.rs:40, 161-197` | `vet` misses `e > 0 && e.is_finite()` in `excursion`/`outliers`, maps null `g_n_obs` -> `0` disabling `FEW_CCDS`, and hardcodes Gaia `MOMENTS = [2s, 10s]` (breaks on staring exposures); `clip` diverges from astropy when an iteration clips all points; `mag` drops subnormals and `flux_to_mag_par` lacks length check; `lightcurve` yields `+inf` `mean_mag_err` for `n == 0`; `gaiaphot-py` lacks length/arg validation (FFI panics), calls `vet::judge` twice, and omits `episode`. |
+
+### 3.3 `crates/photdata`, `crates/survey`, `crates/eventview` & `crates/photdata-py`
+
+| Severity | Issue | Location | Details |
+| --- | --- | --- | --- |
+| Critical | Concurrent `--part` temp-file collision & broken lock isolation | `crates/survey/src/store.rs:46`, `crates/survey/src/main.rs:130-154, 180-188` | All `--part k/N` workers write `bands/gaia_dr4/all.parquet` via the same `.all.parquet.part` temp path (race -> `ENOENT`/corruption). Lock `.lock-{part+1}-of-{parts}` allows overlapping partitions (`1/2` vs `1/4`). `survey refresh` is unlocked. |
+| High | Bitmask corruption via `f64 as i32` in `survey` | `crates/survey/src/steps.rs:97-100` | Converts `transit_acq_flags` to `f64` then casts `x as i32`; bits >= 31 saturate to `i32::MAX` (`0x7FFF_FFFF`), corrupting `window_kind` (`flags & 0x70`). |
+| High | `Store::light_curves(..., relative=true)` broken & `Store::read` filtering bugs | `crates/photdata/src/store.rs:70-107, 142-153, 210-221`, `gaia.rs:80` | `light_curves` assumes 1:1 section filename parity with `sources/` (broken for `survey` outputs) and turns all Gaia BP/RP curves into `NaN` (`gaia::sources` only writes `band = "G"`). `Store::read` misfilters unsorted `only` IDs, errors on nullable key columns (`Events.source_id`, `Detections.event_id`), and leaks unrequested key column. `Store::write` lacks `sync_all()` and thread-safe temp naming. |
+| High | Hard panics on NaN/out-of-range coordinates & list-null corruption | `crates/photdata/src/sky.rs:6-45, 83-87`, `column.rs:97, 107`, `schema.rs:187-197`, `gaia.rs:42-44` | `healpix29` panics on `NaN` or `|dec| > 90`; `from_nuniq` underflows for `n < 4`; `in_cells` underflows for `order > 29`; `f64_rows`/`i64_rows` ignore inner list null bitmaps; `Table::check` skips `List(Float64)` finiteness. |
+| High | 63-bit FNV-1a ID collision probability (~35% at 2.8B rows) | `crates/photdata/src/id.rs:4-26` | At Gaia/Roman billion-row scale, 63-bit hashes have high birthday collision probability and weak avalanche; `id::event` is sensitive to sub-mas / sub-ms jitter. |
+| High | Multi-epoch search, uniform crowding & duplicate anchors in `matching.rs` | `crates/photdata/src/matching.rs:256-322, 342-476` | Searches radius at `mid` epoch *before* propagating to `other.epoch[b]` (missing high-PM stars) without post-propagation cutoff; ignores flux/color priors, parallax, and spatial crowding gradients; single rigid `frame_offset`; duplicates `relation = "anchor"` rows across multiple `objects/all/*.parquet` files. |
+| High | Unbounded mmap VMA leak & rendering/FITS edge cases in `eventview` | `crates/eventview/src/image.rs:40-45`, `frames.rs:80-85`, `gpu.rs:130-145`, `fits.rs:76-99, 128`, `run.rs:202-244`, `panels.rs:69-84, 206-212` | `Pixels::Mapped` reports `0` resident bytes so `Frames::begin` never evicts mapped FITS files (`vm.max_map_count` exhaustion). `gpu.rs` divides by 0 on collapsed panels and reallocates uniform buffers per repaint; `fits.rs` fails on 90-deg rotated headers omitting `CD1_1` and lacks ASDF / `.fits.fz` / non-float32 FITS; `Runs::epochs` does not sort by `mjd`; `shared_limits` latches permanently to the first loaded epoch. |
+| Medium | `survey` crash atomicity, self-check blind spot & `photdata` converter bugs | `survey/src/run.rs:141-158, 191-287`, `steps.rs:200-254`, `tables.rs:114-156`, `config.rs:59-67`, `photdata/src/time.rs:25-27`, `diffphot.rs:167-257` | Non-atomic multi-file `--redo` before manifest update; `fakes()` never exercises `vet()`; `ureq` 600 s timeout stalls Ctrl-C; `Config::parse` allows `nan`/`inf`; `photdata::time` test `gaia_epoch` is off by 1 day (`2191.0 - 0.5` vs `+ 0.5`, masked by `0.003` yr tolerance); `diffphot::import` drops stationary detection fluxes and masked moving epochs, and writes duplicate `bands` files. |
+
+---
+
+## 4. Roman-Scale Performance & Scalability Walls
+
+One 72-day Roman Galactic Bulge Time Domain Survey (GBTDS) season generates **~8,400 exposures x 18 SCAs = ~151,000 images (~31 TB of L2 pixel data; ~1.4 TB/day overall)** and **~300k–500k stars per SCA**.
+
+1. **`diffphot` FD, Scratch Disk & RAM Blowups:**
+   - **Map ceiling (`pipeline.rs:209, 219-222`):** `4 * N` live mmaps against `vm.max_map_count = 65,530`, so about 16,000 exposures. No file descriptors are held.
+   - **Page-cache thrashing (`pipeline.rs:236-262`):** Row-major pass across `3 * N` scratch files (`842 GB/SCA`) causes 4,088 random-I/O sweeps over disk once working set exceeds RAM; per-thread scratch alone uses `412 MB/thread` at `N = 8,400` (~26 GB on 64 cores).
+   - **Light-curve & Parquet RAM spikes (`pipeline.rs:579-604`, `output.rs:45-56`):** `light_curves()` holds `by_epoch` + transposed `out` simultaneously (**161 GB** for 300k stars x 8,400 epochs); `output::table()` builds all 2.52B rows of `flux.parquet` as a single Arrow `RecordBatch` (~100 GB).
+   - **Moving-object cutout explosion (`pipeline.rs:1186-1219`):** Full-track bounding box across all epochs allocates ~10–20 GB RAM/disk for a single fast mover.
+   - **Linker & compute bottlenecks:** `events::moving` (`events.rs:119-150`) is single-threaded with `O(reach^2)` HashMap scans across cadence gaps (millions of lookups/hit on multi-day gaps); `asdf::Tf::eval` heap-allocates `Vec<f64>` per transform node; `resample::sample_body` and `phase::predict_body` ignore their `FMA` generic; `linalg` lacks `dispatch!`.
+2. **Dense BLS & Time-Series Bottlenecks:**
+   - **Dense BLS (`bls.rs`) matches `astropy` only 1.0x on 1 core** (152 ms/star for 5k epochs x 5k periods): ~85–90% is spent in non-vectorizable AoS scatter-add binning + redundant astropy-rounding `near()` checks + `s.bits` updates even in dense mode, followed by 3 unfused passes (`differences`, `objective`, `.position`) with 5 `f64` divisions + `sqrt` per bin.
+   - **Lomb–Scargle (`ls.rs`, `nufft.rs`):** Per-star `Prepared` + `fine_table` allocations (~8B allocs across Gaia DR4); 3 separate 56-term x 16-pt Kaiser–Bessel spreads (`wy` and `w` could share one spread); `power_par` caps NUFFT parallelism at 3 threads.
+   - **`events.rs` & `catalog.rs`:** `O(N * max_width)` boxcar blows up on 12.1-min Roman cadence (120–1,000 points per multi-day event) with `O(K^2)` overlap filtering; `catalog::overlap` linearly scans `KeyRanges` (1.67B comparisons for 50k IDs across 33,470 Gaia files).
+3. **Storage & Orchestration Ceiling (`photdata`, `survey`):**
+   - Flat `<table>/<dataset>/<section>.parquet` layout with no HATS/HEALPix manifest index, no S3/GCS backend, no range-interval or Page-Index pruning in `photdata`, `Float64` fluxes in `Measurements`, and all-in-RAM `coverage::exposures`.
+   - `survey` is local-only, Gaia-only, uses unbalanced static modulo `--part k/N` sharding, and performs `O(5N)` metadata checks on startup.
+4. **Python Binding Bottlenecks (`*-py`):**
+   - None of the 3 PyO3 crates release the GIL (`py.detach`) during Rayon work; `diffphot-py` and `gaiaphot-py::single_events` spawn and destroy an OS Rayon thread pool on every call; no `maturin`/`pyproject.toml` packaging or zero-copy Arrow C Data Interface.
+
+---
+
+## 5. Science Readiness Matrix (Accounting for PRs #11 & #12)
+
+| Domain | At `1378d26` | PRs #11 & #12 (merged) | Remaining Gaps for Roman-Scale Science |
+| --- | --- | --- | --- |
+| **Roman Image Photometry** | ASDF+gWCS reader, fixed-roll dither-phase reference, circular aperture photometry | — | Multi-season (180 deg roll) subtraction (ZOGY / roll-binned / ePSF), streaming reference-then-subtract, crowded-field forced ePSF photometry (recovers ~20% masked-pixel loss), 18-SCA + pixel area from the WCS + full DQ + Gaia astrometric registration. |
+| **Exoplanet Transits** | Fast sparse BLS (`gaiaphot::bls`), GLS (`ls.rs`) | JWST transit-depth follow-up validation (PR #12 `followup`) | Fix BLS phase-wrap bug; 15–50x faster dense BLS + Fast Folding Algorithm (FFA); detrending (biweight/SG, PCA/CBV/SysRem, 1D GP); limb-darkened TLS; red-noise SDE/FAP; transit vetting (odd/even, secondary, V-vs-U, centroid shift); CLI + TESS/Kepler benchmark harness. |
+| **FFPs & Microlensing** | Boxcar one-time events (`gaiaphot::events`), Gaia color vetting (`vet.rs`) | `gaiaphot microlens` PSPL/FSPL + flare fitter (PR #11); `correlate lenses` two-site mass/distance on sims (PR #12) | Cross-star simultaneous-brightening rejection (318/812 MOA artifacts passed in PR #11); slow-variable rejection (47/196 `v` objects passed); prevent `phase::Fit` self-subtraction; multi-band achromaticity & blending; binary-lens (`2L1S`) anomaly detector; real Gaia/Roman ephemerides (`obs_x/y/z`) for two-site parallax; sub-mas astrometric microlensing centroids. |
+| **TNOs / KBOs / Moving Objects** | Single-frame bright-hit linear pixel linker (`diffphot::events::moving`), Gaia per-CCD search | `correlate orbits` / `track` curved linking & known-body dip stacking (PR #12) | **GPU (`wgpu` / RTX 3080) shift-and-stack (KBMOD-style)** for sub-threshold faint TNOs (25–28 mag); multi-SCA / multi-season curved linking with real measured per-epoch centroids + covariances; trailed-source pill apertures; Roman L1 ramp-group read-by-read photometry for sub-second occultations; integrate `pixel_check.py` + bad-CCD exclusion into `ccd-events`. |
+| **Cross-Survey Fusion & Vetting** | Bayesian Gaia-to-X matching (`photdata::matching`), `eventview` v1 | `eventview --store` & linked-events view, Hubble/JWST `followup` (PR #12) | Non-Gaia anchors (Roman F146 <-> F087/F213/Rubin for the 90–99% of stars fainter than G~21); color/magnitude priors & spatially varying crowding; automated cross-filter registration (manual in PR #12); interactive vetting write-back & ASDF/remote cutout viewing in `eventview`. |
+
+---
+
+## 6. Code Duplication, Dependencies & Test Coverage
+
+- **Cross-crate duplication:** Two divergent FITS readers (`diffphot/src/fits.rs` vs `eventview/src/fits.rs`), 4x Arrow/Parquet column & ZSTD-3 writer helpers (`photdata`, `diffphot`, `eventview`, `survey`), 3x spherical geometry/projection (`photdata`, `gaiaphot`, `diffphot`), 3x SplitMix64 PRNG, 2x `clip.rs`, 2x FNV-1a, 2x `EPOCH_MJD`, and 6+ inconsistent `median` helpers.
+- **Crate coupling:** `gaiaphot` mixes telescope-agnostic time-series/SIMD kernels with Gaia CDN/CCD/vetting code; `diffphot/src/pipeline.rs` (1,221 LOC) bundles 10 distinct responsibilities in one file.
+- **Test blind spots:** 14 modules have zero Rust unit tests (`bls.rs`, `clip.rs`, `mag.rs`, `lightcurve.rs`, `remote.rs`, `pipeline.rs`, `asdf.rs`, `frame.rs`, `fits.rs`, `fetch.rs`, `resample.rs`, `output.rs`, `photdata/src/coverage.rs`, and all three `*-py` crates).

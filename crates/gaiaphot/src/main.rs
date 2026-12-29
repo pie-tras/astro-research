@@ -338,7 +338,13 @@ fn read_curves(input: &Path, band: &str, extra: &[&str]) -> Result<(Curves, Vec<
 fn events(a: &Events) -> Result<()> {
     let start = Instant::now();
     ensure!(a.search.max_width > 0 && a.search.min_outside > 0, "max-width and min-outside must be at least 1");
-    let (c, x) = read_curves(&a.input, &a.band, VET_COLUMNS)?;
+    let (c, mut x) = read_curves(&a.input, &a.band, VET_COLUMNS)?;
+    // A band cannot confirm its own events.
+    match a.band.as_str() {
+        "bp" => x[..2].iter_mut().for_each(Vec::clear),
+        "rp" => x[2..4].iter_mut().for_each(Vec::clear),
+        _ => {}
+    }
     let (mut t, mut f, mut e) = (Vec::with_capacity(c.t.len()), Vec::with_capacity(c.t.len()), Vec::with_capacity(c.t.len()));
     let (mut groups, mut sources, mut offsets, mut orders) = (vec![0], vec![0], vec![0], Vec::with_capacity(c.t.len()));
     for w in c.offsets.windows(2) {

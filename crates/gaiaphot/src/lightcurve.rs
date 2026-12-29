@@ -89,7 +89,7 @@ fn one(time: &[f64], flux: &[f64], err: &[f64], opt: Options, s: &mut Scratch) -
     Summary {
         n,
         mean_mag: mean,
-        mean_mag_err: sw.sqrt().recip(),
+        mean_mag_err: if n > 0 { sw.sqrt().recip() } else { f64::NAN },
         clipped,
         chi2_red: if n > 1 { chi2 / (n - 1) as f64 } else { f64::NAN },
         peak,

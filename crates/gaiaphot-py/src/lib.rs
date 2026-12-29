@@ -80,18 +80,18 @@ fn lombscargle<'py>(
 
 /// Returns power, depth, depth_err, depth_snr, log_likelihood, duration, transit_time.
 #[pyfunction]
-#[pyo3(signature = (t, y, dy, periods, durations, oversample=10, objective="likelihood", keep_last_bin=false, parallel=true))]
+#[pyo3(signature = (t, y, dy, periods, durations, oversample=10, objective="likelihood", keep_last_bin=false, parallel=true, wrap=false))]
 #[allow(clippy::too_many_arguments)]
 fn box_least_squares<'py>(
     py: Python<'py>, t: In, y: In, dy: In, periods: In, durations: In, oversample: usize, objective: &str,
-    keep_last_bin: bool, parallel: bool,
+    keep_last_bin: bool, parallel: bool, wrap: bool,
 ) -> PyResult<Vec<Vec64<'py>>> {
     let objective = match objective {
         "likelihood" => bls::Objective::LogLikelihood,
         "snr" => bls::Objective::Snr,
         _ => return Err(PyValueError::new_err("objective must be 'likelihood' or 'snr'")),
     };
-    let cfg = bls::Config { durations: durations.as_slice()?, oversample, objective, keep_last_bin };
+    let cfg = bls::Config { durations: durations.as_slice()?, oversample, objective, keep_last_bin, wrap };
     let f = if parallel { bls::power_par } else { bls::power };
     let out = f(t.as_slice()?, y.as_slice()?, dy.as_slice()?, periods.as_slice()?, cfg).map_err(PyValueError::new_err)?;
     let col = |f: fn(&bls::BoxFit) -> f64| out.iter().map(f).collect::<Vec<_>>().into_pyarray(py);

@@ -87,7 +87,10 @@ fn gls(yy: f64, yc: f64, ys: f64, c: f64, s: f64, cc: f64, cs: f64) -> f64 {
     let ccv = cc - c * c;
     let ssv = (1.0 - cc) - s * s;
     let csv = cs - c * s;
-    (ssv * yc * yc + ccv * ys * ys - 2.0 * csv * yc * ys) / (yy * (ccv * ssv - csv * csv))
+    let det = ccv * ssv - csv * csv;
+    // With evenly spaced epochs, a sine at a multiple of half the sampling rate is the same at each of them, or
+    // alternates. It then cannot be told from a constant or has no phase, and this would divide rounding by rounding.
+    if det > 1e-12 { (ssv * yc * yc + ccv * ys * ys - 2.0 * csv * yc * ys) / (yy * det) } else { 0.0 }
 }
 
 /// `(cos, sin)` of the fine steps `0..FINE` of `df` for every epoch.
@@ -194,6 +197,9 @@ pub fn power_into(p: &Prepared, grid: Grid, ws: &mut Workspace, out: &mut [f64])
 /// Power at every grid frequency, with one light curve split over the rayon pool.
 pub fn power_par(p: &Prepared, grid: Grid, ws: &mut Workspace) -> Vec<f64> {
     let mut out = vec![0.0; grid.n];
+    if out.is_empty() {
+        return out;
+    }
     const CHUNK: usize = 16 * BLOCK;
     // The direct sums use every core while the three FFTs use at most three.
     if p.t.len() < NUFFT_FROM * rayon::current_num_threads().div_ceil(3) {
@@ -242,6 +248,8 @@ pub fn best_peak(t: &[f64], dy: &[f64], grid: Grid, power: &[f64]) -> Peak {
 
 pub fn fap_baluev(z: f64, fmax: f64, t: &[f64], dy: &[f64]) -> f64 {
     let n = t.len() as f64;
+    // Rounding can put the power of a perfect sine just outside 0 to 1.
+    let z = z.clamp(0.0, 1.0);
     let (nh, nk) = (n - 1.0, n - 3.0);
     let sw: f64 = dy.iter().map(|e| 1.0 / (e * e)).sum();
     let avg = |f: &dyn Fn(f64) -> f64| t.iter().zip(dy).map(|(&t, e)| f(t) / (e * e)).sum::<f64>() / sw;
@@ -256,6 +264,28 @@ pub fn fap_baluev(z: f64, fmax: f64, t: &[f64], dy: &[f64]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn even_cadence_and_perfect_sine() {
+        // Half and all of the sampling rate fall on the grid: f = 4 and 8 per day.
+        for n in [64usize, 640] {
+            let t: Vec<f64> = (0..n).map(|i| i as f64 * 0.125).collect();
+            let y: Vec<f64> = t.iter().map(|t| 10.0 + (std::f64::consts::TAU * 1.5 * t).sin()).collect();
+            let dy = vec![0.01; n];
+            let grid = Grid { f0: 0.5, df: 0.125, n: 70 };
+            let p = Prepared::new(&t, &y, &dy);
+            let mut out = vec![0.0; grid.n];
+            power_into(&p, grid, &mut Workspace::default(), &mut out);
+            assert!(out.iter().all(|z| (0.0..1.0 + 1e-6).contains(z)), "n {n}: {out:?}");
+            assert_eq!([out[28], out[60]], [0.0; 2]);
+            let b = best_peak(&t, &dy, grid, &out);
+            assert!(b.power > 0.999_999 && (0.0..=1.0).contains(&b.fap), "{b:?}");
+            assert!((1..5).any(|k| [8.0 * k as f64 + 1.5, 8.0 * k as f64 - 1.5].contains(&b.freq)) || b.freq == 1.5);
+        }
+        let p = Prepared::new(&[0.0; 100], &[1.0; 100], &[1.0; 100]);
+        assert!(power_par(&p, Grid { f0: 0.0, df: 0.0, n: 0 }, &mut Workspace::default()).is_empty());
+        assert!((0.0..=1.0).contains(&fap_baluev(1.0 + 1e-12, 5.0, &[0.0, 1.0, 2.0, 3.0, 4.5, 6.0], &[1.0; 6])));
+    }
 
     /// Least-squares definition of the power, with no shared code.
     fn brute(t: &[f64], y: &[f64], dy: &[f64], f: f64) -> f64 {
