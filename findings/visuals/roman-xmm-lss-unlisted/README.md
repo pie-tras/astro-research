@@ -3,7 +3,8 @@
 11 faint bodies that creep across the sky as things beyond Neptune do. None was in the lists we checked on 29 December 2026. Nine also show in images the search did not use, and we posted those on Skydex that day. They are candidates: a few days of images fix the distance, but not the orbit.
 
 * [The nine on Skydex](https://skydex.org/roman-xmm-lss-nine-distant)
-* `index.html` in this folder has maps that turn and zoom. GitHub shows only its code, so clone or download `findings/visuals/` and open it from disk.
+* [The interactive page](https://pie-tras.github.io/astro-research/findings/visuals/roman-xmm-lss-unlisted/), with maps that turn and zoom
+* [All findings](https://pie-tras.github.io/astro-research/findings/visuals/)
 
 ## In the images
 
