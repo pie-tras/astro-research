@@ -7,9 +7,9 @@ There are four levels. Passing one says nothing about the next.
 | Level | Question | How | State |
 | --- | --- | --- | --- |
 | 1. Arithmetic | Do we compute what we claim? | Same arrays through our code and astropy, photutils or numpy | Done for every kernel |
-| 2. Recovery | Would we find a real signal? | Put in fakes, count what comes back | Images and one-time dips, in review. Not done for periods or transits |
-| 3. Known objects | Do we find what is known? | Compare with published objects | A few cases, in review |
-| 4. False alarms | How much of what we find is wrong? | Data that should hold nothing, inspection | One pilot, in review. No full-survey rate |
+| 2. Recovery | Would we find a real signal? | Put in fakes, count what comes back | Images and one-time dips. Not done for periods or transits |
+| 3. Known objects | Do we find what is known? | Compare with published objects | A few cases |
+| 4. False alarms | How much of what we find is wrong? | Data that should hold nothing, inspection | One pilot. No full-survey rate |
 
 astropy settles level 1 only. A search can match it to the last digit and still report mostly
 artifacts. New kernels must pass level 1 and a benchmark before merging. A new search should also
@@ -17,9 +17,7 @@ pass level 2 before a large run, and levels 3 and 4 before its events are called
 
 Level 1 results and timings are in the [main README](../README.md#correctness).
 
-## Methods on main
-
-### Magnitudes and clipping
+## Magnitudes and clipping
 
 `m = zp - 2.5 log10(flux)`, with first-order error `1.0857 err / flux`. This error is poor for faint
 stars, and fluxes at or below zero have no magnitude and are dropped, which makes faint stars look
@@ -29,7 +27,7 @@ The DR4 zero points were recovered from the release itself, by comparing its flu
 Clipping removes points beyond 3 standard deviations of the median, up to five times. Real short
 events are clipped too, so clipped values must not feed an event search.
 
-### Period search
+## Period search
 
 Generalised Lomb-Scargle ([Zechmeister and Kürster 2009](https://arxiv.org/abs/0901.2573)): a sine
 plus a constant, weighted by the errors, at evenly spaced frequencies. Sums are exact below 90
@@ -48,16 +46,14 @@ Limits:
   galaxies ([Holl et al. 2023](https://arxiv.org/abs/2212.11971)). DR4 has a `SpuriousSignal` table
   for filtering these; we do not use it yet.
 
-### Transit search
+## Transit search
 
 Box least squares: a flat star with a box-shaped dip, at each trial period, duration and phase. By
 default it copies an astropy fault that ignores points in the last phase bin; `keep_last_bin` turns
 that off. **A science run should keep them.** Slow changes of the star must be removed
 before the search, and nothing here does that yet.
 
-## Methods in review
-
-### Difference images (`diffphot`)
+## Difference images (`diffphot`)
 
 * **Roman:** each pixel's brightness is fitted against the sub-pixel shift between exposures. Images are not
   resampled, because Roman's pixels are too coarse for its stars.
@@ -67,7 +63,7 @@ before the search, and nothing here does that yet.
   appears at the right time. Two slow movers near 43 au are candidates only.
 * **Watch for:** paired positive and negative residuals on bright stars, which pass as variables.
 
-### One-time events
+## One-time events
 
 Compares each short run of points with its surroundings. It finds that something happened, not what. In a pilot on
 330 million Gaia per-CCD fluxes, dips were equally common near the ecliptic and far from it, so there is
