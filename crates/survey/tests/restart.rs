@@ -290,3 +290,56 @@ fn shares_as_text() {
         assert!(s.parse::<Share>().is_err(), "{s}");
     }
 }
+
+#[test]
+fn an_export_holds_what_passed_and_what_was_asked_for() {
+    use photdata::schema::Table;
+    let (d, x, plan) = (Dir::new("whole"), Dir::new("part"), plan(12));
+    go(&d, &plan, &Limits { sections: Some(9), ..limits() }, &Made::default());
+    let (before, entries) = (results(&d), manifest::read(&d.store()).unwrap());
+    let done: Vec<_> = plan.iter().filter_map(|s| Some((s, entries.get(&s.id)?))).collect();
+    assert_eq!(done.len(), 9);
+
+    let ids = |root: &Path, table, status: Option<&str>| -> Vec<i64> {
+        let mut out = Vec::new();
+        for b in photdata::store::Store::new(root.join("store")).read(table, None, &["source_id"], None).unwrap() {
+            out.extend(photdata::column::ids(&b, "source_id").unwrap());
+        }
+        if let Some(status) = status {
+            out.clear();
+            for b in photdata::store::Store::new(root.join("store")).read(table, None, &["source_id", "vet_status"], None).unwrap() {
+                let s = photdata::column::texts(&b, "vet_status").unwrap();
+                out.extend(photdata::column::ids(&b, "source_id").unwrap().into_iter().zip(s).filter(|x| x.1.as_deref() == Some(status)).map(|x| x.0));
+            }
+        }
+        out.sort_unstable();
+        out
+    };
+    let passed = ids(&d.0, Table::Events, Some("pass"));
+    let all = ids(&d.0, Table::Events, None);
+    let mut curves = ids(&d.0, Table::Measurements, None);
+    curves.dedup();
+    // One star whose events did not pass, if there is one, and one that does not exist.
+    let extra = all.iter().find(|i| !passed.contains(i)).or(all.first()).copied().unwrap();
+    let opt = survey::export::Options { stars: vec![extra, 5_000_000], curves: 3, notes: vec![("a.csv".into(), b"source_id\n".to_vec())] };
+    let file = x.0.join("part.tar");
+    let got = survey::export::export(&d.store(), &done, &opt, "about", "part", &file, &|_| ()).unwrap();
+
+    tar::Archive::new(std::fs::File::open(&file).unwrap()).unpack(&x.0).unwrap();
+    let part = x.0.join("part");
+    let mut want: Vec<i64> = all.iter().copied().filter(|i| passed.contains(i) || *i == extra).collect();
+    want.sort_unstable();
+    assert_eq!(ids(&part, Table::Events, None), want);
+    let mut sent = ids(&part, Table::Measurements, None);
+    sent.dedup();
+    let others = passed.iter().filter(|i| **i != extra).collect::<std::collections::BTreeSet<_>>().len();
+    assert_eq!(sent.len(), others.min(3) + usize::from(curves.contains(&extra)));
+    assert_eq!((got.events, got.curves, got.missing), (want.len(), sent.len(), 1 + usize::from(!curves.contains(&extra))));
+    assert_eq!(std::fs::read(part.join("lists/a.csv")).unwrap(), b"source_id\n");
+    assert_eq!(std::fs::read_to_string(part.join("files.tsv")).unwrap().lines().count(), 10);
+    // The run itself stays as it was, and goes on from there.
+    assert!(before == results(&d) && std::fs::read_dir(&x.0).unwrap().count() == 2);
+    let input = Made::default();
+    assert_eq!(go(&d, &plan, &limits(), &input), End::Finished);
+    assert_eq!(input.calls.load(Relaxed), 3);
+}

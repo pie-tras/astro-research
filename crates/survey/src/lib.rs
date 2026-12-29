@@ -2,6 +2,7 @@
 
 pub mod combine;
 pub mod config;
+pub mod export;
 pub mod machine;
 pub mod manifest;
 pub mod progress;
