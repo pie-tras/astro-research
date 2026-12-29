@@ -1,0 +1,98 @@
+# Science methods and validation
+
+## How we decide something is correct
+
+There are four levels. Passing one says nothing about the next.
+
+| Level | Question | How | State |
+| --- | --- | --- | --- |
+| 1. Arithmetic | Do we compute what we claim? | Same arrays through our code and astropy, photutils or numpy | Done for every kernel |
+| 2. Recovery | Would we find a real signal? | Put in fakes, count what comes back | Images and one-time dips, in review. Not done for periods or transits |
+| 3. Known objects | Do we find what is known? | Compare with published objects | A few cases, in review |
+| 4. False alarms | How much of what we find is wrong? | Data that should hold nothing, inspection | One pilot, in review. No full-survey rate |
+
+astropy settles level 1 only. A search can match it to the last digit and still report mostly
+artifacts. New kernels must pass level 1 and a benchmark before merging. A new search should also
+pass level 2 before a large run, and levels 3 and 4 before its events are called discoveries.
+
+Level 1 results and timings are in the [main README](../README.md#correctness).
+
+## Methods on main
+
+### Magnitudes and clipping
+
+`m = zp - 2.5 log10(flux)`, with first-order error `1.0857 err / flux`. This error is poor for faint
+stars, and fluxes at or below zero have no magnitude and are dropped, which makes faint stars look
+too bright on average. Search in flux when faint stars matter.
+
+The DR4 zero points were recovered from the release itself, by comparing its fluxes and magnitudes.
+Clipping removes points beyond 3 standard deviations of the median, up to five times. Real short
+events are clipped too, so clipped values must not feed an event search.
+
+### Period search
+
+Generalised Lomb-Scargle ([Zechmeister and Kürster 2009](https://arxiv.org/abs/0901.2573)): a sine
+plus a constant, weighted by the errors, at evenly spaced frequencies. Sums are exact below 90
+points and use a non-uniform FFT above, accurate to about 1e-11.
+
+Limits:
+
+* **One sine.** Eclipses and transits spread their signal over harmonics, and the strongest peak is
+  often half the true period.
+* **The false-alarm probability is for one star with correct, independent errors.** Over 2.8 billion stars,
+  a cut at 0.001 would pass 2.8 million by chance alone.
+* **The errors are not correct.** In two DR4 files, 9% and 12% of stars with five or more points passed that cut, far above
+  0.1%. Some are real variables. Of those below 1e-6, 32% and 83% had periods longer than 20
+  days, which suggests trends or instrument effects. We have not separated the two.
+* **Gaia makes false periods.** Its scan direction changes the measured flux of close pairs and
+  galaxies ([Holl et al. 2023](https://arxiv.org/abs/2212.11971)). DR4 has a `SpuriousSignal` table
+  for filtering these; we do not use it yet.
+
+### Transit search
+
+Box least squares: a flat star with a box-shaped dip, at each trial period, duration and phase. By
+default it copies an astropy fault that ignores points in the last phase bin; `keep_last_bin` turns
+that off. **A science run should keep them.** Slow changes of the star must be removed
+before the search, and nothing here does that yet.
+
+## Methods in review
+
+### Difference images (`diffphot`)
+
+* **Roman:** each pixel's brightness is fitted against the sub-pixel shift between exposures. Images are not
+  resampled, because Roman's pixels are too coarse for its stars.
+* **ZTF:** the reference is blurred to match each image and subtracted.
+* **Recovery:** 82% or more of artificial Roman stars above 0.26 µJy, with fluxes 1 to 5% low.
+* **Known objects:** five moving objects match known asteroids, and the outburst AT2019qiz
+  appears at the right time. Two slow movers near 43 au are candidates only.
+* **Watch for:** paired positive and negative residuals on bright stars, which pass as variables.
+
+### One-time events
+
+Compares each short run of points with its surroundings. It finds that something happened, not what. In a pilot on
+330 million Gaia per-CCD fluxes, dips were equally common near the ecliptic and far from it, so there is
+no TNO signal. Of 732 deep dips checked against raw pixels, 723 showed no matching loss of starlight; those
+inspected were cosmic rays disturbing the background estimate.
+
+## Rules for the next methods
+
+| Target | Signal | What must be ruled out |
+| --- | --- | --- |
+| Exoplanet transit | Repeated flat dip | Eclipsing binaries, blended neighbours, starspots |
+| Free-floating planet | One symmetric brightening, hours to days | Stellar flares, which rise fast and fade slowly; repeating variables |
+| TNO by its own light | Slow motion over nights | Subtraction residuals, known objects, chance links |
+| TNO by occultation | One dip under a few seconds | Cosmic rays, background errors, glitches on one detector |
+
+* A microlensing fit must allow for the size of the source star, since an Earth-mass lens can be
+  smaller on the sky than the star it magnifies.
+* A free-floating planet at interstellar distance brightens a star and does not dim it. See the
+  [detection study](https://claude.ai/artifact/DD9u832MKeX6Da5NhHqZ2k).
+* Count the trials. Report how many false events are expected over the whole search, not the significance
+  of one event.
+* Set thresholds on a pilot sample, then freeze them.
+* Keep the null results, with the recovery rate and the data covered. They are what an upper limit is made of.
+
+## Data credits
+
+Publications must acknowledge ESA/Gaia/DPAC, and STScI/MAST for Roman, Hubble and JWST. Check each
+archive's current wording before submitting.

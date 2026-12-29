@@ -1,0 +1,97 @@
+# Usage
+
+Needs a recent stable Rust toolchain (edition 2024). The commands on this page work on main unless a
+section says otherwise.
+
+```sh
+cargo build --release
+alias gaiaphot=target/release/gaiaphot
+mkdir -p data
+```
+
+## 1. Get stars and light curves
+
+```sh
+gaiaphot cone --ra 56.75 --dec 24.12 --radius 0.5 --gmax 16 --out data/stars.parquet
+gaiaphot epochs --ids-from data/stars.parquet --out data/epochs.parquet
+```
+
+This example downloads 734 stars in 2.5 s and their 35,904 transits in 3.5 s, 48 MB in all.
+
+* The output extension picks the format: `.parquet` or `.csv`.
+* `--columns` replaces the default columns. `cone --release dr3` reads the older catalogue.
+* `epochs --source-id 1,2,3` takes single stars. DR3 identifiers do not work for DR4 light curves.
+* Both commands hold the whole result in memory. Use them for fields, not for the full sky.
+
+For a large region it is quicker to download whole files, listed in
+`https://cdn.gea.esac.esa.int/Gaia/gdr4/Photometry/EpochPhotometry/_data_file_sizes.txt`.
+`gaiaphot lightcurves` reads them as they are.
+
+## 2. Search the light curves
+
+```sh
+gaiaphot lightcurves data/epochs.parquet --out data/summary.csv
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--band` | `g` | `g`, `bp` or `rp` |
+| `--fmax` | 10 | Highest frequency tried, cycles per day. `0` skips the period search |
+| `--samples-per-peak` | 5 | Fineness of the frequency grid |
+| `--zero-point` | Gaia DR4 | Magnitude zero point. `0` for relative fluxes |
+
+One row per source comes out:
+
+| Column | Meaning |
+| --- | --- |
+| `n`, `n_clipped` | Usable points, and those left after clipping |
+| `mean_mag`, `mean_mag_error` | Weighted mean |
+| `clipped_mean`, `clipped_median`, `clipped_std` | After 3-sigma clipping |
+| `chi2_red` | Scatter relative to the errors. Far above 1 suggests variability |
+| `best_frequency`, `best_period` | Strongest Lomb-Scargle peak, cycles per day and days |
+| `ls_power`, `ls_fap` | Its power, and its false-alarm probability for one star |
+
+`--fmax 0` is the quick first look: 184,000 light curves take under a second, against 55 s with the
+period search. Read [science.md](science.md#period-search) before trusting `ls_fap`.
+
+### Your own light curves
+
+`lightcurves` accepts any Parquet file with `source_id`, `g_obs_time` (days), `g_flux` and
+`g_flux_error`, where the rows of one source are next to each other. Fluxes must be positive.
+
+### Transit search
+
+Box least squares is a library function, `gaiaphot::bls`, also available from Python as
+`gaiaphot.box_least_squares`. `python/validate.py` shows a call. It has no command yet.
+
+## 3. View events
+
+```sh
+cargo run --release -p eventview -- --demo          # simulated events
+cargo run --release -p eventview -- path/to/run     # one or more run directories
+```
+
+Keys and controls are in the [main README](../README.md#viewing-events).
+
+## In review: images and one-time events
+
+These need the pull requests listed in [topology.md](topology.md#in-review). Their READMEs have the options.
+
+```sh
+diffphot fetch-roman --program 1018 --prefix r0101802001001 --every 5 --out data/lmc
+diffphot run --dataset "Roman LMC" --out data/runs/lmc data/lmc/*.asdf
+gaiaphot lightcurves data/runs/lmc/flux.parquet --zero-point 0 --fmax 12 --out data/lmc.csv
+eventview data/runs/lmc
+
+gaiaphot events data/epochs.parquet --gap 4000 --side 6 --out data/events.csv
+```
+
+## Check and time it
+
+```sh
+cargo test --release -p gaiaphot
+python -m venv .venv && . .venv/bin/activate && pip install astropy scipy pyarrow
+cp target/release/libgaiaphot.so python/gaiaphot.so      # .dylib on macOS, same target name
+python python/validate.py data/stars.parquet --epochs data/epochs.parquet    # about a minute
+python python/bench.py --catalog data/stars.parquet --epochs data/epochs.parquet
+```

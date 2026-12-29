@@ -9,6 +9,8 @@ Fast science tools in Rust for high-volume survey data.
 * `eventview` shows detected events: the images around each one, the photometry rings that were used
   and the light curve. See [Viewing events](#viewing-events).
 
+Layout, usage, architecture, plans and methods are described in [docs/](docs/README.md).
+
 ## Where the data comes from
 
 Gaia DR4 was released on 2 December 2026. It has 2.0 billion sources in `gaia_source`, and G, BP
