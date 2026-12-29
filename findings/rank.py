@@ -84,11 +84,13 @@ def fast_movers():
 
 def variables():
     rows = []
+    ogle = pd.read_csv(HERE / "input/ogle_matches.csv").set_index("event_id")
     for x in pd.read_csv(HERE / "input/lmc_variables.csv", keep_default_na=False, na_values={
             c: [""] for c in ("time_coherence", "three_point_share", "straight_line_share")}).itertuples():
-        c = x.time_coherence
+        c, o = x.time_coherence, ogle.loc[x.event_id] if x.event_id in ogle.index else None
+        known = x.known or (f"OGLE:{o.ogle}" if o is not None and o.matched else "")
         steady = c >= 0.8 and x.three_point_share < 0.3 and x.straight_line_share < 0.7
-        if x.known or (x.published_as and c >= 0.5):
+        if known or (x.published_as and c >= 0.5):
             real = "strong"  # never "confirmed": we did not compare periods
         elif steady:
             real = "good"
@@ -96,12 +98,19 @@ def variables():
             real = "fair"
         else:
             real = "weak"
-        s = status(x.known, x.published_as, x.unvetted_in)
-        # OGLE and VMC, the main lists of variable stars here, could not be reached
+        s = status(known, x.published_as, x.unvetted_in)
+        # one list made from the same images was not read, see README.md
         s = "not checked" if s == "unlisted" else s
         why = f"coherence {c:.2f}; three brightest points hold {100 * x.three_point_share:.0f}% of the signal" if c == c else "too few good points to test"
+        if o is not None and not x.known:
+            why += f"; {o.ogle} is {o.separation_arcsec:.2f} arcsec away"
+            if not o.matched:
+                why += ", too far to call it the same star"
+            elif o.fold_explains == o.fold_explains:
+                why += (f" and our curve {'follows' if o.other_periods_as_good < 0.05 else 'does not clearly follow'} "
+                        f"its period of {o.period_days:.3f} days")
         rows.append(dict(id=f"RLMC-{x.event_id}", kind=x.kind, field="Roman 1018 LMC", ra=x.ra, dec=x.dec, real=real, status=s,
-                         detections=x.n_detections, snr=x.snr, known_as=x.known,
+                         detections=x.n_detections, snr=x.snr, known_as=known,
                          published_as=x.published_as or x.unvetted_in, evidence=why))
     return rows
 
