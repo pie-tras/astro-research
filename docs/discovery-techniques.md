@@ -2,7 +2,7 @@
 
 **Research note · 2026-12-29 · proposed for review, not an implementation commitment**
 
-Baseline: [main at 76ad7614](https://github.com/pie-tras/astro-research/tree/76ad7614a9d38da6bebdd54d0086755d8de852af). This is a targeted literature and repository survey, not a systematic literature review or a report of new astronomical detections. No new data downloads, code execution, runtime measurements or recovery experiments were performed for this note. Costs, priorities and acceptance thresholds below are proposals. References link to papers or official documentation consulted during the survey.
+Baseline: [main at 76ad7614](https://github.com/pie-tras/astro-research/tree/76ad7614a9d38da6bebdd54d0086755d8de852af). This is a targeted literature and repository survey, not a systematic literature review or a report of new astronomical detections. No new data downloads, numerical experiments or recovery tests were performed by the author of this note. The revision incorporates separately attributed reviewer probes and reported measurements, and checks the abstracts of three December 2026 binary papers. Costs, priorities and acceptance thresholds below are proposals. References link to papers or official documentation consulted during the survey.
 
 ## 1. Executive decision
 
@@ -10,11 +10,11 @@ The project can already search for periodic flux variations, isolated boxes, poi
 
 Recommended next experiments, in order:
 
-1. Gaia XP spectral outliers and compact-remnant binaries: catalogue-first, independent of Roman image-processing bottlenecks.
-2. Irregular, asymmetric and persistent photometric changes: reuse the existing time-series stack and make a separate discovery channel that does not reject recurring activity by design.
-3. Optical-to-infrared excess and disappearance searches: a targeted technosignature-compatible programme with astrophysical null hypotheses and quantitative completeness.
-4. Context-aware anomaly ranking over existing outputs, with human review and known-object holdouts.
-5. Extend proven Roman mover work below catalogue detection limits, but do not duplicate the existing shift-and-stack roadmap; prioritize an external benchmark and independent-epoch recovery.
+1. **X2 first:** repeated flares and shallow/shorter dips, using saved results or a separate bounded run. Do not change the active Gaia survey.
+2. **X5 second:** fainter Roman movers, using the planned streaming subtraction and shift-and-stack paths with independent-epoch tests.
+3. **X1 third:** unusual XP spectra, benchmarked directly against Gaia's own outlier analysis.
+
+Finish the LMC catalogue checks in parallel with those experiments. X3 (infrared excess), X4 (ranking) and X7 (disappearance) remain conditional follow-on projects. X6 (compact companions/self-lensing) and X8 (radio) are deferred, not active work packages. The ranking reflects reviewer judgement and December 2026 literature, not measured relative yield.
 
 A publishable result need not be a newly discovered object. A reproducible selection function, a well-characterized unusual population, improved recovery at a matched false-alert rate, or a defensible upper limit can be a paper even if all candidates are ultimately natural or previously known.
 
@@ -33,9 +33,22 @@ Status is inferred from the pinned tree, selected source files, README and resea
 
 The existing findings inventory documents 554 candidates, including nine distant movers posted as candidates, two unlisted but not posted, and 148 Roman LMC variables not fully checked. The latter are not discoveries: OGLE and VMC were unavailable at the time of the repository's comparison. First close these catalogue gaps and recover the additional slow-variable candidates from the corrected pipeline (see [audit review](audit.md#real-and-fixed)). The cheapest additional science may be a better analysis of data already searched.
 
+### Review update: archive access and LMC checks (29 December 2026)
+
+The [first PR review](https://github.com/pie-tras/astro-research/pull/30#issuecomment-8186202947) reports successful endpoint probes from the reviewer's environment. These are point-in-time observations, not availability guarantees or tests repeated by this note's author.
+
+| Reported access | Endpoints and implications |
+| --- | --- |
+| HTTP 200 | [OGLE-IV LMC](https://www.astrouw.edu.pl/ogle/ogle4/OCVS/lmc/), [OGLE-III LMC](https://www.astrouw.edu.pl/ogle/ogle3/OIII-CVS/lmc/); parse space-separated sexagesimal coordinates in the HB ident.dat file. [ESO catalogue TAP](https://archive.eso.org/tap_cat) and [observation TAP](https://archive.eso.org/tap_obs): VMC DR7 `safcat.vmc_dr7_yjks_varCat_V3` and typed RR Lyrae, Cepheid, AGB, QSO, eclipsing, LPV and YSO tables. |
+| HTTP 200 | [IRSA TAP](https://irsa.ipac.caltech.edu/TAP) (2MASS `fp_psc`, AllWISE, CatWISE2020, ZTF); [NOIRLab TAP](https://datalab.noirlab.edu/tap) (DESI, Legacy Survey DR10, NSC, SMASH, AllWISE/unWISE); [DESI DR1 files](https://data.desi.lbl.gov/public/dr1/), SDSS DR18 SkyServer, Legacy Survey `ls-dr10` optical cutouts, Roman public S3 and Gaia DR4 CDN. |
+| Blocked/flaky | CDS VizieR/SIMBAD TAP returned 404 or timed out; VSX API 403; LAMOST timed out. Gaia synchronous TAP intermittently returned 503 (queue full); prefer async TAP, bulk CDN slices or compatible mirrors. Record missing checks rather than declaring novelty. |
+| MIR images unresolved | IRSA AllWISE `p3am_cdd` IBE timed out; Legacy Survey `unwise-neo7` returned 500. Test IRSA SIA/FinderChart or appropriate native image tiles before X3. unWISE W1/W2 products are not substitutes for W3/W4. |
+
+The reviewer also reports a scratch positional crossmatch of all 300 saved LMC candidates: 23/23 prior OGLE matches recovered within 1 arcsec; in RA 80.25–80.76°, Dec −69.62 to −69.38°, 443 OGLE-IV, 907 OGLE-III, 570 VMC DR7 variable-catalogue entries, 54 typed VMC entries and 611 Gaia DR3 variability-classifier entries. Of the 148 previously unchecked leads, 46 matched within 1 arcsec (50 within 2 arcsec). Two bright transient rows, `161380402051326` and `161380282051325`, reportedly split OGLE-LMC-ECL-14154. The review separately reports 83 completely unlisted leads (48 rated good, roughly four split pairs), with some top candidates at Y/J/Ks ~19–20.5 or blended in VISTA. These counts use different status categories: 148 − 46 = 102 unmatched at 1 arcsec, not 83; reconcile the categories, duplicates and match radii in a reproducible candidate table before treating 83 as a final count. Positional matches alone do not confirm periods/classes, and unmatched sources are not automatically discoveries. The scratch results have not been landed or independently reproduced here; leave findings updates to the contributor doing the crossmatch. Re-run the corrected slow-variable search using streaming support when available.
+
 ## 3. New or materially extended methods
 
-### A. Gaia XP spectral anomaly detection — P1, catalogue-first
+### A. Gaia XP spectral anomaly detection — third priority, catalogue-first
 
 **Targets:** metal-polluted white dwarfs, unusual emission-line stars, composite binaries, carbon-rich stars and other peculiar SEDs. This is a separate discovery modality from epoch photometry.
 
@@ -45,32 +58,32 @@ The existing findings inventory documents 554 candidates, including nine distant
 
 **Integration:** add a small Python prototype (proposed `python/xp_anomalies.py`) using GaiaXPy for reference; output Parquet with release-qualified source IDs, feature values, scores, uncertainties and provenance; join via photdata. Only port demonstrated bottlenecks to Rust. Do not coerce spectra into the existing single-band light-curve schema.
 
-**Pilot:** 20k–100k white-dwarf candidates (proposed cap); compare with published spectral classes, Gaia OA/UCA and the Montreal White Dwarf Database; blind-hold out classes and spatial regions; inspect top 100 plus 100 stratified random controls. Validate with higher-resolution SDSS/DESI spectroscopy where available. A publishable output is an independently validated rare spectral subgroup or an improvement over Gaia's existing outlier ranking at equal review budget. Low-resolution XP spectra cannot establish narrow artificial emission lines.
+**Pilot:** 20k–100k white-dwarf candidates (proposed cap); compare with published spectral classes, Gaia OA/UCA and the Montreal White Dwarf Database; include the DR4 `outlier_analysis` product and `oa_neuron_id` (a neuron identifier, not an anomaly probability), associated OA quality/distance measures where available, and compare incremental recall/precision at the same top-100 review budget against ESA's baseline; blind-hold out classes and spatial regions; inspect top 100 plus 100 stratified random controls. Validate with higher-resolution SDSS/DESI spectroscopy where available. A publishable output is an independently validated rare spectral subgroup or an improvement over Gaia's existing outlier ranking at equal review budget. Low-resolution XP spectra cannot establish narrow artificial emission lines.
 
-### B. Dormant compact-object binaries and periodic self-lensing — P1/P2
+### B. Dormant compact-object binaries and periodic self-lensing — deferred (X6)
 
 **Targets:** unseen massive companions (white dwarfs, neutron stars, black holes), self-lensing binaries and unusual stellar remnants. Distinct from the single-event lens fit and astrometric *microlensing* on the roadmap.
 
-Gaia BH3 illustrates astrometric discovery of a massive unseen companion [4]. Kepler's KOI-3278 illustrates periodic positive pulses from a self-lensing white dwarf [5].
+Gaia BH3 illustrates astrometric discovery of a massive unseen companion [4]. Kepler's KOI-3278 illustrates periodic positive pulses from a self-lensing white dwarf [5]. **December 2026 changes the novelty assessment:** Gaia Collaboration reports 26 high-confidence BH binaries (23 previously unknown) [25]; El-Badry et al. report 12 long-period systems, 11 new, using archival astrometry [26]; Kawahara et al. identify two self-lensing binaries in 14,344 Gaia-selected TESS targets [27]. These abstract-level results make a generic repeat search a lower marginal-return project. Do not sum the samples or claim completeness. Revisit only with a defined selection gap or independent follow-up; retain these systems as benchmarks.
 
 - **B1 astrometric screening:** ingest available Gaia non-single-star (NSS) orbital solutions, covariance, parallax, quality flags and RV data. For a dark companion, the astrometric mass function in solar units is approximately `(a_phot/AU)^3 / (P/yr)^2 = M2^3/(M1+M2)^2`; convert angular semimajor axis using parallax. This assumes a negligible-light companion; a photocentre is not generally the primary's orbit. Propagate correlated errors and host-mass uncertainty, fit luminous-companion alternatives, and verify period/amplitude with independent RVs or astrometry. Screen scan-angle aliases, poorly constrained inclinations, triples and blended binaries. High RUWE alone is not a black-hole detection.
-- **B2 self-lensing:** run a positive-pulse periodic search on Kepler/TESS, then fit a finite-source lens pulse plus possible companion eclipse, ellipsoidal modulation and Doppler beaming; integrate over exposure times. Existing BLS is a negative-box baseline; a sign-flipped implementation is an inexpensive first comparison. Periodic stellar flares, pulsations and eclipses are the main nulls. Gaia cadence will rarely resolve hour-scale pulses; Roman/TESS/Kepler are more suitable.
+- **B2 self-lensing:** run a positive-pulse periodic search on Kepler/TESS, then fit a finite-source lens pulse plus possible companion eclipse, ellipsoidal modulation and Doppler beaming; integrate over exposure times. Reuse the negative-box BLS baseline with centered flux sign reversal (unchanged errors). [PR #28](https://github.com/pie-tras/astro-research/pull/28) adds accelerated dense BLS and `gaiaphot::ffa` / `gaiaphot.fast_fold`; its reported Roman-like benchmark is ~90 ms single-thread / 28 ms four-thread for 7,684 epochs × ~43k periods. If available, reuse FFA for sufficiently regular cadence, refine peaks with exact BLS and test gaps/gridding and positive-pulse recovery. No new periodic search kernel is justified; only physical pulse/eclipse/beaming/flare model comparison is new. Periodic stellar flares, pulsations and eclipses are the main nulls. Gaia cadence will rarely resolve hour-scale pulses; Roman/TESS/Kepler are more suitable.
 
 **Pilot:** recover BH1/BH2/BH3 and published low-mass binaries using the appropriate available data products; reproduce KOI-3278 and inject periodic pulses over real light curves. Compare to existing lens/events/BLS results. Confirm any new high-mass companion candidate with spectroscopy and a full orbital fit, not a catalogue threshold. Proposed entry points: `python/nss_candidates.py`, `python/self_lens_validate.py`, then reusable Rust kernels.
 
-### C. Change points, ramps and asymmetric dips — P1
+### C. Change points, ramps and asymmetric dips — first priority (X2)
 
-The current `events::find` uses a finite number of consecutive points, not elapsed-duration templates. A multi-year trend, a state transition, or a complex dimming can therefore rank poorly or be split. The existing roadmap's detrending and general features help but are not detectors for these shapes.
+The current `events::find` uses a finite number of consecutive points, not elapsed-duration templates. A multi-year trend, a state transition, or a complex dimming can therefore rank poorly or be split. The existing roadmap's detrending and general features help but are not detectors for these shapes. The December 2026 [Gaia DR4 fading-star search](https://github.com/Frostbyrne/gaia-dr4-fading-stars) reportedly lists 76 new long dimmings to G < 19, with poor sensitivity below 0.5 mag and little/no sensitivity below roughly 100 days, according to the [second review](https://github.com/pie-tras/astro-research/pull/30#issuecomment-8186235187). The linked primary repository/record could not be retrieved in this revision; verify its selection function before claiming novelty. Aim at the complementary regime (shallow and/or shorter dips with actual sampled coverage, repeated flares), not another generic long-deep-fading survey.
 
-1. **Bayesian Blocks / penalized change points.** For independent Gaussian flux measurements, use block fitness `(sum(w*y))^2 / (2*sum(w))`, with `w = 1/sigma^2`, and an empirically calibrated penalty per block. Dynamic programming finds a piecewise-constant solution (naive O(N^2)); compare against Astropy point-measurement Bayesian Blocks [6]. Add separate ramp/persistent step tests (piecewise-linear regression or robust likelihood), explicit gap treatment and temporal-duration support. A change located inside a gap is interval-censored, not precisely timed. For long, correlated curves use a separate red-noise/null model; do not apply white-noise significance unchanged.
+1. **Bayesian Blocks / penalized change points.** For independent Gaussian flux measurements, use block fitness `(sum(w*y))^2 / (2*sum(w))`, with `w = 1/sigma^2`, and an empirically calibrated penalty per block. Dynamic programming finds a piecewise-constant solution (naive O(N^2)); compare against Astropy point-measurement Bayesian Blocks [6]. For dense Roman/TESS curves (roughly 650–8,400 samples, up to ~70 million naive pair evaluations per star), prototype PELT [24] using the same additive Gaussian segment cost and constant penalty. PELT prunes provably suboptimal candidates and is exact under its pruning conditions; expected linear cost requires additional assumptions and worst case remains quadratic. Test agreement against exhaustive DP on the same constraints, masks, minimum lengths and gap rules before claiming speed gains. Add separate ramp/persistent step tests (piecewise-linear regression or robust likelihood), explicit gap treatment and temporal-duration support. A change located inside a gap is interval-censored, not precisely timed. For long, correlated curves use a separate red-noise/null model; do not apply white-noise significance unchanged.
 2. **Asymmetric negative events.** Fit fast-ingress/exponential-egress templates and their time-reversed counterparts, plus symmetric boxes, trapezoids, extinction dips and eclipses. Match over actual exposure-integrated durations; compare likelihood at matched trials and add multi-band extinction slopes. Exocomet transit searches provide direct precedent [7,8]; Boyajian's star's differential reddening provides a strong natural null for apparently unusual dimming [9]. A grey dip is not sufficient evidence of artificial occultation.
 3. **Dedicated flare/outburst branch.** Fit empirical fast-rise/multi-exponential decay flare templates and repeated or compound flares [10], allowing events tagged `busy_star` rather than treating recurrence as a fatal veto. The repository's own [event-filter.md](event-filter.md) reports 47/83 recovered known flares rejected as busy stars. This branch should keep instrument/episode vetting and separately classify recurrent activity.
 
 **Pilot:** use public Kepler/TESS benchmark curves plus the existing Roman LMC and ZTF sample; first test on 10k–50k curves with different cadences, injected steps, ramps, symmetric/asymmetric dips and flares. Run baseline and new detector on exactly the same samples. Quantify efficiency as a function of amplitude, elapsed time, observation count, duty cycle, colour and magnitude; explicitly assess loss due to detrending or reference absorption. Candidate science: unusual long-duration dimmers, changing-state binaries, exocomet-like systems, flare frequency/energy distributions, and changing-look AGN (with host/spectroscopic confirmation).
 
-Implementation: small pure functions alongside `gaiaphot::events` with optional detector configuration in `survey`; keep detector-specific scores, fitted timescales and competing hypotheses in a sidecar table. Preserve the original baseline.
+**Implementation and full-run isolation:** prototype small pure functions in a separate executable/script or offline research harness reading saved results; use a distinct output directory and independent manifest/configuration for any new fetch. Do not modify the active `survey` detector, verdict logic (including `busy_star`), settings, versions, or existing run outputs. [run-manager.md](run-manager.md) states that full-run light curves are retained only for sources with an event not rejected; saved event summaries can seed targeted retrieval of rejected recurrent flares but do not provide unbiased all-star coverage. A fresh all-source search would need to retrieve the relevant raw columns again (roughly 3.9 TB for the existing G/BP/RP full-run input per [plans.md](plans.md); actual new subset/column cost must be measured). Begin with saved curves plus a fixed raw-data sample including rejected and quiet stars; never infer all-sky completeness from saved survivors. Keep detector-specific scores, fitted timescales and competing hypotheses in versioned sidecar Parquet. A future integration into `survey` is a separate post-run decision.
 
-### D. Infrared waste-heat / optical–IR SED residuals — P1 pilot, P2 scale
+### D. Infrared waste-heat / optical–IR SED residuals — conditional follow-on (X3)
 
 **Technosignature-compatible target:** an object with an optical/near-IR stellar photosphere plus anomalous mid-IR emission. Project Hephaistos II used Gaia, 2MASS and WISE [11]. Subsequent work shows that unresolved dusty background galaxies can mimic these candidates [12], including analyses using epoch-propagated positions and archival image centroids [13]. The literature is a warning against equating IR excess with technology.
 
@@ -78,7 +91,7 @@ Implementation: small pure functions alongside `gaiaphot::events` with optional 
 
 **Vetting:** WISE beam/confusion and artifact flags; proper-motion-corrected centroid offsets; high-resolution optical/NIR images; known YSOs/AGNs/debris disks, variability and extinction; X-ray/radio crossmatches where relevant. A radio counterpart can be evidence of an unrelated galaxy rather than technology. Require image-level confirmation of association and preferably higher-resolution MIR follow-up before claiming any unusual physical source.
 
-**Pilot:** 100k nearby, good-parallax stars (proposed), stratified by colour, crowding and sky location. Reproduce known IR-excess controls and the Hephaistos candidate selection, including contaminated cases, before surveying new sources. Inject thermal components into flux/error models and add artificial offsets/blends into a small image subset; estimate completeness by temperature and fractional luminosity. Compute false association rates using shifted coordinates and local source densities. If no credible candidates remain, report an upper limit: for zero detections under a specified Poisson model and negligible background, the 95% upper fraction is approximately `3 / sum(efficiency_i)`; otherwise model background and completeness uncertainties explicitly. Do not apply it to all possible technology.
+**Pilot (after X2/X5/X1):** first establish a working W3/W4 image-access and association test on a small control sample (see archive probe above); then 100k nearby, good-parallax stars (proposed), stratified by colour, crowding and sky location. Reproduce known IR-excess controls and the Hephaistos candidate selection, including contaminated cases, before surveying new sources. Inject thermal components into flux/error models and add artificial offsets/blends into a small image subset; estimate completeness by temperature and fractional luminosity. Compute false association rates using shifted coordinates and local source densities. If no credible candidates remain, report an upper limit: for zero detections under a specified Poisson model and negligible background, the 95% upper fraction is approximately `3 / sum(efficiency_i)`; otherwise model background and completeness uncertainties explicitly. Do not apply it to all possible technology.
 
 **Integration:** `python/sed_search.py` and catalogue adapter first; leave photdata's temporal measurements unchanged, add source-level SED evidence and association alternatives. HST/JWST follow-up can use the existing `followup` crate; MIR imaging/spectroscopy requires additional data support. Survey a defined population not already exhausted by the reference search or improve its contamination handling to justify publication.
 
@@ -90,7 +103,7 @@ VASCO established the historical/modern catalogue comparison approach [14]. Fail
 
 **Pilot:** known high-proper-motion stars, large-amplitude variables and the N6946-BH1 site as positive/negative controls for appropriate components; inject disappearances into real image pairs; validate on matched random stars with similar historical brightness. Add exposure/coverage and limiting-flux queries to photdata, not synthetic zero points. A robust catalogue of long-term fading systems, or a completeness-corrected rate, would be a natural result. No disappearing star alone demonstrates technological activity.
 
-### F. Context-aware anomaly ranking — P1, after feature extraction
+### F. Context-aware anomaly ranking — conditional follow-on (X4)
 
 LAISS uses light-curve and host information for rare transients and approximate similarity retrieval [16]; Astronomaly shows the value of expert-in-the-loop ranking [17]. These are a complement to physical searches, not a replacement.
 
@@ -100,18 +113,18 @@ LAISS uses light-curve and host information for rare transients and approximate 
 
 Proposed integration: `python/anomaly_rank.py` reading versioned Parquet; add score and explanation sidecars keyed to stable source/event IDs; retain separate reality, astrophysical-interest and novelty axes in findings rather than replacing `real` and `status`.
 
-### G. Roman mover and image-discovery extensions — P1 validation, P2 implementation
+### G. Roman mover and image-discovery extensions — second priority (X5)
 
 This is a **roadmap overlap**, not a new shift-and-stack proposal. KBMOD [18] and THOR [19] are explicit precedents already recognized by P3. The highest-value additions are benchmark and selection design:
 
-- For faint movers, compare existing Roman catalogue linking against KBMOD-style likelihood stacking on exactly the same blind injected trajectories (including subthreshold objects, non-circular orbits, gaps, off-detector epochs and PSF mismatch). At each exposure compute PSF matched-filter numerator `psi = sum(P*D/variance)` and weight `phi = sum(P^2/variance)`; across a trial trajectory use `sum(psi)/sqrt(sum(phi))` for independent errors. Per-pixel covariance, masks, reference noise and trail length require calibration. The ideal equal-exposure magnitude gain is `1.25 log10(N)`, not a guaranteed gain in real data. Roman 1400's sparse detector overlap prevents the existing diffphot path; use small sky-registered calibrated-image tiles with a valid independent reference or jointly model stationary sky.
+- For faint movers, compare existing Roman catalogue linking against KBMOD-style likelihood stacking on exactly the same blind injected trajectories (including subthreshold objects, non-circular orbits, gaps, off-detector epochs and PSF mismatch). At each exposure compute PSF matched-filter numerator `psi = sum(P*D/variance)` and weight `phi = sum(P^2/variance)`; across a trial trajectory use `sum(psi)/sqrt(sum(phi))` for independent errors. Per-pixel covariance, masks, reference noise and trail length require calibration. The ideal equal-exposure magnitude gain is `1.25 log10(N)`, not a guaranteed gain in real data. Roman 1400's sparse detector overlap prevents the original diffphot path. [PR #29](https://github.com/pie-tras/astro-research/pull/29) separates `diffphot build-ref` and bounded-memory streaming `diffphot subtract`, and lifts star/event caps. When available, extend its reference interface to accept a sky-registered coadd/ePSF model for sparse-overlap tiles, or jointly model stationary sky, rather than creating another subtraction engine. Validate WCS, masks, reference independence and interface compatibility; this adapter is proposed, not already implemented. The reviewer reports range-fetch sizes of 106.3 MB/exposure for Roman 1018 WFI01 F146 data/dq/err (216 exposures in `r0101801003001` ≈23 GB; 648 in `r0101802001001` ≈69 GB). Treat these as programme-specific transfer measurements, not universal file sizes; plan the LMC rerun and tile benchmark accordingly.
 - Blind precovery: freeze an orbit posterior from the search subset, query held-out epochs/instruments with uncertainty-aware predicted positions, and compare forced measurements to off-track controls. Split by time/filter only where exposures and references are genuinely independent. Verify known asteroids, orbit uncertainty coverage, selection efficiency across distance and magnitude, and completeness losses near detector edges. Add closer and eccentric populations only after calibrating their rate/curvature space. Do not infer a precise orbit from a short arc.
 - Stationary weak transients: apply the same likelihood concept at fixed sky position across elapsed-duration/rise/decay templates, not only per-frame thresholded detections. Compare ZOGY [20] with current Bramich/Gaussian subtraction at matched false alarms on ZTF; its optimality assumptions (adequate sampling, registration, background-dominated noise) need explicit testing before use on undersampled Roman.
 - Novelty: refresh MPC/JPL/Skydex and published source lists before external reporting; use independent astrometry where possible and export ADES only under applicable submission requirements. Recover existing unlisted candidates before announcing another sample.
 
 Suggested experiment: select one small Roman 1083 tile and one 1400 overlap region, with known objects and faint artificial movers. Record download, scratch, VRAM, wall time and completeness before any full-field run. Reuse the planned shiftstack crate design, not a second incompatible engine.
 
-### H. Radio narrowband technosignatures — P3, separate modality
+### H. Radio narrowband technosignatures — deferred (X8), separate modality
 
 Breakthrough Listen offers archival filterbank data and public search outputs [21]. Doppler drift searches and ML interference rejection are established [22,23]. This is genuinely outside the present optical/IR stack; there is no basis to claim current Gaia or Roman broadband fluxes detect radio transmitters.
 
@@ -119,20 +132,21 @@ Breakthrough Listen offers archival filterbank data and public search outputs [2
 
 ## 4. Prioritization and first executable milestones
 
-P1 = immediate exploratory work using bounded public samples; P2 = follow after pilot; P3 = independent workstream. Effort is relative, not a schedule or measured runtime.
+The order below is a review-driven choice, not measured yield or a schedule. Only X2, X5 and X1 are active proposed pilots; the other methods are retained as research notes.
 
-| ID | Experiment | Marginal science return | Effort / dependency | Proposed pilot deliverable |
-| --- | --- | --- | --- | --- |
-| X1 | XP spectral outliers | High; new observable | Low–medium; XP adapter, reference spectra | Frozen WD sample, ranked anomalies, spectroscopic controls |
-| X2 | Change points / asymmetric dips / repeated flares | High; broad existing data reuse | Medium; cadence and red-noise validation | Detector comparison, recovery/false-alert curves, class-specific shortlist |
-| X3 | Optical–IR excess | High for explicit techno-compatible science and natural disks | Medium; catalogues and images | SED fits, contamination tests, completeness surface |
-| X4 | Context-aware ranking | High cross-cutting leverage | Medium; features and expert labels | Precision@100 vs existing rank and random controls |
-| X5 | Roman deeper movers / precovery | High; existing strongest results | Medium–high; image I/O, roadmap | KBMOD benchmark and held-out recoveries |
-| X6 | NSS/self-lensing | High for compact objects | Medium; NSS/RV and TESS/Kepler | Known binary recovery and selection function |
-| X7 | Disappearance / persistent fading | High impact, lower expected yield | Medium–high; historical image calibration | Coverage-aware change catalogue |
-| X8 | Radio SETI | High interest, uncertain marginal return | High; new format and validation | Small reproducible RFI-controlled pilot |
+| Order | ID | Experiment | Proposed gate / deliverable |
+| --- | --- | --- | --- |
+| Parallel prerequisite | LMC | Finish catalogue comparisons; re-run corrected slow-variable search | Reproducible match/status table with periods, aliases and duplicate accounting |
+| 1 | X2 | Repeated flares and shallow/short dips | Separate bounded run; recovery at matched false-alert rate; include rejected and quiet controls; compare PELT vs exact DP where relevant |
+| 2 | X5 | Roman deeper movers / precovery | Existing streaming/shift-stack architecture; blind injected faint movers, independent epoch recovery, measured I/O and completeness |
+| 3 | X1 | XP spectral outliers | Frozen WD sample, Gaia OA baseline, spectroscopic controls and precision/recall at top-100 review budget |
+| Conditional | X3 | Optical–IR excess | Working W3/W4 access and contamination benchmark before scale |
+| Conditional | X4 | Context-aware ranking | Incremental value after X1/X2/X5 feature extraction |
+| Conditional | X7 | Disappearance / persistent fading | Demonstrated coverage-aware gap beyond published searches |
+| Deferred | X6 | NSS/self-lensing | Revisit only with a specific gap beyond December papers |
+| Deferred | X8 | Radio SETI | Separate workstream; no current implementation commitment |
 
-First resolve missing OGLE/VMC comparisons and retrieve the slow variables from the fixed run. Then start X1/X2/X3 on bounded samples in parallel if reviewers agree. X4 can consume the resulting features; X5 follows existing roadmap work. X6–X8 can be independent experiments if a contributor owns them. Do not delay a useful catalogue-first experiment until all Rust/streaming infrastructure is complete.
+Freeze development/holdout HEALPix regions and 1–2 untouched Roman detectors before tuning X2/X5/X1; WFI17–18 in programme 1018 are reviewer suggestions, not verified untouched data. Check their actual prior use/coverage, record exact exposures and partitions in a manifest, and choose replacements if previously inspected. Do not use the holdout for tuning or candidate prioritization until the benchmark is frozen. The LMC closure and separate pilots must not invalidate the active Gaia full run.
 
 ## 5. Common validation and publication gates
 
@@ -160,11 +174,11 @@ A public candidate list or alert is not automatically a refereed discovery. Use 
 ## 6. Questions for reviewers
 
 - Which science target comes first: XP rare stars, unusual dimmers, waste heat, compact companions, or fainter movers? Is a population/upper-limit paper equally desirable as individual discoveries?
-- What public spectroscopy and MIR image archives are practical from the current compute environment? Can someone with OGLE/VMC access close the LMC checks?
+- What public spectroscopy and MIR image archives are practical from the current compute environment? Can the reviewer land the OGLE/VMC scratch crossmatch, with reproducible counts, match radii and class/period comparisons?
 - What is the acceptable false-alert and manual-review budget per million sources? What evidence is needed before requesting follow-up?
-- Can we reserve fixed development/holdout HEALPix regions, a labelled reference set, and a separate untouched Roman epoch set? Who maintains candidate provenance?
+- Can we confirm and reserve fixed development/holdout HEALPix regions, a labelled reference set, and untouched Roman detectors/epochs (candidate WFI17–18) before tuning? Who maintains candidate provenance?
 - Is there a contributor with spectroscopy, binary-orbit or radio SETI expertise? Do we have access to independent telescope observations?
-- Should experimental Python adapters remain separate until science gates pass, or should photdata immediately gain generic evidence tables? Recommend sidecars first.
+- Should experimental Python adapters remain separate until science gates pass, or should photdata immediately gain generic evidence tables? Use versioned sidecars keyed by release-qualified source_id/event_id until pilot gates pass; defer changes to core photdata schemas.
 - Which populations remain scientifically underexplored relative to Gaia OA, Hephaistos, VASCO, existing minor-planet searches and time-domain brokers? A literature and catalogue novelty check is required before selecting the final paper sample.
 
 ## 7. References and reproducibility entry points
@@ -194,3 +208,7 @@ Links are primary papers/official docs unless otherwise indicated. They establis
 21. Breakthrough Listen, [1327 Star Analysis and Public Data Release 1](https://seti.berkeley.edu/listen2019/opendata.html).
 22. Ma et al. (2023), *A deep-learning search for technosignatures from 820 nearby stars*, [Nature Astronomy, doi:10.1038/s41550-022-01872-z](https://doi.org/10.1038/s41550-022-01872-z).
 23. *A Novel Technosignature Search in the Breakthrough Listen Green Bank Telescope Archive* (2025), [AJ, doi:10.3847/1538-3881/adbc5e](https://doi.org/10.3847/1538-3881/adbc5e).
+24. Killick, Fearnhead & Eckley (2012), *Optimal Detection of Changepoints With a Linear Computational Cost*, [arXiv:1101.1438](https://arxiv.org/abs/1101.1438), [JASA DOI](https://doi.org/10.1080/01621459.2012.737745).
+25. Gaia Collaboration et al. (2 December 2026), *Gaia Data Release 4: Dormant black holes discovered in binaries*, [arXiv:2612.04279](https://arxiv.org/abs/2612.04279).
+26. El-Badry et al. (24 December 2026), *Twelve long-period black hole binaries from Gaia DR4 and archival astrometry*, [arXiv:2612.41239](https://arxiv.org/abs/2612.41239).
+27. Kawahara et al. (10 December 2026), *The Brightest Self-Lensing Binaries Identified with Gaia DR4 and TESS*, [arXiv:2612.16695](https://arxiv.org/abs/2612.16695).
