@@ -9,20 +9,29 @@ from spec import slug
 HERE = Path(__file__).parent
 
 
+def write(spec, out, to, media, shared=None):
+    """The page in `to`, from the scene in `out`. Pages side by side can share their script and stars, in the folder above them."""
+    data = {"title": spec.title, "summary": spec.raw.get("summary", ""), "links": spec.raw.get("links", []), "field": spec.raw.get("field", spec.title),
+            "lead": spec.labels[spec.lead], "scene": json.loads((out / "scene.json").read_text()), "media": media,
+            "flow_title": spec.raw.get("flow_title", "How this was found"), "flow": flow.steps(spec) if spec.raw.get("flow") else []}
+
+    def script(name, value, path):
+        # A script and not JSON, because a page opened from disk may not fetch.
+        path.write_text(f"window.{name}=" + json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") + "\n")
+
+    script("FINDING", data, to / "finding.js")
+    script("SKY", json.loads((HERE / "sky/sky.json").read_text()), (shared or to) / "sky.js")
+    shutil.copy(HERE / "page.js", (shared or to) / "page.js")
+    html = (HERE / "page.html").read_text().replace("TITLE", spec.title.replace("&", "&amp;").replace("<", "&lt;"))
+    if shared:
+        html = html.replace('src="sky.js"', 'src="../sky.js"').replace('src="page.js"', 'src="../page.js"')
+    (to / "index.html").write_text(html)
+
+
 def run(spec, out):
-    scene = json.loads((out / "scene.json").read_text())
     media = {}
     for i in spec.ids:
         name = slug(spec.labels[i])
         found = lambda kind: next((f"{kind}-{name}.{x}" for x in ("mp4", "gif", "png") if (out / f"{kind}-{name}.{x}").exists()), None)
         media[spec.labels[i]] = {k: found(k) for k in ("blink", "track", "curve")}
-    data = {"title": spec.title, "summary": spec.raw.get("summary", ""), "field": spec.raw.get("field", spec.title), "lead": spec.labels[spec.lead],
-            "scene": scene, "media": media, "flow_title": spec.raw.get("flow_title", "How this was found"),
-            "flow": flow.steps(spec) if spec.raw.get("flow") else []}
-    # A script and not JSON, because a page opened from disk may not fetch.
-    write = lambda name, value, f: (out / f).write_text(f"window.{name}=" + json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") + "\n")
-    write("FINDING", data, "finding.js")
-    write("SKY", json.loads((HERE / "sky/sky.json").read_text()), "sky.js")
-    title = spec.title.replace("&", "&amp;").replace("<", "&lt;")
-    (out / "index.html").write_text((HERE / "page.html").read_text().replace("TITLE", title))
-    shutil.copy(HERE / "page.js", out / "page.js")
+    write(spec, out, out, media)

@@ -28,6 +28,16 @@ exposures that took two minutes. Later runs take about one minute. `--only where
 Each animation is also an MP4 when `ffmpeg` is there. Skydex takes neither GIF nor video, but it cycles through a list of stills. Its page draws its own solar system from
 `viewer_data.dots`. Nothing here posts anything.
 
+## Pages in the repository
+
+`--repo findings/visuals` also writes `findings/visuals/<id>/`, beside the Skydex entries:
+
+* `README.md`, which GitHub shows with its moving pictures.
+* `index.html`, the page with maps to turn. GitHub shows only its code, so open it from a clone. It needs `page.js` and `sky.js` from the folder above.
+
+The animations there are WebP, about a tenth the size of the GIFs: 8 MB for 11 objects, 3 MB for four. Git keeps every version, so commit them when a finding changes and not after every run.
+The folder of the finding is replaced each time. Do not edit it by hand.
+
 ## Describing a finding
 
 A JSON file. Paths are looked up beside it first, then under `--data`.
@@ -35,6 +45,7 @@ A JSON file. Paths are looked up beside it first, then under `--data`.
 | Field | Meaning |
 | --- | --- |
 | `id`, `title`, `summary`, `field` | Name of the output folder, heading, opening lines, and the label on the sky map |
+| `links` | Optional list of `text` and `url`, such as the Skydex entry |
 | `objects`, `lead` | `id`, `name` and an optional `note` of each object, and which one the page opens with |
 | `source.kind` | `movers`, from `roman_movers.py`: give `exposures`, `places`, `movers`, `sightings` and `skip_bands`. `diffphot`, for a star that changed: give `run`, a [run directory](diffphot-format.md) |
 | `orbits` | A CSV with `name, a, e, i, om, w, ma, epoch, a_error`, or null. Leave `a_error` empty for a rough orbit |

@@ -1,10 +1,11 @@
 """Every picture of a finding from one description of it. See docs/visuals.md.
 
     pip install -r python/visuals/requirements.txt      # ffmpeg as well, for MP4
-    python python/visuals SPEC --data DATA --out OUT [--only blink where flow page]
+    python python/visuals SPEC --data DATA --out OUT [--only blink where flow page] [--repo findings/visuals]
 
 SPEC is a JSON file such as python/visuals/specs/roman-xmm-lss-unlisted.json. DATA is where its tables are. Everything goes to OUT/<id>/,
-and what Skydex takes to OUT/<id>/skydex/.
+and what Skydex takes to OUT/<id>/skydex/. --repo also writes a README
+with pictures and a page, small enough to commit, to findings/visuals/<id>/.
 """
 import argparse
 import os
@@ -16,6 +17,7 @@ import cut
 import event
 import flow
 import page
+import repo
 import space
 from spec import Spec
 
@@ -26,6 +28,7 @@ p.add_argument("--data", type=Path, default=Path("."))
 p.add_argument("--out", type=Path, default=Path("visuals-out"))
 p.add_argument("--work", type=Path, help="where downloads are kept, by default OUT/work")
 p.add_argument("--only", nargs="+", choices=STEPS, default=STEPS)
+p.add_argument("--repo", type=Path, help="folder in the repository for our own pages, findings/visuals")
 p.add_argument("--threads", type=int, default=os.cpu_count() or 2)
 a = p.parse_args()
 spec = Spec(a.spec, a.data)
@@ -48,3 +51,5 @@ for step in STEPS:
     elif step == "page":
         page.run(spec, out)
     print(f"{step}: {time.time() - t:.0f} s", flush=True)
+if a.repo:
+    repo.run(spec, out, a.repo)

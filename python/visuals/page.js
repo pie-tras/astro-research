@@ -11,6 +11,7 @@ const start = Math.atan2(far[1], far[0]) / rad - 90;
 let chosen = F.lead, mode = S.planets ? 'solar' : 'sky', turning = !still, hits = [], W = 0, H = 0;
 const at = { solar: { a: start, h: 30, z: 1 }, sky: { a: S.centre[0], h: S.centre[1], z: 1 } };
 $('summary').textContent = F.summary;
+for (const x of F.links || []) { const a = el('a', x.text); a.href = x.url; $('links').append(a); }
 $('how').textContent = F.flow_title;
 if (!S.planets) $('solar').remove();
 
@@ -122,7 +123,7 @@ function choose(name) {
   if (o.au) fact(`${o.au.toFixed(1)} ± ${o.err < 0.1 ? o.err.toFixed(2) : o.err.toFixed(1)} au`, 'from the Sun, formal error');
   fact(`${o.ra.toFixed(4)}°, ${o.dec.toFixed(4)}°`, 'right ascension, declination');
   if (o.path) { const [p, q] = [o.path[0], o.path.at(-1)], m = Math.hypot((q[0] - p[0]) * Math.cos(p[1] * rad), q[1] - p[1]) * 3600; fact(`${m.toFixed(0)} arcsec`, 'moved during the survey'); }
-  if (o.note) fact('Undecided', o.note);
+  if (o.note) { const [big, ...rest] = o.note.split(': '); fact(big, rest.join(': ') || 'status'); };
   const shots = $('shots'); shots.replaceChildren();
   for (const k of ['blink', 'track', 'curve']) {
     const file = F.media[name][k]; if (!file) continue;

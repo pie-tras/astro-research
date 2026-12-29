@@ -1,55 +1,64 @@
 {
  "id": "roman-xmm-lss-unlisted",
- "title": "Unlisted slow movers in Roman's XMM-LSS field",
+ "title": "Slow movers in Roman's XMM-LSS field that no list had",
  "field": "XMM-LSS field",
  "sheet": "11 slow-moving candidates\nRoman program 1400, December 2026",
  "lead": 217,
  "objects": [
   {
    "id": 181,
-   "name": "RXL0181"
+   "name": "RXL0181",
+   "note": "Posted on Skydex"
   },
   {
    "id": 182,
-   "name": "RXL0182"
+   "name": "RXL0182",
+   "note": "Posted on Skydex"
   },
   {
    "id": 200,
-   "name": "RXL0200"
+   "name": "RXL0200",
+   "note": "Posted on Skydex"
   },
   {
    "id": 201,
-   "name": "RXL0201"
+   "name": "RXL0201",
+   "note": "Posted on Skydex"
   },
   {
    "id": 204,
-   "name": "RXL0204"
+   "name": "RXL0204",
+   "note": "Posted on Skydex"
   },
   {
    "id": 217,
-   "name": "RXL0217"
+   "name": "RXL0217",
+   "note": "Posted on Skydex"
   },
   {
    "id": 224,
-   "name": "RXL0224"
+   "name": "RXL0224",
+   "note": "Posted on Skydex"
   },
   {
    "id": 226,
-   "name": "RXL0226"
+   "name": "RXL0226",
+   "note": "Posted on Skydex"
   },
   {
    "id": 230,
-   "name": "RXL0230"
+   "name": "RXL0230",
+   "note": "Posted on Skydex"
   },
   {
    "id": 158,
    "name": "RXL0158",
-   "note": "Too few clean unused images to decide"
+   "note": "Undecided: its only unused images are in the shallow F213 filter"
   },
   {
    "id": 214,
    "name": "RXL0214",
-   "note": "Too few clean unused images to decide"
+   "note": "Undecided: bright stars spoil most of its unused images"
   }
  ],
  "source": {
@@ -174,5 +183,11 @@
    ]
   }
  ],
- "summary": "11 faint bodies that creep across the sky as things beyond Neptune do. None was in the lists we checked on 29 December 2026. They are candidates: a few days of images fix the distance, but not the orbit."
+ "summary": "11 faint bodies that creep across the sky as things beyond Neptune do. None was in the lists we checked on 29 December 2026. Nine also show in images the search did not use, and we posted those on Skydex that day. They are candidates: a few days of images fix the distance, but not the orbit.",
+ "links": [
+  {
+   "text": "The nine on Skydex",
+   "url": "https://skydex.org/roman-xmm-lss-nine-distant"
+  }
+ ]
 }
