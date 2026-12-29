@@ -3,6 +3,7 @@
 //! - [`link`]: finds unknown orbits through single dips or moving detections.
 //! - [`track`]: adds up the dips along the predicted track of a known object.
 //! - [`lens`]: distance and mass from one lensing event seen from two places.
+//! - [`observer`]: where Gaia and the Earth were, for tables that do not say.
 //! - [`tables`]: reads events from the common tables and writes the links there.
 //! - [`sim`]: made-up surveys with known answers, to measure what each of these finds.
 //!
@@ -10,6 +11,7 @@
 //! the observer, not barycentric: over a season the difference is worth arcseconds for an object at 40 au.
 pub mod lens;
 pub mod link;
+pub mod observer;
 pub mod orbit;
 pub mod rng;
 pub mod sim;
