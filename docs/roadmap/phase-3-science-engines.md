@@ -1,0 +1,99 @@
+# Phase 3: High-Speed Multi-Phenomenon Science Engines
+
+**Goal:** Deliver specialized, benchmarked Rust (+ optional `wgpu` GPU) discovery and vetting engines covering the target Roman Space Telescope photometric phenomena: **exoplanets**, **free-floating planets (FFPs) / microlensing**, **trans-Neptunian objects (TNOs / KBOs)**, and **general multi-band stellar variability**.
+
+Each engine builds on Phase 1's clean core kernels and Phase 2's Roman-scale streaming photometry/store, and is gated by Levels 1–4 validation ([science.md](../science.md#how-we-decide-something-is-correct)).
+
+---
+
+## P3.1 — Exoplanet Transit Discovery & Vetting Engine
+
+### 1. 15–50x Faster Dense Transit Search (BLS Overhaul + Fast Folding Algorithm)
+Currently `gaiaphot::bls` is 18x faster than `astropy` on sparse Gaia curves, but only **1.0x `astropy` on 1 core** on dense 5,000-epoch Roman-like light curves (~152 ms/star -> ~1,400 core-hours for 33M bulge stars at only 5,000 periods, and real Roman 72-day seasons need 30k–100k trial periods).
+
+- **Fused dense BLS kernel (arbitrary cadences):**
+  1. Skip `s.bits` bitset maintenance entirely when `t.len() > n_bins / 6` (dense mode is guaranteed).
+  2. Replace astropy-exact division fallback (`near()` checks in `index_body`) with direct reciprocal multiplication when `!astropy_compat`, and use SoA `bins_y: Vec<f32>` + `bins_iv: Vec<f32>` (halving cache footprint to fit L1d/L2) for the initial scan, refining top-K candidate periods in exact `f64`.
+  3. Center weighted observations so $\sum w_i y_i = 0$ (already done in `ls.rs`!). Then for any window with sums `(y_in, w_in)` and total weight `W`, the exact two-level transit statistic simplifies to:
+     $$\text{SNR}^2 = \frac{W}{w_{\text{in}} (W - w_{\text{in}})} \, y_{\text{in}}^2 \quad (\text{for } y_{\text{in}} < 0)$$
+     This reduces each bin evaluation from **5 `f64` divisions + `sqrt` + 3 memory passes** (`differences`, `objective`, `.position`) to a **single fused SIMD pass** with 1 reciprocal multiply/division and zero `sqrt`s!
+  4. Re-balance Rayon parallel scheduling (`with_min_len` scaled by `n_bins`, or chunking periods by work weight `~period`) to eliminate load skew across short vs long periods, and allow callers to reuse a `bls::Workspace` across stars.
+- **Fast Folding Algorithm (FFA) for regular cadences (Roman 12.1 min, TESS 2/10/30 min, Kepler 30 min):**
+  - Implement a Staelin (1969) / Morello+ (2020 `riptide`) / Panahi & Zucker (2021) **Fast Folding Algorithm** in Rust (with AVX2/AVX-512 SIMD + optional `wgpu` compute shader on RTX 3080): folds a regularly sampled `N`-point time series over all `O(N)` base periods in $O(N \log N)$ instead of $O(N \cdot N_P)$ — targeting **20–100x speedup** over binned BLS on Roman GBTDS and TESS light curves while preserving exact phase coherence over 72-day baselines.
+- **CLI & Period Grid:**
+  - Expose `gaiaphot transit` / `astro transit` CLI (accepting `photdata` `measurements` or TESS/Kepler FITS/Parquet), including an automatic physically-motivated period/duration grid (`autoperiod` scaled by stellar density / baseline).
+
+### 2. Fast Rust Detrending & Systematics Removal
+BLS and event searches fail without removing stellar variability and instrumental drifts (`docs/science.md:83-84`):
+- **Single-star detrending (Wōtan-style):** Sliding biweight (`Tukey's biweight`), Savitzky–Golay, median/trimmed-mean, and penalized B-spline detrenders with iterative outlier/transit masking (vectorized in Rust, >50x faster than Python `wotan`).
+- **Ensemble cotrending (Roman/TESS systematics):** Fast SVD/PCA **Cotrending Basis Vectors (CBVs)** and **SysRem** (Tamuz+ 2005) per Roman SCA/exposure block to remove shared thermal, focus, zodiacal, and pointing systematics before transit search.
+- **1D Gaussian Process (Celerite-style):** Exact $O(N)$ semi-separable SHO / Matérn-3/2 GP solver for active/spotted host stars where sliding filters distort multi-hour transits.
+
+### 3. Limb-Darkened Transit Least Squares (TLS) & Automated Vetting
+- **TLS refinement (Hippke & Heller 2019):** On top-K BLS/FFA candidates, refine with quadratic limb-darkened Mandel–Agol transit templates (precomputed lookup table over `(b, u1, u2)` for fast SIMD evaluation), boosting small-planet SNR by ~10–15% and distinguishing U-shaped planets from V-shaped grazing eclipsing binaries.
+- **Red-noise-aware significance:** Compute Pont+ (2006) binned red-noise factor $\sigma_r$ and detrended periodogram **Signal Detection Efficiency (SDE)** rather than white-noise SNR alone.
+- **Automated transit vetting battery:**
+  1. **Odd vs. even transit depth test** (catches equal-depth eclipsing binaries at half period).
+  2. **Secondary eclipse / phase-curve check** at phase 0.5 (and eccentric phases).
+  3. **Ingress/egress shape (`T_14 / T_23`) & V-vs-U likelihood ratio**.
+  4. **In-transit vs. out-of-transit centroid shift** (using forced ePSF centroids from `P2.2`, catching crowded background eclipsing binaries—the #1 false positive in Roman GBTDS!).
+  5. **Iterative multi-planet masking** (mask confirmed transit, re-search residuals for multi-planet systems).
+- **Level 2/3 Validation Benchmark:** Run an automated recovery suite against real **TESS / Kepler** public light curves containing confirmed planets (Earth-sized to Hot Jupiters) and false positives, measuring recall, precision, and core-hours.
+
+---
+
+## P3.2 — Free-Floating Planets (FFPs) & Microlensing Engine (Extending PR #11 & PR #12)
+
+PR #11 (`crates/gaiaphot/src/lens.rs`) already provides an impressive Rust PSPL/FSPL + flare fitter (70 ms/star on 4,761 points vs 18.2 s in `MulensModel`, recovering MOA `t_E` to `7e-6` median error and both known FFP candidates). PR #12 adds `correlate lenses` for two-site mass/distance on simulations. To make this Roman-ready, close the exact failure modes identified in PR #11, PR #12, and this audit:
+
+1. **Cross-star simultaneous-brightening & slow-variable vetting (PR #11's #1 failure mode):**
+   - PR #11 reported **318 of 812 MOA artifact objects passing as `lens` (304 peaking in the same month)** and **47 of 196 slow-variable `v` objects passing**.
+   - Add a section-/field-wide **ensemble coincidence filter** (generalizing `vet.rs`'s `episode` check to multi-day/multi-week windows and pointed imaging surveys, plus spatially localized cross-star correlation on the same SCA/amplifier to catch persistence, scattered light, and background swings).
+   - Add a **multi-season / baseline-activity check** (comparing full-baseline `chi2_red`, periodic power from GLS, and out-of-window variability across seasons) to reject long-period variables, CVs, and Mira/LPV contaminants.
+2. **Prevent reference self-subtraction in `diffphot`:**
+   - Multi-day/multi-week microlensing events can be partially absorbed by `phase::Fit` (`diffphot/src/phase.rs`). Build references using **out-of-event / rolling-window or multi-season baselines** (from `P2.1`) and verify flux recovery on injected short (2-hour Earth-mass FFP) through long (50-day stellar) FSPL events.
+3. **Fast weak-FFP pre-screening on 12.1-min Roman cadence:**
+   - Replace point-index `events.rs` boxcar pre-screening with a **time-scale-aware multi-width symmetric matched filter** (logarithmic timescale bank from `t_E = 0.02 d` to `100 d` via FFT cross-correlation or multi-scale prefix sums), catching weak short FFP bumps (e.g., 10–20 consecutive `2–3 sigma` points on a 12.1-min cadence) before invoking `lens.rs`.
+4. **Multi-band, Binary-Lens (`2L1S`) & Parallax Extensions:**
+   - **Joint multi-band PSPL/FSPL fitting (`F146` + `F087`/`F213`):** Fit shared `(t_0, t_E, u_0, rho)` with per-band `(F_{S,b}, F_{B,b})` to enforce microlensing **achromaticity** (strongly rejecting blue-peaked stellar flares and chromatic variables) and measure source color/angular radius $\theta_*$ directly (crucial for turning $\rho = \theta_*/\theta_E$ into lens mass!).
+   - **Binary-lens (`2L1S`) / planetary anomaly detector:** Compute residuals from the best PSPL/FSPL fit, scan for short caustic-crossing/planetary spikes, and integrate a fast Rust binary-lens magnification evaluator (contour integration / `VBBinaryLensing`-style algorithm) for bound wide-orbit exoplanets.
+   - **Microlensing parallax ($\pi_E$):** Add annual orbital parallax to `lens.rs` and connect PR #12's `correlate lenses` to real Gaia/Roman/Euclid/ground spacecraft ephemerides (`Exposures.obs_x/y/z` populated in `P2.3`).
+   - **Astrometric microlensing:** Leverage sub-mas forced ePSF centroids (`P2.2`) to measure centroid deflection $\delta\theta(t)$ for isolated black holes and bright-lens mass constraints.
+
+---
+
+## P3.3 — TNOs, KBOs & Outer Solar System Engine (Extending PR #12)
+
+PR #12 demonstrates 4 slow-mover detections in Roman program 1083 (~14 hr baseline) and shows that blind occultation dip linking at 42 AU is nearly ruled out on single-epoch exposures while known-track stacking works down to ~50 km. Real Roman TNO discovery at 40–100+ AU requires going below single-frame detection limits and handling curved multi-day/multi-season trajectories:
+
+1. **GPU (`wgpu`) Shift-and-Stack Engine (KBMOD-style) for Faint TNOs:**
+   - **Why:** Single-frame 5.5-sigma detection misses the bulk of Roman's TNO population (25–28 mag at 40–150 AU). Stacking 50–200 Roman difference images along trial velocity trajectories pushes sensitivity **1.5–2.5 mag fainter** (unlocking orders of magnitude more KBOs, Sednoids, and Planet-9-region objects).
+   - **Design:** Build a dedicated crate (`crates/shiftstack`) using `wgpu` compute shaders (already a workspace dependency via `eventview`, immediately runnable on the local **RTX 3080** and on cloud Vulkan/CUDA GPUs):
+     1. Ingest a stack of sky-registered difference images `(psi = D / sigma^2, phi = 1 / sigma^2)` (ZOGY/matched-filter `psi`/`phi` maps) in `f32` tiles (`512 x 512` or `1024 x 1024`).
+     2. Evaluate a 2D heliocentric reflex-corrected velocity grid `(v_x, v_y)` (parameterized by distance `d` and inclination/ecliptic motion, automatically accounting for Roman's exact L2 barycentric trajectory `obs_x/y/z` so tracks don't smear over multi-day baselines!).
+     3. Accumulate $\sum \psi_k / \sqrt{\sum \phi_k}$ with **sigma-clipped / trimmed coaddition** on GPU to reject single-frame cosmic rays and unmasked star residuals without CPU round-trips.
+     4. Cluster surviving velocity-position peaks, perform CPU/GPU ePSF postage-stamp vetting (checking split-half temporal consistency: first-half stack SNR vs second-half stack SNR + PSF correlation), and write candidates into `photdata` `Events` + `Detections`.
+2. **Curved Orbit Linking & Precision Moving-Object Astrometry:**
+   - Replace `diffphot/src/events.rs`'s linear pixel-space `Track` (`O(reach^2)` blowup, breaks past ~1–2 days due to L2 reflex curvature) with **barycentric/heliocentric tracklet linking** (extending PR #12's `correlate orbits` with HelioLinC / THOR-style heliocentric transformation over `P2.3`'s time-indexed `Detections` spanning all 18 Roman SCAs and multi-week seasons).
+   - **Measure real per-epoch astrometric centroids + covariances:** Fit ePSF centroids on each epoch's difference stamp and store measured `(ra, dec, ra_err, dec_err)` in `event_epochs.parquet` / `Detections` (instead of writing linear-track predictions as `pipeline.rs:1157-1183` currently does).
+   - Integrate **Minor Planet Center (MPC) + JPL Horizons** known-body cross-matching automatically into vetting, and write standard ADES astrometry export for MPC submission.
+3. **Trailed-Source Photometry (Fast NEAs & Main-Belt Asteroids):**
+   - Add pill-shaped / trailed-PSF apertures and streak-aware detection (raising/replacing `groups`'s 400-px cap and `star_like`'s roundness cut for fast movers) so fast asteroids do not lose flux outside circular apertures.
+4. **Sub-Second TNO Stellar Occultations (Roman L1 Ramps & Gaia Per-CCD):**
+   - **Roman L1 non-destructive read-by-read photometry:** Roman WFI reads out H4RG-10 detectors every ~3.04 s *during* each exposure (Level 1 ramp resultants). Add an L1 ASDF reader extracting per-read difference fluxes for bright stars (`AB < 17`) to search for 1–3 s TNO stellar occultations, paired with **Fresnel diffraction light-curve templates** (accounting for stellar angular size and bandpass) and multi-pixel PSF consistency checks.
+   - **Gaia DR4 `ccd-events`:** Integrate `python/pixel_check.py`'s raw `EpochImageGoldenSample` verification and unreliable-CCD exclusion (`AF2`, `AF3`, `AF9`) directly into Rust `gaiaphot ccd-events` if Gaia occultation follow-up continues.
+
+---
+
+## P3.4 — General Time-Series, Multi-Band Variability & NUFFT Speedups
+
+1. **NUFFT & Lomb–Scargle Optimizations (`ls.rs`, `nufft.rs`, `lightcurve.rs`):**
+   - Reuse per-thread `Prepared` and `fine_table` scratch buffers across stars in `lightcurve::summarize` (eliminating ~8B heap allocations across Gaia DR4).
+   - Share a single Kaiser–Bessel spreading pass for `(wy, w)` at frequency `f` (cutting NUFFT spreading work by ~33%) and parallelize spreading across Rayon threads for single dense Roman curves (`power_par` currently caps at 3 threads).
+   - Add **flux-space periodograms** (avoiding inverse-variance magnitude bias on faint/deep-eclipsing stars).
+2. **Multi-Harmonic & Multi-Band Periodograms:**
+   - Implement **multi-harmonic GLS (`nterms = 2..5`)** for non-sinusoidal periodic variables (eclipsing binaries, RR Lyrae, Cepheids, pulsating white dwarfs).
+   - Implement **multi-band Lomb–Scargle** (VanderPlas & Ivezić 2015, shared base model + per-band offsets) to jointly search Gaia `G/BP/RP`, Roman `F146/F087/F213`, and ZTF/Rubin bands.
+   - Compute the **spectral window function** and automatically flag cadence aliases (1-day solar/sidereal, Gaia 6-hour spin, Roman orbital/dither harmonics), and integrate Gaia DR4's `SpuriousSignal` table into `survey` / `gaiaphot`.
+3. **Standard Variability Feature Extraction:**
+   - Add fast single-pass feature metrics to `lightcurve::Summary` (Stetson `J`/`K`/`L`, Von Neumann ratio $\eta$, IQR, MAD, skewness, kurtosis, excess variance, and color-slope) to enable automated classification across billions of light curves.
