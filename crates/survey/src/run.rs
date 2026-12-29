@@ -9,10 +9,10 @@ use crate::manifest::{self, Counts, Entry, Section, State, Todo};
 use crate::steps::{self, Curves};
 use crate::store::Store;
 use crate::tables;
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, bail};
 use photdata::gaia;
 use photdata::store::Origin;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
@@ -31,12 +31,74 @@ pub struct Limits {
     pub min_free: u64,
     /// Most bytes of results in the store.
     pub max_output: Option<u64>,
-    /// Work on part `.0` of `.1` equal parts of the plan, counted from 0.
-    pub part: (usize, usize),
+    /// Look only at this many sections from the start of the plan.
+    pub first: Option<usize>,
+    /// Work on a share of the plan.
+    pub share: Share,
     /// Replace the results of outdated sections.
     pub redo: bool,
     /// First wait after a download failed. Doubles up to ten minutes.
     pub retry_wait: Duration,
+}
+
+/// Every section whose place in the plan, divided by `of`, leaves `from` to `to` (counted from 0).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Share {
+    pub from: usize,
+    pub to: usize,
+    pub of: usize,
+}
+
+impl Share {
+    pub const ALL: Share = Share { from: 0, to: 0, of: 1 };
+
+    fn holds(self, place: usize) -> bool {
+        (self.from..=self.to).contains(&(place % self.of))
+    }
+}
+
+/// Written `2/3` for the second of three equal shares, or `1-7/10` for seven tenths.
+impl std::str::FromStr for Share {
+    type Err = String;
+    fn from_str(s: &str) -> Result<Share, String> {
+        let read = || {
+            let (range, of) = s.trim().split_once('/')?;
+            let (a, b) = range.split_once('-').unwrap_or((range, range));
+            let (a, b, of): (usize, usize, usize) = (a.parse().ok()?, b.parse().ok()?, of.parse().ok()?);
+            (1 <= a && a <= b && b <= of).then(|| Share { from: a - 1, to: b - 1, of })
+        };
+        read().ok_or("write a share as 2/3 for the second of three, or 1-7/10 for the first seven of ten".into())
+    }
+}
+
+impl std::fmt::Display for Share {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "{}", self.from + 1)?;
+        if self.to > self.from {
+            write!(f, "-{}", self.to + 1)?;
+        }
+        write!(f, "/{}", self.of)
+    }
+}
+
+/// What happens during a run, for whoever shows it.
+pub enum News<'a> {
+    /// Sections done already, still to do, and to do in this session.
+    Start { done: usize, todo: usize, now: usize },
+    Downloading(&'a str),
+    /// The server cannot be reached; the next attempt follows after `wait`.
+    Offline { section: &'a str, error: String, wait: Duration },
+    /// A download has ended, well or not.
+    Arrived(&'a str),
+    Computing(&'a str),
+    /// A section is done or has failed.
+    Ended(&'a Entry),
+    /// Seconds spent waiting for downloads, and in all.
+    Stop { waited: f64, total: f64 },
+}
+
+pub trait Observer: Sync {
+    fn tell(&self, news: News);
 }
 
 /// Where light curves come from.
@@ -52,6 +114,8 @@ pub enum End {
     Finished,
     /// Everything was tried, and this many sections failed.
     WithFailures(usize),
+    /// Stopped by the checks in `run.toml`, with what looked wrong.
+    Unusual(String),
     /// Stopped early, on request or at a limit.
     Stopped(String),
 }
@@ -68,7 +132,7 @@ fn sleep(time: Duration, stop: &dyn Fn() -> bool) {
 }
 
 /// Download with retries. Waits for as long as the connection is down. None if asked to stop.
-fn fetch(input: &dyn Input, s: &Section, first_wait: Duration, stop: &dyn Fn() -> bool) -> Option<(Result<Curves>, f64)> {
+fn fetch(input: &dyn Input, s: &Section, first_wait: Duration, stop: &dyn Fn() -> bool, observer: &dyn Observer) -> Option<(Result<Curves>, f64)> {
     let (mut wait, mut attempt) = (first_wait, 1);
     while !stop() {
         let start = Instant::now();
@@ -84,7 +148,7 @@ fn fetch(input: &dyn Input, s: &Section, first_wait: Duration, stop: &dyn Fn() -
             }
             attempt += 1;
         } else {
-            eprintln!("{}: no connection ({e:#}); trying again in {:.0?}", s.id, wait);
+            observer.tell(News::Offline { section: &s.id, error: format!("{e:#}"), wait });
         }
         sleep(wait, stop);
         wait = (wait * 2).min(Duration::from_secs(600));
@@ -119,7 +183,7 @@ fn unusual(recent: &VecDeque<Counts>, c: &Checks) -> Option<String> {
     } else {
         return None;
     };
-    Some(format!("check failed over the last {} sections: {what}. The limits are under [checks] in run.toml", recent.len()))
+    Some(format!("in the last {} files, {what}", recent.len()))
 }
 
 fn save(store: &dyn Store, s: &Section, c: &Curves, cfg: &Config, recipe: &str, counts: &mut Counts) -> Result<Result<Vec<(String, u64)>>> {
@@ -151,22 +215,37 @@ fn save(store: &dyn Store, s: &Section, c: &Curves, cfg: &Config, recipe: &str, 
     Ok(Ok(sizes))
 }
 
+/// The sections of a share, by what is left to do.
+#[derive(Default)]
+pub struct Work<'a> {
+    pub done: Vec<&'a Section>,
+    pub new: Vec<&'a Section>,
+    pub failed: Vec<&'a Section>,
+    pub outdated: Vec<&'a Section>,
+}
+
+pub fn work<'a>(
+    store: &dyn Store, recipe: &str, plan: &'a [Section], entries: &HashMap<String, Entry>, first: Option<usize>, share: Share,
+) -> Result<Work<'a>> {
+    let mut w = Work::default();
+    let sections = plan.iter().take(first.unwrap_or(usize::MAX)).enumerate();
+    for (_, s) in sections.filter(|x| share.holds(x.0)) {
+        match manifest::todo(store, s, entries.get(&s.id), recipe)? {
+            Todo::Done => w.done.push(s),
+            Todo::New => w.new.push(s),
+            Todo::Failed => w.failed.push(s),
+            Todo::Outdated => w.outdated.push(s),
+        }
+    }
+    Ok(w)
+}
+
 /// `asked` turns true when the user wants to stop; the section being computed is still finished.
-pub fn run(store: &dyn Store, cfg: &Config, plan: &[Section], limits: &Limits, input: &dyn Input, asked: &AtomicBool) -> Result<End> {
+pub fn run(store: &dyn Store, cfg: &Config, plan: &[Section], limits: &Limits, input: &dyn Input, asked: &AtomicBool, observer: &dyn Observer) -> Result<End> {
     let recipe = cfg.recipe();
     let entries = manifest::read(store)?;
     let mut output: u64 = entries.values().map(Entry::output_bytes).sum();
-    let (part, parts) = limits.part;
-    ensure!(part < parts, "--part: the first number must be below the second");
-    let (mut new, mut failed, mut outdated, mut done) = (Vec::new(), Vec::new(), Vec::new(), 0);
-    for s in plan.iter().skip(part).step_by(parts) {
-        match manifest::todo(store, s, entries.get(&s.id), &recipe)? {
-            Todo::Done => done += 1,
-            Todo::New => new.push(s),
-            Todo::Failed => failed.push(s),
-            Todo::Outdated => outdated.push(s),
-        }
-    }
+    let Work { done, new, failed, outdated } = work(store, &recipe, plan, &entries, limits.first, limits.share)?;
     if !outdated.is_empty() && !limits.redo {
         bail!(
             "{} finished sections were made with other settings, another version of the program or an older input file. \
@@ -178,7 +257,7 @@ pub fn run(store: &dyn Store, cfg: &Config, plan: &[Section], limits: &Limits, i
     let mut jobs: Vec<&Section> = outdated.into_iter().chain(new).chain(failed).collect();
     let total = jobs.len();
     jobs.truncate(limits.sections.unwrap_or(usize::MAX));
-    eprintln!("{done} sections done, {total} to do{}", if jobs.len() < total { format!(", {} of them now", jobs.len()) } else { String::new() });
+    observer.tell(News::Start { done: done.len(), todo: total, now: jobs.len() });
 
     let halt = AtomicBool::new(false);
     let start = Instant::now();
@@ -194,7 +273,9 @@ pub fn run(store: &dyn Store, cfg: &Config, plan: &[Section], limits: &Limits, i
             scope.spawn(move || {
                 while !stop() {
                     let Some(&s) = next.lock().unwrap().next() else { return };
-                    let Some((r, seconds)) = fetch(input, s, limits.retry_wait, stop) else { return };
+                    observer.tell(News::Downloading(&s.id));
+                    let Some((r, seconds)) = fetch(input, s, limits.retry_wait, stop, observer) else { return };
+                    observer.tell(News::Arrived(&s.id));
                     if send.send((s, r, seconds)).is_err() {
                         return;
                     }
@@ -213,11 +294,12 @@ pub fn run(store: &dyn Store, cfg: &Config, plan: &[Section], limits: &Limits, i
                     break;
                 }
                 if let Some(free) = store.free()?.filter(|&f| f < limits.min_free) {
-                    return Ok(End::Stopped(format!("only {:.1} GB of disk space are left", free as f64 / 1e9)));
+                    return Ok(End::Stopped(format!("since only {:.1} GB of disk space are left", free as f64 / 1e9)));
                 }
                 if limits.max_output.is_some_and(|m| output >= m) {
-                    return Ok(End::Stopped(format!("the results have reached {:.1} GB", output as f64 / 1e9)));
+                    return Ok(End::Stopped(format!("since the results have reached {:.1} GB", output as f64 / 1e9)));
                 }
+                observer.tell(News::Computing(&s.id));
                 let begin = Instant::now();
                 let mut counts = Counts::default();
                 let result = match &curves {
@@ -241,14 +323,14 @@ pub fn run(store: &dyn Store, cfg: &Config, plan: &[Section], limits: &Limits, i
                     error,
                 };
                 entry.write(store)?;
+                observer.tell(News::Ended(&entry));
                 output += entry.output_bytes();
                 output -= entries.get(&s.id).map_or(0, Entry::output_bytes);
                 if let Some(e) = &entry.error {
-                    eprintln!("{}: failed: {e}", s.id);
                     failures += 1;
                     in_a_row += 1;
                     if in_a_row == FAILURES_IN_A_ROW {
-                        return Ok(End::Stopped(format!("{in_a_row} sections in a row failed, the last with: {e}")));
+                        return Ok(End::Stopped(format!("since {in_a_row} files in a row failed, the last with: {e}")));
                     }
                 } else {
                     in_a_row = 0;
@@ -257,20 +339,16 @@ pub fn run(store: &dyn Store, cfg: &Config, plan: &[Section], limits: &Limits, i
                     if recent.len() > cfg.checks.window {
                         recent.pop_front();
                     }
-                    eprintln!(
-                        "{}: {} stars, {} events, {} passed, {:.1} s download, {:.1} s compute ({} of {})",
-                        s.id, counts.stars, counts.events, counts.events_passed, entry.download_s, entry.compute_s, finished + failures, jobs.len()
-                    );
                     if let Some(why) = unusual(&recent, &cfg.checks) {
-                        return Ok(End::Stopped(why));
+                        return Ok(End::Unusual(why));
                     }
                 }
                 idle = Instant::now();
             }
             Ok(if finished + failures < jobs.len() {
-                End::Stopped(if asked.load(Relaxed) { "as asked".into() } else { "the time is up".into() })
+                End::Stopped(if asked.load(Relaxed) { "as asked".into() } else { "since the time is up".into() })
             } else if jobs.len() < total {
-                End::Stopped("the number of sections asked for is reached".into())
+                End::Stopped("since the number of files asked for is reached".into())
             } else if failures > 0 {
                 End::WithFailures(failures)
             } else {
@@ -282,7 +360,7 @@ pub fn run(store: &dyn Store, cfg: &Config, plan: &[Section], limits: &Limits, i
         halt.store(true, Relaxed);
         drop(work);
         drop(receive);
-        eprintln!("waited {:.0} s of {:.0} s for downloads", waiting.load(Relaxed) as f64 / 1e3, start.elapsed().as_secs_f64());
+        observer.tell(News::Stop { waited: waiting.load(Relaxed) as f64 / 1e3, total: start.elapsed().as_secs_f64() });
         end
     })
 }
