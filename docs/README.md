@@ -11,6 +11,7 @@
 | [slow-movers.md](slow-movers.md) | How do we find distant solar system bodies in Roman's source lists, and which are missed? |
 | [visuals.md](visuals.md) | How do I make the animations, sky maps and flow chart of a finding? |
 | [followup.md](followup.md) | What did Hubble and JWST measure at a place, and how far can it be trusted? |
+| [dataset-opportunities.md](dataset-opportunities.md) | Which other archives are worth using, how do we reach them, and in what order? |
 | [plans.md](plans.md) | How large are the full datasets, what would running them take, and in what order do we build? |
 | [science.md](science.md) | What does each method compute, how was it checked, and where does it stop being valid? |
 | [microlensing.md](microlensing.md) | How are microlensing events told apart from flares, and how often does it go wrong? |
