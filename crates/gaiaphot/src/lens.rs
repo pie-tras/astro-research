@@ -259,6 +259,8 @@ pub struct Report {
     /// Strongest other run of high or low points once the event is taken out, in units of its error
     /// times the noise. A variable star has many.
     pub elsewhere: f64,
+    /// Whether both sides of the event were seen, down to half its height.
+    pub whole: bool,
     /// Whether the better lens model ran into the limits of its parameters.
     pub at_limit: bool,
     /// Chi-squared per point away from the event; the comparisons divide by it when it exceeds 1.
@@ -769,6 +771,9 @@ pub fn classify(bands: &[Band], opt: Options) -> Option<Report> {
         }
     }
     let event_width = to - from;
+    // A half-seen event fits almost any shape, so both the rise and the fall must be in the data.
+    let low = |after: bool| d.t.iter().zip(&w.shape).any(|(&t, &s)| (t > winner.1[0]) == after && s - rest < 0.5 * top);
+    let whole = low(false) && low(true);
     let (mut inside, mut outside) = ((0usize, 0.0), (0usize, 0.0));
     for (b, &[fs, fb]) in d.bands.windows(2).zip(&w.fluxes) {
         for i in b[0]..b[1] {
@@ -821,7 +826,7 @@ pub fn classify(bands: &[Band], opt: Options) -> Option<Report> {
     } else if misfit > opt.max_misfit || elsewhere > (opt.max_elsewhere * improvement.sqrt()).max(7.0) {
         Verdict::Neither
     } else if preference > opt.margin {
-        if at_limit { Verdict::Unclear } else { Verdict::Lens }
+        if at_limit || !whole { Verdict::Unclear } else { Verdict::Lens }
     } else if preference < -opt.margin {
         Verdict::Flare
     } else {
@@ -842,6 +847,7 @@ pub fn classify(bands: &[Band], opt: Options) -> Option<Report> {
         flare,
         chi2_constant: constant,
         elsewhere,
+        whole,
         at_limit,
         noise,
         preference,
@@ -915,6 +921,15 @@ mod tests {
         let d = r.best();
         assert_eq!((r.verdict, d.n), (Verdict::Lens, 2 * t.len() - 1));
         assert!((d.source_flux[1] / d.source_flux[0] - 3.0).abs() < 0.05, "{d:?}");
+    }
+
+    #[test]
+    fn half_an_event_is_not_enough() {
+        let (t, f, e) = curve(|t| uniform(((t - 8.3) / 0.2).hypot(0.4), 1.2));
+        for part in [830..2000, 0..830] {
+            let r = classify(&[Band { time: &t[part.clone()], flux: &f[part.clone()], err: &e[part] }], Options::default()).unwrap();
+            assert!(!r.whole && r.verdict != Verdict::Lens, "{r:?}");
+        }
     }
 
     #[test]
