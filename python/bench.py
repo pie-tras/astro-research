@@ -131,6 +131,21 @@ if __name__ == "__main__":
             best(lambda: b.power(P, D)), best(lambda: gaiaphot.box_least_squares(t, y, dy, P, D, parallel=False)),
             best(lambda: gaiaphot.box_least_squares(t, y, dy, P, D)))
 
+    # One-time events: boxes of 1 to 3 points at every position, against the same boxes in astropy
+    n = 1000
+    y = 1 + rng.normal(0, 0.002, n)
+    y[500:502] -= 0.03
+    dy, x = np.full(n, 0.002), np.arange(n, dtype=float)
+    g, s = np.array([0, n], np.int64), np.array([0, 1], np.int64)
+    P, D = np.array([4.0 * n]), np.array([1.0, 2.0, 3.0])
+    b = BoxLeastSquares(x, y, dy)
+    many = 400
+    ym, dm, gm, sm = np.tile(y, many), np.tile(dy, many), np.arange(many + 1) * n, np.arange(many + 1)
+    row(f"one-time events, {many} light curves x {n}", "BoxLeastSquares, one long period",
+        best(lambda: b.power(P, D, objective="snr", oversample=1)) * many,
+        best(lambda: gaiaphot.single_events(ym, dm, gm, sm, parallel=False)),
+        best(lambda: gaiaphot.single_events(ym, dm, gm, sm)))
+
     # Whole pipeline per source
     sets = [("synthetic", synthetic(200))]
     if a.epochs:

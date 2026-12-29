@@ -1,5 +1,5 @@
 //! Thin bindings: the same numpy arrays go to astropy and to these functions.
-use ::gaiaphot::{bls, catalog, clip, lightcurve, ls, mag};
+use ::gaiaphot::{bls, catalog, clip, events, lightcurve, ls, mag};
 use numpy::{IntoPyArray, PyArray1, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -117,6 +117,43 @@ fn summarize<'py>(
     ])
 }
 
+/// One-time boxes. `groups` are point bounds and `sources` are group bounds. Returns source, start,
+/// width, level, height, snr, outside_chi2 of each event, then the error scale of each source.
+#[pyfunction]
+#[pyo3(signature = (flux, err, groups, sources, max_width=3, side=0, min_outside=4, threshold=7.0, scale_errors=true, parallel=true))]
+#[allow(clippy::too_many_arguments)]
+fn single_events<'py>(
+    py: Python<'py>, flux: In, err: In, groups: PyReadonlyArray1<i64>, sources: PyReadonlyArray1<i64>, max_width: usize,
+    side: usize, min_outside: usize, threshold: f64, scale_errors: bool, parallel: bool,
+) -> PyResult<(Vec<Vec64<'py>>, Vec64<'py>)> {
+    let (f, e) = (flux.as_slice()?, err.as_slice()?);
+    same_len(&[f.len(), e.len()])?;
+    let bounds = |b: &[i64], max: usize| -> PyResult<Vec<usize>> {
+        if !b.is_sorted() || b.first().is_some_and(|&x| x < 0) || b.last().is_some_and(|&x| x as usize > max) {
+            return Err(PyValueError::new_err("bounds must be increasing and within the arrays"));
+        }
+        Ok(b.iter().map(|&x| x as usize).collect())
+    };
+    let groups = bounds(groups.as_slice()?, f.len())?;
+    let sources = bounds(sources.as_slice()?, groups.len().saturating_sub(1))?;
+    if max_width == 0 || min_outside == 0 {
+        return Err(PyValueError::new_err("max_width and min_outside must be at least 1"));
+    }
+    let opt = events::Options { max_width, side, min_outside, threshold, scale_errors };
+    let run = || events::find(f, e, &groups, &sources, opt);
+    let out = if parallel { run() } else { rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap().install(run) };
+    let rows: Vec<(usize, &events::Event)> =
+        out.iter().enumerate().flat_map(|(i, (_, v))| v.iter().map(move |x| (i, x))).collect();
+    let col = |g: fn(&(usize, &events::Event)) -> f64| rows.iter().map(g).collect::<Vec<_>>().into_pyarray(py);
+    Ok((
+        vec![
+            col(|r| r.0 as f64), col(|r| r.1.start as f64), col(|r| r.1.width as f64), col(|r| r.1.level),
+            col(|r| r.1.height), col(|r| r.1.snr), col(|r| r.1.outside_chi2),
+        ],
+        out.iter().map(|(s, _)| s.error_scale).collect::<Vec<_>>().into_pyarray(py),
+    ))
+}
+
 #[pyfunction]
 fn separation<'py>(py: Python<'py>, ra0: f64, dec0: f64, ra: In, dec: In) -> PyResult<Vec64<'py>> {
     let (r, d) = (ra.as_slice()?, dec.as_slice()?);
@@ -132,5 +169,6 @@ fn gaiaphot(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(lombscargle, m)?)?;
     m.add_function(wrap_pyfunction!(box_least_squares, m)?)?;
     m.add_function(wrap_pyfunction!(summarize, m)?)?;
+    m.add_function(wrap_pyfunction!(single_events, m)?)?;
     m.add_function(wrap_pyfunction!(separation, m)?)
 }

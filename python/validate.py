@@ -110,5 +110,38 @@ for title, (t, f, e, off) in sets:
     for j, name in enumerate(("power", "depth", "depth_err", "depth_snr", "log_likelihood", "duration", "transit_time")):
         check(f"BLS {name} vs BoxLeastSquares", g[:, j], w[:, j], 1e-9, relative=True)
 
+print("one-time events")
+t, f, e, off = synthetic(300, seed=7)
+gap = np.flatnonzero(np.diff(t) > 200) + 1
+groups = np.unique(np.concatenate([off, gap])).astype(np.int64)
+sources = np.searchsorted(groups, off).astype(np.int64)
+for side in (0, 6):
+    ev, _ = gaiaphot.single_events(f, e, groups, sources, 3, side, 4, 5.0, scale_errors=False)
+    got, want, expected = [], [], []
+    for a, b in zip(groups[:-1], groups[1:]):
+        # astropy's exhaustive search, given one period too long to repeat and each box on its own
+        trials = []
+        for width in range(1, 4):
+            for i in range(a, b - width + 1):
+                lo, hi = (a, b) if side == 0 else (max(a, i - side), min(b, i + width + side))
+                if hi - lo - width < 4:
+                    continue
+                n = np.arange(hi - lo, dtype=float)
+                m = BoxLeastSquares(n, f[lo:hi], e[lo:hi]).compute_stats(1e4, width, i - lo + (width - 1) / 2)
+                d, de = m["depth"]
+                trials.append((i, width, -d / de, -d))
+        trials = sorted((x for x in trials if abs(x[2]) >= 5), key=lambda x: (-abs(x[2]), x[0]))
+        kept = []
+        for x in trials:
+            if all(x[0] + x[1] <= k[0] or k[0] + k[1] <= x[0] for k in kept):
+                kept.append(x)
+        expected += kept
+    got = np.array([ev[1], ev[2], ev[5], ev[4] * ev[3]]).T
+    want = np.array(expected)
+    label = "whole group" if side == 0 else f"{side} points each side"
+    check(f"events, {label}: first point and length", got[:, :2], want[:, :2], 0)
+    check(f"events, {label}: signal-to-noise vs BoxLeastSquares", got[:, 2], want[:, 2], 1e-9, relative=True)
+    check(f"events, {label}: height vs BoxLeastSquares", got[:, 3], want[:, 3], 1e-9, relative=True)
+
 print("all checks passed" if not failures else f"{failures} checks FAILED")
 sys.exit(bool(failures))

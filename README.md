@@ -37,6 +37,9 @@ gaiaphot epochs --ids-from stars.parquet --out epochs.parquet
 
 # Clipped magnitudes, variability and best period of each
 gaiaphot lightcurves epochs.parquet --out summary.csv
+
+# Dips and brightenings that happen once
+gaiaphot events epochs.parquet --gap 4000 --side 6 --out events.csv
 ```
 
 `cone` takes `--release dr3` for the older catalogue, and `--columns` for any other columns. Times
@@ -81,8 +84,46 @@ tests need a Vulkan, Metal or DirectX driver; Mesa's software driver is enough.
 | Sigma-clipped mean, median, standard deviation | `astropy.stats.sigma_clipped_stats` |
 | Lomb-Scargle period search and false-alarm probability | `astropy.timeseries.LombScargle` |
 | Box least squares transit search | `astropy.timeseries.BoxLeastSquares` |
+| One-time dips and brightenings | `astropy.timeseries.BoxLeastSquares`, one box at a time |
 
 Gaia publishes fluxes, not images, so there is no aperture or PSF photometry here yet.
+
+## One-time events
+
+`gaiaphot events` compares every run of 1 to `--max-width` consecutive points with the points around
+it, and reports those at least `--threshold` errors away. It assumes no period, so it can find
+an object passing in front of a star once, or a short microlensing event. Errors are scaled up to
+the scatter a star really shows. The shape is a box, so it says where an event is, not what it is.
+
+`gaiaphot ccd-events` runs the same search on Gaia DR4's per-CCD fluxes, nine 4.4 s exposures per
+transit, for all stars brighter than G = 16 in the HEALPix pixels given:
+
+```sh
+gaiaphot ccd-events --pixels 1200,1201 --out events.parquet --stars searched.parquet
+```
+
+### Pilot on Gaia DR4 per-CCD fluxes
+
+Distant asteroids should leave more one-CCD dips near the ecliptic than far from it. They do not
+stand out from glitches (`--max-width 2`, then events of one CCD with `outside_chi2` below 2.5):
+
+| Region | Fluxes searched | Dips | Rate | Brightenings |
+| --- | --- | --- | --- | --- |
+| Within about 3 degrees of the ecliptic | 120 million | 155,686 | 1.3e-3 | 1.6e-3 |
+| More than 30 degrees from it | 210 million | 279,062 | 1.3e-3 | 1.6e-3 |
+
+Real dips are expected in about one flux per billion, so these fluxes alone cannot show them.
+The raw samples (`EpochImageGoldenSample`) show why. In 2.8 million fluxes there were 732 dips deeper
+than 10%, and in 723 of them the star's own light had not dropped to match. The ones inspected were
+cosmic rays that raised the background estimate, so too much was subtracted.
+
+Recovery of fake events put into one CCD of real transits:
+
+| G | 2% dip | 3% dip | 5% dip | 10% dip |
+| --- | --- | --- | --- | --- |
+| 13 to 14 | 87% | 98% | 99% | 100% |
+| 14 to 15 | 18% | 81% | 99% | 100% |
+| 15 to 16 | 1% | 13% | 87% | 100% |
 
 ## Correctness
 
@@ -97,6 +138,8 @@ light curves and real DR4 light curves. Largest differences found:
 | Lomb-Scargle power (0 to 1), against astropy's exact method | 4e-10 |
 | Lomb-Scargle best frequency | none |
 | Box least squares, all seven outputs | none, bit for bit |
+| One-time events: position, length | none |
+| One-time events: signal-to-noise, height | 1.4e-13, relative |
 
 Two things about astropy 8.0.3's `BoxLeastSquares(method="fast")` came up:
 
@@ -124,6 +167,7 @@ best of several runs on identical arrays; the astropy pipeline rows are a single
 | Lomb-Scargle, 5000 epochs x 99k frequencies | LombScargle, fast, algorithm='fasper' | 48.1 ms | 6.5 ms (7.4x) | 2.4 ms (20x) |
 | BLS, 60 epochs x 5k periods (sparse, Gaia-like) | BoxLeastSquares, fast (default) | 49.1 ms | 13.7 ms (3.6x) | 2.7 ms (18x) |
 | BLS, 5000 epochs x 5k periods (dense, Roman-like) | BoxLeastSquares, fast (default) | 158.5 ms | 152.3 ms (1.0x) | 40.2 ms (3.9x) |
+| one-time events, 400 light curves x 1000 | BoxLeastSquares, one long period | 35.4 ms | 15.4 ms (2.3x) | 4.4 ms (8.0x) |
 | full summary of 200 light curves (synthetic) | astropy in 4 processes | 16.8 s | – | 155.2 ms (108x) |
 | full summary of 200 light curves (Gaia DR4) | astropy in 4 processes | 14.3 s | – | 132.8 ms (108x) |
 

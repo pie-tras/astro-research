@@ -4,6 +4,7 @@
 //!   are the order-12 HEALPix pixel of the source.
 //! * DR3: the public STScI bucket on AWS, in HATS layout, sorted by order-29 HEALPix pixel.
 
+use crate::ccd::Star;
 use crate::remote::{self, KeyRanges, RemoteParquet};
 use anyhow::{Context, Result, ensure};
 use arrow::array::{AsArray, BooleanArray, RecordBatch};
@@ -11,10 +12,13 @@ use arrow::compute::{and, filter_record_batch};
 use arrow::datatypes::{Float32Type, Float64Type, Int64Type};
 use cdshealpix::nested;
 use rayon::prelude::*;
+use std::sync::Mutex;
 
 pub const DR3_HATS: &str = "https://stpubdata.s3.amazonaws.com/gaia/gaia_dr3/public/hats/gaia";
 pub const DR4_SOURCES: &str = "https://cdn.gea.esac.esa.int/Gaia/gdr4/GaiaSource";
 pub const DR4_EPOCHS: &str = "https://cdn.gea.esac.esa.int/Gaia/gdr4/Photometry/EpochPhotometry";
+/// Per-CCD fluxes. The bulk files hold the sources brighter than G = 16.
+pub const DR4_CCD: &str = "https://cdn.gea.esac.esa.int/Gaia/gdr4/Golden_sample/EpochPhotometryCcdGoldenSample";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Release {
@@ -229,6 +233,27 @@ pub fn dr4_epochs(source_ids: &[i64], columns: &[&str]) -> Result<Vec<RecordBatc
         let keep: BooleanArray = id.iter().map(|i| Some(i.is_some_and(|i| ids.binary_search(&i).is_ok()))).collect();
         project(&filter_record_batch(b, &keep)?, columns)
     })
+}
+
+/// Inclusive `source_id` range of a HEALPix pixel (nested scheme) of the given order, at most 12.
+pub fn pixel_ids(order: u8, pixel: i64) -> Result<(i64, i64)> {
+    ensure!(order <= 12 && (0..12i64 << (2 * order)).contains(&pixel), "no pixel {pixel} at order {order}");
+    let shift = ID_BITS + 2 * (12 - u32::from(order));
+    Ok((pixel << shift, ((pixel + 1) << shift) - 1))
+}
+
+/// Search the DR4 per-CCD fluxes of every star in the `source_id` ranges for one-time events.
+/// Each piece is searched and dropped as it arrives, so memory use does not grow with the area.
+pub fn dr4_ccd_events(ranges: KeyRanges, opt: crate::events::Options) -> Result<Vec<Star>> {
+    let stars = Mutex::new(Vec::new());
+    scan(&dr4_files(DR4_CCD, ranges)?, "source_id", ranges, crate::ccd::COLUMNS, |b| {
+        let inside = |id: i64| overlap(ranges, (id, id));
+        stars.lock().unwrap().extend(crate::ccd::search(b, inside, opt)?);
+        Ok(RecordBatch::new_empty(b.schema()))
+    })?;
+    let mut stars = stars.into_inner().unwrap();
+    stars.sort_by_key(|s: &Star| s.source_id);
+    Ok(stars)
 }
 
 #[cfg(test)]

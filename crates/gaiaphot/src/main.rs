@@ -5,7 +5,7 @@ use arrow::datatypes::{DataType, Float64Type, Int64Type};
 use clap::{Args, Parser, Subcommand};
 use gaiaphot::catalog::{self, Cone, Release};
 use gaiaphot::lightcurve::{self, Options};
-use gaiaphot::{mag, remote};
+use gaiaphot::{ccd, events, mag, remote};
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -61,6 +61,11 @@ enum Command {
     /// Summarise the light curves in an epoch photometry parquet file: clipped magnitudes,
     /// variability and best period for each source
     Lightcurves(Lightcurves),
+    /// Find one-time dips and brightenings in light curves, with no period assumed
+    Events(Events),
+    /// Search the Gaia DR4 per-CCD fluxes (4.4 s each, stars brighter than G = 16) for events
+    /// lasting seconds, such as a distant asteroid passing in front of a star
+    CcdEvents(CcdEvents),
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -93,6 +98,57 @@ struct Lightcurves {
     /// Output file, .parquet or .csv
     #[arg(long, short)]
     out: PathBuf,
+}
+
+#[derive(Args, Clone, Copy)]
+struct SearchArgs {
+    /// Longest event, in consecutive points
+    #[arg(long, default_value_t = 3)]
+    max_width: usize,
+    /// Fewest points outside the event
+    #[arg(long, default_value_t = 4)]
+    min_outside: usize,
+    /// Smallest signal-to-noise reported
+    #[arg(long, default_value_t = 7.0)]
+    threshold: f64,
+}
+
+#[derive(Args)]
+struct Events {
+    /// Parquet with source_id and <band>_obs_time, <band>_flux, <band>_flux_error (the DR4 layout)
+    input: PathBuf,
+    /// g, bp or rp
+    #[arg(long, default_value = "g")]
+    band: String,
+    /// A gap longer than this many days starts a new group; an event never spans two groups
+    #[arg(long, default_value_t = 20.0)]
+    gap: f64,
+    /// Points on each side that set the level around the event (0 uses the whole group)
+    #[arg(long, default_value_t = 0)]
+    side: usize,
+    #[command(flatten)]
+    search: SearchArgs,
+    /// Output file, .parquet or .csv
+    #[arg(long, short)]
+    out: PathBuf,
+}
+
+#[derive(Args)]
+struct CcdEvents {
+    /// Comma-separated HEALPix pixels (nested scheme)
+    #[arg(long, value_delimiter = ',', required = true)]
+    pixels: Vec<i64>,
+    /// HEALPix order of the pixels
+    #[arg(long, default_value_t = 5)]
+    order: u8,
+    #[command(flatten)]
+    search: SearchArgs,
+    /// Output file for the events, .parquet or .csv
+    #[arg(long, short)]
+    out: PathBuf,
+    /// Also write one row per star searched: flux, number of points, events of each sign
+    #[arg(long)]
+    stars: Option<PathBuf>,
 }
 
 fn write(path: &Path, batches: &[RecordBatch]) -> Result<()> {
@@ -135,30 +191,8 @@ fn lightcurves(a: &Lightcurves) -> Result<()> {
         (None, "rp") => mag::DR4.rp,
         _ => anyhow::bail!("band must be g, bp or rp"),
     };
-    let names = ["source_id".to_string(), format!("{}_obs_time", a.band), format!("{}_flux", a.band), format!("{}_flux_error", a.band)];
     let start = Instant::now();
-    let reader = parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder::try_new(
-        File::open(&a.input).with_context(|| a.input.display().to_string())?,
-    )?;
-    let mask = parquet::arrow::ProjectionMask::columns(reader.parquet_schema(), names.iter().map(String::as_str));
-    let (mut id, mut t, mut f, mut e) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    for b in reader.with_projection(mask).with_batch_size(1 << 16).build()? {
-        let b = b?;
-        let ids = b.column_by_name(&names[0]).context("no column source_id")?;
-        ensure!(ids.null_count() == 0, "source_id has nulls");
-        id.extend_from_slice(cast(ids, &DataType::Int64)?.as_primitive::<Int64Type>().values());
-        t.extend(f64_column(&b, &names[1])?);
-        f.extend(f64_column(&b, &names[2])?);
-        e.extend(f64_column(&b, &names[3])?);
-    }
-    let mut offsets = vec![0];
-    offsets.extend((1..id.len()).filter(|&i| id[i] != id[i - 1]));
-    if !id.is_empty() {
-        offsets.push(id.len());
-    }
-    let sources: Vec<i64> = offsets[..offsets.len() - 1].iter().map(|&o| id[o]).collect();
-    let distinct: std::collections::HashSet<_> = sources.iter().collect();
-    ensure!(distinct.len() == sources.len(), "rows of one source must be next to each other");
+    let Curves { sources, offsets, t, f, e } = read_curves(&a.input, &a.band)?;
     let read = start.elapsed();
     let opt = Options { zero_point, sigma: 3.0, maxiters: 5, fmax: a.fmax, samples_per_peak: a.samples_per_peak };
     let start = Instant::now();
@@ -184,6 +218,127 @@ fn lightcurves(a: &Lightcurves) -> Result<()> {
     ])?;
     write(&a.out, &[table])?;
     eprintln!("{} sources, {} epochs: read {read:.2?}, compute {compute:.2?}", out.len(), t.len());
+    Ok(())
+}
+
+/// Light curves from a parquet file: point arrays, and the bounds of each source in them.
+struct Curves {
+    sources: Vec<i64>,
+    offsets: Vec<usize>,
+    t: Vec<f64>,
+    f: Vec<f64>,
+    e: Vec<f64>,
+}
+
+fn read_curves(input: &Path, band: &str) -> Result<Curves> {
+    ensure!(["g", "bp", "rp"].contains(&band), "band must be g, bp or rp");
+    let names = ["source_id".to_string(), format!("{}_obs_time", band), format!("{}_flux", band), format!("{}_flux_error", band)];
+    let reader = parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder::try_new(
+        File::open(input).with_context(|| input.display().to_string())?,
+    )?;
+    let mask = parquet::arrow::ProjectionMask::columns(reader.parquet_schema(), names.iter().map(String::as_str));
+    let (mut id, mut t, mut f, mut e) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for b in reader.with_projection(mask).with_batch_size(1 << 16).build()? {
+        let b = b?;
+        let ids = b.column_by_name(&names[0]).context("no column source_id")?;
+        ensure!(ids.null_count() == 0, "source_id has nulls");
+        id.extend_from_slice(cast(ids, &DataType::Int64)?.as_primitive::<Int64Type>().values());
+        t.extend(f64_column(&b, &names[1])?);
+        f.extend(f64_column(&b, &names[2])?);
+        e.extend(f64_column(&b, &names[3])?);
+    }
+    let mut offsets = vec![0];
+    offsets.extend((1..id.len()).filter(|&i| id[i] != id[i - 1]));
+    if !id.is_empty() {
+        offsets.push(id.len());
+    }
+    let sources: Vec<i64> = offsets[..offsets.len() - 1].iter().map(|&o| id[o]).collect();
+    let distinct: std::collections::HashSet<_> = sources.iter().collect();
+    ensure!(distinct.len() == sources.len(), "rows of one source must be next to each other");
+    Ok(Curves { sources, offsets, t, f, e })
+}
+
+fn events(a: &Events) -> Result<()> {
+    let start = Instant::now();
+    ensure!(a.search.max_width > 0 && a.search.min_outside > 0, "max-width and min-outside must be at least 1");
+    let c = read_curves(&a.input, &a.band)?;
+    let (mut t, mut f, mut e) = (Vec::with_capacity(c.t.len()), Vec::with_capacity(c.t.len()), Vec::with_capacity(c.t.len()));
+    let (mut groups, mut sources) = (vec![0], vec![0]);
+    for w in c.offsets.windows(2) {
+        let mut order: Vec<usize> = (w[0]..w[1]).filter(|&i| c.t[i].is_finite()).collect();
+        order.sort_by(|&i, &j| c.t[i].total_cmp(&c.t[j]));
+        let first = t.len();
+        t.extend(order.iter().map(|&i| c.t[i]));
+        f.extend(order.iter().map(|&i| c.f[i]));
+        e.extend(order.iter().map(|&i| c.e[i]));
+        groups.extend(events::split_at_gaps(&t[first..], a.gap).iter().skip(1).map(|g| first + g));
+        sources.push(groups.len() - 1);
+    }
+    let found = events::find(&f, &e, &groups, &sources, a.search.options(a.side));
+    let rows: Vec<(i64, usize, &events::Event)> = found
+        .iter()
+        .zip(&c.sources)
+        .flat_map(|((_, ev), &id)| ev.iter().map(move |x| (id, ev.len(), x)))
+        .collect();
+    let table = RecordBatch::try_from_iter([
+        ("source_id", Arc::new(Int64Array::from_iter_values(rows.iter().map(|r| r.0))) as ArrayRef),
+        ("events_of_source", Arc::new(UInt32Array::from_iter_values(rows.iter().map(|r| r.1 as u32))) as ArrayRef),
+        ("start_time", Arc::new(Float64Array::from_iter_values(rows.iter().map(|r| t[r.2.start]))) as ArrayRef),
+        ("end_time", Arc::new(Float64Array::from_iter_values(rows.iter().map(|r| t[r.2.start + r.2.width - 1]))) as ArrayRef),
+    ].into_iter().chain(event_columns(rows.iter().map(|r| r.2))))?;
+    write(&a.out, &[table])?;
+    eprintln!("{} events in {} sources, {} points, {:.2?}", rows.len(), c.sources.len(), t.len(), start.elapsed());
+    Ok(())
+}
+
+impl SearchArgs {
+    fn options(self, side: usize) -> events::Options {
+        let SearchArgs { max_width, min_outside, threshold } = self;
+        events::Options { max_width, side, min_outside, threshold, scale_errors: true }
+    }
+}
+
+fn event_columns<'a>(e: impl Iterator<Item = &'a events::Event> + Clone) -> [(&'static str, ArrayRef); 5] {
+    let col = |g: fn(&events::Event) -> f64| Arc::new(Float64Array::from_iter_values(e.clone().map(g))) as ArrayRef;
+    [
+        ("points", Arc::new(UInt32Array::from_iter_values(e.clone().map(|x| x.width as u32))) as ArrayRef),
+        ("level", col(|x| x.level)),
+        ("height", col(|x| x.height)),
+        ("snr", col(|x| x.snr)),
+        ("outside_chi2", col(|x| x.outside_chi2)),
+    ]
+}
+
+fn ccd_events(a: &CcdEvents) -> Result<()> {
+    let start = Instant::now();
+    ensure!(a.search.max_width > 0 && a.search.min_outside > 0, "max-width and min-outside must be at least 1");
+    let mut ranges = a.pixels.iter().map(|&p| catalog::pixel_ids(a.order, p)).collect::<Result<Vec<_>>>()?;
+    ranges.sort_unstable();
+    let stars = catalog::dr4_ccd_events(&ranges, a.search.options(0))?;
+    let rows: Vec<_> = stars.iter().flat_map(|s| s.events.iter().map(move |(t, e)| (s, *t, e))).collect();
+    let table = RecordBatch::try_from_iter([
+        ("source_id", Arc::new(Int64Array::from_iter_values(rows.iter().map(|r| r.0.source_id))) as ArrayRef),
+        ("transit_id", Arc::new(Int64Array::from_iter_values(rows.iter().map(|r| r.1))) as ArrayRef),
+        ("events_of_source", Arc::new(UInt32Array::from_iter_values(rows.iter().map(|r| r.0.events.len() as u32))) as ArrayRef),
+        ("af", Arc::new(UInt32Array::from_iter_values(rows.iter().map(|r| r.2.start as u32 + 1))) as ArrayRef),
+    ].into_iter().chain(event_columns(rows.iter().map(|r| r.2))))?;
+    write(&a.out, &[table])?;
+    let points: usize = stars.iter().map(|s| s.points).sum();
+    if let Some(p) = &a.stars {
+        let count = |g: &dyn Fn(&ccd::Star) -> usize| Arc::new(UInt32Array::from_iter_values(stars.iter().map(|s| g(s) as u32))) as ArrayRef;
+        let col = |g: &dyn Fn(&ccd::Star) -> f64| Arc::new(Float64Array::from_iter_values(stars.iter().map(g))) as ArrayRef;
+        write(p, &[RecordBatch::try_from_iter([
+            ("source_id", Arc::new(Int64Array::from_iter_values(stars.iter().map(|s| s.source_id))) as ArrayRef),
+            ("flux", col(&|s| s.flux)),
+            ("transits", count(&|s| s.transits)),
+            ("points", count(&|s| s.points)),
+            ("error_scale", col(&|s| s.error_scale)),
+            ("dips", count(&|s| s.events.iter().filter(|e| e.1.snr < 0.0).count())),
+            ("brightenings", count(&|s| s.events.iter().filter(|e| e.1.snr > 0.0).count())),
+        ])?])?;
+    }
+    let mb = remote::BYTES.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e6;
+    eprintln!("{} events in {} stars, {points} fluxes, {mb:.0} MB, {:.2?}", rows.len(), stars.len(), start.elapsed());
     Ok(())
 }
 
@@ -234,5 +389,7 @@ fn main() -> Result<()> {
             save(&out, &batches, &format!("transits of {} requested sources", source_id.len()), start)
         }
         Command::Lightcurves(a) => lightcurves(&a),
+        Command::Events(a) => events(&a),
+        Command::CcdEvents(a) => ccd_events(&a),
     }
 }
