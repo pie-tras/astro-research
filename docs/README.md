@@ -16,6 +16,7 @@
 | [microlensing.md](microlensing.md) | How are microlensing events told apart from flares, and how often does it go wrong? |
 | [diffphot-format.md](diffphot-format.md) | What files does `diffphot` write? |
 | [event-filter.md](event-filter.md) | Which one-time events are rejected, why, and how well does that work? |
+| [../findings/](../findings/README.md) | Which candidates have we found, how strong is each, and who else has listed it? |
 | [audit.md](audit.md) | Codebase audit: verified bugs, Roman-scale bottlenecks, science gaps and test/lint status |
 | [roadmap/README.md](roadmap/README.md) | Detailed 3-phase engineering plan (foundation fixes, Roman scale, exoplanet/FFP/TNO science engines) |
 

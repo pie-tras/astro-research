@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Rate every potential finding and write ranked.csv and unlisted.csv.
+
+Two ratings, never combined: `real` (is it a real source doing what we say?) and
+`status` (has anyone else listed it?). The rules are in README.md. Needs pandas.
+"""
+from pathlib import Path
+import pandas as pd
+
+HERE = Path(__file__).parent
+REAL = ["confirmed", "strong", "good", "fair", "weak"]
+STATUS = ["unlisted", "not checked", "unvetted list", "published", "known"]
+
+
+def status(known, published, unvetted=""):
+    return "known" if known else "published" if published else "unvetted list" if unvetted else "unlisted"
+
+
+def predicted():
+    """Images the search did not use: is there light where the path says, more than at blank places beside it?"""
+    t = pd.read_csv(HERE / "input/prediction_images.csv")
+    out = {}
+    for name, g in t[~t.linked].groupby("object"):
+        o, blank = g[g.place == "object"].snr, g[g.place == "beside"].snr
+        hit = (o > 3).mean()
+        out[name] = (len(o), int((o > 3).sum()), hit >= 0.5 and o.median() > blank.quantile(0.95))
+    return out
+
+
+def movers():
+    m = pd.read_csv(HERE / "input/movers.csv").merge(
+        pd.read_csv(HERE / "input/published_matches.csv", keep_default_na=False, na_values={"separation_arcsec": [""]}), on="id")
+    rows, test = [], predicted()
+    for x in m.itertuples():
+        linked_by_others = bool(x.published_as)
+        if x.known or x.seen_by_other_telescope:
+            real = "confirmed"
+        elif x.grade == "A" or (x.grade == "B" and linked_by_others):
+            real = "strong"
+        elif x.grade == "B" or linked_by_others:
+            real = "good"
+        elif x.grade == "C" or (x.image_snr >= 10 and x.seen_fraction_not_F213 >= 0.5):
+            real = "fair"
+        else:
+            real = "weak"
+        n, seen, passed = test.get(f"RXL{x.id:04d}", (0, 0, None))
+        if passed:
+            real = {"good": "strong", "fair": "good"}.get(real, real)
+        why = [f"{x.detections} detections on {x.nights} days over {x.arc_days:.1f} days",
+               f"seen in {100 * x.seen_fraction_not_F213:.0f}% of images outside F213",
+               f"stacked S/N {x.image_snr:.0f}", f"mover grade {x.grade}"]
+        if n:
+            why.append(f"seen in {seen} of {n} images that the search did not use"
+                       + ("" if passed else ", which settles nothing: most of the misses are in the glare of brighter sources"))
+        if x.halves == "agree":
+            why.append("both halves give the same distance")
+        if x.image_snr_blank > 5:
+            why.append("light at the blank place too, so the stack is not clean")
+        if x.seen_by_other_telescope:
+            why.append(f"others found it in {x.seen_by_other_telescope}")
+        elif linked_by_others:
+            why.append("others linked it from the same images")
+        rows.append(dict(id=f"RXL{x.id:04d}", kind="distant mover", field="Roman 1400 XMM-LSS", ra=x.ra, dec=x.dec,
+                         mjd_utc=x.mjd_utc, real=real, status=status(x.known, x.published_as), mag_f146=x.F146_abmag,
+                         distance_au=x.distance_au, distance_err_au=x.distance_err_au, detections=x.detections, snr=x.image_snr,
+                         known_as=x.known, published_as=x.published_as, reported_to_mpc=x.reported_to_mpc, evidence="; ".join(why)))
+    return rows
+
+
+def fast_movers():
+    rows = []
+    for x in pd.read_csv(HERE / "input/ecliptic_fast_movers.csv", keep_default_na=False).itertuples():
+        rows.append(dict(id=x.id, kind="asteroid-speed mover", field="Roman 1083 ecliptic", ra=x.ra, dec=x.dec, mjd_utc=x.mjd_utc,
+                         real="confirmed" if x.known else "strong", status=status(x.known, x.published_as),
+                         detections=x.detections, snr=x.snr, known_as=x.known, published_as=x.published_as,
+                         evidence=f"{x.detections} detections in 2 hours at {x.rate_arcsec_h:.1f} arcsec/h; others linked it from the same images"))
+    return rows
+
+
+def variables():
+    rows = []
+    for x in pd.read_csv(HERE / "input/lmc_variables.csv", keep_default_na=False, na_values={
+            c: [""] for c in ("time_coherence", "three_point_share", "straight_line_share")}).itertuples():
+        c = x.time_coherence
+        steady = c >= 0.8 and x.three_point_share < 0.3 and x.straight_line_share < 0.7
+        if x.known or (x.published_as and c >= 0.5):
+            real = "strong"  # never "confirmed": we did not compare periods
+        elif steady:
+            real = "good"
+        elif c >= 0.5 or x.published_as:
+            real = "fair"
+        else:
+            real = "weak"
+        s = status(x.known, x.published_as, x.unvetted_in)
+        # OGLE and VMC, the main lists of variable stars here, could not be reached
+        s = "not checked" if s == "unlisted" else s
+        why = f"coherence {c:.2f}; three brightest points hold {100 * x.three_point_share:.0f}% of the signal" if c == c else "too few good points to test"
+        rows.append(dict(id=f"RLMC-{x.event_id}", kind=x.kind, field="Roman 1018 LMC", ra=x.ra, dec=x.dec, real=real, status=s,
+                         detections=x.n_detections, snr=x.snr, known_as=x.known,
+                         published_as=x.published_as or x.unvetted_in, evidence=why))
+    return rows
+
+
+def others():
+    rows = []
+    for x in pd.read_csv(HERE / "input/other.csv", keep_default_na=False, na_values={"mjd_utc": [""]}).to_dict("records"):
+        x["status"] = "not checked" if x["id"] in ("ZTF-2", "ZTF-3", "ZTF-4", "ZTF-5") else status(x["known"], x["published_as"])
+        x["known_as"] = x.pop("known")
+        x.pop("span_days")
+        rows.append(x)
+    return rows
+
+
+def main():
+    t = pd.DataFrame(movers() + fast_movers() + variables() + others())
+    t["_r"] = t.real.map(REAL.index)
+    # S/N means different things for movers and variables: inside one rating, movers come first
+    t["_k"] = ~t.kind.str.contains("mover")
+    t = t.sort_values(["_r", "_k", "detections", "snr"], ascending=[True, True, False, False], kind="stable").drop(columns=["_r", "_k"])
+    t.insert(0, "rank", range(1, len(t) + 1))
+    assert t.id.is_unique and t.status.isin(STATUS).all() and t.real.isin(REAL).all()
+    order = ["rank", "id", "kind", "field", "real", "status", "ra", "dec", "mjd_utc", "mag_f146", "distance_au", "distance_err_au",
+             "detections", "snr", "known_as", "published_as", "reported_to_mpc", "evidence"]
+    t[order].to_csv(HERE / "ranked.csv", index=False)
+    t[t.status == "unlisted"][order].drop(columns=["known_as", "published_as", "reported_to_mpc"]).to_csv(HERE / "unlisted.csv", index=False)
+    for name, g in t.groupby("field"):
+        print("\n" + name)
+        print(pd.crosstab(g.real, g.status).reindex([r for r in REAL if r in set(g.real)]).to_string())
+
+
+if __name__ == "__main__":
+    main()

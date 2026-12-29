@@ -1,0 +1,10 @@
+id,kind,field,ra,dec,mjd_utc,detections,span_days,snr,known,published_as,reported_to_mpc,evidence,real
+RECL-A,distant mover,Roman 1083 ecliptic,303.13401,-19.95716,61313.99816,102,0.57,93,,Pinho ROMAN-1083E-113,,"stacked S/N 93, 89 and 75 in three filters; one night only",strong
+RECL-B,distant mover,Roman 1083 ecliptic,303.16598,-19.94586,61313.97923,80,0.57,26,,Pinho ROMAN-1083E-121,,"stacked S/N 26, 20 and 23 in three filters; one night only",strong
+RECL-C,distant mover,Roman 1083 ecliptic,303.22044,-19.97964,61313.80254,18,0.57,14,,position on the front page of Skydex roman-1083-22-faint-kbo-candidates-pixel-stack,"yes, 2026-12-11, by @twobitapps","stacked S/N 13, 14 and 13 in three filters and seen in both halves; two distance methods disagree",good
+RECL-D,distant mover,Roman 1083 ecliptic,303.20532,-20.02007,61313.85023,12,0.57,14,,NMSR06 = R1083S-01,"yes, 2026-12-11, by @twobitapps","stacked S/N 14, 10 and 12 in three filters and seen in both halves; two distance methods disagree",good
+ZTF-1,transient,ZTF field 354,71.657839,-10.226387,,39,,162.6,AT2019qiz,,,"the known event this run was made to recover",confirmed
+ZTF-2,variable,ZTF field 354,71.670064,-10.203915,,47,,18.6,,,,"no catalogue check: Gaia and IRSA did not answer",weak
+ZTF-3,variable,ZTF field 354,71.525837,-10.277967,,49,,17.8,,,,"no catalogue check: Gaia and IRSA did not answer",weak
+ZTF-4,variable,ZTF field 354,71.747433,-10.302749,,46,,14.3,,,,"no catalogue check: Gaia and IRSA did not answer",weak
+ZTF-5,variable,ZTF field 354,71.785331,-10.274658,,10,,7.8,,,,"no catalogue check: Gaia and IRSA did not answer",weak
