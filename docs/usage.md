@@ -75,7 +75,7 @@ Keys and controls are in the [main README](../README.md#viewing-events).
 
 ## In review: images and one-time events
 
-These need the branches listed in [topology.md](topology.md#in-review). Their READMEs have the options.
+These need the pull requests listed in [topology.md](topology.md#in-review). Their READMEs have the options.
 
 ```sh
 diffphot fetch-roman --program 1018 --prefix r0101802001001 --every 5 --out data/lmc
