@@ -7,9 +7,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::time::Duration;
+use survey::combine::Combined;
 use survey::config::{Config, DEFAULT};
 use survey::manifest::{self, Section, State};
-use survey::run::{self, End, Input, Limits};
+use survey::progress::Plain;
+use survey::run::{self, End, Input, Limits, Share};
 use survey::steps::Curves;
 use survey::store::{Local, Store};
 
@@ -40,11 +42,12 @@ fn config() -> Config {
     let mut c = Config::parse(DEFAULT).unwrap();
     c.period.fmax = 0.5;
     c.checks.fake_one_in = 2;
+    c.checks.max_events_per_million_points = 1e6;
     c
 }
 
 fn limits() -> Limits {
-    Limits { downloads: 3, sections: None, time: None, min_free: 0, max_output: None, part: (0, 1), redo: false, retry_wait: Duration::from_millis(1) }
+    Limits { downloads: 3, sections: None, time: None, min_free: 0, max_output: None, first: None, share: Share::ALL, redo: false, retry_wait: Duration::from_millis(1) }
 }
 
 /// Stars with noise and one real dip each, fixed by the section.
@@ -111,7 +114,7 @@ impl Input for Made {
 static GO: AtomicBool = AtomicBool::new(false);
 
 fn go(d: &Dir, plan: &[Section], limits: &Limits, input: &Made) -> End {
-    run::run(&d.store(), &config(), plan, limits, input, &GO).unwrap()
+    run::run(&d.store(), &config(), plan, limits, input, &GO, &Plain::default()).unwrap()
 }
 
 /// Every result file and its content.
@@ -138,7 +141,7 @@ fn stopped_and_continued_equals_uninterrupted() {
     assert_eq!(go(&a, &plan, &limits(), &Made::default()), End::Finished);
 
     let input = Made { stop_at: Some((7, &STOP)), ..Default::default() };
-    let end = run::run(&b.store(), &config(), &plan, &limits(), &input, &STOP).unwrap();
+    let end = run::run(&b.store(), &config(), &plan, &limits(), &input, &STOP, &Plain::default()).unwrap();
     assert_eq!(end, End::Stopped("as asked".into()));
     let before = manifest::read(&b.store()).unwrap().len();
     assert!(before < 12, "{before}");
@@ -167,10 +170,10 @@ fn failures_are_recorded_and_retried() {
     assert_eq!(m["001"].state, State::Done, "a second attempt works");
     assert_eq!((m["002"].state, m["002"].error.as_deref()), (State::Failed, Some("damaged file")));
     assert!(m["004"].error.as_ref().unwrap().contains("bad page"));
-    let report = survey::status::report(&d.store(), &config(), 1);
+    let report = survey::status::report(&d.store(), &config(), Share::ALL);
     assert!(report.is_err(), "there is no plan yet");
     manifest::write_plan(&d.store(), &plan).unwrap();
-    assert!(survey::status::report(&d.store(), &config(), 1).unwrap().contains("4 of 6 done"));
+    assert!(survey::status::report(&d.store(), &config(), Share::ALL).unwrap().contains("4 of 6 files done"));
     assert_eq!(go(&d, &plan, &limits(), &Made::default()), End::Finished);
 }
 
@@ -185,7 +188,7 @@ fn a_lost_connection_fails_nothing() {
 fn many_failures_stop_the_run() {
     let (d, plan) = (Dir::new("hopeless"), plan(30));
     let input = Made { broken: Mutex::new(plan.iter().map(|s| (s.id.clone(), 99)).collect()), ..Default::default() };
-    assert!(matches!(go(&d, &plan, &limits(), &input), End::Stopped(w) if w.contains("10 sections in a row")));
+    assert!(matches!(go(&d, &plan, &limits(), &input), End::Stopped(w) if w.contains("10 files in a row")));
 }
 
 #[test]
@@ -202,7 +205,7 @@ fn damaged_results_and_changed_settings() {
 
     // A new input file makes one section outdated, and nothing is replaced without being told to.
     plan[3].bytes += 1;
-    let e = run::run(&d.store(), &config(), &plan, &limits(), &Made::default(), &GO).unwrap_err();
+    let e = run::run(&d.store(), &config(), &plan, &limits(), &Made::default(), &GO, &Plain::default()).unwrap_err();
     assert!(e.to_string().starts_with("1 finished sections"), "{e}");
     let input = Made::default();
     assert_eq!(go(&d, &plan, &Limits { redo: true, ..limits() }, &input), End::Finished);
@@ -211,7 +214,7 @@ fn damaged_results_and_changed_settings() {
     // Tables that the new settings leave out do not stay behind.
     let mut c = config();
     c.save.stars = false;
-    run::run(&d.store(), &c, &plan, &Limits { redo: true, ..limits() }, &Made::default(), &GO).unwrap();
+    run::run(&d.store(), &c, &plan, &Limits { redo: true, ..limits() }, &Made::default(), &GO, &Plain::default()).unwrap();
     assert_eq!(results(&d).len(), 15);
 }
 
@@ -220,7 +223,7 @@ fn parts_cover_the_plan_once() {
     let (d, plan) = (Dir::new("parts"), plan(11));
     let input = Made::default();
     for i in 0..3 {
-        assert_eq!(go(&d, &plan, &Limits { part: (i, 3), ..limits() }, &input), End::Finished);
+        assert_eq!(go(&d, &plan, &Limits { share: Share { from: i, to: i, of: 3 }, ..limits() }, &input), End::Finished);
     }
     assert_eq!(input.calls.load(Relaxed), 11);
     assert_eq!(manifest::read(&d.store()).unwrap().len(), 11);
@@ -245,4 +248,49 @@ fn unfinished_files_are_invisible() {
     assert_eq!(s.get("a/y").unwrap(), None);
     s.remove("a/none").unwrap();
     assert!(s.list("none").unwrap().is_empty());
+}
+
+#[test]
+fn shares_are_combined() {
+    let (a, b, whole, plan) = (Dir::new("mine"), Dir::new("yours"), Dir::new("both"), plan(20));
+    let share = |s: &str| Limits { share: s.parse().unwrap(), ..limits() };
+    assert_eq!(go(&a, &plan, &share("1-7/10"), &Made::default()), End::Finished);
+    assert_eq!(go(&b, &plan, &share("8-10/10"), &Made::default()), End::Finished);
+    assert_eq!(go(&whole, &plan, &limits(), &Made::default()), End::Finished);
+    assert_eq!((manifest::read(&a.store()).unwrap().len(), manifest::read(&b.store()).unwrap().len()), (14, 6));
+    // A damaged file, and one that names a file outside of the folder.
+    std::fs::write(b.0.join("store/events/gaia_dr4/007.parquet"), b"cut").unwrap();
+    let mut e = manifest::read(&b.store()).unwrap()["008"].clone();
+    e.outputs = vec![("../../stolen".into(), 5)];
+    e.write(&b.store()).unwrap();
+    let join = || survey::combine::combine(&a.store(), &plan, &config().recipe(), &b.store()).unwrap();
+    assert_eq!(join(), Combined { added: 4, had: 0, unfit: 2 });
+    assert_eq!(join(), Combined { added: 0, had: 4, unfit: 2 });
+    let input = Made::default();
+    assert_eq!(go(&a, &plan, &limits(), &input), End::Finished);
+    assert_eq!(input.calls.load(Relaxed), 2);
+    assert!(results(&a) == results(&whole));
+    // Results from other settings do not mix in.
+    let c = survey::combine::combine(&Dir::new("empty").store(), &plan, "other", &whole.store()).unwrap();
+    assert_eq!(c, Combined { unfit: 20, ..Default::default() });
+}
+
+#[test]
+fn the_test_is_the_start_of_the_full_run() {
+    let (d, plan) = (Dir::new("first"), plan(9));
+    let input = Made::default();
+    assert_eq!(go(&d, &plan, &Limits { first: Some(4), ..limits() }, &input), End::Finished);
+    assert_eq!(input.calls.load(Relaxed), 4);
+    assert_eq!(go(&d, &plan, &limits(), &input), End::Finished);
+    assert_eq!(input.calls.load(Relaxed), 9);
+}
+
+#[test]
+fn shares_as_text() {
+    for s in ["2/3", "1-7/10", "1/1"] {
+        assert_eq!(s.parse::<Share>().unwrap().to_string(), s);
+    }
+    for s in ["", "0/3", "4/3", "3-2/4", "1-9/4", "1", "a/b"] {
+        assert!(s.parse::<Share>().is_err(), "{s}");
+    }
 }

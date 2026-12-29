@@ -216,6 +216,7 @@ fn microlens<'py>(
             d.set_item("constant_chi2", r.chi2_constant)?;
             d.set_item("elsewhere", r.elsewhere)?;
             d.set_item("at_limit", r.at_limit)?;
+            d.set_item("whole", r.whole)?;
             d.set_item("noise", r.noise)?;
             d.set_item("preference", r.preference)?;
             d.set_item("points", r.points)?;

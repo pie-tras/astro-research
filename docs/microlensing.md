@@ -27,7 +27,7 @@ not a table. Single points hundreds of errors from their neighbours are left out
 | Verdict | Meaning |
 | --- | --- |
 | `lens`, `flare` | That shape is better by 10 or more in the Bayesian information criterion |
-| `unclear` | The two are about equal, or the lens only fits at the limits of its parameters (`u0` of 2, `rho` of 10) |
+| `unclear` | The two are about equal, or the rise or the fall is missing from the data, or the lens only fits at the limits of its parameters (`u0` of 2, `rho` of 10) |
 | `neither` | Neither fits, or the star varies as strongly at other times |
 | `nothing` | Chi-squared improves by less than 100, or fewer than 5 points are in the event |
 
@@ -41,6 +41,24 @@ if `noise`, the chi-squared per point outside the event, is above 1, multiply th
 `preference` is the criterion difference, positive for a lens. `misfit` and `elsewhere` show why a star is
 `neither`.
 
+## Events in the common store
+
+```sh
+gaiaphot lens-events --store data/store --dataset roman_1083 --bands F146
+```
+
+This fits every star in a dataset's `measurements` and writes those called `lens` to the `events`
+[table](photometry-format.md), in a file named after the section with `-microlensing` added.
+[`correlate lenses`](correlation.md) reads them from there.
+
+* `params` holds `t0`, `te`, `u0`, `cov` (rows in that order), and `rho` when measured, as its fourth row. Here `cov` is
+  already multiplied by `noise` where that is above 1.
+* `duration` is twice `te`. Fluxes are those of the first band given that the star has.
+* `vet_status` is `unconfirmed`: the shape is right, but nothing independent supports it.
+* Each section is fitted on its own, so an event split between two sections is not joined.
+* Without `rho`, `u0` can be off by more than its error, because a small disc looks like a slightly different `u0`.
+  In a simulated pair with `u0` = 0.1 and a disc of 0.035, the parallax came out 2% too high, 6 times its error.
+
 ## Checks
 
 | Check | Result |
@@ -49,6 +67,7 @@ if `noise`, the chi-squared per point outside the event, is above 1, multiply th
 | Limb-darkened disc against direct integration, 60 cases | 3e-10, relative |
 | Against VBMicrolensing 5.7, which reads a table | up to 2e-3, the coarseness of the table |
 | Chi-squared against scipy started from the truth, 200 simulated planets | at most 0.3 higher |
+| Simulated planet of 0.3 Jupiter masses at 4 kpc, from the light curves of two telescopes 0.005 au apart to `correlate lenses` | mass, distance and parallax within 3 errors; mass error 5% |
 | Einstein times against MOA's published point-lens fits, 446 events | median difference 7e-6; 97% within 0.1% |
 
 ### Simulated planets and flares
@@ -82,26 +101,29 @@ rejected objects is not documented:
 
 | MOA's label | Stars | lens | flare | unclear | neither | nothing |
 | --- | --- | --- | --- | --- | --- | --- |
-| Candidate events | 558 | 485 | 3 | 46 | 18 | 6 |
+| Candidate events | 558 | 477 | 3 | 54 | 18 | 6 |
 | Binary lenses | 71 | 9 | 5 | 1 | 55 | 1 |
-| Rejected, `m` (350 of 3,676) | 350 | 9 | 6 | 17 | 276 | 42 |
-| Rejected, `v` | 196 | 47 | 17 | 10 | 122 | 0 |
+| Rejected, `m` (350 of 3,676) | 350 | 8 | 6 | 18 | 276 | 42 |
+| Rejected, `v` | 196 | 6 | 17 | 51 | 122 | 0 |
 | Rejected, `n` | 74 | 6 | 38 | 2 | 25 | 3 |
 | Rejected, `nr` | 82 | 1 | 4 | 0 | 69 | 8 |
-| Rejected, `j` | 812 | 318 | 20 | 160 | 284 | 30 |
+| Rejected, `j` | 812 | 308 | 20 | 170 | 284 | 30 |
 
 Both free-floating planet candidates in these fields, MOA-9y-5919 and MOA-9y-770, are called `lens`.
 
 ## Known failures
 
-* **Something that brightens many stars at once.** 304 of the 318 `j` stars called lens peak in the same
+* **Something that brightens many stars at once.** 304 of the 308 `j` stars called lens peak in the same
   month, nearly all in neighbouring parts of the camera. One star at a time they look like lensing. The cure is to
   ask whether other stars did the same at the same time, which this fit does not do.
-* **Slow variable stars.** 47 of 196 pass. Events longer than a few days need a check for repeats and colour.
+* **Slow variable stars.** 6 of 196 pass and 51 are `unclear`. Events longer than a few days need a check for repeats and colour.
+* **Asteroids passing a star.** In 2 to 4 hours of Roman images near the ecliptic, 1 of 21,001 light curves was called
+  lens. It was an asteroid that `diffphot` had already found, 0.2 arcsec from the star. Lens events should be compared
+  with the `moving` events of the same field; nothing does that yet.
 * **Weak events stay unclear.** At Roman's sampling about 1,000 in chi-squared is needed for a verdict.
 * **Two lenses.** Binary lenses end up as `neither`, so a planet with its star is not found here.
-* **Gaia.** Of 80 events from its microlensing table, 21 are `lens` in G and 30 are `nothing`, mostly because
-  Gaia has too few points during the event. Adding BP and RP lowers the 21 to 9, since they have many
+* **Gaia.** Of 80 events from its microlensing table, 20 are `lens` in G and 29 are `nothing`, mostly because
+  Gaia has too few points during the event. Adding BP and RP lowers the 20 to 9, since they have many
   bad points. Use G alone.
 * **Motion of the Earth** during long events is not modelled. It does not matter for planets.
 

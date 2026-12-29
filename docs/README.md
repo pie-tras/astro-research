@@ -4,7 +4,7 @@
 | --- | --- |
 | [topology.md](topology.md) | What is in the repository, and how do the parts depend on each other? |
 | [usage.md](usage.md) | How do I build it, run it and read the output? |
-| [run-manager.md](run-manager.md) | How do I run all of Gaia, stop, continue and check on it? |
+| [run-manager.md](run-manager.md) | How do I search all of Gaia, alone or with others? |
 | [architecture.md](architecture.md) | Where is the design going, how much of it exists, and what is missing? |
 | [photometry-format.md](photometry-format.md) | What are the tables that every telescope's data is turned into? |
 | [correlation.md](correlation.md) | How are events of one object linked, what works, and what did it find? |

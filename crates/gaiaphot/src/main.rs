@@ -5,7 +5,7 @@ use arrow::datatypes::{DataType, Float64Type, Int64Type};
 use clap::{Args, Parser, Subcommand};
 use gaiaphot::catalog::{self, Cone, Release};
 use gaiaphot::lightcurve::{self, Options};
-use gaiaphot::{ccd, events, lens, mag, remote, vet};
+use gaiaphot::{ccd, events, lens, lens_events, mag, remote, vet};
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -65,6 +65,8 @@ enum Command {
     Events(Events),
     /// Fit microlensing and a stellar flare to each star, and say which describes it better
     Microlens(Microlens),
+    /// Fit every star of a dataset in the common store, and save those that look like lensing to its events table
+    LensEvents(LensEvents),
     /// Search the Gaia DR4 per-CCD fluxes (4.4 s each, stars brighter than G = 16) for events
     /// lasting seconds, such as a distant asteroid passing in front of a star
     CcdEvents(CcdEvents),
@@ -157,6 +159,26 @@ struct Microlens {
     /// Output file, .parquet or .csv
     #[arg(long, short)]
     out: PathBuf,
+}
+
+#[derive(Args)]
+struct LensEvents {
+    #[arg(long, default_value = "data/store")]
+    store: PathBuf,
+    #[arg(long)]
+    dataset: String,
+    /// Only this section. Each section is fitted on its own
+    #[arg(long)]
+    section: Option<String>,
+    /// Comma-separated bands as named in the store, fitted together. For Gaia use G alone
+    #[arg(long, value_delimiter = ',', required = true)]
+    bands: Vec<String>,
+    /// Linear limb darkening of the star, Gamma: 0 is a uniform disc, about 0.3 to 0.5 is usual
+    #[arg(long, default_value_t = 0.0)]
+    limb_darkening: f64,
+    /// Smallest drop in chi-squared, from a constant star, worth a verdict
+    #[arg(long, default_value_t = 100.0)]
+    min_improvement: f64,
 }
 
 #[derive(Args)]
@@ -449,6 +471,18 @@ fn microlens(a: &Microlens) -> Result<()> {
     Ok(())
 }
 
+fn lens_events_of(a: &LensEvents) -> Result<()> {
+    let start = Instant::now();
+    ensure!((0.0..=1.0).contains(&a.limb_darkening), "limb-darkening must be between 0 and 1");
+    let opt = lens::Options { gamma: a.limb_darkening, min_improvement: a.min_improvement, ..Default::default() };
+    let store = photdata::store::Store::new(&a.store);
+    for d in lens_events::save(&store, &a.dataset, a.section.as_deref(), &a.bands, opt)? {
+        eprintln!("{}: {} like lensing in {} stars", d.section, d.lenses, d.stars);
+    }
+    eprintln!("finished in {:.2?}", start.elapsed());
+    Ok(())
+}
+
 impl SearchArgs {
     fn options(self, side: usize) -> events::Options {
         let SearchArgs { max_width, min_outside, threshold } = self;
@@ -549,6 +583,7 @@ fn main() -> Result<()> {
         Command::Lightcurves(a) => lightcurves(&a),
         Command::Events(a) => events(&a),
         Command::Microlens(a) => microlens(&a),
+        Command::LensEvents(a) => lens_events_of(&a),
         Command::CcdEvents(a) => ccd_events(&a),
     }
 }
