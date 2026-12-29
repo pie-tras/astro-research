@@ -39,9 +39,9 @@ fn window_body<const FMA: bool>(coef: &[f64; TERMS], frac: f64, out: &mut [f64; 
     // I0(beta·sqrt(u)) is a power series in u with positive terms, so it needs no branches.
     let mut u = [0.0; W];
     let mut acc = [0.0; W];
-    for i in 0..W {
+    for (i, u) in u.iter_mut().enumerate() {
         let z = (i as f64 - (W / 2 - 1) as f64 - frac) * (2.0 / W as f64);
-        u[i] = (1.0 - z * z).max(0.0);
+        *u = (1.0 - z * z).max(0.0);
     }
     for &c in coef.iter().rev() {
         for i in 0..W {

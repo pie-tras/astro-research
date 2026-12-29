@@ -88,6 +88,7 @@ pub fn overlap(cx: f64, cy: f64, r: f64) -> (Vec<f64>, i64, i64, usize, usize) {
 }
 
 /// Measure one position. `value` and `sigma` give a pixel's value and error; NaN values are masked.
+#[allow(clippy::too_many_arguments)]
 pub fn measure(
     nx: usize, ny: usize, value: impl Fn(usize) -> f32, sigma: impl Fn(usize) -> f32, x: f64, y: f64, r: Radii, s: &mut Scratch,
 ) -> Phot {

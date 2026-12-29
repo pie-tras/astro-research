@@ -30,7 +30,7 @@ fn body<const FMA: bool>(flux: &[f64], err: &[f64], zp: f64, mag: &mut [f64], ma
     for i in 0..n {
         let f = flux[i];
         let m = fma::<FMA>(-POGSON, ln_normal::<FMA>(f), zp);
-        let ok = f >= f64::MIN_POSITIVE && f < f64::INFINITY;
+        let ok = (f64::MIN_POSITIVE..f64::INFINITY).contains(&f);
         mag[i] = if ok { m } else { f64::NAN };
         mag_err[i] = if ok { POGSON * err[i] / f } else { f64::NAN };
     }

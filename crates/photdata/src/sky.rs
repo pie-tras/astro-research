@@ -46,11 +46,11 @@ pub fn in_cells(cells: &[i64], healpix29: i64) -> bool {
 
 /// Cells that cover a convex outline given as ra, dec, ra, dec... They are small enough to follow it closely.
 pub fn cover(corners: &[f64]) -> Vec<i64> {
-    let v: Vec<(f64, f64)> = corners.chunks_exact(2).map(|c| (c[0].to_radians(), c[1].to_radians())).collect();
+    let v: Vec<(f64, f64)> = corners.as_chunks::<2>().0.iter().map(|c| (c[0].to_radians(), c[1].to_radians())).collect();
     if v.len() < 3 {
         return Vec::new();
     }
-    let size = corners.chunks_exact(2).skip(1).map(|c| separation(corners[0], corners[1], c[0], c[1])).fold(0.0, f64::max);
+    let size = corners.as_chunks::<2>().0.iter().skip(1).map(|c| separation(corners[0], corners[1], c[0], c[1])).fold(0.0, f64::max);
     // Cells about a tenth of the outline across.
     let order = (0..=20u8).find(|&d| 58.6 / f64::from(1u32 << d) < size / 10.0).unwrap_or(20);
     let cells = nested::polygon_coverage(order, &v, true);
@@ -61,7 +61,7 @@ pub fn cover(corners: &[f64]) -> Vec<i64> {
 
 /// Whether a place lies inside a convex outline less than a hemisphere across.
 pub fn inside(corners: &[f64], ra: f64, dec: f64) -> bool {
-    let v: Vec<[f64; 3]> = corners.chunks_exact(2).map(|c| unit(c[0], c[1])).collect();
+    let v: Vec<[f64; 3]> = corners.as_chunks::<2>().0.iter().map(|c| unit(c[0], c[1])).collect();
     let p = unit(ra, dec);
     let middle = v.iter().fold([0.0; 3], |s, c| [s[0] + c[0], s[1] + c[1], s[2] + c[2]]);
     if v.len() < 3 || dot(p, middle) <= 0.0 {

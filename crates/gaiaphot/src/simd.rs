@@ -4,6 +4,9 @@
 //! lanes. `dispatch!` compiles that body for AVX-512, AVX2+FMA and the baseline target, and picks
 //! one at run time, so a portable binary still uses the widest vectors the machine has.
 
+// Verbatim fdlibm polynomial coefficients intentionally retain their published digits.
+#![allow(clippy::excessive_precision)]
+
 #[inline(always)]
 pub fn fma<const FMA: bool>(a: f64, b: f64, c: f64) -> f64 {
     if FMA { a.mul_add(b, c) } else { a * b + c }

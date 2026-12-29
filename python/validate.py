@@ -1,13 +1,12 @@
 """Check every gaiaphot kernel against astropy on identical inputs. Exits non-zero on a mismatch.
 
-    python validate.py CATALOG.parquet [--epochs EPOCHS.parquet]
+    python validate.py [CATALOG.parquet] [--epochs EPOCHS.parquet] [--synthetic]
 """
 import argparse
 import sys
 
 import astropy.units as u
 import numpy as np
-import pyarrow.parquet as pq
 from astropy.coordinates import SkyCoord
 from astropy.stats import sigma_clipped_stats
 from astropy.timeseries import BoxLeastSquares, LombScargle
@@ -33,27 +32,50 @@ def check(name, got, want, tol, relative=False):
 
 
 p = argparse.ArgumentParser()
-p.add_argument("catalog")
+p.add_argument("catalog", nargs="?")
 p.add_argument("--epochs")
+p.add_argument("--synthetic", action="store_true", help="run offline without a Gaia catalogue file")
 a = p.parse_args()
+if not a.synthetic and a.catalog is None:
+    p.error("pass CATALOG.parquet or --synthetic")
 
-print("Gaia catalogue sources")
-cat = pq.read_table(a.catalog)
-col = lambda c: np.asarray(cat[c].to_numpy(zero_copy_only=False), dtype=float).copy()
-for band in ("g", "bp", "rp"):
-    f, e = col(f"phot_{band}_mean_flux"), col(f"phot_{band}_mean_flux_error")
-    m, me = gaiaphot.flux_to_mag(f, e, ZP[band])
-    q = f * u.electron / u.s
-    with np.errstate(invalid="ignore"):
-        ref = q.to(u.mag(u.electron / u.s)).value + ZP[band]
-    check(f"{band} magnitude vs astropy.units", m, ref, 1e-13)
-    # A magnitude and its error do not exist for the few BP/RP fluxes that are not positive.
-    check(f"{band} magnitude error vs 2.5/ln10 * err/flux", me, np.where(f > 0, 2.5 / np.log(10) * e / f, np.nan),
-          1e-14, relative=True)
-    published = col(f"phot_{band}_mean_mag")
-    has = np.isfinite(published) & np.isfinite(f)  # DR4 has some G magnitudes without a flux
-    check(f"{band} magnitude vs the published column (float32)", m[has], published[has], 4e-6)
-ra, dec = col("ra"), col("dec")
+if a.catalog is not None and not a.synthetic:
+    import pyarrow.parquet as pq
+
+    print("Gaia catalogue sources")
+    cat = pq.read_table(a.catalog)
+    col = lambda c: np.asarray(cat[c].to_numpy(zero_copy_only=False), dtype=float).copy()
+    for band in ("g", "bp", "rp"):
+        f, e = col(f"phot_{band}_mean_flux"), col(f"phot_{band}_mean_flux_error")
+        m, me = gaiaphot.flux_to_mag(f, e, ZP[band])
+        q = f * u.electron / u.s
+        with np.errstate(invalid="ignore"):
+            ref = q.to(u.mag(u.electron / u.s)).value + ZP[band]
+        check(f"{band} magnitude vs astropy.units", m, ref, 1e-13)
+        # A magnitude and its error do not exist for the few BP/RP fluxes that are not positive.
+        check(f"{band} magnitude error vs 2.5/ln10 * err/flux", me, np.where(f > 0, 2.5 / np.log(10) * e / f, np.nan),
+              1e-14, relative=True)
+        published = col(f"phot_{band}_mean_mag")
+        has = np.isfinite(published) & np.isfinite(f)  # DR4 has some G magnitudes without a flux
+        check(f"{band} magnitude vs the published column (float32)", m[has], published[has], 4e-6)
+    ra, dec = col("ra"), col("dec")
+else:
+    print("Synthetic catalogue sources")
+    rng = np.random.default_rng(1)
+    n_cat = 5000
+    for band in ("g", "bp", "rp"):
+        f = 10.0 ** rng.uniform(1.5, 6.5, n_cat)
+        e = f * rng.uniform(1e-4, 0.05, n_cat)
+        f[:10], f[10:20] = -10.0, np.nan
+        m, me = gaiaphot.flux_to_mag(f, e, ZP[band])
+        q = f * u.electron / u.s
+        with np.errstate(invalid="ignore"):
+            ref = q.to(u.mag(u.electron / u.s)).value + ZP[band]
+        check(f"{band} magnitude vs astropy.units", m, ref, 1e-13)
+        check(f"{band} magnitude error vs 2.5/ln10 * err/flux", me, np.where(f > 0, 2.5 / np.log(10) * e / f, np.nan),
+              1e-14, relative=True)
+    ra = rng.uniform(0.0, 360.0, n_cat)
+    dec = np.degrees(np.arcsin(rng.uniform(-1.0, 1.0, n_cat)))
 sep = SkyCoord(ra[0] * u.deg, dec[0] * u.deg).separation(SkyCoord(ra * u.deg, dec * u.deg)).deg
 check("separation vs SkyCoord.separation (deg)", gaiaphot.separation(ra[0], dec[0], ra, dec), sep, 1e-13)
 

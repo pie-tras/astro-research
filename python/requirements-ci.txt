@@ -1,0 +1,7 @@
+# Offline Python parity validation dependencies for ./scripts/ci.sh --python
+numpy
+scipy
+astropy
+astropy-healpix
+photutils
+pyarrow

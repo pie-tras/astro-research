@@ -66,10 +66,8 @@ struct Made {
 impl Input for Made {
     fn read(&self, s: &Section) -> Result<Curves> {
         let call = self.calls.fetch_add(1, Relaxed) + 1;
-        if let Some((n, stop)) = self.stop_at {
-            if call == n {
-                stop.store(true, Relaxed);
-            }
+        if let Some((n, stop)) = self.stop_at && call == n {
+            stop.store(true, Relaxed);
         }
         if self.offline.try_update(Relaxed, Relaxed, |n| n.checked_sub(1)).is_ok() {
             bail!("connection lost");
@@ -77,11 +75,9 @@ impl Input for Made {
         if self.panics == Some(s.id.as_str()) {
             panic!("bad page");
         }
-        if let Some(n) = self.broken.lock().unwrap().get_mut(&s.id) {
-            if *n > 0 {
-                *n -= 1;
-                bail!("damaged file");
-            }
+        if let Some(n) = self.broken.lock().unwrap().get_mut(&s.id) && *n > 0 {
+            *n -= 1;
+            bail!("damaged file");
         }
         let (mut ids, mut time, mut flux): (Vec<i64>, Vec<f64>, Vec<f64>) = Default::default();
         let first: i64 = s.id.parse::<i64>()? * 1000 + 1;

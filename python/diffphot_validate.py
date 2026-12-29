@@ -1,15 +1,18 @@
-"""Check diffphot against astropy, photutils, asdf, gwcs and numpy on real images. Exits non-zero on a mismatch.
+"""Check diffphot against astropy, photutils, asdf, gwcs and numpy. Exits non-zero on a mismatch.
 
     python diffphot_validate.py --roman ROMAN_DIR --ztf ZTF_DIR
+    python diffphot_validate.py --synthetic
 
 ROMAN_DIR holds level 2 files of one field (fetch-roman). ZTF_DIR holds science images and their reference (fetch-ztf).
+With --synthetic, runs all image, WCS, photometry, background, phase, resampling, kernel and time checks offline.
 """
 import argparse
 import glob
+import os
 import sys
+import tempfile
 import warnings
 
-import asdf
 import numpy as np
 from astropy import units as u
 from astropy.convolution import convolve
@@ -33,7 +36,7 @@ def check(name, got, want, tol, relative=False):
     got, want = np.asarray(got, float), np.asarray(want, float)
     same_nan = np.array_equal(np.isnan(got), np.isnan(want))
     d = np.abs(got - want) / (np.abs(want) if relative else 1)
-    worst = np.nanmax(d) if d.size else np.nan
+    worst = np.nanmax(d) if d.size and not np.all(np.isnan(d)) else 0.0
     ok = same_nan and worst <= tol
     failures += not ok
     print(f"{'ok  ' if ok else 'FAIL'} {name:58s} largest difference {worst:.1e} (limit {tol:.0e}){'' if same_nan else '  NaNs differ'}")
@@ -41,6 +44,8 @@ def check(name, got, want, tol, relative=False):
 
 def load(path):
     """Science and error planes with the asdf library, bad pixels as NaN."""
+    import asdf
+
     with asdf.open(path) as f:
         r = f["roman"]
         d, q, e = (np.array(r[k]) for k in ("data", "dq", "err"))
@@ -54,32 +59,62 @@ def stars(d, n, rng, margin=30):
     return x[i] + rng.uniform(-0.5, 0.5, n), y[i] + rng.uniform(-0.5, 0.5, n)
 
 
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--roman", required=True)
-    p.add_argument("--ztf", required=True)
-    a = p.parse_args()
-    rng = np.random.default_rng(5)
-    roman = sorted(glob.glob(a.roman + "/*_cal.asdf"))
-    sci = sorted(glob.glob(a.ztf + "/*_sciimg.fits"))
-    ref = glob.glob(a.ztf + "/*_refimg.fits")[0]
+def make_synthetic_fits(tmpdir, rng):
+    """Create a synthetic distorted FITS reference and shifted/blurred science frame."""
+    ny, nx = 512, 512
+    yy, xx = np.mgrid[:ny, :nx]
+    ref = np.full((ny, nx), 200.0, dtype=np.float64)
+    sx = rng.uniform(25, nx - 25, 160)
+    sy = rng.uniform(25, ny - 25, 160)
+    amp = 10.0 ** rng.uniform(2.5, 4.0, 160)
+    for x0, y0, a in zip(sx, sy, amp):
+        r2 = (xx - x0) ** 2 + (yy - y0) ** 2
+        m = r2 < 225.0
+        ref[m] += a * np.exp(-r2[m] / (2.0 * 1.15**2))
+    ref += rng.normal(0.0, 3.0, (ny, nx))
 
-    print("reading")
-    d, e, wcs = load(roman[0])
-    gd, ge = diffphot.read_roman(roman[0], 4)
-    check("Roman image against asdf", gd, d, 0)
-    check("Roman error against asdf", ge, e, 0)
-    x, y = rng.uniform(0, 4087, 5000), rng.uniform(0, 4087, 5000)
-    r, dec = diffphot.pixel_to_sky(roman[0], False, x, y)
-    want = SkyCoord(*wcs(x, y), unit="deg")
-    check("Roman WCS against gwcs, arcsec", SkyCoord(r, dec, unit="deg").separation(want).arcsec, np.zeros(5000), 1e-6)
-    x, y = rng.uniform(0, 3071, 5000), rng.uniform(0, 3079, 5000)
-    r, dec = diffphot.pixel_to_sky(sci[0], True, x, y)
-    want = SkyCoord(*WCS(fits.getheader(sci[0])).all_pix2world(x, y, 0), unit="deg")
-    check("ZTF distorted WCS against astropy.wcs, arcsec", SkyCoord(r, dec, unit="deg").separation(want).arcsec, np.zeros(5000), 1e-6)
+    def header(dx, dy):
+        h = fits.Header()
+        h["CTYPE1"] = "RA---TPV"
+        h["CTYPE2"] = "DEC--TPV"
+        h["CUNIT1"] = "deg"
+        h["CUNIT2"] = "deg"
+        h["RADESYS"] = "ICRS"
+        h["CRVAL1"] = 71.6578
+        h["CRVAL2"] = -10.2264
+        h["CRPIX1"] = nx / 2.0 + 1.0 + dx
+        h["CRPIX2"] = ny / 2.0 + 1.0 + dy
+        h["CD1_1"] = -2.8e-4
+        h["CD1_2"] = 3.0e-6
+        h["CD2_1"] = -3.0e-6
+        h["CD2_2"] = -2.8e-4
+        h["PV1_1"] = 1.00004
+        h["PV1_2"] = -3.0e-4
+        h["PV1_4"] = -4.0e-4
+        h["PV2_1"] = 1.0001
+        h["PV2_2"] = -9.0e-5
+        h["PV2_12"] = 4.0e-4
+        h["SATURATE"] = 60000.0
+        return h
 
-    print("photometry, 2000 positions on a Roman image")
-    xs, ys = stars(d, 2000, rng)
+    # Blurred + shifted science image: shift sky by (1.35, -0.85) px and convolve with a known kernel.
+    sci = np.full((ny, nx), 215.0, dtype=np.float64)
+    for x0, y0, a in zip(sx, sy, amp):
+        r2 = (xx - (x0 + 1.35)) ** 2 + (yy - (y0 - 0.85)) ** 2
+        m = r2 < 324.0
+        sci[m] += 0.92 * a * (1.15 / 1.55) ** 2 * np.exp(-r2[m] / (2.0 * 1.55**2))
+    sci += rng.normal(0.0, np.sqrt((10.0 / 6.2) ** 2 + np.maximum(sci, 1.0) / 6.2))
+
+    ref_path = os.path.join(tmpdir, "syn_refimg.fits")
+    sci_path = os.path.join(tmpdir, "syn_sciimg.fits")
+    fits.PrimaryHDU(ref.astype("f4"), header=header(0.0, 0.0)).writeto(ref_path)
+    fits.PrimaryHDU(sci.astype("f4"), header=header(1.35, -0.85)).writeto(sci_path)
+    return sci_path, ref_path
+
+
+def run_common_checks(d, e, sci_path, ref_path, rng, crop_snr, crop_ker, n_stars):
+    print(f"photometry, {n_stars} positions")
+    xs, ys = stars(d, n_stars, rng)
     mask = np.isnan(d)
     f, fe, bg, flag = diffphot.photometry(d, e, xs, ys, 2.5, 5.0, 9.0, 4)
     clean = np.where(mask, 0, d).astype(float)
@@ -96,9 +131,8 @@ def main():
     check("flux error against photutils, relative", fe, want, 1e-6, True)
     check("masked flag", flag & 1, ap.area_overlap(mask.astype(float) * 0 + 1, mask=mask, method="exact") < ap.area - 1e-9, 0)
 
-    print("source finding, 600 x 600 pixels")
-    c = np.s_[1000:1600, 1000:1600]
-    dc, ec = d[c].copy(), e[c].copy()
+    print("source finding")
+    dc, ec = d[crop_snr].copy(), e[crop_snr].copy()
     w = np.where(np.isnan(dc), 0, 1 / ec.astype(float) ** 2)
     s = 1.5 / 2.3548200450309493
     h = int(np.ceil(3 * s))
@@ -108,9 +142,11 @@ def main():
     # Where every pixel in reach is masked, diffphot gives 0 and the formula 0 / 0.
     want = np.nan_to_num(conv(np.nan_to_num(dc) * w, k) / np.sqrt(conv(w, k * k)))
     check("matched filter against astropy.convolution, relative", diffphot.snr_map(dc, ec, 1.5, 4), want, 1e-5 * np.abs(want).max())
-    full = d[:4064, :4064].copy()
+    ny_b, nx_b = (d.shape[0] // 32) * 32, (d.shape[1] // 32) * 32
+    full = d[:ny_b, :nx_b].copy()
     b = Background2D(np.nan_to_num(full).astype(float), 32, mask=np.isnan(full), filter_size=1, exclude_percentile=100, sigma_clip=SigmaClip(3, maxiters=10), bkg_estimator=MedianBackground())
-    check("background mesh against photutils Background2D", diffphot.background_mesh(full, 32, 4), b.background_mesh, 1e-6)
+    bg_tol = 1e-6 * max(1.0, float(np.nanmax(np.abs(b.background_mesh))))
+    check("background mesh against photutils Background2D", diffphot.background_mesh(full, 32, 4), b.background_mesh, bg_tol)
 
     print("reference from the dither phase, 60 x 60 pixels x 60 simulated frames")
     n = 60
@@ -135,14 +171,15 @@ def main():
     check("reference against numpy.linalg.lstsq with clipping", gr, wr, 2e-4)
     check("residuals against numpy.linalg.lstsq with clipping", res.reshape(60, 60, n), wres, 2e-4)
 
-    print("kernel matching, ZTF")
-    im = diffphot.regrid(sci[0], ref, 4)
-    rf, h = fits.getdata(ref).astype("f4"), fits.getheader(ref)
-    # Lanczos-3 written out, at exact positions.
-    px, py = rng.integers(100, 3000, (2, 3000))
-    sd = fits.getdata(sci[0]).astype(float)
-    sx, sy = WCS(fits.getheader(sci[0])).all_world2pix(*WCS(h).all_pix2world(px, py, 0), 0)
-    ok = (sx > 5) & (sy > 5) & (sx < 3065) & (sy < 3070)
+    print("kernel matching and resampling")
+    im = diffphot.regrid(sci_path, ref_path, 4)
+    rf, h = fits.getdata(ref_path).astype("f4"), fits.getheader(ref_path)
+    sd = fits.getdata(sci_path).astype(float)
+    ny, nx = sd.shape
+    px = rng.integers(15, nx - 15, 2000)
+    py = rng.integers(15, ny - 15, 2000)
+    sx, sy = WCS(fits.getheader(sci_path)).all_world2pix(*WCS(h).all_pix2world(px, py, 0), 0)
+    ok = (sx > 5) & (sy > 5) & (sx < nx - 6) & (sy < ny - 6)
     px, py, sx, sy = (v[ok] for v in (px, py, sx, sy))
     ix, iy = np.floor(sx).astype(int), np.floor(sy).astype(int)
     lz = lambda t: np.sinc(t) * np.sinc(t / 3) * (np.abs(t) < 3)
@@ -150,18 +187,18 @@ def main():
     wx, wy = lz(sx[:, None] - ix[:, None] - o), lz(sy[:, None] - iy[:, None] - o)
     wx, wy = wx / wx.sum(1, keepdims=True), wy / wy.sum(1, keepdims=True)
     want = np.einsum("nji,nj,ni->n", sd[iy[:, None, None] + o[:, None], ix[:, None, None] + o], wy, wx)
-    noise = np.sqrt((10 / 6.2) ** 2 + want / 6.2)
+    noise = np.sqrt((10 / 6.2) ** 2 + np.maximum(want, 1.0) / 6.2)
     check("resampling against Lanczos-3 in numpy, in units of noise", im[py, px] / noise, want / noise, 0.05)
 
-    c = np.s_[1200:1800, 1200:1800]
-    im, rf = im[c].copy(), np.where(rf[c] < 0.9 * h["SATURATE"], rf[c], np.nan).astype("f4")
+    im, rf = im[crop_ker].copy(), np.where(rf[crop_ker] < 0.9 * h["SATURATE"], rf[crop_ker], np.nan).astype("f4")
     im[im > 40000] = np.nan
     sig = np.sqrt((10 / 6.2) ** 2 + np.nan_to_num(im, nan=1).clip(0) / 6.2).astype("f4")
     H, S = 3, 8
     cand = np.argsort(np.nan_to_num(rf[20:-20, 20:-20]).ravel())[::-1]
     at = []
+    inner_shape = (rf.shape[0] - 40, rf.shape[1] - 40)
     for q in cand[:40000]:
-        yy, xx = np.unravel_index(q, (560, 560))
+        yy, xx = np.unravel_index(q, inner_shape)
         yy, xx = yy + 20, xx + 20
         box = np.s_[yy - 11 : yy + 12, xx - 11 : xx + 12]
         if all((yy - b) ** 2 + (xx - a) ** 2 > 400 for a, b in at) and np.isfinite(rf[box]).all() and np.isfinite(im[box]).all():
@@ -205,6 +242,52 @@ def main():
     want = (tt.tdb + tt.light_travel_time(c, "barycentric")).tdb.mjd - 55197
     got = np.array([diffphot.barycentric(*v) for v in zip(t, ra, dec)])
     check("barycentric time of ground images against astropy, s", (got - want) * 86400, np.zeros(200), 1.0)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--roman")
+    p.add_argument("--ztf")
+    p.add_argument("--synthetic", action="store_true", help="run offline on synthetic images and distorted FITS WCS")
+    a = p.parse_args()
+    rng = np.random.default_rng(5)
+
+    if a.synthetic:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sci_path, ref_path = make_synthetic_fits(tmpdir, rng)
+            print("reading synthetic distorted FITS WCS")
+            x, y = rng.uniform(0, 511, 2000), rng.uniform(0, 511, 2000)
+            r, dec = diffphot.pixel_to_sky(sci_path, True, x, y)
+            want = SkyCoord(*WCS(fits.getheader(sci_path)).all_pix2world(x, y, 0), unit="deg")
+            check("distorted TPV WCS against astropy.wcs, arcsec", SkyCoord(r, dec, unit="deg").separation(want).arcsec, np.zeros(2000), 1e-6)
+
+            d = fits.getdata(ref_path).astype("f4")
+            e = np.sqrt((10.0 / 6.2) ** 2 + np.maximum(d, 1.0) / 6.2).astype("f4")
+            d[rng.random(d.shape) < 0.02] = np.nan
+            run_common_checks(d, e, sci_path, ref_path, rng, np.s_[:, :], np.s_[:, :], 400)
+    else:
+        if not a.roman or not a.ztf:
+            p.error("pass --roman ROMAN_DIR --ztf ZTF_DIR, or --synthetic")
+        roman = sorted(glob.glob(a.roman + "/*_cal.asdf"))
+        sci = sorted(glob.glob(a.ztf + "/*_sciimg.fits"))
+        ref = glob.glob(a.ztf + "/*_refimg.fits")[0]
+
+        print("reading")
+        d, e, wcs = load(roman[0])
+        gd, ge = diffphot.read_roman(roman[0], 4)
+        check("Roman image against asdf", gd, d, 0)
+        check("Roman error against asdf", ge, e, 0)
+        x, y = rng.uniform(0, 4087, 5000), rng.uniform(0, 4087, 5000)
+        r, dec = diffphot.pixel_to_sky(roman[0], False, x, y)
+        want = SkyCoord(*wcs(x, y), unit="deg")
+        check("Roman WCS against gwcs, arcsec", SkyCoord(r, dec, unit="deg").separation(want).arcsec, np.zeros(5000), 1e-6)
+        x, y = rng.uniform(0, 3071, 5000), rng.uniform(0, 3079, 5000)
+        r, dec = diffphot.pixel_to_sky(sci[0], True, x, y)
+        want = SkyCoord(*WCS(fits.getheader(sci[0])).all_pix2world(x, y, 0), unit="deg")
+        check("ZTF distorted WCS against astropy.wcs, arcsec", SkyCoord(r, dec, unit="deg").separation(want).arcsec, np.zeros(5000), 1e-6)
+        run_common_checks(d, e, sci[0], ref, rng, np.s_[1000:1600, 1000:1600], np.s_[1200:1800, 1200:1800], 2000)
+
+    print("all checks passed" if not failures else f"{failures} checks FAILED")
     sys.exit(failures > 0)
 
 

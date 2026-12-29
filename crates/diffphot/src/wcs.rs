@@ -58,7 +58,7 @@ fn tpv(c: &[f64; 17], x: f64, y: f64) -> f64 {
 }
 
 fn sip(c: &[f64; 36], u: f64, v: f64) -> f64 {
-    c.chunks_exact(6).rev().fold(0.0, |s, row| s * u + row.iter().rev().fold(0.0, |s, c| s * v + c))
+    c.as_chunks::<6>().0.iter().rev().fold(0.0, |s, row| s * u + row.iter().rev().fold(0.0, |s, c| s * v + c))
 }
 
 impl Tan {

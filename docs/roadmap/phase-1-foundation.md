@@ -143,15 +143,16 @@ Gaia epoch test and the debug viewer test.
 
 ---
 
-## P1.4 — Automated CI & Offline Regression Suite
+## P1.4 — Automated CI & Offline Regression Suite *(implemented locally; GH Actions triggers disabled for now)*
 
-- Add `.github/workflows/ci.yml` running on every PR and push to `main`:
-  1. `cargo fmt --all -- --check`
-  2. `cargo clippy --workspace --all-targets -- -D warnings`
-  3. `cargo test --workspace` (using Mesa `lavapipe` for `eventview` window tests)
-  4. Offline Python parity job: build `gaiaphot-py`, `diffphot-py`, and `photdata-py`, then run synthetic offline modes of `validate.py`, `diffphot_validate.py`, and `photdata_validate.py` (no external ESA/MAST/IRSA network downloads required).
-- Fix all ~49 existing Clippy warnings cleanly (suppressing `clippy::excessive_precision` only on intentional minimax polynomial tables in `simd.rs` if appropriate, or truncating to exact `f64` literals).
-- Add a repository `LICENSE` file (MIT or Apache-2.0 / dual-licensed).
+- Added `scripts/ci.sh` as the single local/CI entry point running:
+  1. `cargo clippy --workspace --all-targets -- -D warnings -A clippy::neg_cmp_op_on_partial_ord`
+  2. `cargo test --workspace` (supports `--release` for fast `eventview` window tests; uses Mesa `lavapipe` headlessly on Linux)
+  3. Relative Markdown link verification across `README.md` and `docs/**/*.md`
+  4. Offline Python parity checks (`validate.py --synthetic`, `photdata_validate.py --synthetic`, `diffphot_validate.py --synthetic`, `lens_validate.py --fast` with `python/requirements-ci.txt`, requiring zero ESA/MAST/IRSA network downloads).
+- Added `.github/workflows/ci.yml` invoking `./scripts/ci.sh`, with **`push` and `pull_request` triggers commented out for now** (`workflow_dispatch` only) while GitHub Actions minutes are exhausted. Run `./scripts/ci.sh` locally until minutes renew, then uncomment those triggers.
+- Cleaned up existing workspace Clippy warnings across all 10 crates.
+- Remaining in `P1.4`: add a repository `LICENSE` file (MIT / Apache-2.0).
 
 ---
 

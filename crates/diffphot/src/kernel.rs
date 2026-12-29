@@ -209,8 +209,8 @@ fn dots<const FMA: bool, const K: usize>(a: &[f32], b: [&[f32]; K]) -> [f64; K] 
             i += LANES;
         }
         for k in 0..K {
-            for l in 0..LANES {
-                out[k] += s[k][l] as f64;
+            for &v in &s[k] {
+                out[k] += v as f64;
             }
             for i in at + whole..at + len {
                 out[k] += a[i] as f64 * b[k][i] as f64;
@@ -311,10 +311,10 @@ mod tests {
         for i in 0..64 {
             let (x, y) = (30.0 + (i % 8) as f64 * 33.0 + rnd(), 30.0 + (i / 8) as f64 * 33.0 + rnd());
             at.push((x as usize, y as usize));
-            for j in 0..ny * nx {
+            for (j, px) in r.data.iter_mut().enumerate() {
                 let d = ((j % nx) as f64 - x).powi(2) + ((j / nx) as f64 - y).powi(2);
                 if d < 200.0 {
-                    r.data[j] += (1000.0 * (-d / 2.0).exp()) as f32;
+                    *px += (1000.0 * (-d / 2.0).exp()) as f32;
                 }
             }
         }

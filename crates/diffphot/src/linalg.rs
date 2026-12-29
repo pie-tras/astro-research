@@ -47,7 +47,7 @@ fn dot(a: &[f64], b: &[f64]) -> f64 {
     let (a, b) = (&a[..n], &b[..n]);
     let mut s = [0.0; 8];
     let k = n / 8 * 8;
-    for (x, y) in a[..k].chunks_exact(8).zip(b[..k].chunks_exact(8)) {
+    for (x, y) in a[..k].as_chunks::<8>().0.iter().zip(b[..k].as_chunks::<8>().0) {
         for i in 0..8 {
             s[i] += x[i] * y[i];
         }

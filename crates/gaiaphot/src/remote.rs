@@ -119,10 +119,8 @@ impl Length for Sparse {
 impl Sparse {
     fn from(&self, start: u64) -> parquet::errors::Result<Bytes> {
         let i = self.parts.partition_point(|(s, _)| *s <= start);
-        if let Some((s, b)) = i.checked_sub(1).map(|i| &self.parts[i]) {
-            if start - s < b.len() as u64 {
-                return Ok(b.slice((start - s) as usize..));
-            }
+        if let Some((s, b)) = i.checked_sub(1).map(|i| &self.parts[i]) && start - s < b.len() as u64 {
+            return Ok(b.slice((start - s) as usize..));
         }
         Err(parquet::errors::ParquetError::General(format!("byte {start} was not downloaded")))
     }

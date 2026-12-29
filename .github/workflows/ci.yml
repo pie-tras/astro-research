@@ -1,0 +1,77 @@
+# GitHub Actions CI — AUTOMATIC TRIGGERS DISABLED FOR NOW.
+#
+# Currently out of GitHub Actions minutes, so `push` and `pull_request` triggers
+# are commented out to avoid consuming quota. Run the exact same checks locally:
+#
+#   ./scripts/ci.sh
+#   ./scripts/ci.sh --release
+#
+# To re-enable automatic GitHub Actions runs later, uncomment the `push:` and
+# `pull_request:` blocks below. Manual runs remain available via `workflow_dispatch`.
+
+name: CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_python:
+        description: "Run offline Python/astropy parity checks"
+        type: boolean
+        default: true
+  # push:
+  #   branches: [main]
+  # pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust (Clippy, Tests, Doc Links)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Mesa software Vulkan driver for headless eventview tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run Rust CI checks
+        run: ./scripts/ci.sh --rust-only --release
+
+  python-parity:
+    name: Offline Python / Astropy Parity
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_python }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: python/requirements-ci.txt
+
+      - name: Install Python validation dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r python/requirements-ci.txt
+
+      - name: Run offline Python parity checks
+        run: ./scripts/ci.sh --python-only

@@ -59,7 +59,7 @@ fn read_roman<'py>(py: Python<'py>, path: PathBuf, threads: usize) -> PyResult<(
     Ok((map(py, f.image.data, f.image.nx)?, map(py, f.sigma, f.image.nx)?))
 }
 
-fn load_wcs(path: &PathBuf, header: bool) -> PyResult<Wcs> {
+fn load_wcs(path: &std::path::Path, header: bool) -> PyResult<Wcs> {
     let w = if header {
         fits::read(path).and_then(|(h, _)| Ok(Wcs::Tan(Tan::from_header(&h)?)))
     } else {
