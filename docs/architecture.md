@@ -30,7 +30,7 @@ additions: image photometry as its own stage, object identity, and a run manager
 | Gaia input | Exists | Cones and lists of sources, DR3 and DR4 | Work through whole files or regions |
 | Roman input | Exists | Level 2 images from the public bucket, one detector and filter per run | Many detectors, sky angles and seasons |
 | ZTF input | Exists | Images around one position | Enough as a long-baseline test |
-| Hubble, JWST input | Planned | Nothing | See [below](#hubble-and-jwst-are-different) |
+| Hubble, JWST input | Exists | `followup`: [catalogues and light curves](followup.md) of the archive | Images, where the catalogues are not enough |
 | Image photometry | Exists | `diffphot` | Remove its size limits (see gap 2) |
 | Common photometry | Exists | `photdata`: [shared tables](photometry-format.md), with converters for Gaia DR4 and `diffphot` | Searches that write their events there; Hubble and JWST converters |
 | Detection: periodic | Exists | Lomb-Scargle command; box least squares as a library | A command for transits; events as output |
@@ -109,6 +109,7 @@ Rules:
 | `gaiaphot` | Split over time: Gaia access stays, the kernels move to a crate without "gaia" in its name |
 | `diffphot` | Image photometry, one reader per telescope |
 | `correlate` | Event linking. Object matching is in `photdata` |
+| `followup` | Hubble and JWST measurements of places and events found elsewhere |
 | `survey` (new) | Run manager |
 | `eventview` | Same `EventSource` trait, plus linked events |
 
@@ -140,8 +141,10 @@ holds the full event list in memory, which suits thousands of events, not billio
 They point at chosen targets instead of repeating a survey, so few fields have enough visits for a
 light curve. Visits differ in roll angle, filter and exposure time.
 
-* **Hubble:** start from the [Hubble Catalog of Variables](https://archive.stsci.edu/hlsp/hcv), which
-  has light curves of 3.7 million sources and 84,428 variable candidates. No image work is needed.
+`followup` covers the start of both, from the archive's catalogues of single visits and its light curves. See [followup.md](followup.md).
+
+* **Hubble:** another source is the [Hubble Catalog of Variables](https://archive.stsci.edu/hlsp/hcv), which
+  has light curves of 3.7 million sources and 84,428 variable candidates.
 * **JWST:** start from its time-series observations of transiting planets, or use it to look at an
   event found elsewhere. A blind search has little to work on.
 

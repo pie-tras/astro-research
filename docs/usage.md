@@ -115,6 +115,10 @@ For runs made before 29 December 2026, `coverage` uses cells around the measured
 
 See [correlation.md](correlation.md).
 
+## Hubble and JWST follow-up
+
+See [followup.md](followup.md).
+
 ## Check and time it
 
 ```sh

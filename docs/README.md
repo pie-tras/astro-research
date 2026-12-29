@@ -7,6 +7,7 @@
 | [architecture.md](architecture.md) | Where is the design going, how much of it exists, and what is missing? |
 | [photometry-format.md](photometry-format.md) | What are the tables that every telescope's data is turned into? |
 | [correlation.md](correlation.md) | How are events of one object linked, what works, and what did it find? |
+| [followup.md](followup.md) | What did Hubble and JWST measure at a place, and how far can it be trusted? |
 | [plans.md](plans.md) | How large are the full datasets, what would running them take, and in what order do we build? |
 | [science.md](science.md) | What does each method compute, how was it checked, and where does it stop being valid? |
 | [diffphot-format.md](diffphot-format.md) | What files does `diffphot` write? |

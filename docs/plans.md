@@ -110,7 +110,7 @@ Each step is useful by itself.
 6. **Roman at scale:** growing references, all detectors, no silent limits. This is when cloud machines in `us-east-1` are needed.
 7. **Object matching, then correlation.** Built ([correlation.md](correlation.md)). Next: one real brightening seen from
    two places, real TNOs at predicted positions, and a second night for the four slow movers.
-8. **Hubble variables and JWST** as follow-up of events, and Rubin alerts for slow movers.
+8. **Hubble and JWST** as follow-up of events: built ([followup.md](followup.md)). Next: run it on vetted events, and Rubin alerts for slow movers.
 
 ## Open questions
 

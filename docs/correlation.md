@@ -16,7 +16,8 @@ eventview --demo                                                           # sim
 ```
 
 The common options are `--store` (default `data/store`) and `--section`, the name of the file to write. Dips that the
-[vetting](science.md) rejected or could not confirm are left out.
+[vetting](science.md) rejected or could not confirm are left out. False brightenings in Gaia cluster
+within a day, even after vetting, so several at once are weak evidence of one cause.
 
 ## Methods
 

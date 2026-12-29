@@ -13,6 +13,7 @@ needed for checking and benchmarks.
 | `crates/diffphot-py` | Python bindings to `diffphot`, for checking |
 | `crates/photdata` | Library and command-line tool: the [tables shared by all telescopes](photometry-format.md), converters, coverage and star matching |
 | `crates/correlate` | Library and command-line tool: [links events](correlation.md) that one object caused |
+| `crates/followup` | Library and command-line tool: [Hubble and JWST measurements](followup.md) from the archive's catalogues |
 | `crates/photdata-py` | Python bindings to `photdata`, for checking |
 | `crates/eventview` | Desktop viewer (wgpu, egui) for events, photometry rings and light curves |
 | `python/validate.py` | Compares every kernel with astropy; exits non-zero on a mismatch |
@@ -66,6 +67,14 @@ needed for checking and benchmarks.
 | `tables.rs` | Reads events, writes `links` and `link_members` |
 | `sim.rs`, `rng.rs` | Simulated Roman seasons for tests, examples and the viewer's demo |
 
+### `followup`
+
+| Module | Role |
+| --- | --- |
+| `bucket.rs`, `ecsv.rs` | Lists the public bucket; reads the archive's text tables |
+| `hubble.rs` | Index of visits; joins the catalogues of visits into light curves |
+| `jwst.rs` | Light curves of time series |
+
 ### `eventview`
 
 | Module | Role |
@@ -88,6 +97,7 @@ flowchart LR
   gp -->|import-gaia| ct[Common tables, photdata]
   dp -->|import-diffphot| ct
   ct -->|measurements| gp
+  hj[Hubble and JWST catalogues] -->|followup| ct
   ct --> co[correlate] --> ct
   ct -->|links| ev
   gp --> sum[Summary table, Parquet or CSV]

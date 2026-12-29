@@ -215,7 +215,7 @@ follow the rules above and carry `dataset` in the file metadata at least, and `s
 
 | Dataset | How it fits |
 | --- | --- |
-| Hubble Catalog of Variables | `sources` and `measurements`, one band per filter; the visit is the exposure |
-| JWST time series | One source, many `measurements`; one exposure per integration |
+| Hubble, by [`followup`](followup.md) | `sources` and `measurements`, one band per filter; the visit is the exposure |
+| JWST time series, by `followup` | One source, many `measurements`; one exposure per integration |
 | Hubble and JWST images | As Roman, through `diffphot`, once it reads them |
 | TESS, Kepler | `measurements`; one exposure per detector and cadence is too many, so one row per quarter or sector and detector |
