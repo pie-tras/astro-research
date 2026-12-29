@@ -1,0 +1,239 @@
+//! Runs over made-up light curves: stopping, continuing, failures and lost connections.
+
+use anyhow::{Result, bail};
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+use std::time::Duration;
+use survey::config::{Config, DEFAULT};
+use survey::manifest::{self, Section, State};
+use survey::run::{self, End, Input, Limits};
+use survey::steps::Curves;
+use survey::store::{Local, Store};
+
+struct Dir(PathBuf);
+
+impl Dir {
+    fn new(name: &str) -> Dir {
+        let d = std::env::temp_dir().join(format!("survey-test-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        Dir(d)
+    }
+    fn store(&self) -> Local {
+        Local { root: self.0.clone() }
+    }
+}
+
+impl Drop for Dir {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).ok();
+    }
+}
+
+fn plan(n: usize) -> Vec<Section> {
+    (0..n).map(|i| Section { id: format!("{i:03}"), url: format!("test/{i}"), bytes: 1000 }).collect()
+}
+
+fn config() -> Config {
+    let mut c = Config::parse(DEFAULT).unwrap();
+    c.period.fmax = 0.5;
+    c.checks.fake_one_in = 2;
+    c
+}
+
+fn limits() -> Limits {
+    Limits { downloads: 3, sections: None, time: None, min_free: 0, max_output: None, part: (0, 1), redo: false, retry_wait: Duration::from_millis(1) }
+}
+
+/// Stars with noise and one real dip each, fixed by the section.
+#[derive(Default)]
+struct Made {
+    /// Sections that fail this many times before they work.
+    broken: Mutex<HashMap<String, usize>>,
+    panics: Option<&'static str>,
+    /// The connection is down for this many more downloads.
+    offline: AtomicUsize,
+    calls: AtomicUsize,
+    /// Ask to stop at this call.
+    stop_at: Option<(usize, &'static AtomicBool)>,
+}
+
+impl Input for Made {
+    fn read(&self, s: &Section) -> Result<Curves> {
+        let call = self.calls.fetch_add(1, Relaxed) + 1;
+        if let Some((n, stop)) = self.stop_at {
+            if call == n {
+                stop.store(true, Relaxed);
+            }
+        }
+        if self.offline.try_update(Relaxed, Relaxed, |n| n.checked_sub(1)).is_ok() {
+            bail!("connection lost");
+        }
+        if self.panics == Some(s.id.as_str()) {
+            panic!("bad page");
+        }
+        if let Some(n) = self.broken.lock().unwrap().get_mut(&s.id) {
+            if *n > 0 {
+                *n -= 1;
+                bail!("damaged file");
+            }
+        }
+        let mut c = Curves::default();
+        let first: i64 = s.id.parse::<i64>()? * 1000 + 1;
+        for id in first..first + 20 {
+            let mut x = id as u64;
+            let mut random = || {
+                x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                (x >> 40) as f64 / (1u64 << 24) as f64
+            };
+            let t: Vec<f64> = (0..60).map(|k| 1700.0 + 25.0 * k as f64 + 10.0 * random()).collect();
+            let mut f: Vec<f64> = t.iter().map(|_| 1000.0 + 3.0 * (random() + random() - 1.0)).collect();
+            f[30] -= 15.0;
+            c.push(id, &t, &f, &[1.0; 60]);
+        }
+        Ok(c)
+    }
+    fn online(&self) -> bool {
+        self.offline.load(Relaxed) == 0
+    }
+}
+
+static GO: AtomicBool = AtomicBool::new(false);
+
+fn go(d: &Dir, plan: &[Section], limits: &Limits, input: &Made) -> End {
+    run::run(&d.store(), &config(), plan, limits, input, &GO).unwrap()
+}
+
+/// Every result file and its content.
+fn results(d: &Dir) -> BTreeMap<PathBuf, Vec<u8>> {
+    fn walk(dir: &Path, root: &Path, out: &mut BTreeMap<PathBuf, Vec<u8>>) {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                walk(&p, root, out);
+            } else {
+                out.insert(p.strip_prefix(root).unwrap().into(), std::fs::read(&p).unwrap());
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    walk(&d.0.join("store"), &d.0, &mut out);
+    out
+}
+
+#[test]
+fn stopped_and_continued_equals_uninterrupted() {
+    static STOP: AtomicBool = AtomicBool::new(false);
+    let (a, b, plan) = (Dir::new("whole"), Dir::new("pieces"), plan(12));
+    assert_eq!(go(&a, &plan, &limits(), &Made::default()), End::Finished);
+
+    let input = Made { stop_at: Some((7, &STOP)), ..Default::default() };
+    let end = run::run(&b.store(), &config(), &plan, &limits(), &input, &STOP).unwrap();
+    assert_eq!(end, End::Stopped("as asked".into()));
+    let before = manifest::read(&b.store()).unwrap().len();
+    assert!(before < 12, "{before}");
+    let input = Made::default();
+    assert!(matches!(go(&b, &plan, &Limits { sections: Some(2), ..limits() }, &input), End::Stopped(_)));
+    assert_eq!(go(&b, &plan, &limits(), &input), End::Finished);
+    assert_eq!(input.calls.load(Relaxed), 12 - before, "finished sections must not be read again");
+    let r = results(&a);
+    assert_eq!(r.len(), 36);
+    assert!(r == results(&b));
+    // Nothing is left to do.
+    let input = Made::default();
+    assert_eq!(go(&b, &plan, &limits(), &input), End::Finished);
+    assert_eq!(input.calls.load(Relaxed), 0);
+    let c = manifest::read(&b.store()).unwrap()["003"].counts;
+    assert_eq!((c.stars, c.points, c.events), (20, 1200, 20));
+    assert!(c.fake_dips > 0 && c.fake_dips_found == c.fake_dips, "{c:?}");
+}
+
+#[test]
+fn failures_are_recorded_and_retried() {
+    let (d, plan) = (Dir::new("failures"), plan(6));
+    let input = Made { broken: Mutex::new([("001".to_string(), 1), ("002".to_string(), 3)].into()), panics: Some("004"), ..Default::default() };
+    assert_eq!(go(&d, &plan, &limits(), &input), End::WithFailures(2));
+    let m = manifest::read(&d.store()).unwrap();
+    assert_eq!(m["001"].state, State::Done, "a second attempt works");
+    assert_eq!((m["002"].state, m["002"].error.as_deref()), (State::Failed, Some("damaged file")));
+    assert!(m["004"].error.as_ref().unwrap().contains("bad page"));
+    let report = survey::status::report(&d.store(), &config(), 1);
+    assert!(report.is_err(), "there is no plan yet");
+    manifest::write_plan(&d.store(), &plan).unwrap();
+    assert!(survey::status::report(&d.store(), &config(), 1).unwrap().contains("4 of 6 done"));
+    assert_eq!(go(&d, &plan, &limits(), &Made::default()), End::Finished);
+}
+
+#[test]
+fn a_lost_connection_fails_nothing() {
+    let (d, plan) = (Dir::new("offline"), plan(4));
+    let input = Made { offline: AtomicUsize::new(9), ..Default::default() };
+    assert_eq!(go(&d, &plan, &limits(), &input), End::Finished);
+}
+
+#[test]
+fn many_failures_stop_the_run() {
+    let (d, plan) = (Dir::new("hopeless"), plan(30));
+    let input = Made { broken: Mutex::new(plan.iter().map(|s| (s.id.clone(), 99)).collect()), ..Default::default() };
+    assert!(matches!(go(&d, &plan, &limits(), &input), End::Stopped(w) if w.contains("10 sections in a row")));
+}
+
+#[test]
+fn damaged_results_and_changed_settings() {
+    let (d, mut plan) = (Dir::new("changes"), plan(5));
+    assert_eq!(go(&d, &plan, &limits(), &Made::default()), End::Finished);
+    let whole = results(&d);
+    std::fs::write(d.0.join("store/events/gaia_dr4/001.parquet"), b"cut").unwrap();
+    std::fs::remove_file(d.0.join("store/stars/gaia_dr4/002.parquet")).unwrap();
+    let input = Made::default();
+    assert_eq!(go(&d, &plan, &limits(), &input), End::Finished);
+    assert_eq!(input.calls.load(Relaxed), 2);
+    assert!(whole == results(&d));
+
+    // A new input file makes one section outdated, and nothing is replaced without being told to.
+    plan[3].bytes += 1;
+    let e = run::run(&d.store(), &config(), &plan, &limits(), &Made::default(), &GO).unwrap_err();
+    assert!(e.to_string().starts_with("1 finished sections"), "{e}");
+    let input = Made::default();
+    assert_eq!(go(&d, &plan, &Limits { redo: true, ..limits() }, &input), End::Finished);
+    assert_eq!(input.calls.load(Relaxed), 1);
+
+    // Tables that the new settings leave out do not stay behind.
+    let mut c = config();
+    c.save.stars = false;
+    run::run(&d.store(), &c, &plan, &Limits { redo: true, ..limits() }, &Made::default(), &GO).unwrap();
+    assert_eq!(results(&d).len(), 10);
+}
+
+#[test]
+fn parts_cover_the_plan_once() {
+    let (d, plan) = (Dir::new("parts"), plan(11));
+    let input = Made::default();
+    for i in 0..3 {
+        assert_eq!(go(&d, &plan, &Limits { part: (i, 3), ..limits() }, &input), End::Finished);
+    }
+    assert_eq!(input.calls.load(Relaxed), 11);
+    assert_eq!(manifest::read(&d.store()).unwrap().len(), 11);
+}
+
+#[test]
+fn limits_stop_the_run() {
+    let (d, plan) = (Dir::new("limits"), plan(8));
+    assert!(matches!(go(&d, &plan, &Limits { max_output: Some(1), ..limits() }, &Made::default()), End::Stopped(w) if w.contains("results")));
+    assert_eq!(manifest::read(&d.store()).unwrap().len(), 1);
+    assert!(matches!(go(&d, &plan, &Limits { min_free: u64::MAX, ..limits() }, &Made::default()), End::Stopped(w) if w.contains("disk")));
+    assert!(matches!(go(&d, &plan, &Limits { time: Some(Duration::ZERO), ..limits() }, &Made::default()), End::Stopped(w) if w.contains("time")));
+}
+
+#[test]
+fn unfinished_files_are_invisible() {
+    let d = Dir::new("store");
+    let s = d.store();
+    s.put("a/x", b"one").unwrap();
+    std::fs::write(d.0.join("a/.y.part"), b"half").unwrap();
+    assert_eq!(s.list("a").unwrap(), ["x"]);
+    assert_eq!(s.get("a/y").unwrap(), None);
+    s.remove("a/none").unwrap();
+    assert!(s.list("none").unwrap().is_empty());
+}

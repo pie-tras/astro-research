@@ -1,0 +1,24 @@
+# What this run computes. Changing anything here except [checks] makes finished sections out of
+# date; `survey run` then asks for --redo before it replaces them.
+
+[period]
+fmax = 10.0               # highest frequency, cycles per day. 0 skips the period search, by far the slowest step
+samples_per_peak = 5.0
+
+[events]                  # one-time dips and brightenings
+gap = 4000.0              # days without data that split a light curve into separate groups
+side = 6                  # points on each side that set the level around an event. 0 uses the whole group
+max_width = 3             # longest event, in points
+min_outside = 4           # fewest points outside the event
+threshold = 7.0           # smallest signal-to-noise
+
+[save]
+stars = true              # one row per star
+curves = true             # light curves of the stars with an event that was not rejected
+
+[checks]                  # the run stops by itself when the last `window` sections leave these limits
+fake_one_in = 200         # one star in this many is copied, given a fake signal and searched. 0 for none
+window = 20
+min_dips_found = 0.9
+min_periods_found = 0.8 
+max_events_per_million_points = 10000.0
