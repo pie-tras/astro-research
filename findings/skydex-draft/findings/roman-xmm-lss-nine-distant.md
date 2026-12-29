@@ -5,7 +5,7 @@ batch_count: 9
 short_description: "Nine more distant worlds, 27 to 69 au away, at the edges and faint limit of a Roman survey field"
 claim: "Nine candidate distant Solar System objects of AB 23.7-26.9 at 27-69 au in public Roman images of the XMM-LSS field, in none of the lists already published from it. Each also shows in images that the search did not use."
 claim_type: candidate-detection
-kind: trans-neptunian-object
+kind: moving-object-tracklet
 uat:
   - Trans-Neptunian objects
 moving: true
@@ -80,8 +80,8 @@ data:
   usage_rules: Public data without exclusive access
 known_check:
   date: "2026-12-29"
-  sources: ["Skydex (all entries, full tables of roman-1400-xmm-lss-tnos and sfjc-roman-xmm-lss-tnos, and all orbits with epochs)", "JPL and Minor Planet Center distant-object orbits", "Minor Planet Center isolated tracklets", "IMCCE SkyBoT (all 9 objects)"]
-  result: "No match for the nine. Published Skydex orbits without a usable epoch could not be compared."
+  sources: ["Skydex, with the full tables of roman-1400-xmm-lss-tnos and sfjc-roman-xmm-lss-tnos", "JPL and Minor Planet Center distant-object orbits", "Minor Planet Center isolated tracklets", "MPChecker, all minor planets within 45 arcmin of each object"]
+  result: "No match for the nine. MPChecker lists no body that is both near one of them and moving like it; its places are for the centre of the Earth, hence the wide radius. Published Skydex orbits without a usable epoch could not be compared."
 reported_to: "not yet"
 ---
 
@@ -92,7 +92,7 @@ Nine faint points in Roman's survey images creep across the sky as bodies beyond
 @lbillings-pixel published [164 distant candidates](https://skydex.org/roman-1400-xmm-lss-tnos) from this field (plus 50 in a tuning strip, after @obergnick's single-night candidate) and @sfjc [twenty more](https://skydex.org/sfjc-roman-xmm-lss-tnos). Our own search, made without knowing of theirs, found 232 objects. 221 of them are on those lists or in other Skydex entries, or were known before, which supports both searches. This entry holds only what was left.
 
 ## Methods
-We linked single-exposure catalogue positions into groups of six or more on one orbit, using Roman's own location. Shuffled data gave no false group. We then measured the light at the predicted place in every image that covers it, including those the search had not used, at up to eight blank places beside it and at the same places on other dates.
+We linked single-exposure catalogue positions into groups of six or more on one orbit, using Roman's own location. Shuffled data gave no false group, so unrelated detections are unlikely to line up this way. We then measured the light at the predicted place in every image that covers it, including those the search had not used, at up to eight blank places beside it and at the same places on other dates.
 
 ## Results
 All nine show in unused images: 48 of 62 are above S/N 3, against 3.4 percent (17 of 503) of blank places. RXL0217 shows in five of five, up to 2026-12-27.
@@ -110,4 +110,4 @@ All nine show in unused images: 48 of 62 are above S/N 3, against 3.4 percent (1
 | RXL0230 | 26.9 | 49.7 | 3.9 | 11 of 19 |
 
 ## Discussion
-These are candidates without orbits: a few days fix the distance roughly and the orbit hardly at all. The distances assume a bound orbit and their errors are formal. RXL0182 and RXL0204 have only one unused image each; RXL0204's single unused image falls on the same day, leaving it at two days total (unlike RXL0224, whose five unused images extend its 1.7-day linked arc to 3.6 days across three dates), so RXL0204 is the least certain to be distant. Two further groups were left out because the test could not decide them. Roman images of the field weeks later would settle all nine.
+These are candidates without orbits: a few days fix the distance roughly and the orbit hardly at all. The distances assume a bound orbit and their errors are formal. RXL0182 and RXL0204 have only one unused image each. RXL0204 was seen on two dates only, so it is the least certain to be distant; the unused images of RXL0224 stretch its record from 1.7 to 3.6 days on three dates. Two further groups were left out because the test could not decide them. Roman images of the field weeks later would settle all nine.

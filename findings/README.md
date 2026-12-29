@@ -55,7 +55,7 @@ clean images that should show it.
 | published | Another person listed it from the same or later images |
 | unvetted list | Only in a list whose author did not vet it |
 | not checked | The main catalogues could not be reached |
-| unlisted | Not in Skydex, JPL's orbits, or the Minor Planet Center's orbits and isolated tracklets. **Not the same as new** |
+| unlisted | Not in Skydex, JPL's distant orbits, or the Minor Planet Center's orbits and isolated tracklets (nine also passed MPChecker, which covers all asteroids). **Not the same as new** |
 
 ## Before anything is published
 
