@@ -235,8 +235,8 @@ gaiaphot ccd-events --pixels 1200,1201 --out events.parquet --stars searched.par
 ### Which events are false
 
 `gaiaphot events` also judges each event, in the columns `vet_status` and `vet_reasons`. On 8 Gaia files
-that were not used for tuning, 1.0% of events pass, 8.5% cannot be confirmed and 90.5% are rejected. Of artificial events,
-8.7% are wrongly rejected. [Event filter](docs/event-filter.md) has the rules, tests and limits.
+that were not used for tuning, 0.7% of events pass, 10.0% cannot be confirmed and 89.3% are rejected. Of artificial events,
+9.8% are wrongly rejected. [Event filter](docs/event-filter.md) has the rules, tests and limits.
 
 ### Pilot on Gaia DR4 per-CCD fluxes
 

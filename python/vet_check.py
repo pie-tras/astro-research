@@ -84,7 +84,8 @@ def recovery(d, off, seed):
         touched, chosen = np.zeros(len(t), bool), []
         for b, (lo, hi) in enumerate(MAGS):
             can = np.flatnonzero((n >= 12) & (mag >= lo) & (mag < hi))
-            for s in rng.choice(can, min(300, len(can)), replace=False):
+            # few per file, so that they do not change its event rate much, which the filter uses
+            for s in rng.choice(can, min(40, len(can)), replace=False):
                 a, z = off[s], off[s + 1]
                 dt = t[a:z] - t[rng.integers(a, z)] + (rng.uniform(0, 0.05) if "flare" in name else rng.uniform(-0.1, 0.1))
                 change = shape(dt)

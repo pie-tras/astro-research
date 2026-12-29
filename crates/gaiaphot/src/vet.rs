@@ -8,7 +8,7 @@ use crate::events::{Event, Found, median};
 use rayon::prelude::*;
 
 /// Raised whenever the verdict on an unchanged event can change.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 /// Light curves of many stars, sorted by time within each star. Missing values are NaN.
 ///
@@ -58,11 +58,18 @@ pub struct Measures {
     /// Events of the same sign in other stars within 2 s and within 10 s of any point of this one: their
     /// excess over the number expected from the average rate, in units of its Poisson scatter.
     pub shared: [f64; 2],
+    /// The same excess within half an hour and within a day, counting only events that nothing else rejects, and
+    /// their number over the expected one. For rejected events both are zero.
+    pub episode: [(f64, f64); 2],
 }
 
 /// Gaia sweeps a degree per minute, so stars seen this close in time (days) crossed the same detectors
 /// under the same conditions.
 const MOMENTS: [f64; 2] = [2.0 / 86400.0, 10.0 / 86400.0];
+
+/// Its two fields of view return to the same sky every 6 hours for about a day. While one crosses a dense
+/// or bright region, that light falls into the windows of stars seen by the other.
+const EPISODES: [f64; 2] = [0.02, 1.0];
 
 /// Errors from the usual flux at which a point belongs to an excursion.
 const EDGE: f64 = 3.0;
@@ -149,15 +156,13 @@ pub fn measure<'a>(c: &Curves<'a>, found: &[(Found, Vec<Event>)], l: &Limits) ->
 
     let mut all: Vec<f64> = c.time.iter().zip(c.flux).filter(|x| x.0.is_finite() && x.1.is_finite()).map(|x| *x.0).collect();
     all.par_sort_unstable_by(f64::total_cmp);
-    // Time of every point of every event, separately for each sign.
     let mut then: [Vec<f64>; 2] = Default::default();
     for e in found.iter().flat_map(|x| &x.1) {
-        then[usize::from(e.snr > 0.0)].extend_from_slice(&c.time[e.start..e.start + e.width]);
+        then[usize::from(e.snr > 0.0)].extend_from_slice(times(c, e));
     }
     then.iter_mut().for_each(|v| v.sort_unstable_by(f64::total_cmp));
-    let count = |v: &[f64], a: f64, b: f64| (v.partition_point(|x| *x <= b) - v.partition_point(|x| *x < a)) as f64;
 
-    found
+    let mut out: Vec<Vec<Measures>> = found
         .par_iter()
         .enumerate()
         .map_init(Vec::new, |s, (star, (_, events))| {
@@ -200,17 +205,7 @@ pub fn measure<'a>(c: &Curves<'a>, found: &[(Found, Vec<Event>)], l: &Limits) ->
                         let share = |k: i32| w.iter().filter(|&&x| window_kind(x) == k).count() * 2 >= w.len();
                         !inside.clone().any(|i| share(window_kind(w[i])))
                     };
-                    let same = &then[usize::from(up)];
-                    let rate = same.len() as f64 / all.len().max(1) as f64;
-                    let own = &c.time[ev.start..ev.start + ev.width];
-                    let shared = MOMENTS.map(|dt| {
-                        let excess = |&t: &f64| {
-                            let expected = rate * count(&all, t - dt, t + dt);
-                            let mine = own.iter().filter(|x| (**x - t).abs() <= dt).count() as f64;
-                            (count(same, t - dt, t + dt) - mine - expected) / (expected + 1.0).sqrt()
-                        };
-                        own.iter().map(excess).fold(f64::NEG_INFINITY, f64::max)
-                    });
+                    let shared = MOMENTS.map(|dt| excess(&then[usize::from(up)], &all, times(c, ev), dt).0);
                     Measures {
                         points: skip.len(),
                         g,
@@ -222,11 +217,43 @@ pub fn measure<'a>(c: &Curves<'a>, found: &[(Found, Vec<Event>)], l: &Limits) ->
                         n_ccd,
                         other_window,
                         shared,
+                        episode: [(0.0, 0.0); 2],
                     }
                 })
                 .collect()
         })
-        .collect()
+        .collect();
+
+    // Events that are false for other reasons would hide the excess, so they are left out.
+    let keep: Vec<Vec<bool>> = out.iter().map(|v| v.iter().map(|m| judge(m, l).status != Status::Reject).collect()).collect();
+    let mut then: [Vec<f64>; 2] = Default::default();
+    for (e, _) in found.iter().zip(&keep).flat_map(|(x, k)| x.1.iter().zip(k)).filter(|x| *x.1) {
+        then[usize::from(e.snr > 0.0)].extend_from_slice(times(c, e));
+    }
+    then.iter_mut().for_each(|v| v.sort_unstable_by(f64::total_cmp));
+    out.par_iter_mut().zip(found).zip(&keep).for_each(|((m, (_, e)), k)| {
+        for ((m, e), _) in m.iter_mut().zip(e).zip(k).filter(|x| *x.1) {
+            m.episode = EPISODES.map(|dt| excess(&then[usize::from(e.snr > 0.0)], &all, times(c, e), dt));
+        }
+    });
+    out
+}
+
+fn times<'a>(c: &Curves<'a>, e: &Event) -> &'a [f64] {
+    &c.time[e.start..e.start + e.width]
+}
+
+/// Number of sorted `events` within `dt` of a point of an event, apart from its own, against the number expected if events
+/// were spread evenly over `all` measurements: the excess in units of the Poisson scatter, and the ratio. Taken
+/// at the point `own` where the excess is largest.
+fn excess(events: &[f64], all: &[f64], own: &[f64], dt: f64) -> (f64, f64) {
+    let count = |v: &[f64], t: f64| (v.partition_point(|x| *x <= t + dt) - v.partition_point(|x| *x < t - dt)) as f64;
+    let at = |&t: &f64| {
+        let expected = events.len() as f64 / all.len().max(1) as f64 * count(all, t);
+        let others = count(events, t) - own.iter().filter(|x| (**x - t).abs() <= dt).count() as f64;
+        ((others - expected) / (expected + 1.0).sqrt(), (others + 1.0) / (expected + 1.0))
+    };
+    own.iter().map(at).fold((f64::NEG_INFINITY, 0.0), |a, b| if b.0 > a.0 { b } else { a })
 }
 
 /// Reasons, as bits of [`Verdict::reasons`], with their names. The first group rejects an event.
@@ -245,7 +272,11 @@ pub const COLOUR_UNCLEAR: u32 = 1 << 9;
 /// brighten G, BP and RP alike.
 pub const ONE_VISIT: u32 = 1 << 10;
 
-pub const NAMES: [(u32, &str); 11] = [
+/// Seen while unusually many stars had such events, over minutes or a day. BP and RP confirm nothing then, since
+/// stray light reaches all bands.
+pub const EPISODE: u32 = 1 << 11;
+
+pub const NAMES: [(u32, &str); 12] = [
     (BUSY_STAR, "busy_star"),
     (SHARED_MOMENT, "shared_moment"),
     (OTHER_WINDOW, "other_window"),
@@ -257,6 +288,7 @@ pub const NAMES: [(u32, &str); 11] = [
     (NO_COLOUR, "no_colour"),
     (COLOUR_UNCLEAR, "colour_unclear"),
     (ONE_VISIT, "one_visit"),
+    (EPISODE, "episode"),
 ];
 
 /// Names of the reasons, comma-separated.
@@ -287,6 +319,8 @@ pub struct Limits {
     pub outlier_share: f64,
     /// Largest excess of events in other stars within 2 s and 10 s.
     pub shared: [f64; 2],
+    /// Smallest excess, and ratio to the expected number, that make an episode.
+    pub episode: (f64, f64),
     pub min_ccd: i32,
     pub min_outside: usize,
     /// Smallest change against the whole light curve, in errors.
@@ -321,6 +355,7 @@ impl Default for Limits {
             outliers: 1,
             outlier_share: 0.02,
             shared: [4.0, 5.0],
+            episode: (3.0, 2.0),
             min_ccd: 5,
             min_outside: 8,
             min_change: 5.0,
@@ -411,12 +446,18 @@ pub fn judge(m: &Measures, l: &Limits) -> Verdict {
     flag(NOT_IN_COLOUR, colour == Colour::Absent);
     flag(COLOUR_EXCESS, colour == Colour::Excess);
     let seen = matches!(colour, Colour::Seen | Colour::SeenTwice) && !too_many(m.chance_colour, m.outside, l);
+    let episode = m.episode.iter().any(|e| e.0 >= l.episode.0 && e.1 >= l.episode.1);
     let status = if r != 0 {
         Status::Reject
-    } else if seen {
+    } else if seen && !episode {
         Status::Pass
     } else {
-        r |= if colour == Colour::Missing { NO_COLOUR } else { COLOUR_UNCLEAR };
+        r |= if episode { EPISODE } else { 0 };
+        r |= match colour {
+            _ if seen => 0,
+            Colour::Missing => NO_COLOUR,
+            _ => COLOUR_UNCLEAR,
+        };
         Status::Unconfirmed
     };
     if status != Status::Reject && m.points == 1 {
@@ -544,6 +585,18 @@ mod tests {
             s.change(star, 10, [-0.3; 3]);
         }
         assert_eq!(s.only(7), (Status::Reject, SHARED_MOMENT));
+    }
+
+    #[test]
+    fn many_stars_in_a_day() {
+        let mut s = Sky::new(400);
+        for star in 0..30 {
+            s.change(star, 10, [0.3; 3]);
+        }
+        s.change(300, 30, [0.3; 3]);
+        // The stars of one day are minutes apart, so no moment is shared.
+        assert_eq!(s.only(7), (Status::Unconfirmed, ONE_VISIT | EPISODE));
+        assert_eq!(s.only(300), (Status::Pass, ONE_VISIT));
     }
 
     #[test]
