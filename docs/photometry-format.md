@@ -15,7 +15,7 @@ Version 1, the [`diffphot` run directory](diffphot-format.md), stays as it is: i
 * `<section>`: the piece of work that wrote the file, such as a Gaia region or one Roman detector and filter. Letters,
   digits, `_`, `-` and `.`. The run manager picks it. Redoing a section replaces its files and touches no others.
 * A table is every `.parquet` file below its directory. Files whose names start with `.` or `_` are ignored. Write to such a name, then rename.
-* `objects` and `links` span datasets, so they use `all` as the dataset.
+* `objects`, `links` and `link_members` span datasets, so they use `all` as the dataset.
 
 | Table | One row per | Sorted by |
 | --- | --- | --- |
@@ -27,6 +27,7 @@ Version 1, the [`diffphot` run directory](diffphot-format.md), stays as it is: i
 | `events` | Event found by a search | healpix29 |
 | `objects` | Source that belongs to a physical object | object_id |
 | `links` | Group of related events | link_id |
+| `link_members` | Event or measurement in such a group | link_id, time |
 
 ## Rules for every table
 
@@ -66,14 +67,14 @@ The record of where and when we looked, so that "not seen" can be told apart fro
 | instrument | string | yes | with detector, such as `Roman WFI01` |
 | healpix29 | int64 | | of the centre |
 | ra, dec | float64 | | centre |
-| time | float64 | | middle, barycentric for the centre |
+| time | float64 | | middle, barycentric for the centre: when the light would have reached the solar system's barycentre |
 | mjd_utc | float64 | yes | middle, at the telescope |
 | exposure_s | float64 | yes | |
 | corners | list of float64 | yes | ra, dec, ra, dec... of the outline, in order around it |
 | cells | list of int64 | | HEALPix cells that together cover the outline, as NUNIQ numbers (`4 * 4^order + pixel`), the MOC standard |
 | depth | float64 | yes | flux of a 5 sigma point source |
 | used | bool | | false if it was rejected; then it covers nothing |
-| obs_x, obs_y, obs_z | float64 | yes | barycentric position of the telescope, km, ICRS axes |
+| obs_x, obs_y, obs_z | float64 | yes | barycentric position of the telescope at the middle, au, ICRS axes |
 | input_version | string | yes | version of the calibration |
 
 * `cells` is a quick first test. Where `corners` is filled, it decides.
@@ -109,7 +110,7 @@ The record of where and when we looked, so that "not seen" can be told apart fro
 | exposure_id | int64 | yes | null for Gaia |
 
 * A transient has no reference, so its flux is the difference alone. It gets a row in `sources` too.
-* Search the relative flux, `flux / sources.ref_flux`, when only shape matters.
+* The relative flux is `flux / sources.ref_flux`. `photdata` reads the light curves of a short list of sources without scanning the file, in either form.
 * **Do not copy all of Gaia here.** That would be about a terabyte. `photdata::gaia` presents Gaia's own files in this shape as they stream past,
   and only stars with an event are saved.
 
@@ -123,6 +124,7 @@ For things that move or were seen once, which have no fixed source.
 | exposure_id | int64 | | |
 | healpix29 | int64 | | |
 | ra, dec | float64 | | |
+| ra_err, dec_err | float64 | yes | mas, `ra_err` along the sky |
 | time | float64 | | |
 | mjd_utc | float64 | yes | |
 | flux, flux_err | float64 | yes | difference flux |
@@ -144,12 +146,13 @@ The light curve of a `moving` event is its rows here.
 | source_id | int64 | yes | |
 | healpix29 | int64 | | |
 | ra, dec | float64 | | for `moving`, at `time_peak` |
-| pos_err | float64 | yes | arcsec. About 30 if the position is only that of the cell in a Gaia source_id |
+| ra_err, dec_err | float64 | yes | mas, `ra_err` along the sky. About 15,000 if the position is only that of the cell in a Gaia source_id |
 | time_start, time_peak, time_end | float64 | | first point, strongest point and last point |
+| duration | float64 | yes | days, where the search estimates one. `time_end - time_start` is 0 for a single point |
 | n_points | int32 | | points in the event |
 | snr | float64 | | positive |
 | baseline | float64 | yes | flux outside the event |
-| amplitude | float64 | yes | largest change of flux. Negative for a dip |
+| amplitude, amplitude_err | float64 | yes | change of flux, negative for a dip |
 | rate_ra, rate_dec | float64 | yes | motion in arcsec per hour, `rate_ra` along the sky |
 | params | string | yes | JSON with what only this search knows, such as `{"period": 3.2}` |
 | vet_status | string | yes | null: not checked. `pass`, `reject`, or `known` for a catalogued object |
@@ -176,24 +179,37 @@ The light curve of a `moving` event is its rows here.
 
 Sources without a match have no rows. The anchor is the Gaia source wherever there is one.
 
-## links
+## links and link_members
 
-A start, owned by the correlation work.
+Owned by the correlation work, which may still add to them.
 
-| column | type | null | meaning |
+| links | type | null | meaning |
 | --- | --- | --- | --- |
-| link_id | int64 | | hash of `hypothesis\|` and the sorted event identifiers, comma-separated |
-| hypothesis | string | | such as `same_object`, `lens_two_places`, `known_tno`, `track` |
-| event_ids | list of int64 | | sorted |
-| object_id | int64 | yes | |
+| link_id | int64 | | hash of `hypothesis\|` and the sorted member event identifiers, comma-separated |
+| hypothesis | string | | `same_object`, `two_site_lens`, `occultation_track`, `moving_object` |
+| n_members | int32 | | |
 | score | float64 | yes | |
 | expected_false | float64 | yes | chance groups this good expected in the whole search |
+| orbit_time | float64 | yes | time of the orbit below |
+| orbit_x, orbit_y, orbit_z | float64 | yes | au, barycentric, ICRS axes |
+| orbit_vx, orbit_vy, orbit_vz | float64 | yes | au per day |
 | params | string | yes | JSON |
+
+| link_members | type | null | meaning |
+| --- | --- | --- | --- |
+| link_id | int64 | | |
+| event_id | int64 | yes | the event, or else the next three |
+| dataset | string | yes | |
+| source_id, exposure_id | int64 | yes | |
+| time | float64 | | |
+| ra, dec | float64 | yes | predicted place |
+| residual | float64 | yes | mas |
+| weight | float64 | yes | |
 
 ## Other tables
 
 A crate may add its own directory to the store, such as one summary row per star or the run manager's manifest. It should
-follow the rules above and carry `dataset`, and `source_id` where there is one, so that it can be joined.
+follow the rules above and carry `dataset` in the file metadata at least, and `source_id` where there is one, so that it can be joined. A table of billions of rows should use float32 for everything but times and positions.
 
 ## Telescopes to come
 
