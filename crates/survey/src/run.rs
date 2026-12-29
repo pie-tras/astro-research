@@ -186,9 +186,11 @@ fn unusual(recent: &VecDeque<Counts>, c: &Checks) -> Option<String> {
     Some(format!("in the last {} files, {what}", recent.len()))
 }
 
-fn save(store: &dyn Store, s: &Section, c: &Curves, cfg: &Config, recipe: &str, counts: &mut Counts) -> Result<Result<Vec<(String, u64)>>> {
+fn save(
+    store: &dyn Store, s: &Section, c: &Curves, cfg: &Config, recipe: &str, gpu: Option<&gaiaphot::ls_gpu::GpuLs>, counts: &mut Counts,
+) -> Result<Result<Vec<(String, u64)>>> {
     let work = catch_unwind(AssertUnwindSafe(|| {
-        let r = steps::process(c, cfg);
+        let r = steps::process_with_gpu(c, cfg, gpu)?;
         *counts = r.counts;
         let origin = Origin {
             dataset: gaia::DR4.into(),
@@ -242,6 +244,15 @@ pub fn work<'a>(
 
 /// `asked` turns true when the user wants to stop; the section being computed is still finished.
 pub fn run(store: &dyn Store, cfg: &Config, plan: &[Section], limits: &Limits, input: &dyn Input, asked: &AtomicBool, observer: &dyn Observer) -> Result<End> {
+    run_with_gpu(store, cfg, plan, limits, input, asked, observer, None)
+}
+
+/// Like [`run`], using `gpu` to accelerate per-star Lomb-Scargle period searches when provided.
+#[allow(clippy::too_many_arguments)]
+pub fn run_with_gpu(
+    store: &dyn Store, cfg: &Config, plan: &[Section], limits: &Limits, input: &dyn Input, asked: &AtomicBool,
+    observer: &dyn Observer, gpu: Option<&gaiaphot::ls_gpu::GpuLs>,
+) -> Result<End> {
     let recipe = cfg.recipe();
     let entries = manifest::read(store)?;
     let mut output: u64 = entries.values().map(Entry::output_bytes).sum();
@@ -303,7 +314,7 @@ pub fn run(store: &dyn Store, cfg: &Config, plan: &[Section], limits: &Limits, i
                 let begin = Instant::now();
                 let mut counts = Counts::default();
                 let result = match &curves {
-                    Ok(c) => save(store, s, c, cfg, &recipe, &mut counts).context("saving results")?,
+                    Ok(c) => save(store, s, c, cfg, &recipe, gpu, &mut counts).context("saving results")?,
                     Err(e) => Err(anyhow::anyhow!("{e:#}")),
                 };
                 let ok = result.is_ok();

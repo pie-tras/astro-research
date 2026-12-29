@@ -46,6 +46,7 @@ None of these change the results, so they can differ on every start.
 | `--downloads` | 1 to 3, by memory | Files downloaded at once. Each adds up to about 1 GB of memory (estimate) |
 | `--max-mb-per-s` | none | Highest average download speed |
 | `--hours` | none | Stop after this long |
+| `--gpu` | `auto` | Use a hardware GPU (Vulkan/Metal/DX12) for the period search: `auto`, `on`, or `off`. Software renderers are skipped in `auto` mode. Top candidates are refined in `f64` on the CPU, so results match CPU runs |
 | `--yes` | | Do not ask before starting |
 | `--plain` | | One line per file instead of the live screen |
 

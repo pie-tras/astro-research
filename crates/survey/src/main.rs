@@ -1,5 +1,6 @@
 use anyhow::{Context, Result, bail, ensure};
 use clap::{Args, Parser, Subcommand};
+use gaiaphot::ls_gpu::{GpuLs, GpuMode};
 use gaiaphot::{catalog, remote};
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -78,6 +79,9 @@ struct Go {
     /// Stop after this many hours
     #[arg(long)]
     hours: Option<f64>,
+    /// Use GPU for period search: auto (default), on, or off
+    #[arg(long)]
+    gpu: Option<GpuMode>,
     /// Do not ask before starting
     #[arg(long, short)]
     yes: bool,
@@ -113,6 +117,9 @@ struct Run {
     /// Work on one share of the sections, such as 1/4 to 4/4 on four machines
     #[arg(long, visible_alias = "part", default_value = "1/1")]
     share: Share,
+    /// Use GPU for period search: auto (default), on, or off
+    #[arg(long)]
+    gpu: Option<GpuMode>,
     /// Replace the results made with other settings or another version of the program
     #[arg(long)]
     redo: bool,
@@ -254,6 +261,13 @@ fn code(end: &End) -> ExitCode {
     }
 }
 
+fn init_gpu(mode: Option<GpuMode>) -> Result<Option<GpuLs>> {
+    match mode {
+        Some(m) => GpuLs::new(m),
+        None => GpuLs::from_env(),
+    }
+}
+
 /// `test` and `full`: look at the computer, show the plan, ask, run and report.
 fn go(a: &Go, share: Option<Share>, test: bool) -> Result<ExitCode> {
     ensure!(positive(a.max_mb_per_s) && positive(a.hours), "limits must be positive numbers");
@@ -263,6 +277,7 @@ fn go(a: &Go, share: Option<Share>, test: bool) -> Result<ExitCode> {
     let downloads = a.downloads.unwrap_or_else(|| m.use_downloads());
     // Before anything else uses the pool.
     rayon::ThreadPoolBuilder::new().num_threads(threads).build_global()?;
+    let gpu = init_gpu(a.gpu)?;
     let dir = folder(a.dir.as_deref())?;
     if !dir.join(CONFIG).exists() {
         eprintln!("Creating the run folder {} ...", dir.display());
@@ -297,21 +312,32 @@ fn go(a: &Go, share: Option<Share>, test: bool) -> Result<ExitCode> {
     let done = status::entries_of(&work.done, &entries);
     let n = left.len() as f64;
     let bytes = left.iter().map(|s| s.bytes as f64).sum::<f64>() * machine::SHARE_READ;
-    let (compute, download) = (machine::compute_time(&cfg), bytes / n / allowed);
+    let (compute, download) = (machine::compute_time(&cfg, gpu.as_ref()), bytes / n / allowed);
     let per = compute.max(download);
     let (disk, free) = (n * status::output_per_section(&done), store.free()?);
     let line = |name: &str, value: String| eprintln!("  {name:<12}{value}");
     eprintln!("{name}");
     line("Folder", dir.display().to_string());
     line("Computer", format!("{}, {} threads, {} of memory", m.cpu, m.threads, m.memory_text()));
+    if let Some(g) = &gpu {
+        line("GPU", g.info().to_string());
+    }
     line("Files", format!("{} to do, {} done", count(left.len() as u64), count(done.len() as u64)));
     if share != Share::ALL {
         line("Share", format!("{share} of all files"));
     }
-    line("Time", format!("about {}; the {} sets the pace", duration(n * per), if compute >= download { "processor" } else { "download" }));
+    let pacer = if compute < download {
+        "download"
+    } else if gpu.is_some() {
+        "GPU"
+    } else {
+        "processor"
+    };
+    line("Time", format!("about {}; the {pacer} sets the pace", duration(n * per)));
     line("Download", format!("{} at {:.0} MB/s", amount(bytes), allowed / 1e6));
     line("Disk", format!("{} of results{}", amount(disk), free.map_or(String::new(), |f| format!("; {} free", amount(f as f64)))));
-    line("Uses", format!("{threads} of {} threads, {} at once", m.threads, plural(downloads as u64, "download")));
+    let gpu_note = if gpu.is_some() { ", GPU" } else { "" };
+    line("Uses", format!("{threads} of {} threads{gpu_note}, {} at once", m.threads, plural(downloads as u64, "download")));
     eprintln!();
     let short = free.is_some_and(|f| (f as f64) < disk + MIN_FREE_GB * 1e9);
     if short {
@@ -353,7 +379,7 @@ fn go(a: &Go, share: Option<Share>, test: bool) -> Result<ExitCode> {
         retry_wait: Duration::from_secs(5),
     };
     let end = if a.plain || !std::io::stderr().is_terminal() {
-        run::run(&store, &cfg, &plan, &limits, &Gaia, &STOP, &Plain::default())?
+        run::run_with_gpu(&store, &cfg, &plan, &limits, &Gaia, &STOP, &Plain::default(), gpu.as_ref())?
     } else {
         QUIET.store(true, Relaxed);
         // Crashes on a single file are caught and shown as a problem; their raw text would break the screen.
@@ -363,7 +389,7 @@ fn go(a: &Go, share: Option<Share>, test: bool) -> Result<ExitCode> {
         let finished = AtomicBool::new(false);
         let end = std::thread::scope(|s| {
             s.spawn(|| live.keep_drawing(&finished));
-            let end = run::run(&store, &cfg, &plan, &limits, &Gaia, &STOP, &live);
+            let end = run::run_with_gpu(&store, &cfg, &plan, &limits, &Gaia, &STOP, &live, gpu.as_ref());
             finished.store(true, Relaxed);
             end
         });
@@ -393,6 +419,10 @@ fn start(a: &Run) -> Result<ExitCode> {
         remote::limit_rate(r * 1e6);
     }
     rayon::ThreadPoolBuilder::new().num_threads(a.threads).build_global()?;
+    let gpu = init_gpu(a.gpu)?;
+    if let Some(g) = &gpu {
+        eprintln!("using GPU: {}", g.info());
+    }
     let limits = Limits {
         downloads: a.downloads,
         sections: a.sections,
@@ -405,7 +435,7 @@ fn start(a: &Run) -> Result<ExitCode> {
         retry_wait: Duration::from_secs(5),
     };
     put_bands(&store)?;
-    let end = run::run(&store, &cfg, &manifest::read_plan(&store)?, &limits, &Gaia, &STOP, &Plain::default())?;
+    let end = run::run_with_gpu(&store, &cfg, &manifest::read_plan(&store)?, &limits, &Gaia, &STOP, &Plain::default(), gpu.as_ref())?;
     match &end {
         End::Finished => eprintln!("all files are done"),
         End::Unusual(why) => eprintln!("stopped, because something looks wrong: {why}. The limits are under [checks] in run.toml"),

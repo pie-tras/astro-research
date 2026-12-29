@@ -34,7 +34,7 @@ needed for checking and benchmarks.
 | `catalog.rs` | Finds the Gaia files for a cone or a list of `source_id`s, and filters the rows |
 | `lightcurve.rs` | Runs the kernels over many light curves in parallel |
 | `mag.rs`, `clip.rs` | Flux to magnitude; sigma clipping |
-| `ls.rs`, `nufft.rs` | Lomb-Scargle by direct sums or a non-uniform FFT |
+| `ls.rs`, `nufft.rs`, `ls_gpu.rs` | Lomb-Scargle by direct sums, non-uniform FFT, or batched `wgpu` compute shader (`ls.wgsl`, feature `gpu`) |
 | `bls.rs` | Box least squares. Reachable from Rust and Python, not from the command line |
 | `events.rs`, `ccd.rs` | Search for one-time dips and brightenings; the same on Gaia's per-CCD fluxes |
 | `events.rs`, `vet.rs` | One-time events, and the filter for false ones |

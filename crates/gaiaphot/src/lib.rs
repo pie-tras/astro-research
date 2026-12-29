@@ -8,6 +8,8 @@ pub mod lens;
 pub mod lens_events;
 pub mod lightcurve;
 pub mod ls;
+#[cfg(feature = "gpu")]
+pub mod ls_gpu;
 pub mod mag;
 pub mod nufft;
 pub mod remote;

@@ -47,10 +47,10 @@ const BLOCK: usize = FINE * COARSE;
 
 /// A light curve reduced to centred times, normalised weights and weighted residuals.
 pub struct Prepared {
-    t: Vec<f64>,
-    w: Vec<f64>,
-    wy: Vec<f64>,
-    yy: f64,
+    pub(crate) t: Vec<f64>,
+    pub(crate) w: Vec<f64>,
+    pub(crate) wy: Vec<f64>,
+    pub(crate) yy: f64,
 }
 
 impl Prepared {
@@ -68,6 +68,22 @@ impl Prepared {
         let yy = wy.iter().zip(y).map(|(wy, y)| wy * (y - mean)).sum();
         Prepared { t: t.iter().map(|t| t - mid).collect(), w, wy, yy }
     }
+}
+
+/// Exact floating-mean Lomb-Scargle power at a single frequency `f`.
+pub fn power_at(p: &Prepared, f: f64) -> f64 {
+    let (mut yc, mut ys, mut cm, mut sm, mut cc, mut cs) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    for ((&t, &w), &wy) in p.t.iter().zip(&p.w).zip(&p.wy) {
+        let (s, c) = sincos_turns::<false>(turns::<true>(f, t));
+        let wc = w * c;
+        yc += wy * c;
+        ys += wy * s;
+        cm += wc;
+        sm += w * s;
+        cc += wc * c;
+        cs += wc * s;
+    }
+    gls(p.yy, yc, ys, cm, sm, cc, cs)
 }
 
 /// `f·t` modulo one turn, in [-0.5, 0.5].

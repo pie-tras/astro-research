@@ -147,8 +147,22 @@ fn vet(c: &Curves, found: Vec<(events::Found, Vec<Event>)>) -> Vec<Found> {
 }
 
 pub fn process(c: &Curves, cfg: &Config) -> Results {
-    let summaries = summarize(c, cfg);
-    let found = find(c, &cfg.events);
+    process_with_gpu(c, cfg, None).expect("CPU section processing does not fail")
+}
+
+/// Like [`process`], offloading eligible Lomb-Scargle period searches to `gpu` when provided
+/// and overlapping GPU period search with CPU event detection.
+pub fn process_with_gpu(c: &Curves, cfg: &Config, gpu: Option<&gaiaphot::ls_gpu::GpuLs>) -> Result<Results> {
+    let (summaries, found) = if gpu.is_some() && cfg.period.fmax > 0.0 {
+        std::thread::scope(|scope| {
+            let sum = scope.spawn(|| summarize_with_gpu(c, cfg, gpu));
+            let found = find(c, &cfg.events);
+            (sum.join().expect("summarize thread panicked"), found)
+        })
+    } else {
+        (summarize_with_gpu(c, cfg, gpu), find(c, &cfg.events))
+    };
+    let summaries = summaries?;
     let scales: Vec<f64> = found.iter().map(|f| f.0.error_scale).collect();
     let events = vet(c, found);
     let count = |s| events.iter().filter(|e| e.verdict.status == s).count() as u64;
@@ -160,14 +174,14 @@ pub fn process(c: &Curves, cfg: &Config) -> Results {
         events_unconfirmed: count(vet::Status::Unconfirmed),
         ..Default::default()
     };
-    fakes(c, &scales, cfg, &mut counts);
-    Results { summaries, events, counts }
+    fakes_with_gpu(c, &scales, cfg, gpu, &mut counts)?;
+    Ok(Results { summaries, events, counts })
 }
 
-fn summarize(c: &Curves, cfg: &Config) -> Vec<Summary> {
+fn summarize_with_gpu(c: &Curves, cfg: &Config, gpu: Option<&gaiaphot::ls_gpu::GpuLs>) -> Result<Vec<Summary>> {
     let p = &cfg.period;
     let opt = lightcurve::Options { zero_point: mag::DR4.g, sigma: 3.0, maxiters: 5, fmax: p.fmax, samples_per_peak: p.samples_per_peak };
-    lightcurve::summarize(&c.time, &c.flux, &c.err, &c.offsets, opt)
+    lightcurve::try_summarize_with_gpu(&c.time, &c.flux, &c.err, &c.offsets, opt, gpu)
 }
 
 /// The events of each star.
@@ -197,9 +211,9 @@ const FAKE_SINE: f64 = 4.0;
 
 /// Copy a few stars, add a clear signal, and count how often the searches find it. The copies are
 /// never saved. This tells a run that works from one that silently finds nothing.
-fn fakes(c: &Curves, scales: &[f64], cfg: &Config, counts: &mut Counts) {
+fn fakes_with_gpu(c: &Curves, scales: &[f64], cfg: &Config, gpu: Option<&gaiaphot::ls_gpu::GpuLs>, counts: &mut Counts) -> Result<()> {
     if cfg.checks.fake_one_in == 0 {
-        return;
+        return Ok(());
     }
     let share = 1.0 / cfg.checks.fake_one_in as f64;
     let (mut dips, mut dip_at) = (Curves::default(), Vec::new());
@@ -240,7 +254,7 @@ fn fakes(c: &Curves, scales: &[f64], cfg: &Config, counts: &mut Counts) {
     counts.fake_dips = dip_at.len() as u64;
     counts.fake_dips_found = found.iter().zip(&dip_at).filter(seen).count() as u64;
     if !frequency.is_empty() {
-        let found = summarize(&sines, cfg);
+        let found = summarize_with_gpu(&sines, cfg, gpu)?;
         counts.fake_periods = found.len() as u64;
         counts.fake_periods_found = found
             .par_iter()
@@ -250,5 +264,50 @@ fn fakes(c: &Curves, scales: &[f64], cfg: &Config, counts: &mut Counts) {
                 (s.peak.freq - frequency[*i]).abs() < 1.0 / (t[t.len() - 1] - t[0])
             })
             .count() as u64;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gaiaphot::ls_gpu::{GpuLs, GpuMode};
+
+    #[test]
+    fn process_with_gpu_matches_cpu_including_fakes() {
+        let gpu = GpuLs::new(GpuMode::ForceAny).expect("GPU or Mesa Vulkan adapter").expect("ForceAny");
+        let mut c = Curves::default();
+        for s in 0..40i64 {
+            let mut x = (s as u64 + 1).wrapping_mul(6364136223846793005);
+            let mut rand = || {
+                x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                (x >> 40) as f64 / (1u64 << 24) as f64
+            };
+            let t: Vec<f64> = (0..55).map(|k| 1700.0 + 18.0 * k as f64 + 7.0 * rand()).collect();
+            let f0 = 0.05 + 0.4 * rand();
+            let mut f: Vec<f64> = t
+                .iter()
+                .map(|&ti| 1000.0 + 25.0 * (std::f64::consts::TAU * (f0 * ti).fract()).sin() + 3.0 * (rand() - 0.5))
+                .collect();
+            if s % 5 == 0 {
+                f[25] -= 40.0;
+            }
+            let e = vec![1.5; t.len()];
+            c.push(1000 + s, &t, &f, &e);
+        }
+        let mut cfg = Config::parse(crate::config::DEFAULT).unwrap();
+        cfg.period.fmax = 0.6;
+        cfg.checks.fake_one_in = 3;
+
+        let cpu = process(&c, &cfg);
+        let got = process_with_gpu(&c, &cfg, Some(&gpu)).unwrap();
+        assert_eq!(cpu.counts, got.counts);
+        assert_eq!(cpu.events.len(), got.events.len());
+        assert!(got.counts.fake_periods > 0 && got.counts.fake_periods_found == got.counts.fake_periods);
+        for (i, (a, b)) in cpu.summaries.iter().zip(&got.summaries).enumerate() {
+            assert!((a.peak.freq - b.peak.freq).abs() < 1e-12, "star {i} freq");
+            assert!((a.peak.power - b.peak.power).abs() < 1e-10, "star {i} power");
+            assert!((a.peak.fap - b.peak.fap).abs() < 1e-10, "star {i} fap");
+        }
     }
 }
