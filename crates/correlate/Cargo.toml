@@ -1,0 +1,11 @@
+[package]
+name = "correlate"
+version = "0.1.0"
+edition = "2024"
+description = "Links events that one object caused: dips along a track, moving detections, and one lens seen from two places"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+rayon = "1"
+
