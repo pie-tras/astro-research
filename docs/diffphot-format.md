@@ -11,6 +11,7 @@ to the run directory.
       flux.parquet            relative flux of every star at every epoch, in the layout gaiaphot reads
       reference.fits          full reference frame, float32, with WCS
       cutouts/<event_id>.fits image cubes for one event
+      detections.parquet      every detection in a single image, linked to an event or not
       frames/                 optional full difference and science frames, float32
 
 ## Conventions
@@ -43,6 +44,11 @@ to the run directory.
 | science_path, diff_path | string, null | full frames, when saved |
 | noise | float64 | scatter of the difference image after the matched filter, divided by its expected error; about 1 |
 | throughput | float64 | brightness of the image relative to the others, already divided out of the fluxes |
+| obs_x, obs_y, obs_z | float64 | barycentric position of the telescope, au, ICRS axes. For ground images, the Earth's centre |
+| corners | list of float64 | RA and Dec of the image's corners, in order around it. With `--region`, of the region |
+| input_version | string, null | version of the calibration that made the image |
+
+`obs_x` to `input_version`, `ra` and `dec` in `event_epochs.parquet`, and `detections.parquet` are missing from runs made before 29 December 2026.
 
 ## events.parquet
 
@@ -75,6 +81,12 @@ Sorted by event_id, then epoch.
 | detected | bool | flag is 0 and `abs(flux) / flux_err` is at least the threshold of the run |
 | flag | int32 | 0 good; 1 masked pixels in the aperture; 2 too few annulus pixels; 4 off the image; 8 frame rejected |
 | plane | int32, null | plane of the cutout cubes, 0-based; null when there is none |
+| ra, dec | float64 | ICRS degrees of the position measured |
+
+## detections.parquet
+
+epoch, x, y (as in `event_epochs`), ra, dec, and snr, which is negative where the image got fainter. These come from the search of
+each image, before forced photometry, and include artefacts.
 
 ## cutouts/<event_id>.fits
 
@@ -97,3 +109,5 @@ equal to the reference. The `g_` names are the slot gaiaphot reads, not the Gaia
     gaiaphot lightcurves flux.parquet --zero-point 0 --out summary.csv
 
 and magnitudes come out relative to the reference.
+
+`photdata import-diffphot` turns a run into the [common tables](photometry-format.md) shared by all telescopes.

@@ -1,6 +1,6 @@
 //! Barycentric times.
 
-const AU_KM: f64 = 149_597_870.7;
+pub const AU_KM: f64 = 149_597_870.7;
 const C_KM_S: f64 = 299_792.458;
 /// Gaia's epoch, JD 2455197.5.
 pub const EPOCH_MJD: f64 = 55197.0;
