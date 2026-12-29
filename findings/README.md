@@ -6,13 +6,13 @@ what others had published by then. Most were already listed by someone else.
 | File | What it holds |
 | --- | --- |
 | [ranked.csv](ranked.csv) | All 554, strongest evidence first, with position, both ratings, other people's names for it and the reasons |
-| [unlisted.csv](unlisted.csv) | The 11 that no list we could check contains |
-| [skydex-draft/](skydex-draft/findings/roman-xmm-lss-nine-distant.md) | A draft Skydex entry for nine of those 11. **Not posted** |
+| [unlisted.csv](unlisted.csv) | The two that no list contains and we have not posted: RXL0158 and RXL0214 |
+| [skydex/](skydex/findings/roman-xmm-lss-nine-distant.md) | Our Skydex entry for nine movers, as posted on 29 December 2026: [skydex.org/roman-xmm-lss-nine-distant](https://skydex.org/roman-xmm-lss-nine-distant). Changes go to Skydex by pull request, so change both |
 | [rank.py](rank.py), [input/](input) | The rules as code, and the measurements they use. `python3 findings/rank.py` rewrites both lists |
 
 ## What came out
 
-| Search | Candidates | Known before | Published by others | In no list we checked | Not fully checked |
+| Search | Candidates | Known before | Published by others | In no list before we posted | Not fully checked |
 | --- | --- | --- | --- | --- | --- |
 | Distant movers, Roman program 1400 (XMM-LSS) | 232 | 7 | 214 | **11** | 0 |
 | Distant movers, Roman program 1083 (ecliptic) | 4 | 0 | 4 | 0 | 0 |
@@ -20,8 +20,8 @@ what others had published by then. Most were already listed by someone else.
 | Variable stars and brief events, Roman program 1018 (LMC) | 300 | 63 | 89 | 0 | 148 |
 | Variables, ZTF field 354 | 5 | 1 | 0 | 0 | 4 |
 
-* **Nine of the 11 are ready to publish as candidates.** They also show in images that the search did not use. RXL0158 has no such image outside
-  F213, and for RXL0214 the test settles nothing.
+* **Nine of the 11 are on Skydex as candidates.** They also show in images that the search did not use. RXL0158 has no such image outside
+  F213, and for RXL0214 the test settles nothing, so those two are not posted.
 * **The variable stars are leads, not finds.** The OGLE and VMC catalogues, the main lists for this field, could not be reached from here. 43 of the 148 are in
   lists that their authors call unvetted, and 105 are in no list we could read. The list holds only the 300 strongest events, from the version of `diffphot` before its fix for slow variables.
 * **No Gaia or lensing candidates.** The Gaia pilots saved rates, not events, and the full Gaia search has not run.
@@ -56,6 +56,7 @@ clean images that should show it.
 | unvetted list | Only in a list whose author did not vet it |
 | not checked | The main catalogues could not be reached |
 | unlisted | Not in Skydex, JPL's distant orbits, or the Minor Planet Center's orbits and isolated tracklets (nine also passed MPChecker, which covers all asteroids). **Not the same as new** |
+| posted by us | Unlisted until we posted it on Skydex on 29 December 2026 |
 
 ## Before anything is published
 
