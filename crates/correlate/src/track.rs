@@ -48,6 +48,8 @@ pub struct Options {
     /// Largest error of the track on each axis, mas, and the step of the offsets tried.
     pub offset_mas: f64,
     pub step_mas: f64,
+    /// Relative error of the assumed profile of the object's own light. It hides dips of stars fainter than the object.
+    pub light_error: f64,
     /// Share of measurements with a false dip that has nothing to do with noise. This limits what one deep dip can prove:
     /// about 11 for the default, so a glitch on the track does not pass for the object.
     pub false_dips: f64,
@@ -61,7 +63,7 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         let radii_km = (0..16).map(|i| 8.0 * 1.35f64.powi(i)).collect();
-        Options { radii_km, offset_mas: 2.0, step_mas: 0.5, false_dips: 1e-5, controls: 200, control_near: 0.6, control_far: 2.4 }
+        Options { radii_km, offset_mas: 2.0, step_mas: 0.5, light_error: 0.02, false_dips: 1e-5, controls: 200, control_near: 0.6, control_far: 2.4 }
     }
 }
 
@@ -225,7 +227,7 @@ impl Along<'_> {
                     return;
                 }
                 let own = light.map_or(0.0, |l| l * glow(d[0].hypot(d[1]) / MAS / 1e3) / star.flux);
-                let (depth, weight) = (1.0 - q.flux + own, q.error.powi(-2));
+                let (depth, weight) = (1.0 - q.flux + own, 1.0 / (q.error * q.error + (self.opt.light_error * own).powi(2)));
                 out.push(Pass {
                     star: s as u32,
                     exposure: k as u32,
@@ -244,14 +246,16 @@ impl Along<'_> {
         out
     }
 
-    /// Least-squares fit of the object's own light, from stars that it passed too far away to hide.
+    /// Least-squares fit of the object's own light, from stars that it passed too far away to hide. Only passes well inside
+    /// the aperture count: an error in the profile further out would turn into false dips of every star on the track, which
+    /// the side tracks cannot show.
     fn light(&self) -> f64 {
         let arcsec = 1e3 * MAS;
         let largest = self.opt.radii_km.iter().copied().fold(0.0, f64::max);
         let (mut top, mut bottom) = (0.0, 0.0);
         for (k, &(at, v, scale)) in self.path.iter().enumerate() {
             let clear = largest * scale + v[0].hypot(v[1]) + 10.0 * MAS;
-            self.grid.near(at, 0.6 * arcsec, |s| {
+            self.grid.near(at, 0.15 * arcsec, |s| {
                 let p = self.grid.places[s];
                 let r = (p[0] - at[0]).hypot(p[1] - at[1]);
                 let Ok(i) = self.points[s].binary_search_by_key(&k, |q| q.exposure) else { return };
@@ -313,6 +317,17 @@ impl Along<'_> {
         }
         (best.0, best.1, best.2, profile)
     }
+}
+
+/// The measurements of one star with the object's own light taken out.
+pub fn without_light(orbit: &Orbit, exposures: &[Exposure], star: &Star, points: &[Point], own_flux: f64) -> Vec<Point> {
+    let plane = Plane::new(star.ra, star.dec);
+    let clean = |p: &Point| {
+        let e = &exposures[p.exposure];
+        let [x, y] = plane.project(orbit.seen_from(e.observer, e.time));
+        Point { flux: p.flux - own_flux * glow(x.hypot(y) / MAS / 1e3) / star.flux, ..*p }
+    };
+    points.iter().map(clean).collect()
 }
 
 /// Sums the dips of the stars on the track of `orbit`.

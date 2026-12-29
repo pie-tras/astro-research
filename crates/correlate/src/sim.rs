@@ -117,8 +117,9 @@ pub struct Season {
 
 /// Simulates stars within `strip` arcsec of the track, with all their exposures within `near` arcsec of it.
 ///
-/// `star_error` is the error of the catalogue positions in mas. `glow` adds the body's own light.
-pub fn season(rng: &mut Rng, orbit: Orbit, radius_km: f64, days: f64, strip: f64, star_error: f64, glow: bool) -> Season {
+/// `star_error` is the error of the catalogue positions in mas. `glow` adds the body's own light, with a profile this many
+/// times as wide as the one the search assumes.
+pub fn season(rng: &mut Rng, orbit: Orbit, radius_km: f64, days: f64, strip: f64, star_error: f64, glow: Option<f64>) -> Season {
     let exposures = exposures(orbit.time, days);
     let plane = Plane::new(FIELD.0, FIELD.1);
     let arcsec = 1e3 * MAS;
@@ -167,7 +168,7 @@ pub fn season(rng: &mut Rng, orbit: Orbit, radius_km: f64, days: f64, strip: f64
                 truth.push((s, k, hidden));
             }
             let r = d[0].hypot(d[1]) / arcsec;
-            let light = if glow { body / electrons(mag) * crate::track::glow(r) } else { 0.0 };
+            let light = glow.map_or(0.0, |w| body / electrons(mag) * crate::track::glow(r / w));
             let sigma = relative_error(mag);
             points[s].push(Point { exposure: k, flux: 1.0 - hidden + light + sigma * rng.normal(), error: sigma });
         });
@@ -200,7 +201,8 @@ pub fn dips(rng: &mut Rng, orbit: &Orbit, radius_km: f64, days: f64, threshold: 
             let mag = magnitude(rng);
             let body = electrons(body_magnitude(2.0 * radius_km, norm(orbit.r)));
             let sigma = (relative_error(mag).powi(2) + body / electrons(mag).powi(2)).sqrt();
-            if hidden + sigma * rng.normal() < threshold * sigma {
+            // The body's own light falls into the same aperture and fills the dip up, or turns it into a brightening.
+            if hidden - body / electrons(mag) + sigma * rng.normal() < threshold * sigma {
                 continue;
             }
             let (ra, dec) = plane.ra_dec([at[0] + d[0], at[1] + d[1]]);

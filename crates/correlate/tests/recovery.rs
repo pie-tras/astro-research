@@ -13,8 +13,8 @@ fn links_the_dips_of_one_body() {
     let noise = sim::noise(&mut rng, t, 72.0, 1.3, 5000, 1_000_000);
     let mut checked = 0;
     for _ in 0..8 {
-        let orbit = sim::orbit(&mut rng, t, 42.0);
-        let mut s = sim::dips(&mut rng, &orbit, 200.0, 72.0, 5.0, 0);
+        let orbit = sim::orbit(&mut rng, t, 300.0);
+        let mut s = sim::dips(&mut rng, &orbit, 1500.0, 72.0, 5.0, 0);
         let n = s.len();
         if n < 6 {
             continue;
@@ -72,7 +72,7 @@ fn sums_the_dips_of_a_known_body() {
     let opt = track::Options { controls: 40, ..Default::default() };
     let mut rng = Rng::new(1000);
     let orbit = sim::orbit(&mut rng, sim::season_middle(), 42.0);
-    let s = sim::season(&mut rng, orbit, 100.0, 40.0, 3.0, 0.3, true);
+    let s = sim::season(&mut rng, orbit, 100.0, 40.0, 3.0, 0.3, Some(1.0));
     let r = sum(&orbit, &s.exposures, &s.stars, &s.points, &opt).unwrap();
     assert!(r.score > r.controls[0] + 10.0 && r.chance < 0.03, "{} against {}", r.score, r.controls[0]);
     assert!((r.radius_km / 100.0).ln().abs() < 0.35, "{}", r.radius_km);

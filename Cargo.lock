@@ -1636,6 +1636,7 @@ dependencies = [
  "arrow",
  "bytemuck",
  "clap",
+ "correlate",
  "eframe",
  "egui_kittest",
  "egui_plot",

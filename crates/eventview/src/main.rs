@@ -1,6 +1,6 @@
 use anyhow::{Result, anyhow};
 use clap::Parser;
-use eventview::{app::App, model::EventSource, run::Runs, synthetic::Synthetic};
+use eventview::{app::App, link_demo::Demo, model::EventSource, run::Runs, synthetic::Synthetic};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -24,5 +24,8 @@ fn main() -> Result<()> {
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
-    eframe::run_native("eventview", options, Box::new(|cc| Ok(Box::new(App::new(cc, source))))).map_err(|e| anyhow!("{e}"))
+    eframe::run_native("eventview", options, Box::new(move |cc| {
+            let app = App::new(cc, source);
+            Ok(Box::new(if args.demo { app.with_links(Arc::new(Demo::new())) } else { app }))
+        })).map_err(|e| anyhow!("{e}"))
 }

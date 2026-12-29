@@ -20,7 +20,7 @@ fn main() {
         println!("  chance groups with {n} or more: {:.2} per search", chance.iter().filter(|c| c.1 >= n).count() as f64 / rounds as f64);
     }
     println!("{:>9} {:>6} {:>6} | {:>10} {:>10} {:>9} {:>9}", "diameter", "au", "dips", "with 6+", "found 6+", "of theirs", "false in");
-    for (diameter, au) in [(200.0, 42.0), (300.0, 42.0), (400.0, 42.0), (800.0, 42.0), (2000.0, 100.0)] {
+    for (diameter, au) in [(200.0, 42.0), (400.0, 42.0), (800.0, 42.0), (1000.0, 100.0), (2000.0, 100.0), (2000.0, 300.0), (2000.0, 600.0)] {
         let (mut all, mut enough, mut found, mut own, mut wrong) = (0, 0, 0, 0.0, 0);
         for _ in 0..bodies {
             let orbit = sim::orbit(&mut rng, t, au);

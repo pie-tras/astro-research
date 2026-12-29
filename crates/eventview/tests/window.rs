@@ -3,7 +3,7 @@
 
 use eframe::egui::{Key, vec2};
 use egui_kittest::{Harness, kittest::Queryable};
-use eventview::{app::App, model::*, synthetic::Synthetic};
+use eventview::{app::App, link_demo::Demo, links::LinkSource, model::*, synthetic::Synthetic};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -31,7 +31,7 @@ fn shot(h: &mut Harness<'static, App>, name: &str) {
     // Some of the picture must be bright: a blank image area would mean nothing was drawn.
     let area = image.enumerate_pixels().filter(|(x, y, _)| *x > 300 && *y > 120 && *y < 480);
     let distinct: std::collections::HashSet<[u8; 4]> = area.map(|(_, _, p)| p.0).collect();
-    assert!(distinct.len() > 200, "{name}: image panels look empty");
+    assert!(distinct.len() > if name.starts_with("link") { 20 } else { 200 }, "{name}: image panels look empty");
     if let Ok(dir) = std::env::var("EVENTVIEW_SHOTS") {
         image.save(format!("{dir}/{name}.png")).unwrap();
     }
@@ -65,6 +65,29 @@ fn keys_table_and_whole_frame() {
     h.key_press(Key::F);
     settle(&mut h);
     shot(&mut h, "whole-frame-and-table");
+}
+
+#[test]
+fn shows_each_kind_of_link() {
+    let source: Arc<dyn EventSource> = Arc::new(Synthetic::new());
+    let demo = Arc::new(Demo::new());
+    let kinds: Vec<String> = demo.links().iter().map(|l| l.kind.clone()).collect();
+    let mut h = Harness::builder().with_size(vec2(1440.0, 900.0)).wgpu().build_eframe(move |cc| App::new(cc, source).with_links(demo));
+    h.get_by_label("Linked events").click();
+    h.run_steps(3);
+    for kind in ["Unknown orbit", "Known track", "Lens from two places"] {
+        let i = kinds.iter().position(|k| k == kind).unwrap_or_else(|| panic!("{kind} is missing"));
+        h.state_mut().links.as_mut().unwrap().select(i);
+        h.run_steps(3);
+        h.key_press(Key::ArrowRight);
+        h.run_steps(3);
+        assert_eq!(h.state().links.as_ref().unwrap().selected(), (Some(i), 1));
+        let name = format!("link-{}", kind.replace(' ', "-").to_lowercase());
+        shot(&mut h, &name);
+        h.get_by_label("Shared time axis").click();
+        h.run_steps(3);
+        shot(&mut h, &format!("{name}-shared"));
+    }
 }
 
 /// A source whose images are missing or unreadable, and whose fluxes are partly missing.

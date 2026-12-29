@@ -9,6 +9,7 @@ anyhow = "1"
 arrow = { version = "60", default-features = false }
 bytemuck = "1"
 clap = { version = "4", features = ["derive"] }
+correlate = { path = "../correlate" }
 eframe = "0.38"
 egui_plot = "0.39"
 memmap2 = "0.9"
