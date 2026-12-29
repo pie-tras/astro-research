@@ -106,8 +106,6 @@ def variables():
         elif again.repeat_corr < 0.3:
             real = "weak"
         s = status(known, x.published_as, x.unvetted_in)
-        # one list made from the same images was not read, see README.md
-        s = "not checked" if s == "unlisted" else s
         why = f"coherence {c:.2f}; three brightest points hold {100 * x.three_point_share:.0f}% of the signal" if c == c else "too few good points to test"
         if again.repeat_corr != again.repeat_corr:
             why += "; could not be compared in unused images"
