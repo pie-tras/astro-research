@@ -10,7 +10,7 @@ import sys
 
 import numpy as np
 from scipy.integrate import quad
-from scipy.optimize import least_squares
+from scipy.optimize import least_squares, nnls
 
 import gaiaphot
 
@@ -50,11 +50,11 @@ def flare(x):
     return np.where(x <= -1, 0, np.where(x <= 0, rise, 0.6890 * np.exp(-1.6 * y) + 0.3030 * np.exp(-0.2783 * y)))
 
 
-def fit(curves, gamma=0.0, parallel=True):
+def fit(curves, gamma=0.0, parallel=True, difference_flux=False):
     """Fit a list of (time, flux, error) in one band."""
     offsets = np.r_[0, np.cumsum([len(c[0]) for c in curves])].astype(np.int64)
     t, f, e = (np.concatenate([c[i] for c in curves]).astype(float) for i in range(3))
-    return gaiaphot.microlens(t, f, e, offsets, np.arange(len(curves) + 1), gamma, parallel)
+    return gaiaphot.microlens(t, f, e, offsets, np.arange(len(curves) + 1), gamma, parallel, difference_flux)
 
 
 def noisy(shape, t, rng):
@@ -137,21 +137,23 @@ if __name__ == "__main__":
 
     print(f"Fits to {n_fit} simulated planets")
     events = planets(n_fit, rng)
-    reports = fit([c for _, _, c in events], 0.3)
-    behind, pulls = 0, []
-    for (_, true, (t, f, e)), r in zip(events, reports):
-        def residual(p):
-            a = gaiaphot.lens_magnification(np.hypot((t - p[0]) / p[1], p[2]), p[3], 0.3, False)
-            x = np.c_[a, np.ones_like(a)] / e[:, None]
-            return f / e - x @ np.linalg.solve(x.T @ x, x.T @ (f / e))
+    for limited in (False, True):
+        reports = fit([c for _, _, c in events], 0.3, difference_flux=not limited)
+        behind, pulls = 0, []
+        for (_, true, (t, f, e)), r in zip(events, reports):
+            def residual(p):
+                a = gaiaphot.lens_magnification(np.hypot((t - p[0]) / p[1], p[2]), p[3], 0.3, False)
+                x = np.c_[a, np.ones_like(a)] / e[:, None]
+                return f / e - x @ (nnls(x, f / e)[0] if limited else np.linalg.solve(x.T @ x, x.T @ (f / e)))
 
-        low = [0, 1e-4, 0, 1e-4]
-        s = least_squares(residual, true, bounds=(low, [70, 70, 15, 10]), x_scale=np.maximum(true, 1e-3), diff_step=1e-6, max_nfev=30)
-        best = min(r["disc"]["chi2"], r["point"]["chi2"])
-        behind = max(behind, best - 2 * s.cost)
-        d = r["disc"]
-        pulls.append((d["t0"] - true[0]) / np.sqrt(d["covariance"][0][0]))
-    check("chi-squared above scipy's when scipy starts from the truth", behind, 1)
+            low = [0, 1e-4, 0, 1e-4]
+            s = least_squares(residual, true, bounds=(low, [70, 70, 15, 10]), x_scale=np.maximum(true, 1e-3), diff_step=1e-6, max_nfev=30)
+            best = min(r["disc"]["chi2"], r["point"]["chi2"])
+            behind = max(behind, best - 2 * s.cost)
+            d = r["disc"]
+            pulls.append((d["t0"] - true[0]) / np.sqrt(d["covariance"][0][0]))
+        fluxes = "no negative blend" if limited else "any blend"
+        check(f"chi-squared above scipy's when scipy starts from the truth, {fluxes}", behind, 1)
     pulls = np.array(pulls)
     print(f"     error in t0 over its uncertainty: middle 68% spans {np.ptp(np.percentile(pulls, [16, 84])) / 2:.2f} (1 expected)")
 

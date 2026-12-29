@@ -81,7 +81,7 @@ def moa(folder, workers, metadata):
         list(pool.map(fetch, urls, paths))
     with ProcessPoolExecutor(workers) as pool:
         curves = list(pool.map(moa_curve, paths, chunksize=8))
-    reports = fit(curves)
+    reports = fit(curves, difference_flux=True)
 
     groups = collections.defaultdict(list)
     ratios, glare = [], 0
