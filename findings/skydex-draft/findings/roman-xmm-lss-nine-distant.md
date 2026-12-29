@@ -15,18 +15,18 @@ viewer: solar-orbit
 images:
   cutouts:
     - src: findings/assets/roman-xmm-lss-nine-distant/epoch1.webp
-      label: "RXL0217 · Roman F087, 2026-12-23 05:45 UTC"
-      crosshair: [0.5, 0.5]
+      label: "RXL0217 · Roman F087, 2026-12-24 04:59 UTC"
+      crosshair: [0.0769, 0.5988]
     - src: findings/assets/roman-xmm-lss-nine-distant/epoch2.webp
-      label: "RXL0217 · Roman F146, 2026-12-23 14:41 UTC (not used in the search)"
-      crosshair: [0.5, 0.5]
+      label: "RXL0217 · Roman F129, 2026-12-24 22:02 UTC (not used in the search)"
+      crosshair: [0.4441, 0.5175]
     - src: findings/assets/roman-xmm-lss-nine-distant/epoch3.webp
-      label: "RXL0217 · Roman F146, 2026-12-24 05:17 UTC"
-      crosshair: [0.5, 0.5]
+      label: "RXL0217 · Roman F106, 2026-12-25 06:58 UTC"
+      crosshair: [0.6332, 0.4731]
     - src: findings/assets/roman-xmm-lss-nine-distant/epoch4.webp
-      label: "RXL0217 · Roman F146, 2026-12-27 20:18 UTC (not used in the search)"
-      crosshair: [0.5, 0.5]
-  fov_arcsec: 2.3
+      label: "RXL0217 · Roman F129, 2026-12-25 20:55 UTC"
+      crosshair: [0.9231, 0.4012]
+  fov_arcsec: 56
   figure: findings/assets/roman-xmm-lss-nine-distant/figure.webp
   figure_caption: "All nine at their predicted places (2.3 arcsec wide, detector orientation). Orange: unused images. Right: same places on another date."
 coords:
@@ -68,6 +68,12 @@ reproduce:
       label: Position, distance and brightness of the nine
     - path: findings/code/roman-xmm-lss-nine-distant/astrometry.csv
       label: The linked single-exposure positions with exposure names and Roman's location
+    - path: findings/code/roman-xmm-lss-nine-distant/known_objects.py
+      label: Asks MPChecker for known bodies near each object
+    - path: findings/code/roman-xmm-lss-nine-distant/known_objects.txt
+      label: What MPChecker answered on 2026-12-29
+    - path: findings/code/roman-xmm-lss-nine-distant/known_objects_skybot.csv
+      label: What SkyBoT answered on 2026-12-29
   repo: https://github.com/pie-tras/astro-research
   data_inputs: "Public Roman WFI program 1400 source catalogues and images at MAST (names in the tables)"
 credit:
@@ -80,8 +86,8 @@ data:
   usage_rules: Public data without exclusive access
 known_check:
   date: "2026-12-29"
-  sources: ["Skydex, with the full tables of roman-1400-xmm-lss-tnos and sfjc-roman-xmm-lss-tnos", "JPL and Minor Planet Center distant-object orbits", "Minor Planet Center isolated tracklets", "MPChecker, all minor planets within 45 arcmin of each object"]
-  result: "No match for the nine. MPChecker lists no body that is both near one of them and moving like it; its places are for the centre of the Earth, hence the wide radius. Published Skydex orbits without a usable epoch could not be compared."
+  sources: ["Skydex, with the full tables of roman-1400-xmm-lss-tnos and sfjc-roman-xmm-lss-tnos", "JPL and Minor Planet Center distant-object orbits", "Minor Planet Center isolated tracklets", "MPChecker, all minor planets within 45 arcmin of each object", "IMCCE SkyBoT, 5 arcmin cone at each object, places for the centre of the Earth (run by @pie-tras with Gemini)"]
+  result: "No match for the nine. MPChecker lists no body that is both near one of them and moving like it; its places are for the centre of the Earth, hence the wide radius. SkyBoT lists five known asteroids, all over 100 arcsec away; its narrow cone covers only distant bodies, whose places differ by less than 5 arcmin from Roman. Published Skydex orbits without a usable epoch could not be compared."
 reported_to: "not yet"
 ---
 
@@ -95,7 +101,7 @@ Nine faint points in Roman's survey images creep across the sky as bodies beyond
 We linked single-exposure catalogue positions into groups of six or more on one orbit, using Roman's own location. Shuffled data gave no false group, so unrelated detections are unlikely to line up this way. We then measured the light at the predicted place in every image that covers it, including those the search had not used, at up to eight blank places beside it and at the same places on other dates.
 
 ## Results
-All nine show in unused images: 48 of 62 are above S/N 3, against 3.4 percent (17 of 503) of blank places. RXL0217 shows in five of five, up to 2026-12-27.
+All nine show in unused images: 48 of 62 are above S/N 3, against 3.4 percent (17 of 503) of blank places. RXL0217 shows in five of five, up to 2026-12-27. The four pictures of it hold the sky still while it moves 48 arcsec; most other sharp dots in them are cosmic rays.
 
 | Object | F146 (AB) | Distance (au) | Arc (days) | Unused images above S/N 3 |
 |---|---|---|---|---|
