@@ -30,15 +30,15 @@ additions: image photometry as its own stage, object identity, and a run manager
 | Gaia input | Exists | Cones and lists of sources, DR3 and DR4 | Work through whole files or regions |
 | Roman input | Exists | Level 2 images from the public bucket, one detector and filter per run | Many detectors, sky angles and seasons |
 | ZTF input | Exists | Images around one position | Enough as a long-baseline test |
-| Hubble, JWST input | Planned | Nothing | See [below](#hubble-and-jwst-are-different) |
+| Hubble, JWST input | Exists | `followup`: [catalogues and light curves](followup.md) of the archive | Images, where the catalogues are not enough |
 | Image photometry | Exists | `diffphot` | Remove its size limits (see gap 2) |
-| Common photometry | Exists | `photdata`: [shared tables](photometry-format.md), with converters for Gaia DR4 and `diffphot` | Searches that write their events there; Hubble and JWST converters |
+| Common photometry | Exists | `photdata`: [shared tables](photometry-format.md), with converters for Gaia DR4 and `diffphot` | Searches that write their events there |
 | Detection: periodic | Exists | Lomb-Scargle command; box least squares as a library | A command for transits; events as output |
 | Detection: one-time | Exists | Box-shaped dips and brightenings, false-event filter, microlensing and flare fits | Lens events in the common tables |
 | Detection: in images | Exists | New, variable and moving sources | Linking over more than one run |
 | Event viewer | Exists | `diffphot` runs and simulated events | Events from light curves without images |
 | Object identity | Exists | `photdata match`: Gaia to one other dataset, one filter at a time | Joining the same star from overlapping detectors and filters |
-| Correlation and its viewer | Planned | A [study](https://claude.ai/artifact/DD9u832MKeX6Da5NhHqZ2k) of what can work | See [Correlation](#correlation) |
+| Correlation and its viewer | Exists | `correlate` and the linked events page of `eventview`: [methods and results](correlation.md) | More than one season or field; real lens pairs; Gaia's position |
 | Run manager | Exists | `survey`: all Gaia DR4 light curves, in sections, with stop and restart. See [run-manager.md](run-manager.md) | Other datasets, cloud storage |
 
 ## What the outline was missing
@@ -108,7 +108,8 @@ Rules:
 | `photdata` | Schema, times, readers and writers shared by all crates |
 | `gaiaphot` | Split over time: Gaia access stays, the kernels move to a crate without "gaia" in its name |
 | `diffphot` | Image photometry, one reader per telescope |
-| `correlate` (new) | Object matching and event linking |
+| `correlate` | Event linking. Object matching is in `photdata` |
+| `followup` | Hubble and JWST measurements of places and events found elsewhere |
 | `survey` | Run manager |
 | `eventview` | Same `EventSource` trait, plus linked events |
 
@@ -122,26 +123,28 @@ The split can wait until a second dataset needs it. The schema cannot, since eve
 | --- | --- | --- |
 | Do two surveys see the same star vary? | Same object, any time | Straightforward once objects are matched |
 | How far and how massive is a lens? | One brightening seen from two places | Works for free-floating planets; done once with Gaia and ground data |
-| Is this one TNO crossing many stars? | Dips along a track | Blind linking needs about six clear dips, so only objects over about 200 km in a Roman season |
-| Is this known TNO dimming stars? | Dips at predicted places | Promising: about 30 to 50 km |
-| Is this one moving object? | Image detections on several nights | Standard method; needs the `detections` table |
+| Is this one TNO crossing many stars? | Dips along a track | Blind linking needs six clear dips. The body's own light fills them, so almost nothing at 42 au qualifies |
+| Is this known TNO dimming stars? | Dips at predicted places | Works in simulation from about 50 km |
+| Is this one moving object? | Image detections on several nights | Works: four slow movers in real Roman images |
 
 A free-floating planet will not cross a second star in our data, so events at different stars should
-not be linked to look for one. Numbers are simulations from the study linked above.
+not be linked to look for one. Numbers and limits are in [correlation.md](correlation.md).
 
 Correlation runs over the whole event list, not section by section, because tracks cross borders. It is
 affordable only if vetting has already cut the list down.
 
-The viewer needs linked light curves on a shared time axis, a sky map of the linked events, and the predicted track. It
-now holds the full event list in memory, which suits thousands of events, not billions.
+The viewer shows linked light curves, a sky map of the linked events and the predicted track. It
+holds the full event list in memory, which suits thousands of events, not billions.
 
 ## Hubble and JWST are different
 
 They point at chosen targets instead of repeating a survey, so few fields have enough visits for a
 light curve. Visits differ in roll angle, filter and exposure time.
 
-* **Hubble:** start from the [Hubble Catalog of Variables](https://archive.stsci.edu/hlsp/hcv), which
-  has light curves of 3.7 million sources and 84,428 variable candidates. No image work is needed.
+`followup` covers the start of both, from the archive's catalogues of single visits and its light curves. See [followup.md](followup.md).
+
+* **Hubble:** another source is the [Hubble Catalog of Variables](https://archive.stsci.edu/hlsp/hcv), which
+  has light curves of 3.7 million sources and 84,428 variable candidates.
 * **JWST:** start from its time-series observations of transiting planets, or use it to look at an
   event found elsewhere. A blind search has little to work on.
 

@@ -1,0 +1,14 @@
+[package]
+name = "followup"
+version = "0.1.0"
+edition = "2024"
+description = "Hubble and JWST measurements of places and events found elsewhere, in the common photometry tables"
+
+[dependencies]
+anyhow = "1"
+arrow = { version = "60", default-features = false }
+clap = { version = "4", features = ["derive"] }
+diffphot = { path = "../diffphot" }
+gaiaphot = { path = "../gaiaphot" }
+photdata = { path = "../photdata" }
+rayon = "1"

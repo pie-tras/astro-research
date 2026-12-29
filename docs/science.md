@@ -90,7 +90,7 @@ before the search, and nothing here does that yet.
 * **ZTF:** the reference is blurred to match each image and subtracted.
 * **Recovery:** 82% or more of artificial Roman stars above 0.26 µJy, with fluxes 1 to 5% low.
 * **Known objects:** five moving objects match known asteroids, and the outburst AT2019qiz
-  appears at the right time. Two slow movers near 43 au are candidates only.
+  appears at the right time. Four slow movers are [candidates only](correlation.md#slow-movers-in-real-roman-images).
 * **Watch for:** paired positive and negative residuals on bright stars, which pass as variables.
 
 ## One-time events
@@ -107,7 +107,7 @@ inspected were cosmic rays disturbing the background estimate.
 | Exoplanet transit | Repeated flat dip | Eclipsing binaries, blended neighbours, starspots |
 | Free-floating planet | One symmetric brightening, hours to days | Stellar flares, which rise fast and fade slowly; repeating variables |
 | TNO by its own light | Slow motion over nights | Subtraction residuals, known objects, chance links |
-| TNO by occultation | One dip under a few seconds | Cosmic rays, background errors, glitches on one detector |
+| TNO by occultation | One dip under a few seconds, partly filled by the TNO's own light | Cosmic rays, background errors, glitches on one detector |
 
 * A microlensing fit must allow for the size of the source star, since an Earth-mass lens can be
   smaller on the sky than the star it magnifies.

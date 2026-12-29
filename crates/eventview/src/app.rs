@@ -2,6 +2,8 @@
 
 use crate::frames::{Frames, Slot};
 use crate::gpu::Gpu;
+use crate::link_view::{Action, LinkView};
+use crate::links::LinkSource;
 use crate::model::{Epoch, EventSource, Plane};
 use crate::panels::{self, LimitCache, Scene, Settings};
 use crate::view::View;
@@ -17,6 +19,9 @@ enum Fit {
 }
 
 pub struct App {
+    /// The page for linked events, if there are any.
+    pub links: Option<LinkView>,
+    pub show_links: bool,
     source: Arc<dyn EventSource>,
     frames: Frames,
     settings: Settings,
@@ -55,6 +60,8 @@ impl App {
         kinds.sort();
         kinds.dedup();
         let mut app = Self {
+            links: None,
+            show_links: false,
             frames: Frames::new(source.clone(), cc.egui_ctx.clone(), gpu),
             source,
             settings: Settings::default(),
@@ -82,6 +89,12 @@ impl App {
             app.select_event(first);
         }
         app
+    }
+
+    /// Adds the page for linked events.
+    pub fn with_links(mut self, links: Arc<dyn LinkSource>) -> Self {
+        self.links = Some(LinkView::new(links));
+        self
     }
 
     fn apply_filter(&mut self) {
@@ -391,6 +404,23 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.frames.begin();
+        if let Some(links) = &mut self.links {
+            let frame = Frame::new().fill(theme::SURFACE).inner_margin(Margin::symmetric(8, 4));
+            Panel::top("pages").frame(frame).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut self.show_links, false, "Events");
+                    ui.selectable_value(&mut self.show_links, true, "Linked events");
+                })
+            });
+            if self.show_links {
+                if let Some(Action::OpenEvent(event)) = links.show(ui) {
+                    self.show_links = false;
+                    self.select_event(event);
+                    self.scroll_to_event = true;
+                }
+                return;
+            }
+        }
         self.keys(&ctx);
         self.play(&ctx);
         let frame = Frame::new().fill(theme::SURFACE).inner_margin(Margin::same(8));

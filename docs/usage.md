@@ -111,6 +111,14 @@ gaiaphot lightcurves data/store/measurements/roman_1018/wfi01-f146.parquet --ban
 `gaiaphot lightcurves` and `gaiaphot events` read `measurements` files directly. Magnitudes are then AB.
 For runs made before 29 December 2026, `coverage` uses cells around the measured stars, because the image outlines were not saved.
 
+## Link events
+
+See [correlation.md](correlation.md).
+
+## Hubble and JWST follow-up
+
+See [followup.md](followup.md).
+
 ## Check and time it
 
 ```sh
