@@ -32,7 +32,7 @@ additions: image photometry as its own stage, object identity, and a run manager
 | ZTF input | Exists | Images around one position | Enough as a long-baseline test |
 | Hubble, JWST input | Exists | `followup`: [catalogues and light curves](followup.md) of the archive | Images, where the catalogues are not enough |
 | Image photometry | Exists | `diffphot` | Remove its size limits (see gap 2) |
-| Common photometry | Exists | `photdata`: [shared tables](photometry-format.md), with converters for Gaia DR4 and `diffphot` | Searches that write their events there; Hubble and JWST converters |
+| Common photometry | Exists | `photdata`: [shared tables](photometry-format.md), with converters for Gaia DR4 and `diffphot` | Searches that write their events there |
 | Detection: periodic | Exists | Lomb-Scargle command; box least squares as a library | A command for transits; events as output |
 | Detection: one-time | Exists | Box-shaped dips and brightenings | Microlensing fit, flare rejection |
 | Detection: in images | Exists | New, variable and moving sources | Linking over more than one run |

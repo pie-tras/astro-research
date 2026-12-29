@@ -15,10 +15,12 @@ needed for checking and benchmarks.
 | `crates/correlate` | Library and command-line tool: [links events](correlation.md) that one object caused |
 | `crates/followup` | Library and command-line tool: [Hubble and JWST measurements](followup.md) from the archive's catalogues |
 | `crates/photdata-py` | Python bindings to `photdata`, for checking |
+| `crates/survey` | Run manager: takes all of Gaia DR4 through every step, and can stop and restart. See [run-manager.md](run-manager.md) |
 | `crates/eventview` | Desktop viewer (wgpu, egui) for events, photometry rings and light curves |
 | `python/validate.py` | Compares every kernel with astropy; exits non-zero on a mismatch |
 | `python/bench.py` | Times every kernel against astropy |
 | `python/photdata_validate.py` | Compares `photdata` with astropy and times both |
+| `python/vet_check.py`, `pixel_check.py`, `diffphot_residuals.py` | Tests of the [event filter](event-filter.md) |
 | `python/common.py` | Inputs shared by the two scripts |
 | `python/diffphot_validate.py`, `diffphot_bench.py` | The same two jobs for `diffphot` |
 | `python/diffphot_recovery.py` | Adds artificial stars and counts how many come back |
@@ -34,6 +36,7 @@ needed for checking and benchmarks.
 | `ls.rs`, `nufft.rs` | Lomb-Scargle by direct sums or a non-uniform FFT |
 | `bls.rs` | Box least squares. Reachable from Rust and Python, not from the command line |
 | `events.rs`, `ccd.rs` | Search for one-time dips and brightenings; the same on Gaia's per-CCD fluxes |
+| `events.rs`, `vet.rs` | One-time events, and the filter for false ones |
 | `simd.rs` | Vectorised sine, exponential and logarithm |
 
 ### `diffphot`
