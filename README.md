@@ -4,6 +4,8 @@ Fast science tools in Rust for high-volume survey data.
 
 * `gaiaphot` downloads chosen Gaia sources and light curves and runs photometry on them. Every
   kernel is checked against astropy.
+* `diffphot` subtracts repeated images from the Roman Space Telescope or ZTF, finds what changed and
+  measures light curves that `gaiaphot` can read. See [Difference images](#difference-images).
 * `eventview` shows detected events: the images around each one, the photometry rings that were used
   and the light curve. See [Viewing events](#viewing-events).
 
@@ -52,7 +54,7 @@ cargo run --release -p eventview -- path/to/run      # or several runs, such as 
 cargo run --release -p eventview -- --demo           # simulated events, no files needed
 ```
 
-A run is a directory written by the difference imaging tool, in its format version 1: Parquet tables
+A run is a directory written by `diffphot run`, in its [format](docs/diffphot-format.md) version 1: Parquet tables
 of events and light curves, a reference frame, and image cubes around each event. `--demo` uses
 4088 x 4088 frames, the size of a Roman detector. To read another format, implement `EventSource` in
 `crates/eventview/src/model.rs`.
@@ -76,6 +78,132 @@ Frames are mapped from disk and drawn in tiles, so only the visible part is read
 `cargo run --release -p eventview --example timing` measures that on your machine. The window
 tests need a Vulkan, Metal or DirectX driver; Mesa's software driver is enough.
 
+## Difference images
+
+```sh
+alias diffphot=target/release/diffphot
+
+# Roman: 130 images of the Large Magellanic Cloud in 21 hours, 14 GB
+diffphot fetch-roman --program 1018 --prefix r0101802001001 --every 5 --out lmc
+diffphot run --dataset "Roman LMC" --out runs/lmc lmc/*.asdf
+
+# ZTF: eight years around the tidal disruption event AT2019qiz
+diffphot fetch-ztf --ra 71.6578 --dec -10.2264 --out ztf
+diffphot run --dataset "ZTF AT2019qiz" --reference ztf/*_refimg.fits \
+    --region 71.6578,-10.2264,1000 --out runs/ztf ztf/*sciimg.fits
+
+# Light curve statistics and periods of all stars, then the events in the viewer
+gaiaphot lightcurves runs/lmc/flux.parquet --zero-point 0 --fmax 12 --out summary.csv
+eventview runs/lmc
+```
+
+`--moving 3,300` also looks for objects moving at 3 to 300 pixels per hour. The output is described
+in [docs/diffphot-format.md](docs/diffphot-format.md).
+
+### Images used
+
+| Data | What it offers | Location |
+| --- | --- | --- |
+| Roman program 1018, F146 | Large Magellanic Cloud, 795 exposures of 66 s in under two weeks | `https://stpubdata.s3.amazonaws.com/roman/public/1018/L2/` |
+| Roman program 1083, F146 | Ecliptic field, 294 s exposures, for moving objects | `https://stpubdata.s3.amazonaws.com/roman/public/1083/L2/` |
+| ZTF field 354, r band | 146 images from August 2018 to November 2026 | IRSA's ZTF image service |
+
+These are calibrated level 2 images, 4088 x 4088 pixels for Roman, not the processed colour pictures.
+The Roman images are commissioning data and no Roman field has been repeated for longer than about two
+weeks, so Roman cannot test long-term photometry yet. ZTF does that part.
+
+### Method
+
+* **Roman.** Images are shifted by whole pixels and never resampled, because Roman's pixels undersample
+  its stars. Each pixel's brightness is fitted as a polynomial in the sub-pixel dither offset, with
+  outliers clipped, and that fit is the reference. This needs many images at one roll angle.
+* **ZTF.** Images are resampled with a Lanczos-3 kernel and the reference is blurred to match each one
+  with an 11 x 11 kernel that varies over the field (Alard and Lupton 1998, Bramich 2008).
+* **Events.** A matched filter finds changes in every image. They are grouped by position, or linked
+  along straight tracks, and need the shape of a star. Every event then gets forced photometry in every
+  image.
+* **Errors** include photon noise and a floor taken from the scatter of stars of similar brightness.
+  Brightness changes common to all stars in an image are divided out.
+
+### Correctness
+
+`python/diffphot_validate.py` compares each step with an independent implementation on the same arrays.
+
+| Step | Compared with | Largest difference |
+| --- | --- | --- |
+| Reading Roman images and errors | asdf | none |
+| Roman and ZTF sky positions | gwcs, astropy.wcs | 1e-10 arcsec |
+| Annulus median | photutils | none |
+| Aperture flux | photutils, exact overlap | 3e-12 |
+| Aperture flux error | photutils | 1e-15, relative |
+| Matched filter | astropy.convolution | 8e-5, relative |
+| Background mesh | photutils Background2D | 1e-6 |
+| Roman reference and residuals | numpy.linalg.lstsq with clipping, simulated images | 6e-5 |
+| Matching kernel | numpy.linalg.lstsq | 3e-6 |
+| ZTF resampling | Lanczos-3 in numpy | 0.03 of the pixel noise |
+| ZTF difference image | astropy.convolution | 0.013 |
+| Barycentric time, ground images | astropy.time | 0.08 s |
+
+`python/diffphot_recovery.py` adds artificial stars that appear for part of the run and looks for them in
+the saved events. The faintest measure up to 6% low.
+
+| Roman Large Magellanic Cloud, 66 s, 400 stars (µJy) | Recovered | Median measured / true |
+| --- | --- | --- |
+| 0.101 to 0.26 | 8 (13%) | 0.937 |
+| 0.26 to 0.669 | 58 (82%) | 0.948 |
+| 0.669 to 1.72 | 62 (87%) | 0.970 |
+| 1.72 to 4.43 | 64 (97%) | 0.983 |
+| 4.43 to 11.4 | 61 (94%) | 0.991 |
+| 11.4 to 29.3 | 62 (97%) | 0.991 |
+
+| ZTF, 60 stars (µJy) | Recovered | Median measured / true |
+| --- | --- | --- |
+| 10.6 to 25.2 | 4 (29%) | 0.962 |
+| 25.2 to 59.9 | 3 (100%) | 0.982 |
+| 59.9 to 142 | 13 (93%) | 0.975 |
+| 142 to 338 | 10 (100%) | 0.975 |
+| 338 to 803 | 10 (100%) | 0.971 |
+| 803 to 1910 | 9 (100%) | 0.972 |
+
+### Speed
+
+`python/diffphot_bench.py`, on 4 cores of a 2.3 GHz Xeon.
+
+| Task | Compared with | time | diffphot, 1 core | diffphot, 4 cores |
+| --- | --- | --- | --- | --- |
+| read a Roman image, mask bad pixels | asdf, numpy | 454.0 ms | 197.6 ms (2.3x) | 82.0 ms (5.5x) |
+| aperture + clipped annulus, 20k stars | photutils | 615.1 ms | 122.4 ms (5.0x) | 29.4 ms (21x) |
+| background mesh, 32 px boxes | photutils Background2D | 432.2 ms | 198.4 ms (2.2x) | 64.8 ms (6.7x) |
+| matched filter, 4088 x 4088 | astropy.convolution.convolve | 680.7 ms | 165.6 ms (4.1x) | 153.7 ms (4.4x) |
+| matched filter, 4088 x 4088 | scipy, separable, float32 | 324.2 ms | 143.0 ms (2.3x) | 148.6 ms (2.2x) |
+| dither-phase reference, 40k pixels x 130 images | numpy, batched | 1.16 s | 110.4 ms (10x) | 29.2 ms (40x) |
+| fit 11 x 11 kernel on 529 stamps and subtract, 2800 x 2800 | numpy + astropy convolve_fft | 1.62 s | 541.4 ms (3.0x) | 167.1 ms (9.7x) |
+| same, kernel varying over the field (degree 2) | constant kernel, as above | 1.63 s | 891.8 ms (1.8x) | 254.3 ms (6.4x) |
+
+Subtracting 130 Roman images of 4088 x 4088, finding events and measuring 50,133 stars in each took
+75 s, reading included.
+
+### What it found
+
+* **Large Magellanic Cloud:** 658 events, of which the strongest 300 were saved. The ones inspected look
+  like pulsating stars and eclipsing binaries. Repeat measurements of a star scatter by about 0.5% for
+  the brighter ones and 0.9% for the faintest fifth.
+* **Ecliptic field:** 15 moving objects in 2 hours. Five match known asteroids in JPL's small-body
+  identification service, 0.9 to 4 arcsec from the predicted place and with similar motion. Two move
+  slowly enough to be beyond Neptune, about 43 au away if their orbits are circular. Those two are
+  candidates only: two hours do not fix an orbit, and nothing here rules out an already known object.
+* **ZTF:** AT2019qiz is close to zero before its outburst and peaks at about 1.5 mJy in October 2019.
+
+### Limits
+
+* Roman needs a run of dithered or steady exposures at one roll angle. Different angles are separate runs.
+* Fast-moving objects trail outside the round aperture, so their fluxes are too low.
+* About 20% of the Roman star measurements touch a masked pixel. They are flagged and have no flux in
+  `flux.parquet`; 4% of the stars are affected in every image.
+* Weak ZTF events on bright stars can be subtraction residuals. Look at the images before using one.
+* The brightness floor and the scatter come from the same stars, so scatter that matches the errors is
+  partly by construction.
+
 ## Photometry kernels
 
 | Kernel | Same result as |
@@ -86,7 +214,7 @@ tests need a Vulkan, Metal or DirectX driver; Mesa's software driver is enough.
 | Box least squares transit search | `astropy.timeseries.BoxLeastSquares` |
 | One-time dips and brightenings | `astropy.timeseries.BoxLeastSquares`, one box at a time |
 
-Gaia publishes fluxes, not images, so there is no aperture or PSF photometry here yet.
+Gaia publishes fluxes, not images. Photometry on images is in `diffphot`, below.
 
 ## One-time events
 
@@ -185,6 +313,11 @@ python -m venv .venv && . .venv/bin/activate && pip install astropy scipy pyarro
 cargo build --release && cp target/release/libgaiaphot.so python/gaiaphot.so
 python python/validate.py stars.parquet --epochs epochs.parquet
 python python/bench.py --catalog stars.parquet --epochs epochs.parquet
+
+pip install asdf gwcs photutils lz4
+cp target/release/libdiffphot.so python/diffphot.so
+python python/diffphot_validate.py --roman ecliptic --ztf ztf
+python python/diffphot_bench.py --roman ecliptic --ztf ztf
 ```
 
-On macOS the library is `libgaiaphot.dylib`; copy it to the same `python/gaiaphot.so`.
+On macOS the libraries end in `.dylib`; copy them to the same `.so` names.
