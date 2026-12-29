@@ -21,7 +21,7 @@ Decide on the settings in `run.toml` with the 1%, then leave them alone.
 | --- | --- | --- |
 | Computing, 4 cores | about 1 minute per section, 24 days | about 0.7 s per section, 6 hours |
 | Downloading, 2 at a time | about 5 s per section, 24 hours; little of it is waited for | The same; it sets the pace |
-| Memory | about 3 GB | 2.8 GB |
+| Memory | about 2 GB | about 3 GB |
 | Results | about 420 GB | about 320 GB |
 
 Measured on 29 December 2026, over a few sections with the period search and 40 without, and scaled to all of them. A home
