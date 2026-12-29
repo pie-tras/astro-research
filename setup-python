@@ -1,0 +1,53 @@
+#!/bin/sh
+# Makes .venv with everything the Python scripts need, and builds our Rust libraries for them.
+# Safe to run again, for example after a git pull. Try: ./setup-python && .venv/bin/python python/quiet_dips.py --help
+#   --no-build   only the packages, not the Rust libraries
+set -e
+root=$(cd "$(dirname "$0")" && pwd)
+PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
+venv="$root/.venv"
+build=yes
+case ${1:-} in
+    '') ;;
+    --no-build) build=no ;;
+    *) sed -n '2,4s/^# //p' "$0"; [ "$1" = -h ] || [ "$1" = --help ] || exit 2; exit 0 ;;
+esac
+
+if ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))'; then
+    echo "Python 3.12 or newer is needed. On Ubuntu: sudo apt install python3 python3-venv" >&2
+    exit 1
+fi
+if ! "$venv/bin/python" -m pip --version >/dev/null 2>&1; then
+    if ! python3 -c 'import ensurepip' 2>/dev/null; then
+        echo "Python's venv module is needed. Install it, then try again:" >&2
+        echo "  Ubuntu, Debian:  sudo apt install python3-venv" >&2
+        exit 1
+    fi
+    if "$venv/bin/python" -c '' 2>/dev/null; then
+        # Made without pip, by uv for example. Keep what is in it.
+        "$venv/bin/python" -m ensurepip >/dev/null
+    else
+        echo "Making .venv ..."
+        python3 -m venv --clear "$venv"
+    fi
+fi
+echo "Installing packages, about 700 MB on disk ..."
+"$venv/bin/python" -m pip install --quiet --disable-pip-version-check --upgrade -r "$root/python/requirements.txt"
+
+if [ $build = no ]; then
+    echo "Left out the Rust libraries. The scripts that import gaiaphot, diffphot or photdata need them."
+elif ! command -v cargo >/dev/null 2>&1; then
+    echo "Rust is not installed, so the scripts that import gaiaphot, diffphot or photdata will not work yet."
+    echo "Install it from https://rustup.rs, then run this again."
+else
+    echo "Building the Rust libraries, a few minutes the first time ..."
+    nice cargo build --quiet --release -p gaiaphot-py -p diffphot-py -p photdata-py --manifest-path "$root/Cargo.toml" --target-dir "$root/target"
+    ext=so
+    [ "$(uname -s)" = Darwin ] && ext=dylib
+    for lib in gaiaphot diffphot photdata; do
+        # Replaced rather than overwritten, so a script that is running keeps the old one.
+        cp "$root/target/release/lib$lib.$ext" "$root/python/$lib.so.new"
+        mv "$root/python/$lib.so.new" "$root/python/$lib.so"
+    done
+fi
+echo "Ready. Run scripts with .venv/bin/python, or first: . .venv/bin/activate"

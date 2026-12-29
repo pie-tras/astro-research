@@ -145,7 +145,7 @@ many starts and finds the right one. On 4 cores it takes 19 ms per star.
 ## Repeat it
 
 ```sh
-pip install scipy VBMicrolensing MulensModel astropy
+./setup-python && . .venv/bin/activate       # once
 python python/lens_validate.py               # about a minute
 python python/lens_bench.py --slow
 python python/lens_known.py tess data/tess   # 60 MB

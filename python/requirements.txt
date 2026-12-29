@@ -1,0 +1,11 @@
+# Everything the scripts in python/ and findings/ import. `./setup-python` installs it.
+# Only roman_completeness.py needs more: romancal, in an environment of its own (see its first lines).
+-r requirements-ci.txt
+-r visuals/requirements.txt
+MulensModel
+VBMicrolensing
+aiohttp
+asdf
+astroquery
+fsspec
+gwcs

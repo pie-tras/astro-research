@@ -4,7 +4,7 @@ One command makes every picture of a finding from one description of it: animati
 how it was found, and one page with all of that.
 
 ```sh
-pip install -r python/visuals/requirements.txt    # and ffmpeg, for the MP4 files
+./setup-python && . .venv/bin/activate    # once. Also ffmpeg, for the MP4 files
 python python/visuals python/visuals/specs/roman-xmm-lss-unlisted.json --data /mnt/project-files --out visuals-out
 ```
 

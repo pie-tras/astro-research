@@ -153,11 +153,10 @@ Run the full local CI suite (Clippy, all workspace tests, doc link check, and of
 To set up the Python validation environment and run full or real-data checks and benchmarks:
 
 ```sh
-python3 -m venv .venv && . .venv/bin/activate && pip install -r python/requirements-ci.txt
+./setup-python && . .venv/bin/activate   # packages, and the Rust libraries the scripts import
 ./scripts/ci.sh --python-only   # builds PyO3 libs and runs offline parity for gaiaphot, photdata, diffphot and lens
 
 # Real-data validation and benchmarks (requires downloaded Gaia / Roman / ZTF files)
-cp target/release/libgaiaphot.so python/gaiaphot.so      # .dylib on macOS, same target name
 python python/validate.py data/stars.parquet --epochs data/epochs.parquet    # about a minute
 python python/bench.py --catalog data/stars.parquet --epochs data/epochs.parquet
 ```
