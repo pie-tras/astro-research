@@ -105,7 +105,8 @@ def cmd_list(a):
     from astropy.time import Time
     from astroquery.mast import MastMissions
 
-    names = ["fileSetName", "optical_element", "exposure_start_time", "exposure_time", "s_region", "spatial_x", "spatial_y", "spatial_z"]
+    names = ["fileSetName", "optical_element", "exposure_start_time", "exposure_time", "s_region", "ephemeris_time",
+             "spatial_x", "spatial_y", "spatial_z", "velocity_x", "velocity_y", "velocity_z"]
 
     def one(detector):
         found = []
@@ -122,8 +123,10 @@ def cmd_list(a):
     corners = [[float(v) for v in s.split()[2:10]] for s in t.s_region]
     e = pd.DataFrame({"name": t.fileSetName.astype(str), "band": t.optical_element.astype(str), "corners": corners})
     e["mjd"] = Time(list(t.exposure_start_time.astype(str))).mjd + t.exposure_time.astype(float) / 2 / 86400
+    # The telescope's position is for a time (UTC) up to a minute from mid-exposure, in which it moves 1800 km. At 40 au that is 60 mas.
+    late = (e.mjd - t.ephemeris_time.astype(float)) * 86400
     for o, s in zip(OBS, "xyz"):
-        e[o] = t[f"spatial_{s}"].astype(float) / AU
+        e[o] = (t[f"spatial_{s}"].astype(float) + late * t[f"velocity_{s}"].astype(float)) / AU
     c = outlines(e).mean(1)
     r0, r1, d0, d1 = a.box
     e = e[(c[:, 0] > r0) & (c[:, 0] < r1) & (c[:, 1] > d0) & (c[:, 1] < d1)].sort_values("name").reset_index(drop=True)

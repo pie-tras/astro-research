@@ -20,13 +20,13 @@ can be searched for distant solar system bodies on one computer. `python/roman_m
 Program 1400 scanned about 12 square degrees 12 times from 23 to 28 December 2026, 18° from the ecliptic.
 
 * **Known objects come out without being told.** 2015 TP362 and 2017 RZ137 lie 0.9 arcsec from their places in the Minor Planet
-  Center's orbits. 2025 VG39 has a poor orbit; its place is 37 arcsec off and its motion agrees. A fourth, 2025 WX46, is in only five
-  images, one too few.
+  Center's orbits. 2025 VG39 has a poor orbit; its place is 37 arcsec off and its motion agrees. 2025 WX46 is found with six sightings, the fewest
+  allowed.
 * **No false groups** in five searches of shuffled data, nor with the telescope's orbit mirrored.
 * **Every mover is in the images.** The median signal to noise is 12 at the predicted place and 0 at the same place at another time.
 
 Movers that match no known orbit are candidates, not discoveries. An arc of under five days fixes the distance but not the shape
-of the orbit. This repository is public, so the candidates are not described here.
+of the orbit. Others have published candidates from the same images, so do not call one new before comparing.
 
 ## What it misses
 
@@ -46,11 +46,14 @@ Each share of the fainter columns rests on some tens of bodies, so it is good to
 
 * The bodies cover the middle of the field. The edges have fewer images.
 * Bodies closer than 30 au were not tested, and the search for them covers only 28 au and beyond, with some spill inwards.
-* The artificial stars have exactly the pipeline's own star shape and no cosmic rays, so real bright stars may fail the cuts more often. The three known objects
+* The artificial stars have exactly the pipeline's own star shape and no cosmic rays, so real bright stars may fail the cuts more often. The four known objects
   are the check there.
 
 ## Traps
 
+* **The telescope's position in MAST is not for mid-exposure.** It is for `ephemeris_time`, in UTC, up to a minute earlier or later. Roman moves 1800 km in
+  a minute, or 60 mas for a body at 40 au, ten times the position error. `list` moves it to mid-exposure with the velocity. That lowered the median
+  chi-squared per degree of freedom from 1.8 to 1.4 and brought back 2025 WX46. The completeness table was measured before this fix.
 * **Bright objects look bad.** They always carry the jump flag (4) and never fit the star model within its errors. Fixed limits on
   either drop everything brighter than about magnitude 24. The first full run lost all known objects that way.
 * **Shuffled data does not catch everything.** That run also linked a few artefacts seen in F213 only. Shuffles found none. Checking whether each mover is
