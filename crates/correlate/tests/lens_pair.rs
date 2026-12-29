@@ -12,20 +12,33 @@ const FLAT: i64 = 6;
 
 #[test]
 fn weighs_a_planet_seen_by_two_telescopes() {
-    let root = std::env::temp_dir().join(format!("lens-pair-{}", std::process::id()));
+    weigh("tables", 6000.0, [("one", [0.0, 0.0, 0.0]), ("two", [0.004, 0.009, 0.002])], true);
+}
+
+/// Neither Gaia's tables nor those of a survey on the ground say where the telescope was.
+#[test]
+fn weighs_a_planet_seen_by_gaia_and_from_the_ground() {
+    let t0 = 2774.0;
+    let [earth, gaia] = ["rome", "gaia_dr4"].map(|set| correlate::observer::position(set, t0).unwrap());
+    weigh("built-in", t0, [("rome", [0.0; 3]), ("gaia_dr4", correlate::orbit::sub(gaia, earth))], false);
+}
+
+/// `sites` are the datasets and their places relative to the point for which the planet's path is given, au.
+/// `placed` tells whether the exposures hold them.
+fn weigh(name: &str, t0: f64, sites: [(&str, [f64; 3]); 2], placed: bool) {
+    let root = std::env::temp_dir().join(format!("lens-pair-{name}-{}", std::process::id()));
     let store = Store::new(&root);
     let sky = Source { ra: 268.0, dec: -29.0, radius_uas: Some((0.6, 0.03)), distance_kpc: 8.0 };
-    let truth = Truth { mass_jupiter: 0.3, distance_kpc: 4.0, motion: 6.0, angle: 1.0, u0: 0.015, t0: 6000.0 };
+    let truth = Truth { mass_jupiter: 0.3, distance_kpc: 4.0, motion: 6.0, angle: 1.0, u0: 0.015, t0 };
     let rho = 0.6e-3 / truth.ring(&sky).0;
     let mut rng = Rng::new(3);
-    let sites = [("one", [0.0, 0.0, 0.0]), ("two", [0.004, 0.009, 0.002])];
     for (set, place) in sites {
         let o = Origin { dataset: set.into(), section: "a".into(), software: "test".into(), more: vec![] };
-        let (t0, te, u0) = truth.seen(&sky, place);
-        let time: Vec<f64> = (0..1500).map(|i| 5993.7 + f64::from(i) * 0.0084).collect();
+        let (peak, te, u0) = truth.seen(&sky, place);
+        let time: Vec<f64> = (0..1500).map(|i| t0 - 6.3 + f64::from(i) * 0.0084).collect();
         let n = time.len();
         // The planet's errors are quoted at half their size, which the search has to notice.
-        let planet: Vec<f64> = time.iter().map(|t| 40.0 + 60.0 * lens::magnification(u0.hypot((t - t0) / te), rho, 0.0) + 0.2 * rng.normal()).collect();
+        let planet: Vec<f64> = time.iter().map(|t| 40.0 + 60.0 * lens::magnification(u0.hypot((t - peak) / te), rho, 0.0) + 0.2 * rng.normal()).collect();
         let flat: Vec<f64> = (0..n).map(|_| 50.0 + 0.1 * rng.normal()).collect();
         // One glaring value that is flagged, so it must not count.
         let flux = |i: usize| if i == 10 { 1e4 } else if i < n { planet[i] } else { flat[i - n] };
@@ -47,6 +60,7 @@ fn weighs_a_planet_seen_by_two_telescopes() {
             ("dec", f64s([sky.dec; 2])),
             ("epoch", f64s([2026.0; 2])),
         ]).unwrap()).unwrap();
+        let at = |i: usize| if placed { place[i] } else { f64::NAN };
         store.write(Table::Exposures, &o, &Table::Exposures.batch(vec![
             ("exposure_id", i64s(0..n as i64)),
             ("healpix29", i64s(vec![1; n])),
@@ -56,9 +70,9 @@ fn weighs_a_planet_seen_by_two_telescopes() {
             ("ra", f64s(vec![sky.ra; n])),
             ("dec", f64s(vec![sky.dec; n])),
             ("time", f64s(time.iter().copied())),
-            ("obs_x", f64s(vec![place[0]; n])),
-            ("obs_y", f64s(vec![place[1]; n])),
-            ("obs_z", f64s(vec![place[2]; n])),
+            ("obs_x", f64s(vec![at(0); n])),
+            ("obs_y", f64s(vec![at(1); n])),
+            ("obs_z", f64s(vec![at(2); n])),
             ("cells", i64_lists((0..n).map(|_| &[4i64][..]))),
             ("used", bools(vec![true; n])),
         ]).unwrap()).unwrap();
@@ -71,7 +85,7 @@ fn weighs_a_planet_seen_by_two_telescopes() {
     let o = Origin { dataset: "all".into(), section: "m".into(), software: "test".into(), more: vec![] };
     store.write(Table::Objects, &o, &Table::Objects.batch(vec![
         ("object_id", i64s([9, 9])),
-        ("dataset", strings(["one", "two"])),
+        ("dataset", strings(sites.map(|s| s.0))),
         ("source_id", i64s([PLANET, PLANET])),
         ("band", same("W", 2)),
         ("relation", strings(["anchor", "match"])),
