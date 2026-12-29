@@ -1,0 +1,148 @@
+# Architecture
+
+## Target
+
+```mermaid
+flowchart TD
+  subgraph inputs[1. Inputs]
+    cat[Light curves: Gaia, later TESS, Kepler, Hubble variables]
+    img[Images: Roman, ZTF, Hubble, JWST]
+  end
+  img --> cal[2. Image photometry: align, subtract, measure]
+  cat --> common
+  cal --> common[3. Common photometry tables]
+  common --> det[4. Event detection and vetting]
+  det --> view[Event viewer]
+  common --> id[5. Object identity across datasets]
+  det --> corr[6. Multi-event correlation]
+  id --> corr
+  corr --> multi[Multi-event viewer]
+  run[Run manager: sections, checkpoints, provenance] -.-> cal & common & det
+```
+
+This is the proposed chain, datasets to common photometry to events to correlation, with three
+additions: image photometry as its own stage, object identity, and a run manager.
+
+## What exists
+
+| Stage | Status | Today | To reach the target |
+| --- | --- | --- | --- |
+| Gaia input | On main | Cones and lists of sources, DR3 and DR4 | Work through whole files or regions |
+| Roman input | In review | Level 2 images from the public bucket, one detector and filter per run | Many detectors, sky angles and seasons |
+| ZTF input | In review | Images around one position | Enough as a long-baseline test |
+| Hubble, JWST input | Planned | Nothing | See [below](#hubble-and-jwst-are-different) |
+| Image photometry | In review | `diffphot` | Remove its size limits (see gap 2) |
+| Common photometry | Partial | `flux.parquet` borrows Gaia's column names, so `gaiaphot` can read it | A real shared schema |
+| Detection: periodic | On main | Lomb-Scargle command; box least squares as a library | A command for transits; events as output |
+| Detection: one-time | In review | Box-shaped dips and brightenings | Microlensing fit, flare rejection |
+| Detection: in images | In review | New, variable and moving sources | Linking over more than one run |
+| Event viewer | On main | `diffphot` runs and simulated events | Events from light curves without images |
+| Object identity | Planned | Nothing | Match sources between datasets |
+| Correlation and its viewer | Planned | A [study](https://claude.ai/artifact/DD9u832MKeX6Da5NhHqZ2k) of what can work | See [Correlation](#correlation) |
+| Run manager | Planned | Nothing | See [plans.md](plans.md#how-a-long-run-should-work) |
+
+## What the outline was missing
+
+In order of how much trouble each would cause if left late.
+
+1. **Vetting.** At full scale false events are the main product. The Gaia per-CCD pilot (PR 4) found dips in
+   about 1.3 of every 1,000 fluxes, a million times the expected real rate. Every detector needs
+   rejection rules, known-object checks and a measured false-alarm rate. Faster code produces false
+   events faster.
+2. **Limits that quietly cut a large run short.** `diffphot` measures at most 50,000 stars and saves
+   at most 500 stationary events per run by default. One Roman detector in the bulge should hold about 300,000
+   stars brighter than magnitude 21 (estimate). `gaiaphot` collects its results in memory. A run
+   must report what it dropped.
+3. **Images are not light curves.** Gaia delivers measured fluxes. Roman, Hubble and JWST deliver
+   images, so they need alignment, subtraction and measurement first. That is most of the work and
+   nearly all of the bytes.
+4. **Object identity.** Nothing says that a Gaia star and a Roman star are the same. Correlation
+   needs a match that moves Gaia positions to the other epoch with proper motion, and copes with several Roman
+   stars inside one Gaia source.
+5. **Coverage and non-detections.** "Not seen" only means something if we know the place was observed,
+   when, and how deep. Correlation and any rate estimate need this. It cannot be rebuilt from an event list.
+6. **Moving objects have no fixed source.** A TNO is a different place in each image. It needs a table
+   of single detections that is kept, not only the events that one run managed to link.
+7. **Comparable fluxes and times.** Relative flux loses the absolute brightness, filters differ
+   between telescopes, and Gaia times are TCB while `diffphot` writes TDB, 20 to 25 s apart.
+   Matching one event from two places also needs each observer's position.
+8. **Completeness.** Recovery of fake events exists for single steps. A full run needs fakes that
+   travel through the whole chain, or a null result cannot be interpreted.
+9. **Provenance.** Roman data will be reprocessed. Each output needs the input file versions, code
+   version and settings, so that only stale sections are redone.
+10. **Datasets not on the list.** TESS, Kepler and K2 are in the same public bucket as Roman, Hubble
+    and JWST. They have thousands of known planets, which makes them the best test of the
+    transit search. Rubin is in the project goal: its alerts are public, but
+    [Data Preview 2](https://dp2.lsst.io/index.html) needs a data-rights account, and
+    [Data Release 1](https://rubinobservatory.org/for-scientists/resources/early-science) is
+    expected between July and November 2028.
+11. **Automatic checks.** Validation is run by hand. It should run on every pull request.
+
+## Common photometry
+
+`diffphot`'s run format, version 1, is the starting point, because the viewer already reads it.
+Proposed tables for version 2, all Parquet, divided by sky position (HEALPix, as Gaia's own files are):
+
+| Table | One row per | Main columns |
+| --- | --- | --- |
+| `exposures` | Exposure and detector | Dataset, instrument, filter, times, footprint, depth, observer position, input file and version |
+| `sources` | Star or galaxy in one dataset | Dataset, native identifier, position and its epoch, proper motion, reference flux |
+| `measurements` | Source and exposure | Time (TDB), flux and error in µJy, relative flux, flags |
+| `detections` | Detection in one image | Position, time, flux, shape. Includes those not linked to anything |
+| `events` | Event | Detector used, kind, time range, significance, vetting result, source if there is one |
+| `objects` | Physical object | Links to `sources` in every dataset, with match probability |
+| `links` | Group of events | Hypothesis tested, member events, score, expected false groups |
+
+Rules:
+
+* Keep the native flux next to the converted one. Converting between filters depends on the star's colour.
+* Identifiers include the dataset. `diffphot` event identifiers come from rounded sky positions, so
+  the same place in two runs shares one identifier.
+* Gaia is not copied into `measurements` in full. A reader presents Gaia's files in this shape while
+  streaming, and only stars with an event are saved.
+
+## Code layout
+
+| Crate | Content |
+| --- | --- |
+| `photdata` (new) | Schema, times, readers and writers shared by all crates |
+| `gaiaphot` | Split over time: Gaia access stays, the kernels move to a crate without "gaia" in its name |
+| `diffphot` | Image photometry, one reader per telescope |
+| `correlate` (new) | Object matching and event linking |
+| `survey` (new) | Run manager |
+| `eventview` | Same `EventSource` trait, plus linked events |
+
+The split can wait until a second dataset needs it. The schema cannot, since every later stage reads it.
+
+## Correlation
+
+"Multi-event correlation" covers different problems that share little beyond the tables:
+
+| Question | Events linked | Verdict so far |
+| --- | --- | --- |
+| Do two surveys see the same star vary? | Same object, any time | Straightforward once objects are matched |
+| How far and how massive is a lens? | One brightening seen from two places | Works for free-floating planets; done once with Gaia and ground data |
+| Is this one TNO crossing many stars? | Dips along a track | Blind linking needs about six clear dips, so only objects over about 200 km in a Roman season |
+| Is this known TNO dimming stars? | Dips at predicted places | Promising: about 30 to 50 km |
+| Is this one moving object? | Image detections on several nights | Standard method; needs the `detections` table |
+
+A free-floating planet will not cross a second star in our data, so events at different stars should
+not be linked to look for one. Numbers are simulations from the study linked above.
+
+Correlation runs over the whole event list, not section by section, because tracks cross borders. It is
+affordable only if vetting has already cut the list down.
+
+The viewer needs linked light curves on a shared time axis, a sky map of the linked events, and the predicted track. It
+now holds the full event list in memory, which suits thousands of events, not billions.
+
+## Hubble and JWST are different
+
+They point at chosen targets instead of repeating a survey, so few fields have enough visits for a
+light curve. Visits differ in roll angle, filter and exposure time.
+
+* **Hubble:** start from the [Hubble Catalog of Variables](https://archive.stsci.edu/hlsp/hcv), which
+  has light curves of 3.7 million sources and 84,428 variable candidates. No image work is needed.
+* **JWST:** start from its time-series observations of transiting planets, or use it to look at an
+  event found elsewhere. A blind search has little to work on.
+
+Both are better as follow-up of Gaia and Roman events than as search surveys.
