@@ -125,7 +125,7 @@ struct BuildRef {
     /// Output directory for the reusable reference model
     #[arg(long)]
     out: PathBuf,
-    /// Optional scratch directory when the selected reference frames exceed 256 MiB in memory
+    /// Optional scratch directory when the selected reference frames exceed 256 MiB in memory (defaults to a temporary folder inside --out)
     #[arg(long)]
     work: Option<PathBuf>,
     /// Maximum stratified images used to fit the dither-phase model (0 uses all usable images)
@@ -153,7 +153,7 @@ struct Subtract {
     /// Roman level 2 (.asdf) images to subtract against --ref-model
     #[arg(required = true)]
     images: Vec<PathBuf>,
-    /// Reference model directory created by `diffphot build-ref`
+    /// Reference model directory created by `diffphot build-ref` (must differ from --out)
     #[arg(long)]
     ref_model: PathBuf,
     /// Name of the data set, saved with the results
@@ -161,7 +161,7 @@ struct Subtract {
     dataset: String,
     #[arg(long)]
     out: PathBuf,
-    /// Optional temporary directory for sharded star-photometry transposition (emptied afterwards)
+    /// Optional temporary directory for sharded star-photometry transposition (defaults to a temporary folder inside --out; emptied afterwards)
     #[arg(long)]
     work: Option<PathBuf>,
     /// Exposures processed concurrently per streaming batch (defaults to thread count clamped to 4..=16)
@@ -176,9 +176,9 @@ struct Subtract {
     /// Look for moving objects with speeds in this range, pixels per hour: 3,60
     #[arg(long, value_delimiter = ',')]
     moving: Vec<f64>,
-    /// Optional cap on stationary events saved (unbounded by default)
-    #[arg(long)]
-    max_events: Option<usize>,
+    /// Most stationary events to save (0 for unlimited). Moving objects are always kept; each saves its cutouts from every image
+    #[arg(long, default_value_t = 500)]
+    max_events: usize,
     /// Half-width in pixels of event cutouts (20 gives 41 x 41 stamps)
     #[arg(long, default_value_t = 20)]
     cutout_half: usize,
@@ -291,7 +291,7 @@ fn main() -> Result<()> {
                 threshold: a.threshold,
                 min_detections: a.min_detections,
                 rate: pair(&a.moving, "--moving")?,
-                max_events: a.max_events,
+                max_events: (a.max_events > 0).then_some(a.max_events),
                 save_frames: a.save_frames,
                 cutout_half: a.cutout_half,
                 inject: parse_inject(&a.inject)?,

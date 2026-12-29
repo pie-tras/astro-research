@@ -102,7 +102,11 @@ diffphot subtract --ref-model data/models/lmc-wfi01-f146 --dataset "Roman LMC" -
 
 `build-ref` fits the dither-phase polynomial from a stratified subset of exposures (covering dither phase and time)
 and persists the coefficient cube and star catalogue (unbounded by default). `subtract` streams all exposures in
-bounded parallel batches (`--batch-size`) with zero full-frame scratch and writes the same [format version 1](diffphot-format.md) run directory.
+bounded parallel batches (`--batch-size`) with zero full-frame scratch, refits pixels crossed by detected moving
+objects without those exposures before forced photometry and cutouts, and writes the same
+[format version 1](diffphot-format.md) run directory (`--out` must differ from `--ref-model`). Both commands keep
+temporary scratch inside `--out` by default (override with `--work`), and `subtract` saves at most 500 stationary
+events by default (pass `--max-events 0` for unlimited; moving objects are always kept).
 
 ## Common tables
 

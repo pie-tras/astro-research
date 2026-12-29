@@ -42,6 +42,7 @@ const IN_MEM_PLANE_LIMIT: usize = 256 * 1024 * 1024;
 const FLUX_SHARD_TARGET_BYTES: usize = 128 * 1024 * 1024;
 const MAX_FLUX_SHARDS: usize = 64;
 const STAMP7_MEM_LIMIT: usize = 256 * 1024 * 1024;
+const REFIT_MEM_LIMIT: usize = 128 * 1024 * 1024;
 const CUTOUT_EVENT_CHUNK: usize = 512;
 
 #[derive(Debug, Clone)]
@@ -137,6 +138,8 @@ pub struct RefModelMeta {
     pub stars_detected: usize,
     pub stars_measured: usize,
     pub stars_dropped: usize,
+    #[serde(default)]
+    pub ref_names: Vec<String>,
 }
 
 impl RefModelMeta {
@@ -293,8 +296,8 @@ pub fn build_ref(c: &BuildRefConfig) -> Result<RefModelMeta> {
     let fwhm = frame::roman_fwhm(&first.filter);
     eprintln!("build-ref: fitting degree {degree} ({k} terms) from {n} of {} usable images ({nx} x {ny})", usable.len());
 
-    let work_base = c.work.clone().unwrap_or_else(std::env::temp_dir);
-    let scratch = TempDir::create(&work_base, "diffphot-ref")?;
+    let work_base = c.work.as_deref().unwrap_or(&c.out);
+    let scratch = TempDir::create(work_base, ".diffphot-ref")?;
     let use_mem = n.saturating_mul(nx).saturating_mul(ny).saturating_mul(4) <= IN_MEM_PLANE_LIMIT;
     let planes = if use_mem {
         let loaded: Vec<(Vec<f16>, Vec<f16>)> = chosen_inputs
@@ -495,6 +498,7 @@ pub fn build_ref(c: &BuildRefConfig) -> Result<RefModelMeta> {
         stars_detected,
         stars_measured,
         stars_dropped,
+        ref_names: chosen_inputs.iter().map(|&idx| metas[idx].name.clone()).collect(),
     };
     let json = serde_json::to_string_pretty(&model)?;
     std::fs::write(c.out.join("model.json"), json)?;
@@ -590,7 +594,7 @@ impl FluxStore {
             });
         }
         let n_shards = total_bytes.div_ceil(mem_limit.max(1)).clamp(1, MAX_FLUX_SHARDS).min(n_stars);
-        let dir = TempDir::create(work_base, "diffphot-flux")?;
+        let dir = TempDir::create(work_base, ".diffphot-flux")?;
         let step = n_stars.div_ceil(n_shards);
         let (mut ranges, mut paths, mut writers) = (Vec::with_capacity(n_shards), Vec::with_capacity(n_shards), Vec::with_capacity(n_shards));
         for s in 0..n_shards {
@@ -719,6 +723,7 @@ struct CutoutSpec {
     sci_data_off: u64,
     diff_data_off: u64,
     plane_bytes: u64,
+    total_len: u64,
     /// Static origin `(x0, y0)` if `per_plane` is empty, otherwise per-live-plane origins.
     static_origin: (usize, usize),
     plane_origins: Vec<(usize, usize)>,
@@ -815,7 +820,7 @@ fn prepare_cutout(
         f.write_all(&off_hdu)?;
     }
 
-    Ok(CutoutSpec { path, w, h, sci_data_off, diff_data_off, plane_bytes, static_origin: (rx0, ry0), plane_origins })
+    Ok(CutoutSpec { path, w, h, sci_data_off, diff_data_off, plane_bytes, total_len, static_origin: (rx0, ry0), plane_origins })
 }
 
 struct EpochInfo {
@@ -833,12 +838,301 @@ struct EpochInfo {
     noise: f64,
     scale: f64,
     frame_paths: (Option<String>, Option<String>),
+    diff_data_off: Option<u64>,
+}
+
+/// Sparse row-indexed (CSR) override of dither-phase polynomial coefficients for pixels crossed by moving objects.
+///
+/// Kept in memory rather than mutating the shared read-only `--ref-model` cube on disk, and applied on top of
+/// `phase::eval_box` during Pass 2 forced photometry and cutout extraction.
+struct CoefOverrides {
+    k: usize,
+    row_offsets: Vec<usize>,
+    xs: Vec<u32>,
+    coefs: Vec<f32>,
+}
+
+impl CoefOverrides {
+    fn empty(ny: usize, k: usize) -> CoefOverrides {
+        CoefOverrides { k, row_offsets: vec![0; ny + 1], xs: Vec::new(), coefs: Vec::new() }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.xs.is_empty()
+    }
+
+    fn from_sorted(ny: usize, k: usize, entries: &[(usize, usize, [f32; phase::MAX_TERMS])]) -> CoefOverrides {
+        let mut row_offsets = vec![0usize; ny + 1];
+        let mut xs = Vec::with_capacity(entries.len());
+        let mut coefs = Vec::with_capacity(entries.len() * k);
+        for &(y, x, ref c) in entries {
+            row_offsets[y + 1] += 1;
+            xs.push(x as u32);
+            coefs.extend_from_slice(&c[..k]);
+        }
+        for y in 0..ny {
+            row_offsets[y + 1] += row_offsets[y];
+        }
+        CoefOverrides { k, row_offsets, xs, coefs }
+    }
+
+    /// Overwrite `out_diff` inside `[x0..x0+w, y0..y0+h]` for any pixels refitted without moving objects.
+    fn apply_box(&self, (x0, y0): (usize, usize), (w, h): (usize, usize), basis: &[f32], out_sci: &[f32], out_diff: &mut [f32]) {
+        if self.is_empty() {
+            return;
+        }
+        let x1 = (x0 + w) as u32;
+        for dy in 0..h {
+            let y = y0 + dy;
+            let start = self.row_offsets[y];
+            let end = self.row_offsets[y + 1];
+            if start == end {
+                continue;
+            }
+            let row_xs = &self.xs[start..end];
+            let mut idx = row_xs.partition_point(|&rx| rx < x0 as u32);
+            while idx < row_xs.len() && row_xs[idx] < x1 {
+                let entry = start + idx;
+                let dx = row_xs[idx] as usize - x0;
+                let c = &self.coefs[entry * self.k..(entry + 1) * self.k];
+                let mut pred = c[0] * basis[0];
+                for t in 1..self.k {
+                    pred = c[t].mul_add(basis[t], pred);
+                }
+                let pos = dy * w + dx;
+                out_diff[pos] = out_sci[pos] - pred;
+                idx += 1;
+            }
+        }
+    }
+
+    /// Patch overridden pixels in a saved full-frame `frames/{e:05}_diff.fits` file.
+    fn patch_saved_diff(
+        &self, path: &Path, data_off: u64, (nx, ny): (usize, usize), shift: (i32, i32), basis: &[f32], sci: &[f32],
+    ) -> Result<()> {
+        if self.is_empty() {
+            return Ok(());
+        }
+        let mut f = OpenOptions::new().write(true).open(path).with_context(|| path.display().to_string())?;
+        let mut run_vals: Vec<f32> = Vec::new();
+        let mut run_be: Vec<u8> = Vec::new();
+        let (dx, dy) = (shift.0 as i64, shift.1 as i64);
+        for y in 0..ny {
+            let start = self.row_offsets[y];
+            let end = self.row_offsets[y + 1];
+            if start == end {
+                continue;
+            }
+            let sy = y as i64 + dy;
+            let srow = (sy >= 0 && sy < ny as i64).then(|| &sci[sy as usize * nx..][..nx]);
+            let mut i = start;
+            while i < end {
+                let x_start = self.xs[i] as usize;
+                run_vals.clear();
+                let mut x_prev = x_start;
+                loop {
+                    let x = self.xs[i] as usize;
+                    let sx = x as i64 + dx;
+                    let s = match srow {
+                        Some(row) if sx >= 0 && sx < nx as i64 => row[sx as usize],
+                        _ => f32::NAN,
+                    };
+                    let c = &self.coefs[i * self.k..(i + 1) * self.k];
+                    let mut pred = c[0] * basis[0];
+                    for t in 1..self.k {
+                        pred = c[t].mul_add(basis[t], pred);
+                    }
+                    run_vals.push(s - pred);
+                    i += 1;
+                    if i >= end || self.xs[i] as usize != x_prev + 1 {
+                        break;
+                    }
+                    x_prev += 1;
+                }
+                run_be.clear();
+                fits::be_bytes(&run_vals, &mut run_be);
+                f.seek(SeekFrom::Start(data_off + (y * nx + x_start) as u64 * 4))?;
+                f.write_all(&run_be)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Refit the dither-phase polynomial at pixels crossed by detected moving objects, masking out every exposure where a
+/// mover lies within `reach` (plus half its exposure trail), matching `pipeline::without_movers` with bounded memory.
+#[allow(clippy::too_many_arguments)]
+fn refit_without_movers(
+    tracks: &[Track], epochs: &[EpochInfo], live_epochs: &[usize], model: &RefModelMeta, fakes: &[Fake],
+    batch_size: usize, reach: f64, reference_data: &mut [f32],
+) -> Result<CoefOverrides> {
+    let (nx, ny, k) = (model.nx, model.ny, model.n_terms);
+    if tracks.is_empty() {
+        return Ok(CoefOverrides::empty(ny, k));
+    }
+    let min_needed = k + 3;
+    // Prefer the exact reference-model exposures present in this run so refitted pixels match surrounding pixels'
+    // basis; fall back to a stratified subset of live epochs when subtracting a disjoint exposure slice.
+    let ref_set: std::collections::HashSet<&str> = model.ref_names.iter().map(String::as_str).collect();
+    let in_ref: Vec<usize> = if ref_set.is_empty() {
+        Vec::new()
+    } else {
+        live_epochs.iter().copied().filter(|&e| ref_set.contains(epochs[e].name.as_str())).collect()
+    };
+    let fit_epochs: Vec<usize> = if in_ref.len() >= min_needed {
+        in_ref
+    } else {
+        let items: Vec<(usize, f64, (f64, f64))> = live_epochs.iter().map(|&e| (e, epochs[e].mjd_utc, epochs[e].offset)).collect();
+        select_stratified(&items, model.n_ref.max(200))
+    };
+    if fit_epochs.len() < min_needed {
+        eprintln!(
+            "warning: skipping moving-object reference refit: degree {} needs at least {min_needed} usable images, got {}",
+            model.degree,
+            fit_epochs.len()
+        );
+        return Ok(CoefOverrides::empty(ny, k));
+    }
+
+    let track_spots = |e: usize| -> Vec<(f64, f64, f64)> {
+        let ep = &epochs[e];
+        let trail = ep.exposure / 86400.0 / 2.0;
+        tracks
+            .iter()
+            .map(|t| {
+                let (x, y) = t.at(ep.time);
+                let l = t.vx.hypot(t.vy) * trail;
+                (x + ep.offset.0, y + ep.offset.1, reach + l)
+            })
+            .collect()
+    };
+
+    // Collect every pixel within reach of any moving track at any live epoch (sorted by `(y, x)`).
+    let mut pixel_set = std::collections::BTreeSet::new();
+    for &e in live_epochs {
+        for (cx, cy, r) in track_spots(e) {
+            if cx + r < 0.0 || cy + r < 0.0 || cx - r >= nx as f64 || cy - r >= ny as f64 {
+                continue;
+            }
+            let y0 = (cy - r).floor().max(0.0) as usize;
+            let y1 = ((cy + r).ceil() as usize + 1).min(ny);
+            let x0 = (cx - r).floor().max(0.0) as usize;
+            let x1 = ((cx + r).ceil() as usize + 1).min(nx);
+            for y in y0..y1 {
+                let dy = y as f64 - cy;
+                for x in x0..x1 {
+                    if (x as f64 - cx).hypot(dy) <= r {
+                        pixel_set.insert((y, x));
+                    }
+                }
+            }
+        }
+    }
+    let pixels: Vec<(usize, usize)> = pixel_set.into_iter().collect();
+    if pixels.is_empty() {
+        return Ok(CoefOverrides::empty(ny, k));
+    }
+
+    let t0 = Instant::now();
+    let n_fit = fit_epochs.len();
+    let spots_fit: Vec<Vec<(f64, f64, f64)>> = fit_epochs.iter().map(|&e| track_spots(e)).collect();
+    let fit_offsets: Vec<(f64, f64)> = fit_epochs.iter().map(|&e| epochs[e].offset).collect();
+    let fit = phase::Fit::new(&fit_offsets, model.degree);
+
+    let chunk_px = (REFIT_MEM_LIMIT / (n_fit * 4).max(1)).max(1024);
+    let mut updated: Vec<(usize, usize, [f32; phase::MAX_TERMS])> = Vec::with_capacity(pixels.len());
+
+    for chunk in pixels.chunks(chunk_px) {
+        let np = chunk.len();
+        let mut vals = vec![f32::NAN; np * n_fit];
+        let mut sum_sig = vec![0.0f64; np];
+        let mut cnt_sig = vec![0u32; np];
+
+        for batch_start in (0..n_fit).step_by(batch_size) {
+            let batch_end = (batch_start + batch_size).min(n_fit);
+            let batch_samples: Vec<(Vec<f32>, Vec<f32>)> = (batch_start..batch_end)
+                .into_par_iter()
+                .map(|fi| -> Result<_> {
+                    let e = fit_epochs[fi];
+                    let ep = &epochs[e];
+                    let mut f = frame::roman(&ep.path)?;
+                    inject(&mut f, fakes, model.fwhm);
+                    let (dx, dy) = (ep.shift.0 as i64, ep.shift.1 as i64);
+                    let sp = &spots_fit[fi];
+                    let mut v_col = vec![f32::NAN; np];
+                    let mut s_col = vec![0.0f32; np];
+                    for (p, &(y, x)) in chunk.iter().enumerate() {
+                        let (sx, sy) = (x as i64 + dx, y as i64 + dy);
+                        if sx >= 0 && sx < nx as i64 && sy >= 0 && sy < ny as i64 {
+                            let idx = sy as usize * nx + sx as usize;
+                            s_col[p] = f.sigma[idx];
+                            let masked = sp.iter().any(|&(cx, cy, r)| (x as f64 - cx).hypot(y as f64 - cy) <= r);
+                            if !masked {
+                                v_col[p] = f.image.data[idx];
+                            }
+                        }
+                    }
+                    Ok((v_col, s_col))
+                })
+                .collect::<Result<_>>()?;
+
+            for (bi, (v_col, s_col)) in batch_samples.into_iter().enumerate() {
+                let fi = batch_start + bi;
+                for p in 0..np {
+                    vals[p * n_fit + fi] = v_col[p];
+                    let s = s_col[p];
+                    if s > 0.0 && s.is_finite() {
+                        sum_sig[p] += s as f64;
+                        cnt_sig[p] += 1;
+                    }
+                }
+            }
+        }
+
+        let chunk_updates: Vec<Option<(usize, usize, [f32; phase::MAX_TERMS])>> = (0..np)
+            .into_par_iter()
+            .map_init(
+                || (phase::Work::default(), vec![0.0f32; n_fit]),
+                |(w, res), p| {
+                    let floor = if cnt_sig[p] > 0 { (sum_sig[p] / cnt_sig[p] as f64) as f32 } else { 0.0 };
+                    let mut c = [0.0f32; phase::MAX_TERMS];
+                    let c0 = fit.pixel_coefs(&vals[p * n_fit..(p + 1) * n_fit], floor, w, res, &mut c[..k]);
+                    if c0.is_finite() && c[..k].iter().all(|v| v.is_finite()) {
+                        let (y, x) = chunk[p];
+                        Some((y, x, c))
+                    } else {
+                        None
+                    }
+                },
+            )
+            .collect();
+
+        for item in chunk_updates.into_iter().flatten() {
+            reference_data[item.0 * nx + item.1] = item.2[0];
+            updated.push(item);
+        }
+    }
+
+    eprintln!(
+        "refit {} of {} pixels without {} moving object(s) from {n_fit} images in {:.1?}",
+        updated.len(),
+        pixels.len(),
+        tracks.len(),
+        t0.elapsed()
+    );
+    Ok(CoefOverrides::from_sorted(ny, k, &updated))
 }
 
 /// Stage B: stream Roman exposures against a persisted `build-ref` model with bounded RAM and zero full-frame scratch.
 pub fn subtract(c: &SubtractConfig) -> Result<()> {
     ensure!(c.inputs.len() >= 5, "need at least 5 images, got {}", c.inputs.len());
     ensure!(c.inputs.iter().all(|p| p.extension().is_some_and(|e| e == "asdf")), "subtract expects Roman .asdf images");
+    let ref_canon = std::fs::canonicalize(&c.ref_model)
+        .with_context(|| format!("missing reference model directory {}", c.ref_model.display()))?;
+    if c.out.exists() {
+        let out_canon = std::fs::canonicalize(&c.out).with_context(|| c.out.display().to_string())?;
+        ensure!(out_canon != ref_canon, "--out must be a different directory from --ref-model ({})", ref_canon.display());
+    }
     let start = Instant::now();
 
     let model: RefModelMeta = serde_json::from_str(
@@ -851,7 +1145,7 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
     let wcs = Wcs::Tan(tan_wcs.clone());
     let radii = model.radii();
 
-    let (_, reference) = fits::read(&c.ref_model.join("reference.fits"))?;
+    let (_, mut reference) = fits::read(&c.ref_model.join("reference.fits"))?;
     ensure!(reference.nx == nx && reference.ny == ny, "reference.fits shape mismatch");
     let (stars, star_ids) = load_sources(&c.ref_model.join("sources.parquet"), model.ujy)?;
     let coef_map = MmapF32::open(&c.ref_model.join("coef.f32"), model.n_terms * npix)?;
@@ -897,6 +1191,7 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                 noise: 1.0,
                 scale: 1.0,
                 frame_paths: (None, None),
+                diff_data_off: None,
             })
         })
         .collect::<Result<_>>()?;
@@ -904,13 +1199,16 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
     let m = epochs.len();
     let times: Vec<f64> = epochs.iter().map(|e| e.time).collect();
 
+    std::fs::create_dir_all(&c.out).with_context(|| c.out.display().to_string())?;
+    let out_canon = std::fs::canonicalize(&c.out).with_context(|| c.out.display().to_string())?;
+    ensure!(out_canon != ref_canon, "--out must be a different directory from --ref-model ({})", ref_canon.display());
     std::fs::create_dir_all(c.out.join("cutouts"))?;
     if c.save_frames {
         std::fs::create_dir_all(c.out.join("frames"))?;
     }
 
-    let work_base = c.work.clone().unwrap_or_else(std::env::temp_dir);
-    let mut flux_store = FluxStore::create(stars.len(), m, &work_base, FLUX_SHARD_TARGET_BYTES)?;
+    let work_base = c.work.as_deref().unwrap_or(&c.out);
+    let mut flux_store = FluxStore::create(stars.len(), m, work_base, FLUX_SHARD_TARGET_BYTES)?;
     let batch_size = c.batch_size.unwrap_or_else(|| rayon::current_num_threads().clamp(4, 16)).max(1);
     let bright = stars.len().min(2000);
     let mut epoch_hits: Vec<Vec<Hit>> = vec![Vec::new(); m];
@@ -924,13 +1222,21 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
             noise: f64,
             scale: f64,
             frame_paths: (Option<String>, Option<String>),
+            diff_data_off: Option<u64>,
         }
         let results: Vec<BatchOut> = (batch_start..batch_end)
             .into_par_iter()
             .map(|e| -> Result<BatchOut> {
                 let ep = &epochs[e];
                 if !ep.usable {
-                    return Ok(BatchOut { hits: Vec::new(), phots: None, noise: 1.0, scale: 1.0, frame_paths: (None, None) });
+                    return Ok(BatchOut {
+                        hits: Vec::new(),
+                        phots: None,
+                        noise: 1.0,
+                        scale: 1.0,
+                        frame_paths: (None, None),
+                        diff_data_off: None,
+                    });
                 }
                 let mut f = frame::roman(&ep.path)?;
                 inject(&mut f, &c.inject, model.fwhm);
@@ -975,9 +1281,12 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                     p.err /= scale;
                 }
 
-                let frame_paths = if c.save_frames {
+                let (frame_paths, diff_data_off) = if c.save_frames {
                     let cards = tan_wcs.cards(-ep.offset.0, -ep.offset.1);
                     let sci_shifted = shifted(&f.image.data, nx, ep.shift, f32::NAN);
+                    let mut hdr = Vec::new();
+                    fits::hdu_header(&mut hdr, None, &[nx, ny], &cards);
+                    let data_off = hdr.len() as u64;
                     let save = |kind: &str, d: &[f32]| -> Result<Option<String>> {
                         let name = format!("frames/{e:05}_{kind}.fits");
                         let mut b = Vec::new();
@@ -985,12 +1294,12 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                         fits::write(&c.out.join(&name), &b)?;
                         Ok(Some(name))
                     };
-                    (save("sci", &sci_shifted)?, save("diff", &diff)?)
+                    ((save("sci", &sci_shifted)?, save("diff", &diff)?), Some(data_off))
                 } else {
-                    (None, None)
+                    ((None, None), None)
                 };
 
-                Ok(BatchOut { hits, phots: Some(phots), noise, scale, frame_paths })
+                Ok(BatchOut { hits, phots: Some(phots), noise, scale, frame_paths, diff_data_off })
             })
             .collect::<Result<_>>()?;
 
@@ -999,6 +1308,7 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
             epochs[e].noise = r.noise;
             epochs[e].scale = r.scale;
             epochs[e].frame_paths = r.frame_paths;
+            epochs[e].diff_data_off = r.diff_data_off;
             epoch_hits[e] = r.hits;
             flux_store.push_epoch(e, r.phots.as_deref())?;
         }
@@ -1058,7 +1368,6 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
         ("stars_dropped", model.stars_dropped.to_string()),
     ];
     let at = |n: &str| c.out.join(n);
-    std::fs::copy(c.ref_model.join("reference.fits"), at("reference.fits"))?;
     let all_star_idx: Vec<usize> = (0..stars.len()).collect();
     write_sources_table(&at("sources.parquet"), &pq_meta, &stars, &star_ids, &all_star_idx, radii, model.ujy)?;
 
@@ -1140,9 +1449,21 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
     let found = group_from_scores(&hits, &stars, &drift_scores, &times, c.rate, epochs[0].exposure, c.min_detections, 1.0);
     eprintln!("{} candidate events grouped", found.len());
     if found.is_empty() {
+        std::fs::copy(c.ref_model.join("reference.fits"), at("reference.fits"))?;
         write_empty_event_tables(&c.out, &pq_meta)?;
         eprintln!("subtract finished in {:.1?}", start.elapsed());
         return Ok(());
+    }
+
+    // Refit pixels crossed by moving objects without the exposures that contain them, matching `pipeline::without_movers`.
+    let tracks: Vec<Track> = found.iter().filter_map(|e| if let Place::Moving(t) = e.path { Some(t) } else { None }).collect();
+    let coef_overrides = refit_without_movers(&tracks, &epochs, &live_epochs, &model, &c.inject, batch_size, radii.ap + 1.0, &mut reference.data)?;
+    if coef_overrides.is_empty() {
+        std::fs::copy(c.ref_model.join("reference.fits"), at("reference.fits"))?;
+    } else {
+        let mut ref_fits = Vec::new();
+        fits::hdu(&mut ref_fits, None, &[nx, ny], &reference.data, &tan_wcs.cards(0.0, 0.0));
+        fits::write(&at("reference.fits"), &ref_fits)?;
     }
 
     // Pass 2a: lightweight stamp-only forced photometry + star-shape vetting.
@@ -1225,6 +1546,7 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                         bdiff.resize(bw * bh, 0.0);
                         bsig.resize(bw * bh, 0.0);
                         phase::eval_box(coefs, nx, ny, ep.shift, &basis_f32, &f.image.data, &f.sigma, x0, y0, bw, bh, &mut bsci, &mut bdiff, &mut bsig);
+                        coef_overrides.apply_box((x0, y0), (bw, bh), &basis_f32, &bsci, &mut bdiff);
                         if keep_stamps7_in_mem && let (Place::Fixed(fx, fy), Some(fi)) = (&ev.path, fixed_map[ci]) {
                             let (cx, cy) = (fx.round() as i64, fy.round() as i64);
                             if cx >= 3 && cy >= 3 && cx + 3 < nx as i64 && cy + 3 < ny as i64 {
@@ -1354,7 +1676,9 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                         }
                         let z = (k.flux - mid) / k.err;
                         let w = if z.abs() > 2.0 { z / k.err } else { 0.0 };
-                        phase::eval_box(coefs, nx, ny, ep.shift, &basis_f32, &f.image.data, &f.sigma, (cx - 3) as usize, (cy - 3) as usize, 7, 7, &mut bsci, &mut bdiff, &mut bsig);
+                        let (bx0, by0) = ((cx - 3) as usize, (cy - 3) as usize);
+                        phase::eval_box(coefs, nx, ny, ep.shift, &basis_f32, &f.image.data, &f.sigma, bx0, by0, 7, 7, &mut bsci, &mut bdiff, &mut bsig);
+                        coef_overrides.apply_box((bx0, by0), (7, 7), &basis_f32, &bsci, &mut bdiff);
                         out.push((ci, w, bdiff));
                     }
                     Ok(out)
@@ -1410,7 +1734,7 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
             is_moving(&found[i]) || fixed <= cap
         });
         if order.len() < total_kept {
-            eprintln!("saving the strongest {} of {total_kept} events; raise or omit --max-events for the rest", order.len());
+            eprintln!("saving the strongest {} of {total_kept} events; raise --max-events (or pass --max-events 0) for the rest", order.len());
         }
     }
     let kept_curves: Vec<Phot> = order.iter().flat_map(|&i| ev_curves[i * m..(i + 1) * m].iter().copied()).collect();
@@ -1523,6 +1847,8 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
             prepare_cutout(at(&format!("cutouts/{eid}.fits")), ev, peak_xy, &live_epochs, &spot, &reference, &tan_wcs, c.cutout_half)
         })
         .collect::<Result<_>>()?;
+    let total_cutout_bytes: u64 = specs.iter().map(|s| s.total_len).sum();
+    eprintln!("writing {} cutouts ({:.1} MB)", specs.len(), total_cutout_bytes as f64 / 1e6);
 
     for batch_start in (0..n_live).step_by(batch_size) {
         let batch_end = (batch_start + batch_size).min(n_live);
@@ -1536,6 +1862,9 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                 let mut f = frame::roman(&ep.path)?;
                 inject(&mut f, &c.inject, model.fwhm);
                 let basis_f32: Vec<f32> = phase::basis(ep.offset.0, ep.offset.1, model.degree).into_iter().map(|v| v as f32).collect();
+                if c.save_frames && !coef_overrides.is_empty() && let (Some(diff_rel), Some(diff_off)) = (&ep.frame_paths.1, ep.diff_data_off) {
+                    coef_overrides.patch_saved_diff(&c.out.join(diff_rel), diff_off, (nx, ny), ep.shift, &basis_f32, &f.image.data)?;
+                }
                 Ok((pidx, f, basis_f32))
             })
             .collect::<Result<_>>()?;
@@ -1555,6 +1884,11 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                         &mut sci_buf[bi * np..(bi + 1) * np],
                         &mut diff_buf[bi * np..(bi + 1) * np],
                         &mut sig_tmp,
+                    );
+                    coef_overrides.apply_box(
+                        (ox, oy), (spec.w, spec.h), basis_f32,
+                        &sci_buf[bi * np..(bi + 1) * np],
+                        &mut diff_buf[bi * np..(bi + 1) * np],
                     );
                 }
                 let mut sci_be = Vec::with_capacity(sci_buf.len() * 4);
@@ -2092,5 +2426,365 @@ mod tests {
             pos += data_off + (count * 4).next_multiple_of(2880);
         }
         assert!(saw_perplane && saw_offsets, "expected compact epoch-centered PERPLANE + OFFSETS cutout");
+    }
+
+    #[test]
+    fn slow_mover_refit_matches_full_run_flux_and_detections() {
+        let tmp = TempDir::create(&std::env::temp_dir(), "diffphot-slow-mover-parity").unwrap();
+        let (nx, ny, n) = (128, 128, 24);
+        let asdf_dir = tmp.path().join("asdf");
+        std::fs::create_dir_all(&asdf_dir).unwrap();
+        let fwhm = frame::roman_fwhm("F146");
+        let k = 2.3548200450309493 / (fwhm * std::f64::consts::SQRT_2);
+        let share = |p: usize, c: f64| 0.5 * (libm::erf((p as f64 + 0.5 - c) * k) - libm::erf((p as f64 - 0.5 - c) * k));
+        let stars = [(28.3, 29.7, 300.0), (96.4, 30.2, 360.0), (32.1, 95.4, 280.0), (95.8, 92.1, 340.0), (62.5, 25.0, 260.0)];
+        let mut seed = 0x510a_70de_beef_1234u64;
+        let mut next_gauss = || {
+            let mut u = || {
+                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                ((seed >> 11) as f64 / (1u64 << 53) as f64).max(1e-12)
+            };
+            (-2.0 * u().ln()).sqrt() * (std::f64::consts::TAU * u()).cos()
+        };
+
+        // 24 exposures over 2 hours with a slow mover at 7.5 px/hr (0.65 px/exposure, 15 px total).
+        // Each crossed pixel holds the mover for ~11 of 24 frames (~46%), so without `refit_without_movers`
+        // self-subtraction severely reduces both measured flux and detection count.
+        let dt_days = 2.0 / 23.0 / 24.0;
+        let mut inputs = Vec::with_capacity(n);
+        for e in 0..n {
+            let sx = (((e as f64 * 0.6180339887).fract() - 0.5) * 2.4).clamp(-1.15, 1.15);
+            let sy = (((e as f64 * 0.7548776662).fract() - 0.5) * 2.4).clamp(-1.15, 1.15);
+            let mut data = vec![10.0f32; nx * ny];
+            let dq = vec![0u32; nx * ny];
+            let err = vec![0.08f32; nx * ny];
+            let mut add_psf = |cx: f64, cy: f64, flux: f64| {
+                let x0 = (cx.floor() as isize - 6).max(0) as usize;
+                let x1 = (cx.ceil() as isize + 7).min(nx as isize) as usize;
+                let y0 = (cy.floor() as isize - 6).max(0) as usize;
+                let y1 = (cy.ceil() as isize + 7).min(ny as isize) as usize;
+                for j in y0..y1 {
+                    let sy_w = share(j, cy);
+                    for i in x0..x1 {
+                        data[j * nx + i] += (flux * share(i, cx) * sy_w) as f32;
+                    }
+                }
+            };
+            for &(x, y, flux) in &stars {
+                add_psf(x + sx, y + sy, flux);
+            }
+            // Faint-moderate slow mover (flux 6.0 vs noise 0.08 -> ~12-15 sigma cleanly, drops sharply if self-subtracted).
+            let t_hr = e as f64 * dt_days * 24.0;
+            let mx = 52.0 + 7.5 * t_hr;
+            let my = 64.0 + 0.5 * t_hr;
+            add_psf(mx + sx, my + sy, 6.0);
+            for v in &mut data {
+                *v += (0.04 * next_gauss()) as f32;
+            }
+            let path = asdf_dir.join(format!("slow_{e:04}.asdf"));
+            write_synthetic_roman_asdf(&path, nx, ny, &data, &dq, &err, 60000.0 + e as f64 * dt_days, sx, sy);
+            inputs.push(path);
+        }
+
+        let ref_dir = tmp.path().join("ref");
+        build_ref(&BuildRefConfig {
+            inputs: inputs.clone(),
+            out: ref_dir.clone(),
+            work: None,
+            max_ref_images: 0,
+            degree: None,
+            radii: None,
+            star_threshold: 25.0,
+            max_stars: None,
+            inject: Vec::new(),
+        })
+        .unwrap();
+        let ref_model_bytes_before = std::fs::read(ref_dir.join("reference.fits")).unwrap();
+
+        let sub_out = tmp.path().join("sub_out");
+        subtract(&SubtractConfig {
+            dataset: "SlowMover".into(),
+            inputs: inputs.clone(),
+            ref_model: ref_dir.clone(),
+            out: sub_out.clone(),
+            work: None,
+            batch_size: Some(4),
+            threshold: 5.5,
+            min_detections: 3,
+            rate: Some((3.0, 20.0)),
+            max_events: Some(500),
+            save_frames: true,
+            cutout_half: 20,
+            inject: Vec::new(),
+        })
+        .unwrap();
+
+        let run_out = tmp.path().join("run_out");
+        let run_work = TempDir::create(tmp.path(), "run_work").unwrap();
+        run(&Config {
+            dataset: "SlowMover".into(),
+            inputs,
+            reference: None,
+            region: None,
+            out: run_out.clone(),
+            work: run_work.path().to_path_buf(),
+            degree: None,
+            radii: None,
+            threshold: 5.5,
+            star_threshold: 25.0,
+            max_stars: 50_000,
+            max_events: 500,
+            min_detections: 3,
+            rate: Some((3.0, 20.0)),
+            save_frames: true,
+            inject: Vec::new(),
+        })
+        .unwrap();
+
+        // Read moving event metadata & epoch fluxes from both runs.
+        let read_mover = |dir: &Path| -> (i32, f64, Vec<f64>) {
+            let r = ParquetRecordBatchReaderBuilder::try_new(File::open(dir.join("events.parquet")).unwrap()).unwrap().build().unwrap();
+            let mut mover_id = None;
+            let mut ndet = 0i32;
+            let mut snr = 0.0f64;
+            for b in r {
+                let b = b.unwrap();
+                let kind = b.column_by_name("kind").unwrap().as_string::<i32>();
+                let eid = b.column_by_name("event_id").unwrap().as_primitive::<Int64Type>();
+                let nd = b.column_by_name("n_detections").unwrap().as_primitive::<Int32Type>();
+                let s = b.column_by_name("snr").unwrap().as_primitive::<Float64Type>();
+                for i in 0..b.num_rows() {
+                    if kind.value(i) == "moving" {
+                        assert!(mover_id.is_none(), "expected exactly 1 moving object in {}", dir.display());
+                        mover_id = Some(eid.value(i));
+                        ndet = nd.value(i);
+                        snr = s.value(i);
+                    }
+                }
+            }
+            let target = mover_id.expect("missing moving object");
+            let er = ParquetRecordBatchReaderBuilder::try_new(File::open(dir.join("event_epochs.parquet")).unwrap()).unwrap().build().unwrap();
+            let mut fluxes = Vec::new();
+            for b in er {
+                let b = b.unwrap();
+                let eid = b.column_by_name("event_id").unwrap().as_primitive::<Int64Type>();
+                let fl = b.column_by_name("flux").unwrap().as_primitive::<Float64Type>();
+                for i in 0..b.num_rows() {
+                    if eid.value(i) == target && fl.value(i).is_finite() {
+                        fluxes.push(fl.value(i));
+                    }
+                }
+            }
+            fluxes.sort_unstable_by(f64::total_cmp);
+            (ndet, snr, fluxes)
+        };
+
+        let (sub_ndet, sub_snr, sub_fluxes) = read_mover(&sub_out);
+        let (run_ndet, run_snr, run_fluxes) = read_mover(&run_out);
+        let sub_med = sub_fluxes[sub_fluxes.len() / 2];
+        let run_med = run_fluxes[run_fluxes.len() / 2];
+        assert!(run_ndet >= 20, "expected >= 20 detections in run, got {run_ndet}");
+        assert_eq!(sub_ndet, run_ndet, "subtract detections ({sub_ndet}) should match run ({run_ndet})");
+        let rel_flux_diff = (sub_med - run_med).abs() / run_med.abs();
+        assert!(
+            rel_flux_diff < 0.02,
+            "slow mover median flux mismatch: subtract={sub_med:.4}, run={run_med:.4} ({:.1}%)",
+            100.0 * rel_flux_diff
+        );
+        let rel_snr_diff = (sub_snr - run_snr).abs() / run_snr.abs();
+        assert!(rel_snr_diff < 0.05, "slow mover SNR mismatch: subtract={sub_snr:.2}, run={run_snr:.2}");
+
+        // Output reference.fits must match `run` along the mover's track (mover cleaned out), while the shared
+        // `--ref-model` directory remains completely unmodified on disk.
+        assert_eq!(std::fs::read(ref_dir.join("reference.fits")).unwrap(), ref_model_bytes_before);
+        let (_, r_sub) = fits::read(&sub_out.join("reference.fits")).unwrap();
+        let (_, r_run) = fits::read(&run_out.join("reference.fits")).unwrap();
+        let mut max_track_diff = 0.0f32;
+        for y in 61..=68 {
+            for x in 50..=70 {
+                let (a, b) = (r_sub.data[y * nx + x], r_run.data[y * nx + x]);
+                if a.is_finite() && b.is_finite() {
+                    max_track_diff = max_track_diff.max((a - b).abs());
+                }
+            }
+        }
+        assert!(max_track_diff < 1e-2, "refitted reference.fits track diff {max_track_diff}");
+
+        // Saved full-frame diff images must also match along the mover's track (patched in place).
+        let (_, d_sub) = fits::read(&sub_out.join("frames/00012_diff.fits")).unwrap();
+        let (_, d_run) = fits::read(&run_out.join("frames/00012_diff.fits")).unwrap();
+        let mut max_frame_diff = 0.0f32;
+        for y in 61..=68 {
+            for x in 50..=70 {
+                let (a, b) = (d_sub.data[y * nx + x], d_run.data[y * nx + x]);
+                if a.is_finite() && b.is_finite() {
+                    max_frame_diff = max_frame_diff.max((a - b).abs());
+                }
+            }
+        }
+        assert!(max_frame_diff < 1e-2, "patched saved diff frame track diff {max_frame_diff}");
+
+        // Default scratch folders inside `--out` must be cleaned up automatically.
+        for dir in [&ref_dir, &sub_out] {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+                assert!(!name.starts_with(".diffphot-"), "leaked scratch dir {name} in {}", dir.display());
+            }
+        }
+    }
+
+    #[test]
+    fn subtract_refuses_out_equal_to_ref_model_without_clobbering() {
+        let tmp = TempDir::create(&std::env::temp_dir(), "diffphot-same-dir-guard").unwrap();
+        let asdf_dir = tmp.path().join("asdf");
+        std::fs::create_dir_all(&asdf_dir).unwrap();
+        let (inputs, _) = make_synthetic_stack(&asdf_dir, 12, 96, 96);
+
+        let ref_dir = tmp.path().join("ref_model");
+        build_ref(&BuildRefConfig {
+            inputs: inputs.clone(),
+            out: ref_dir.clone(),
+            work: None,
+            max_ref_images: 0,
+            degree: Some(1),
+            radii: None,
+            star_threshold: 25.0,
+            max_stars: None,
+            inject: Vec::new(),
+        })
+        .unwrap();
+
+        let ref_bytes = std::fs::read(ref_dir.join("reference.fits")).unwrap();
+        assert!(!ref_bytes.is_empty());
+
+        for bad_out in [ref_dir.clone(), ref_dir.join(".")] {
+            let err = subtract(&SubtractConfig {
+                dataset: "Bad".into(),
+                inputs: inputs.clone(),
+                ref_model: ref_dir.clone(),
+                out: bad_out,
+                work: None,
+                batch_size: Some(4),
+                threshold: 5.5,
+                min_detections: 3,
+                rate: None,
+                max_events: Some(500),
+                save_frames: false,
+                cutout_half: 20,
+                inject: Vec::new(),
+            })
+            .expect_err("subtract must refuse --out equal to --ref-model");
+            assert!(err.to_string().contains("--out must be a different directory"), "unexpected error: {err}");
+            assert_eq!(std::fs::read(ref_dir.join("reference.fits")).unwrap(), ref_bytes, "reference.fits was clobbered");
+            assert!(!ref_dir.join("cutouts").exists(), "cutouts dir should not be created inside --ref-model");
+        }
+    }
+
+    #[test]
+    fn subtract_max_events_caps_stationary_while_keeping_movers() {
+        let tmp = TempDir::create(&std::env::temp_dir(), "diffphot-max-events").unwrap();
+        let (nx, ny, n) = (128, 128, 30);
+        let asdf_dir = tmp.path().join("asdf");
+        std::fs::create_dir_all(&asdf_dir).unwrap();
+        let fwhm = frame::roman_fwhm("F146");
+        let k = 2.3548200450309493 / (fwhm * std::f64::consts::SQRT_2);
+        let share = |p: usize, c: f64| 0.5 * (libm::erf((p as f64 + 0.5 - c) * k) - libm::erf((p as f64 - 0.5 - c) * k));
+        let stars = [(28.3, 29.7, 250.0), (96.4, 30.2, 360.0), (32.1, 95.4, 280.0), (95.8, 92.1, 340.0)];
+        let mut seed = 0x1357_9bdf_2468_ace0u64;
+        let mut next_gauss = || {
+            let mut u = || {
+                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                ((seed >> 11) as f64 / (1u64 << 53) as f64).max(1e-12)
+            };
+            (-2.0 * u().ln()).sqrt() * (std::f64::consts::TAU * u()).cos()
+        };
+        let mut inputs = Vec::with_capacity(n);
+        for e in 0..n {
+            let sx = (((e as f64 * 0.6180339887).fract() - 0.5) * 2.4).clamp(-1.15, 1.15);
+            let sy = (((e as f64 * 0.7548776662).fract() - 0.5) * 2.4).clamp(-1.15, 1.15);
+            let mut data = vec![10.0f32; nx * ny];
+            let dq = vec![0u32; nx * ny];
+            let err = vec![0.08f32; nx * ny];
+            let mut add_psf = |cx: f64, cy: f64, flux: f64| {
+                let x0 = (cx.floor() as isize - 6).max(0) as usize;
+                let x1 = (cx.ceil() as isize + 7).min(nx as isize) as usize;
+                let y0 = (cy.floor() as isize - 6).max(0) as usize;
+                let y1 = (cy.ceil() as isize + 7).min(ny as isize) as usize;
+                for j in y0..y1 {
+                    let sy_w = share(j, cy);
+                    for i in x0..x1 {
+                        data[j * nx + i] += (flux * share(i, cx) * sy_w) as f32;
+                    }
+                }
+            };
+            for &(x, y, flux) in &stars {
+                add_psf(x + sx, y + sy, flux);
+            }
+            if (4..24).contains(&e) {
+                add_psf(20.0 + (e - 4) as f64 * 4.0 + sx, 64.0 + sy, 40.0);
+            }
+            for v in &mut data {
+                *v += (0.04 * next_gauss()) as f32;
+            }
+            let path = asdf_dir.join(format!("cap_{e:04}.asdf"));
+            write_synthetic_roman_asdf(&path, nx, ny, &data, &dq, &err, 60000.0 + e as f64 * 0.01, sx, sy);
+            inputs.push(path);
+        }
+
+        let first = frame::roman_meta(&inputs[0]).unwrap();
+        let (ra1, dec1) = first.wcs.to_world(48.2, 82.6);
+        let (ra2, dec2) = first.wcs.to_world(76.4, 42.8);
+        let fakes = vec![
+            Fake { ra: ra1, dec: dec1, flux: 70.0, start: 60000.08, end: 60000.13 },
+            Fake { ra: ra2, dec: dec2, flux: 45.0, start: 60000.16, end: 60000.21 },
+        ];
+
+        let ref_dir = tmp.path().join("ref");
+        build_ref(&BuildRefConfig {
+            inputs: inputs.clone(),
+            out: ref_dir.clone(),
+            work: None,
+            max_ref_images: 0,
+            degree: Some(2),
+            radii: None,
+            star_threshold: 25.0,
+            max_stars: None,
+            inject: fakes.clone(),
+        })
+        .unwrap();
+
+        let out_capped = tmp.path().join("capped");
+        subtract(&SubtractConfig {
+            dataset: "Capped".into(),
+            inputs,
+            ref_model: ref_dir,
+            out: out_capped.clone(),
+            work: None,
+            batch_size: Some(4),
+            threshold: 5.5,
+            min_detections: 3,
+            rate: Some((8.0, 30.0)),
+            max_events: Some(1),
+            save_frames: false,
+            cutout_half: 20,
+            inject: fakes,
+        })
+        .unwrap();
+
+        let r = ParquetRecordBatchReaderBuilder::try_new(File::open(out_capped.join("events.parquet")).unwrap()).unwrap().build().unwrap();
+        let (mut n_mov, mut n_stat) = (0usize, 0usize);
+        for b in r {
+            let b = b.unwrap();
+            let kind = b.column_by_name("kind").unwrap().as_string::<i32>();
+            for i in 0..b.num_rows() {
+                if kind.value(i) == "moving" {
+                    n_mov += 1;
+                } else {
+                    n_stat += 1;
+                }
+            }
+        }
+        assert_eq!(n_mov, 1, "moving object must not be dropped by max_events");
+        assert_eq!(n_stat, 1, "expected max_events=1 to cap the 2 stationary transients to 1");
     }
 }
