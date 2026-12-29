@@ -9,7 +9,9 @@ import pandas as pd
 
 HERE = Path(__file__).parent
 REAL = ["confirmed", "strong", "good", "fair", "weak"]
-STATUS = ["unlisted", "not checked", "unvetted list", "published", "known"]
+STATUS = ["unlisted", "posted by us", "not checked", "unvetted list", "published", "known"]
+# Our own Skydex entry, https://skydex.org/roman-xmm-lss-nine-distant, posted 2026-12-29
+POSTED = {f"RXL{i:04d}" for i in (181, 182, 200, 201, 204, 217, 224, 226, 230)}
 
 
 def status(known, published, unvetted=""):
@@ -64,6 +66,9 @@ def movers():
                          mjd_utc=x.mjd_utc, real=real, status=status(x.known, x.published_as), mag_f146=x.F146_abmag,
                          distance_au=x.distance_au, distance_err_au=x.distance_err_au, detections=x.detections, snr=x.image_snr,
                          known_as=x.known, published_as=x.published_as, reported_to_mpc=x.reported_to_mpc, evidence="; ".join(why)))
+    for r in rows:
+        if r["id"] in POSTED and r["status"] == "unlisted":
+            r.update(status="posted by us", published_as="roman-xmm-lss-nine-distant (ours)")
     return rows
 
 
