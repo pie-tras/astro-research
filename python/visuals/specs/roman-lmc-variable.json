@@ -1,0 +1,61 @@
+{
+ "id": "roman-lmc-variable",
+ "title": "A variable star in the Large Magellanic Cloud",
+ "field": "This star",
+ "lead": 160930382053599,
+ "objects": [
+  {
+   "id": 160930382053599,
+   "name": "LMC-160930382053599"
+  }
+ ],
+ "source": {
+  "kind": "diffphot",
+  "run": "diffphot/runs/roman-lmc"
+ },
+ "flow_title": "How this variable star was found",
+ "flow": [
+  {
+   "step": "Download the calibrated images",
+   "text": "Repeated images of one crowded field with one detector and one filter.",
+   "tool": "diffphot (fetch)",
+   "from": [
+    "Public Roman images, program 1018, Large Magellanic Cloud"
+   ],
+   "count": {
+    "rows": "diffphot/runs/roman-lmc/images.parquet"
+   },
+   "unit": "images"
+  },
+  {
+   "step": "Subtract a reference",
+   "text": "Build a reference from the images and take it away from each, so that only change remains.",
+   "tool": "diffphot (pipeline)",
+   "count": {
+    "rows": "diffphot/runs/roman-lmc/sources.parquet"
+   },
+   "unit": "stars measured in the reference"
+  },
+  {
+   "step": "Find what changed",
+   "text": "Group changes at one place and measure the brightness there in every image.",
+   "tool": "diffphot (events)",
+   "count": {
+    "rows": "diffphot/runs/roman-lmc/events.parquet"
+   },
+   "unit": "events",
+   "out": [
+    {
+     "why": "Stars that stayed constant"
+    }
+   ]
+  },
+  {
+   "step": "Take the strongest",
+   "text": "The event with the highest signal to noise. It has not been compared with the variable star catalogues OGLE and VMC.",
+   "count": 1,
+   "unit": "star, on this page"
+  }
+ ],
+ "summary": "The strongest change in a night of Roman images. It may already be in a variable star catalogue: that has not been checked."
+}

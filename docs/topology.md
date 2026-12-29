@@ -22,6 +22,7 @@ needed for checking and benchmarks.
 | `python/lens_validate.py`, `lens_known.py`, `lens_bench.py` | Check and time the [microlensing fit](microlensing.md) |
 | `python/photdata_validate.py` | Compares `photdata` with astropy and times both |
 | `python/vet_check.py`, `pixel_check.py`, `diffphot_residuals.py` | Tests of the [event filter](event-filter.md) |
+| `python/visuals/` | Makes [every picture of a finding](visuals.md) from one description of it |
 | `python/common.py` | Inputs shared by the two scripts |
 | `python/diffphot_validate.py`, `diffphot_bench.py` | The same two jobs for `diffphot` |
 | `python/diffphot_recovery.py` | Adds artificial stars and counts how many come back |

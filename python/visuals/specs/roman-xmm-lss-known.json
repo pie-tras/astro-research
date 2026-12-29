@@ -1,0 +1,118 @@
+{
+ "id": "roman-xmm-lss-known",
+ "title": "Known distant objects that Roman saw again",
+ "field": "XMM-LSS field",
+ "sheet": "4 known distant objects\nRoman program 1400, December 2026",
+ "lead": 12,
+ "objects": [
+  {
+   "id": 12,
+   "name": "2015 TP362"
+  },
+  {
+   "id": 120,
+   "name": "2017 RZ137"
+  },
+  {
+   "id": 10,
+   "name": "2025 VG39"
+  },
+  {
+   "id": 215,
+   "name": "2025 WX46"
+  }
+ ],
+ "source": {
+  "kind": "movers",
+  "exposures": "roman-1400/full-field/images.parquet",
+  "places": "roman-1400/full-field/visits.parquet",
+  "movers": "roman-1400/full-field/movers.csv",
+  "sightings": "roman-1400/full-field/detections.csv",
+  "skip_bands": [
+   "F213"
+  ]
+ },
+ "orbits": "roman-xmm-lss-known-orbits.csv",
+ "flow_title": "How the known objects were found again",
+ "flow": [
+  {
+   "step": "Pick the survey field",
+   "text": "The deep part of program 1400 in the XMM-LSS field, scanned 12 times from 23 to 28 December 2026.",
+   "tool": "roman_movers.py list",
+   "from": [
+    "MAST archive, Roman Space Telescope program 1400: times, outlines and telescope positions of 30,924 images"
+   ],
+   "count": {
+    "rows": "roman-1400/full-field/images.parquet"
+   },
+   "unit": "images",
+   "out": [
+    {
+     "count": 10146,
+     "why": "images outside the field"
+    }
+   ]
+  },
+  {
+   "step": "Read the source list of every image",
+   "text": "The archive lists every point of light in each image, so the images themselves (about 6.6 TB) are not needed yet.",
+   "tool": "roman_movers.py fetch",
+   "from": [
+    "MAST source lists, 65 GB"
+   ],
+   "count": 138000000,
+   "unit": "measured sources"
+  },
+  {
+   "step": "Drop everything that stays put",
+   "text": "Keep clean points of light that no image more than 72 minutes away shows at the same place.",
+   "tool": "roman_movers.py filter",
+   "count": {
+    "rows": "roman-1400/full-field/leftovers.parquet"
+   },
+   "unit": "sources seen once",
+   "out": [
+    {
+     "why": "Stars, galaxies and poor measurements"
+    }
+   ]
+  },
+  {
+   "step": "Link sightings that fit one orbit",
+   "text": "Find groups of six or more that one body moving around the Sun explains. Five searches of shuffled data gave no group.",
+   "tool": "roman_movers.py link, crates/correlate",
+   "count": {
+    "rows": "roman-1400/full-field/movers.csv"
+   },
+   "unit": "slow movers",
+   "out": [
+    {
+     "why": "Sightings that fit no common orbit"
+    }
+   ]
+  },
+  {
+   "step": "Compare with known orbits",
+   "text": "Predict where every known distant object was, and match place and motion.",
+   "tool": "roman_movers.py known",
+   "from": [
+    "Orbit catalogues of JPL and the Minor Planet Center"
+   ],
+   "count": {
+    "rows": "roman-1400/full-field/movers.csv",
+    "where": "known_as.notna()"
+   },
+   "unit": "known objects, found without being told",
+   "out": [
+    {
+     "count": {
+      "rows": "roman-1400/full-field/movers.csv",
+      "where": "known_as.isna()"
+     },
+     "why": "match no known orbit"
+    }
+   ]
+  }
+ ],
+ "summary": "Four catalogued objects that the search found without being told. Where Roman's images put them agrees with their published orbits, which tests both the search and these pictures."
+}

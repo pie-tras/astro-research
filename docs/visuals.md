@@ -1,0 +1,66 @@
+# Pictures of a finding
+
+One command makes every picture of a finding from one description of it: animations of the real images, where it is in the sky and in the solar system,
+how it was found, and one page with all of that.
+
+```sh
+pip install -r python/visuals/requirements.txt    # and ffmpeg, for the MP4 files
+python python/visuals python/visuals/specs/roman-xmm-lss-unlisted.json --data /mnt/project-files --out visuals-out
+```
+
+The first run fetches the images from MAST, about 82 MB for each exposure that shows an object, and keeps only the pieces it needs. For 11 objects in 148
+exposures that took two minutes. Later runs take about one minute. `--only where flow` makes some of the pictures; the steps are `blink`, `where`, `flow` and `page`.
+
+## What comes out
+
+| File | What it shows |
+| --- | --- |
+| `index.html` | Everything together, with maps to turn and zoom. Opens from disk |
+| `blink-NAME.gif` | Three visits with the sky held still, plain and then circled, and the three together. For a star: the image, its difference and the light curve in step |
+| `track-NAME.gif` | Every visit along the path, a close-up that follows the object, and the median so far |
+| `all-blink.gif` | The blinks of all objects side by side |
+| `where.png`, `.svg` | The constellation, the survey field, and the solar system in three dimensions |
+| `solar-system.gif` | The solar system turning once |
+| `flow.png`, `.svg` | Where the data came from, what ran, and what was left after each step |
+| `curve-NAME.png`, `.svg` | The light curve of a star |
+| `skydex/` | What Skydex accepts: WebP under 150 KB. Clean stills, north up and east left, with `cutouts.json` holding their labels, width and crosshair places |
+
+Each animation is also an MP4 when `ffmpeg` is there. Skydex takes neither GIF nor video, but it cycles through a list of stills. Its page draws its own solar system from
+`viewer_data.dots`. Nothing here posts anything.
+
+## Describing a finding
+
+A JSON file. Paths are looked up beside it first, then under `--data`.
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `title`, `summary`, `field` | Name of the output folder, heading, opening lines, and the label on the sky map |
+| `objects`, `lead` | `id`, `name` and an optional `note` of each object, and which one the page opens with |
+| `source.kind` | `movers`, from `roman_movers.py`: give `exposures`, `places`, `movers`, `sightings` and `skip_bands`. `diffphot`, for a star that changed: give `run`, a [run directory](diffphot-format.md) |
+| `orbits` | A CSV with `name, a, e, i, om, w, ma, epoch, a_error`, or null. Leave `a_error` empty for a rough orbit |
+| `flow_title`, `flow` | The steps, in order: `step`, `text`, `tool`, `from`, `count`, `unit`, and `out` for what was set aside |
+
+A `count` can be `{"rows": "movers.csv", "where": "known_as.isna()"}`. It is then counted from the table, so that the chart follows the data. A plain number is not checked by anything.
+
+Three descriptions are in `python/visuals/specs/`: the unlisted slow movers, the four known ones that the search found again (with orbits), and a variable star.
+
+## Orbits
+
+An orbit is drawn only if `orbits` gives one. An arc of a few days fixes the distance and hardly anything else, so the `axis_au` and `e` that the linker writes are never drawn. Without an
+orbit the map shows the line of sight, the distance and its formal error.
+
+## How it was checked
+
+* The planets agree with astropy's to within 1% of their distance from the Sun.
+* The four known objects are drawn from the distance our search measured, and their orbits from JPL. They miss each other by 0.01, 0.04, 0.10 and 0.35 au. The last is 2025 WX46, whose distance has an
+  error of 0.48 au and whose orbit JPL gives without errors.
+* The signal to noise behind the choice of frames is 0.94 times that of an independent measurement in 67 exposures, with a correlation of 0.996.
+* `python python/visuals/test_visuals.py` checks the geometry without a download, and is part of `scripts/ci.sh`.
+
+## Traps
+
+* **Exposures of one visit are averaged only when the best one is too faint** (below 7 times the noise). Averaging on the object doubles the stars.
+* **The circle is the predicted place**, not a measured one.
+* Clumps in the grey dots are where surveys have looked, not where more bodies are.
+* A moving event of a `diffphot` run is refused. It has to be described as a mover.
+* The stars and constellation lines come from [d3-celestial](https://github.com/ofrohn/d3-celestial) (BSD 3-Clause, licence beside the file).

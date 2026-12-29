@@ -1,0 +1,46 @@
+"""Checks that need no download: python python/visuals/test_visuals.py"""
+import numpy as np
+import pandas as pd
+from astropy.coordinates import get_body_barycentric
+from astropy.time import Time
+
+import cut
+import space
+from spec import slug
+
+mjd = 61399.0
+sun = get_body_barycentric("sun", Time(mjd, format="mjd")).xyz.to_value("au")
+for name in space.PLANETS:
+    theirs = space.ecliptic(get_body_barycentric(name.lower(), Time(mjd, format="mjd")).xyz.to_value("au") - sun)
+    assert np.linalg.norm(space.planet(name, mjd) - theirs) < 0.01 * np.linalg.norm(theirs), name
+
+here = space.planet("Earth", mjd)
+d = space.ecliptic(space.unit(35.0, -3.2))
+for r in (5.0, 27.0, 69.0):
+    assert abs(np.linalg.norm(here + d * space.solve_distance(here, d, r)) - r) < 1e-9
+assert np.allclose(space.equatorial(space.ecliptic(d)), d)
+
+x, y = space.view_from_inside([36.0, 35.0], [0.0, 1.0], 35.0, 0.0).T
+assert x[0] < 0 and y[1] > 0, "east must be left and north up"
+
+got = space.spread([1.0, 1.1, 5.0, 0.9], 1.0)
+assert (np.diff(np.sort(got)) > 1 - 1e-9).all() and (np.argsort(got) == [3, 0, 1, 2]).all()
+
+path = pd.DataFrame({"ra": [35.02, 35.01, 35.0], "dec": [-3.2, -3.198, -3.195]})
+for grid in (cut.Strip(path), cut.Still(35.01, -3.197, 40)):
+    ra, dec = grid.sky()
+    px, py = grid.pixel(ra[100, 200], dec[100, 200])
+    assert abs(px - 200) < 1e-4 and abs(py - 100) < 1e-4
+ra, dec = cut.Still(35.01, -3.197, 40).sky()
+assert ra[0, 0] > ra[0, -1] and dec[-1, 0] > dec[0, 0]
+
+rng = np.random.default_rng(1)
+for power in (0, 20):
+    many = []
+    for _ in range(200):
+        s = rng.normal(5, 1, (60, 60))
+        s[29:32, 29:32] += power * np.sqrt(np.pi * 4) / 9  # all inside the aperture
+        many.append(cut.snr(np.kron(s, np.ones((2, 2))), 60.5, 60.5) * 1.5)  # no interpolation here, so no loss of noise
+    assert abs(np.mean(many) - power) < 0.1 * power + 1, (power, np.mean(many))
+assert slug("2015 TP362") == "2015-TP362"
+print("all checks pass")
