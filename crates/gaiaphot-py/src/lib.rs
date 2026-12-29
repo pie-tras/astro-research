@@ -1,0 +1,136 @@
+//! Thin bindings: the same numpy arrays go to astropy and to these functions.
+use ::gaiaphot::{bls, catalog, clip, lightcurve, ls, mag};
+use numpy::{IntoPyArray, PyArray1, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2};
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
+use rayon::prelude::*;
+
+type Vec64<'py> = Bound<'py, PyArray1<f64>>;
+type In<'py> = PyReadonlyArray1<'py, f64>;
+
+fn same_len(lens: &[usize]) -> PyResult<()> {
+    if lens.windows(2).all(|w| w[0] == w[1]) { Ok(()) } else { Err(PyValueError::new_err("arrays differ in length")) }
+}
+
+#[pyfunction]
+#[pyo3(signature = (flux, err, zero_point, parallel=true))]
+fn flux_to_mag<'py>(py: Python<'py>, flux: In, err: In, zero_point: f64, parallel: bool) -> PyResult<(Vec64<'py>, Vec64<'py>)> {
+    let (f, e) = (flux.as_slice()?, err.as_slice()?);
+    same_len(&[f.len(), e.len()])?;
+    // numpy's allocator asks for huge pages, which a plain Vec does not.
+    let (m, me) = (PyArray1::zeros(py, f.len(), false), PyArray1::zeros(py, f.len(), false));
+    {
+        let (mut mw, mut mew) = (m.readwrite(), me.readwrite());
+        let (mo, meo) = (mw.as_slice_mut()?, mew.as_slice_mut()?);
+        if parallel {
+            mag::flux_to_mag_par(f, e, zero_point, mo, meo);
+        } else {
+            mag::flux_to_mag(f, e, zero_point, mo, meo);
+        }
+    }
+    Ok((m, me))
+}
+
+/// Clip along the last axis of a 2-D array. Returns mean, median, std and surviving count.
+#[pyfunction]
+#[pyo3(signature = (data, sigma=3.0, maxiters=5, parallel=true))]
+fn sigma_clipped_stats<'py>(
+    py: Python<'py>, data: PyReadonlyArray2<f64>, sigma: f64, maxiters: usize, parallel: bool,
+) -> PyResult<(Vec64<'py>, Vec64<'py>, Vec64<'py>, Vec64<'py>)> {
+    let width = data.as_array().ncols().max(1);
+    let d = data.as_slice()?;
+    let one = |s: &mut Vec<f64>, row: &[f64]| clip::sigma_clipped_stats(row, sigma, maxiters, s);
+    let out: Vec<clip::Clipped> = if parallel {
+        d.par_chunks(width).map_init(Vec::new, one).collect()
+    } else {
+        let mut s = Vec::new();
+        d.chunks(width).map(|r| one(&mut s, r)).collect()
+    };
+    let col = |f: fn(&clip::Clipped) -> f64| out.iter().map(f).collect::<Vec<_>>().into_pyarray(py);
+    Ok((col(|c| c.mean), col(|c| c.median), col(|c| c.std), col(|c| c.n as f64)))
+}
+
+#[pyfunction]
+#[pyo3(signature = (t, y, dy, f0, df, n, parallel=true))]
+fn lombscargle<'py>(
+    py: Python<'py>, t: In, y: In, dy: In, f0: f64, df: f64, n: usize, parallel: bool,
+) -> PyResult<Vec64<'py>> {
+    let (t, y, dy) = (t.as_slice()?, y.as_slice()?, dy.as_slice()?);
+    same_len(&[t.len(), y.len(), dy.len()])?;
+    let (p, grid) = (ls::Prepared::new(t, y, dy), ls::Grid { f0, df, n });
+    thread_local!(static WS: std::cell::RefCell<ls::Workspace> = Default::default());
+    let out = WS.with_borrow_mut(|ws| {
+        if parallel {
+            return ls::power_par(&p, grid, ws);
+        }
+        let mut o = vec![0.0; n];
+        ls::power_into(&p, grid, ws, &mut o);
+        o
+    });
+    Ok(out.into_pyarray(py))
+}
+
+/// Returns power, depth, depth_err, depth_snr, log_likelihood, duration, transit_time.
+#[pyfunction]
+#[pyo3(signature = (t, y, dy, periods, durations, oversample=10, objective="likelihood", keep_last_bin=false, parallel=true))]
+#[allow(clippy::too_many_arguments)]
+fn box_least_squares<'py>(
+    py: Python<'py>, t: In, y: In, dy: In, periods: In, durations: In, oversample: usize, objective: &str,
+    keep_last_bin: bool, parallel: bool,
+) -> PyResult<Vec<Vec64<'py>>> {
+    let objective = match objective {
+        "likelihood" => bls::Objective::LogLikelihood,
+        "snr" => bls::Objective::Snr,
+        _ => return Err(PyValueError::new_err("objective must be 'likelihood' or 'snr'")),
+    };
+    let cfg = bls::Config { durations: durations.as_slice()?, oversample, objective, keep_last_bin };
+    let f = if parallel { bls::power_par } else { bls::power };
+    let out = f(t.as_slice()?, y.as_slice()?, dy.as_slice()?, periods.as_slice()?, cfg).map_err(PyValueError::new_err)?;
+    let col = |f: fn(&bls::BoxFit) -> f64| out.iter().map(f).collect::<Vec<_>>().into_pyarray(py);
+    Ok(vec![
+        col(|b| b.power), col(|b| b.depth), col(|b| b.depth_err), col(|b| b.depth_snr),
+        col(|b| b.log_likelihood), col(|b| b.duration), col(|b| b.transit_time),
+    ])
+}
+
+/// Returns n, mean_mag, mean_mag_err, clipped mean / median / std, chi2_red, frequency, power, fap.
+#[pyfunction]
+#[pyo3(signature = (t, flux, err, offsets, zero_point, fmax, samples_per_peak=5.0))]
+#[allow(clippy::too_many_arguments)]
+fn summarize<'py>(
+    py: Python<'py>, t: In, flux: In, err: In, offsets: PyReadonlyArray1<i64>, zero_point: f64, fmax: f64,
+    samples_per_peak: f64,
+) -> PyResult<Vec<Vec64<'py>>> {
+    let (t, f, e) = (t.as_slice()?, flux.as_slice()?, err.as_slice()?);
+    same_len(&[t.len(), f.len(), e.len()])?;
+    let off: Vec<usize> = offsets.as_slice()?.iter().map(|&o| o as usize).collect();
+    if !off.is_sorted() || off.last().is_some_and(|&o| o > t.len()) {
+        return Err(PyValueError::new_err("offsets must be increasing and within the arrays"));
+    }
+    let opt = lightcurve::Options { zero_point, sigma: 3.0, maxiters: 5, fmax, samples_per_peak };
+    let out = lightcurve::summarize(t, f, e, &off, opt);
+    let col = |f: fn(&lightcurve::Summary) -> f64| out.iter().map(f).collect::<Vec<_>>().into_pyarray(py);
+    Ok(vec![
+        col(|s| s.n as f64), col(|s| s.mean_mag), col(|s| s.mean_mag_err), col(|s| s.clipped.mean),
+        col(|s| s.clipped.median), col(|s| s.clipped.std), col(|s| s.chi2_red), col(|s| s.peak.freq),
+        col(|s| s.peak.power), col(|s| s.peak.fap),
+    ])
+}
+
+#[pyfunction]
+fn separation<'py>(py: Python<'py>, ra0: f64, dec0: f64, ra: In, dec: In) -> PyResult<Vec64<'py>> {
+    let (r, d) = (ra.as_slice()?, dec.as_slice()?);
+    same_len(&[r.len(), d.len()])?;
+    let out: Vec<f64> = r.par_iter().zip(d).map(|(&r, &d)| catalog::separation(ra0, dec0, r, d)).collect();
+    Ok(out.into_pyarray(py))
+}
+
+#[pymodule]
+fn gaiaphot(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(flux_to_mag, m)?)?;
+    m.add_function(wrap_pyfunction!(sigma_clipped_stats, m)?)?;
+    m.add_function(wrap_pyfunction!(lombscargle, m)?)?;
+    m.add_function(wrap_pyfunction!(box_least_squares, m)?)?;
+    m.add_function(wrap_pyfunction!(summarize, m)?)?;
+    m.add_function(wrap_pyfunction!(separation, m)?)
+}

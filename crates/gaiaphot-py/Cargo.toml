@@ -1,0 +1,16 @@
+[package]
+name = "gaiaphot-py"
+version = "0.1.0"
+edition = "2024"
+description = "Python bindings for gaiaphot, used to validate and benchmark it against astropy"
+
+[lib]
+name = "gaiaphot"
+crate-type = ["cdylib"]
+doc = false
+
+[dependencies]
+gaiaphot = { path = "../gaiaphot" }
+numpy = "0.30"
+pyo3 = { version = "0.30", features = ["extension-module"] }
+rayon = "1"

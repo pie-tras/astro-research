@@ -1,0 +1,110 @@
+"""Check every gaiaphot kernel against astropy on identical inputs. Exits non-zero on a mismatch.
+
+    python validate.py CATALOG.parquet [--epochs EPOCHS.parquet]
+"""
+import argparse
+import sys
+import warnings
+
+import astropy.units as u
+import numpy as np
+import pyarrow.parquet as pq
+from astropy.coordinates import SkyCoord
+from astropy.stats import sigma_clipped_stats
+from astropy.timeseries import BoxLeastSquares, LombScargle
+
+import gaiaphot
+from common import ZP, load, synthetic
+
+failures = 0
+
+
+def check(name, got, want, tol, relative=False):
+    global failures
+    got, want = np.asarray(got, float), np.asarray(want, float)
+    same_nan = np.array_equal(np.isnan(got), np.isnan(want))
+    d = np.abs(got - want)
+    if relative:
+        d = d / np.abs(want)
+    worst = np.nanmax(d) if d.size and not np.all(np.isnan(d)) else 0.0
+    ok = same_nan and got.shape == want.shape and worst <= tol
+    failures += not ok
+    kind = "relative" if relative else "absolute"
+    print(f"{'ok  ' if ok else 'FAIL'} {name:<58} n={got.size:<8} max {kind} diff {worst:.1e} (limit {tol:.0e})")
+
+
+p = argparse.ArgumentParser()
+p.add_argument("catalog")
+p.add_argument("--epochs")
+a = p.parse_args()
+
+print("Gaia catalogue sources")
+cat = pq.read_table(a.catalog)
+col = lambda c: np.asarray(cat[c].to_numpy(zero_copy_only=False), dtype=float).copy()
+for band in ("g", "bp", "rp"):
+    f, e = col(f"phot_{band}_mean_flux"), col(f"phot_{band}_mean_flux_error")
+    m, me = gaiaphot.flux_to_mag(f, e, ZP[band])
+    q = f * u.electron / u.s
+    ref = q.to(u.mag(u.electron / u.s)).value + ZP[band]
+    check(f"{band} magnitude vs astropy.units", m, ref, 1e-13)
+    check(f"{band} magnitude error vs 2.5/ln10 * err/flux", me, 2.5 / np.log(10) * e / f, 1e-14, relative=True)
+    check(f"{band} magnitude vs the published column (float32)", m, col(f"phot_{band}_mean_mag"), 4e-6)
+ra, dec = col("ra"), col("dec")
+sep = SkyCoord(ra[0] * u.deg, dec[0] * u.deg).separation(SkyCoord(ra * u.deg, dec * u.deg)).deg
+check("separation vs SkyCoord.separation (deg)", gaiaphot.separation(ra[0], dec[0], ra, dec), sep, 1e-13)
+
+sets = [
+    ("synthetic light curves, Gaia-like sampling (direct sums)", synthetic(200)),
+    ("synthetic light curves, 200-1500 epochs (FFT)", synthetic(12, seed=2, epochs=(200, 1500))),
+]
+if a.epochs:
+    sets.append(("Gaia DR4 epoch photometry", load(a.epochs, 200)))
+for title, (t, f, e, off) in sets:
+    print(title)
+    FMAX = 10.0
+    s = gaiaphot.summarize(t, f, e, off, ZP["g"], FMAX)
+    clip_ref, power_diff, peaks, bls_got, bls_ref = [], [], [], [], []
+    for i in range(len(off) - 1):
+        r = slice(off[i], off[i + 1])
+        ti, m = t[r].copy(), ZP["g"] - 2.5 * np.log10(f[r])
+        me = 2.5 / np.log(10) * e[r] / f[r]
+        clip_ref.append(sigma_clipped_stats(m, sigma=3, maxiters=5))
+        if len(ti) < 5:
+            continue
+        ls = LombScargle(ti, m, me)
+        if i < 40:
+            freq = ls.autofrequency(maximum_frequency=FMAX)
+            # 'cython' evaluates the same sums exactly; astropy's default 'fast' approximates them.
+            ref = ls.power(freq, method="cython", assume_regular_frequency=True)
+            got = gaiaphot.lombscargle(ti, m, me, freq[0], freq[1] - freq[0], len(freq))
+            power_diff.append(np.abs(got - ref).max())
+            z, k = ref.max(), ref.argmax()
+            fap = ls.false_alarm_probability(z, method="baluev", maximum_frequency=freq[-1])
+            peaks.append((s[7][i], freq[k], s[8][i], z, s[9][i], fap))
+        if i < 40:
+            periods = np.exp(np.linspace(np.log(0.6), np.log(30), 500))
+            dur = np.array([0.05, 0.1, 0.2])
+            for obj in ("likelihood", "snr"):
+                b = BoxLeastSquares(ti, m, me).power(periods, dur, objective=obj)
+                g = gaiaphot.box_least_squares(ti, m, me, periods, dur, objective=obj)
+                bls_ref.append([b.power, b.depth, b.depth_err, b.depth_snr, b.log_likelihood, b.duration, b.transit_time])
+                bls_got.append(g)
+    clip_ref = np.array(clip_ref)
+    for j, name in enumerate(("mean", "median", "std")):
+        check(f"clipped {name} vs sigma_clipped_stats", s[3 + j], clip_ref[:, j], 1e-12)
+    check("Lomb-Scargle power vs LombScargle(method='cython')", power_diff, np.zeros(len(power_diff)), 1e-8)
+    pk = np.array(peaks)
+    check("best frequency", pk[:, 0], pk[:, 1], 1e-9)
+    check("peak power", pk[:, 2], pk[:, 3], 1e-8)
+    check("Baluev false-alarm probability", pk[:, 4], pk[:, 5], 1e-7)
+    g, w = np.array(bls_got), np.array(bls_ref)
+    # Where no box fits, both report power = -inf, but astropy leaves the other outputs
+    # uninitialised; gaiaphot sets them to NaN.
+    none = np.isneginf(w[:, 0])
+    assert np.array_equal(none, np.isneginf(g[:, 0])) and np.isnan(g[:, 1][none]).all()
+    g, w = (np.moveaxis(x, 1, 0)[:, ~none].T for x in (g, w))
+    for j, name in enumerate(("power", "depth", "depth_err", "depth_snr", "log_likelihood", "duration", "transit_time")):
+        check(f"BLS {name} vs BoxLeastSquares", g[:, j], w[:, j], 1e-9, relative=True)
+
+print("all checks passed" if not failures else f"{failures} checks FAILED")
+sys.exit(bool(failures))

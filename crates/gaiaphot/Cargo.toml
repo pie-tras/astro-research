@@ -1,0 +1,17 @@
+[package]
+name = "gaiaphot"
+version = "0.1.0"
+edition = "2024"
+description = "Fast access to Gaia data and fast photometry kernels, validated against astropy"
+
+[dependencies]
+anyhow = "1"
+arrow = { version = "60", default-features = false, features = ["csv"] }
+bytes = "1"
+cdshealpix = "0.10"
+clap = { version = "4", features = ["derive"] }
+libm = "0.2"
+parquet = { version = "60", default-features = false, features = ["arrow", "zstd", "snap", "lz4", "flate2-rust_backend"] }
+rayon = "1"
+rustfft = "6"
+ureq = { version = "3", features = ["platform-verifier"] }
