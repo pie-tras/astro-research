@@ -27,6 +27,11 @@ what others had published by then. Most were already listed by someone else.
   from the same images, by vishnu597 on Hugging Face, was not read. It holds about 8% of the stars that other searches found and the lists we did read lack, so expect it to have about 4 of the 53. The list holds only the 300 strongest events, from the version of `diffphot` before its fix for slow variables.
 * **OGLE already knew 42 more of them.** They lie within 0.5 arcsec of a star in OGLE's lists; by chance 0.2 would. For 16 the period is short enough to test
   in our 21 hours of images, and 15 follow OGLE's period. The other 26 match in position only. Two of the 42, RLMC-161380402051326 and RLMC-161380282051325, are one star.
+* **Most of the open leads do vary.** We measured all 300 again in 130 images of the same night that the search did not use ([repeat_lmc.py](repeat_lmc.py)).
+  Of the 25 best leads that are in no list, 23 change in the same way there, and by the same amount. None of the 25 turned out to be an artifact: in the images each change is a point, centred on the star.
+  RLMC-161216822050645 has few good images, but both sets give a period of 3.6 hours. RLMC-160766302047095 sits beside a saturated star and could not be measured again.
+  RLMC-160777322053368 is 0.53 arcsec from a known RR Lyrae star, but does not follow its brightness.
+* **12 weak leads are probably artifacts.** They do not repeat in the unused images. They stay in the list, rated weak. RLMC-161282302054041 was weak as well, but repeats, and looks like two stars that eclipse each other every 11.5 hours.
 * **VMC, the infrared survey of this field, settles nothing.** None of the open leads is within 0.5 arcsec of one of its variable stars, but neither are 105 of the 106 known ones:
   most of these stars are too faint or too crowded for it. The lists of others who searched the same Roman images say more. They hold 32 of the 85 leads that OGLE left in no list.
 * **No Gaia or lensing candidates.** The Gaia pilots saved rates, not events, and the full Gaia search has not run.
@@ -38,13 +43,17 @@ One score would hide the difference between "surely there" and "nobody has seen 
 | `real` | Distant movers | Variable stars |
 | --- | --- | --- |
 | confirmed | A known object, or found by another telescope where the path leads | Not used: for most stars we compared places, not periods |
-| strong | Mover grade A, or grade B that others also linked | Known, or vetted by others and coherent here |
+| strong | Mover grade A, or grade B that others also linked | Known, or vetted by others and coherent here, or good and repeats in unused images |
 | good | Grade B, or a weaker one that others also linked | Coherence 0.8 or more, not from three points or a straight drift |
 | fair | Grade C, or a clear source with a short record | Coherence 0.5 or more, or listed by others |
 | weak | The rest | The rest |
 
 **What raises a mover:** showing up in images that the search did not use lifts it one step. **What would lower it:** being absent from
 clean images that should show it.
+
+**The same holds for a variable star:** a correlation of 0.8 or more between its brightness in the unused images and in ours lifts it one step, and under 0.3 makes it weak.
+Of 5,233 ordinary stars, 0.5% reach 0.8, and some of those may really vary. The unused images are from the same night and detector, so an instrument effect
+that lasts for hours could repeat too. Periods in `evidence` come from 21 hours of images and can be off by a factor of two.
 
 * **Mover grades** (set with the [search](../docs/slow-movers.md)). C: 3 or more UTC days and 3 or more days of arc. B: also 8 or more detections, seen in half of the
   images outside F213, stacked signal-to-noise of 5 and chi-squared per degree of freedom under 4. A: also 10 detections, seen in 60%, and F146 26.6 or brighter. D: the rest.

@@ -85,6 +85,7 @@ def fast_movers():
 def variables():
     rows = []
     ogle = pd.read_csv(HERE / "input/ogle_matches.csv").set_index("event_id")
+    repeat = pd.read_csv(HERE / "input/lmc_repeat.csv").set_index("event_id")
     for x in pd.read_csv(HERE / "input/lmc_variables.csv", keep_default_na=False, na_values={
             c: [""] for c in ("time_coherence", "three_point_share", "straight_line_share")}).itertuples():
         c, o = x.time_coherence, ogle.loc[x.event_id] if x.event_id in ogle.index else None
@@ -98,10 +99,23 @@ def variables():
             real = "fair"
         else:
             real = "weak"
+        # images the search did not use, see repeat_lmc.py
+        again = repeat.loc[x.event_id]
+        if again.repeat_corr >= 0.8:
+            real = {"good": "strong", "fair": "good", "weak": "fair"}.get(real, real)
+        elif again.repeat_corr < 0.3:
+            real = "weak"
         s = status(known, x.published_as, x.unvetted_in)
         # one list made from the same images was not read, see README.md
         s = "not checked" if s == "unlisted" else s
         why = f"coherence {c:.2f}; three brightest points hold {100 * x.three_point_share:.0f}% of the signal" if c == c else "too few good points to test"
+        if again.repeat_corr != again.repeat_corr:
+            why += "; could not be compared in unused images"
+        else:
+            why += (f"; {'repeats' if again.repeat_corr >= 0.8 else 'does not repeat' if again.repeat_corr < 0.3 else 'repeats in part'} "
+                    f"in {again.unused_images:.0f} unused images (correlation {again.repeat_corr:.2f})")
+        if again.period_hours == again.period_hours:
+            why += f"; period about {again.period_hours:.1f} hours, or half or twice that"
         if o is not None and not x.known:
             why += f"; {o.ogle} is {o.separation_arcsec:.2f} arcsec away"
             if not o.matched:
