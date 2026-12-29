@@ -8,6 +8,7 @@ use photdata::schema::Table;
 use photdata::store::{Origin, Store};
 use photdata::{coverage, diffphot, gaia, store};
 use std::fs::File;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -145,17 +146,18 @@ fn main() -> Result<()> {
             eprintln!("read {read:.1?}, matched {} x {} in {:.1?}", first.len(), other.len(), t.elapsed());
             eprintln!("{} of {} {anchor} sources in the field matched, half within {:.0} mas", m.matched, m.anchors, m.median * 1e3);
             eprintln!("frame offset taken out: {:.1} mas east, {:.1} mas north", m.offset.0 * 1e3, m.offset.1 * 1e3);
-            eprintln!("expected false: {:.2}%. With the anchors shifted sideways, {:.2}% of them still match", m.expected_false * 100.0, m.shifted * 100.0);
+            eprintln!("expected false: {:.2}% from the probabilities, {:.2}% from matching a shifted sky", m.expected_false * 100.0, m.shifted_false * 100.0);
             eprintln!("{} more sources share the light of a matched one", m.links.len() - m.matched);
             let name = format!("{anchor}-{dataset}{}", section.map(|s| format!("-{s}")).unwrap_or_default());
             let p = s.write(Table::Objects, &origin("all", &name), &matching::objects(&first, &other, &m)?)?;
             eprintln!("saved {}", p.display());
         }
         Command::Coverage { ra, dec, dataset } => {
-            println!("dataset,band,time,mjd_utc,exposure_s,depth_ujy,exposure_id");
+            let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+            writeln!(out, "dataset,band,time,mjd_utc,exposure_s,depth_ujy,exposure_id")?;
             let show = |v: f64| if v.is_finite() { v.to_string() } else { String::new() };
             for e in coverage::exposures(&s, dataset.as_deref())?.iter().filter(|e| e.covers(ra, dec)) {
-                println!("{},{},{},{},{},{},{}", e.dataset, e.band, e.time, show(e.mjd_utc), show(e.exposure_s), show(e.depth), e.exposure_id);
+                writeln!(out, "{},{},{},{},{},{},{}", e.dataset, e.band, e.time, show(e.mjd_utc), show(e.exposure_s), show(e.depth), e.exposure_id)?;
             }
         }
         Command::Check => {

@@ -155,7 +155,7 @@ The light curve of a `moving` event is its rows here.
 | amplitude, amplitude_err | float64 | yes | change of flux, negative for a dip |
 | rate_ra, rate_dec | float64 | yes | motion in arcsec per hour, `rate_ra` along the sky |
 | params | string | yes | JSON with what only this search knows, such as `{"period": 3.2}` |
-| vet_status | string | yes | null: not checked. `pass`, `reject`, or `known` for a catalogued object |
+| vet_status | string | yes | null: not checked. `pass`; `reject`; `unconfirmed` if nothing speaks against it but nothing independent supports it; or `known` for a catalogued object |
 | vet_reasons | string | yes | short names, comma-separated |
 | vet_score | float64 | yes | probability that it is real, 0 to 1 |
 | run_path | string | yes | `diffphot` run directory with its images, relative to the store or absolute |

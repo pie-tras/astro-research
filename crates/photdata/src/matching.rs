@@ -3,7 +3,7 @@
 //! The catalogue with proper motions, Gaia, is the anchor. Its stars are moved to the time of the other catalogue, the two
 //! frames are lined up, and every pair closer than `radius` gets the probability that it is one star. That compares how
 //! often pairs at such a separation are real with how often they happen by chance. Both are measured from the data:
-//! chance by matching against stars shifted sideways, separately for bright and faint stars. So it needs no error bars, which image
+//! chance by matching against stars shifted sideways and by counting neighbours too far away to be the same star, separately for bright and faint stars. So it needs no error bars, which image
 //! catalogues often lack.
 
 use crate::column::{self, f64s, i64s, strings};
@@ -191,7 +191,8 @@ pub fn pairs(ra1: &[f64], dec1: &[f64], ra2: &[f64], dec2: &[f64], radius: f64) 
 
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
-    /// Largest separation considered, arcsec. Has to be larger than any offset between the two frames.
+    /// Largest separation considered, arcsec. Has to be larger than any offset between the two frames, and several times
+    /// larger than the position errors, because its outer part measures the crowding.
     pub radius: f64,
     /// Smallest probability of a match.
     pub accept: f64,
@@ -230,8 +231,9 @@ pub struct Outcome {
     pub matched: usize,
     /// Mean of `1 - probability` over the matches.
     pub expected_false: f64,
-    /// The same matching with all anchors shifted sideways, where every match is false: matches per anchor.
-    pub shifted: f64,
+    /// The same share from a second method: how many anchors match when shifted sideways, where every match is false, times
+    /// the anchors that have no partner.
+    pub shifted_false: f64,
     /// Offset of the second frame from the first, arcsec east and north. Already taken out.
     pub offset: (f64, f64),
     /// Separation that holds half of the matches, arcsec.
@@ -260,8 +262,11 @@ impl Model {
         sep.iter().for_each(|s| n[ring(*s)] += 1.0);
         let area = |k: usize| edge[k].powi(2) - if k == 0 { 0.0 } else { edge[k - 1].powi(2) };
         // Chance pairs are spread evenly, so all rings share one density. The floor is one pair in the whole circle.
-        let density = (chance.len() as f64 / copies).max(1.0) / radius.powi(2);
-        let real: Vec<f64> = (0..RINGS).map(|k| (n[k] - density * area(k)).max(0.0)).collect();
+        // Stars also cluster: a bright one has more neighbours than an empty place nearby does. The outer half of
+        // the circle, too far out for real pairs, counts them.
+        let outer = sep.iter().filter(|s| **s > radius * 0.5f64.sqrt()).count() as f64 * 2.0;
+        let density = (chance.len() as f64 / copies).max(outer).max(1.0) / radius.powi(2);
+        let real: Vec<f64> = (0..RINGS).map(|k| n[k] - density * area(k)).collect();
         // Real pairs get rarer per area going out. Merging rings until they do takes out most of the noise.
         let mut pool: Vec<(f64, f64, usize)> = Vec::new();
         for (k, r) in real.iter().enumerate() {
@@ -274,8 +279,9 @@ impl Model {
                 *pool.last_mut().unwrap() = (a.0 + b.0, a.1 + b.1, a.2 + b.2);
             }
         }
-        let ratio = pool.iter().flat_map(|p| std::iter::repeat_n(p.0 / p.1 / density, p.2)).collect();
-        Model { edge, ratio, found: (real.iter().sum::<f64>() / anchors.max(1) as f64).min(0.999) }
+        let ratio = pool.iter().flat_map(|p| std::iter::repeat_n((p.0 / p.1 / density).max(0.0), p.2)).collect();
+        let found = pool.iter().map(|p| p.0.max(0.0)).sum::<f64>() / anchors.max(1) as f64;
+        Model { edge, ratio, found: found.min(0.999) }
     }
     fn ratio(&self, sep: f64) -> f64 {
         self.ratio[self.edge.partition_point(|e| *e < sep).min(RINGS - 1)]
@@ -411,10 +417,17 @@ pub fn matched(anchor: &Catalog, other: &Catalog, opt: Options) -> Result<Outcom
     let matched = links.len();
     let expected_false = if matched == 0 { 0.0 } else { links.iter().map(|l| 1.0 - l.probability).sum::<f64>() / matched as f64 };
     let median = middle(links.iter().map(|l| l.separation));
-    let shifted = chance.iter().map(|c| pick(weigh(c)).0.len()).sum::<usize>() as f64 / 4.0 / inside.len() as f64;
+    let lone: f64 = chance
+        .iter()
+        .map(|c| {
+            let picked: std::collections::HashSet<usize> = pick(weigh(c)).0.iter().map(|l| l.anchor).collect();
+            inside.iter().zip(&class).filter(|(i, _)| picked.contains(i)).map(|(_, c)| 1.0 - models[*c].found).sum::<f64>()
+        })
+        .sum();
+    let shifted_false = if matched == 0 { 0.0 } else { lone / 4.0 / matched as f64 };
     links.extend(rest.into_iter().map(|(_, l)| Link { relation: Relation::Blend, ..l }));
     links.sort_by_key(|l| (l.anchor, l.relation != Relation::Match, l.other));
-    Ok(Outcome { links, anchors: inside.len(), matched, expected_false, shifted, offset, median })
+    Ok(Outcome { links, anchors: inside.len(), matched, expected_false, shifted_false, offset, median })
 }
 
 /// The part of the sky a catalogue fills, as cells that hold about ten of its stars.
@@ -550,7 +563,7 @@ mod tests {
         let right = best.iter().filter(|l| a.id[l.anchor] == b.id[l.other]).count();
         let both = a.id.iter().filter(|i| b.id.binary_search(i).is_ok()).count();
         let wrong = 1.0 - right as f64 / best.len() as f64;
-        eprintln!("{right} of {both} right, {wrong} wrong, expected {}, shifted {}", o.expected_false, o.shifted);
+        eprintln!("{right} of {both} right, {wrong} wrong, expected {}, shifted {}", o.expected_false, o.shifted_false);
         assert!(right as f64 > 0.95 * both as f64 && wrong < 0.02);
         assert!((wrong - o.expected_false).abs() < 0.01);
         let t = objects(&a, &b, &o).unwrap();
