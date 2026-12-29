@@ -2,7 +2,8 @@
 
 Four catalogued objects that the search found without being told. Where Roman's images put them agrees with their published orbits, which tests both the search and these pictures.
 
-* `index.html` in this folder has maps that turn and zoom. GitHub shows only its code, so clone or download `findings/visuals/` and open it from disk.
+* [The interactive page](https://pie-tras.github.io/astro-research/findings/visuals/roman-xmm-lss-known/), with maps that turn and zoom
+* [All findings](https://pie-tras.github.io/astro-research/findings/visuals/)
 
 ## In the images
 

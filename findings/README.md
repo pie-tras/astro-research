@@ -8,7 +8,7 @@ what others had published by then. Most were already listed by someone else.
 | [ranked.csv](ranked.csv) | All 554, strongest evidence first, with position, both ratings, other people's names for it and the reasons |
 | [unlisted.csv](unlisted.csv) | The two that no list contains and we have not posted: RXL0158 and RXL0214 |
 | [skydex/](skydex/findings/roman-xmm-lss-nine-distant.md) | Our Skydex entry for nine movers, as posted on 29 December 2026: [skydex.org/roman-xmm-lss-nine-distant](https://skydex.org/roman-xmm-lss-nine-distant). Changes go to Skydex by pull request, so change both |
-| [visuals/](visuals) | Our own page for each finding, with moving images, maps and how it was found: [the 11 movers](visuals/roman-xmm-lss-unlisted/README.md), [four known objects seen again](visuals/roman-xmm-lss-known/README.md) with their orbits, and [a variable star](visuals/roman-lmc-variable/README.md). Made by [python/visuals](../docs/visuals.md) |
+| [visuals/](visuals) | Our own page for each finding, with moving images, maps and how it was found. **[See them live](https://pie-tras.github.io/astro-research/findings/visuals/)**, or read them here: [the 11 movers](visuals/roman-xmm-lss-unlisted/README.md), [four known objects seen again](visuals/roman-xmm-lss-known/README.md) with their orbits, and [a variable star](visuals/roman-lmc-variable/README.md). Made by [python/visuals](../docs/visuals.md) |
 | [rank.py](rank.py), [input/](input) | The rules as code, and the measurements they use. `python3 findings/rank.py` rewrites both lists, and [match_ogle.py](match_ogle.py) repeats the comparison with OGLE |
 
 ## What came out

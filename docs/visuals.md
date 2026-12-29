@@ -33,7 +33,10 @@ Each animation is also an MP4 when `ffmpeg` is there. Skydex takes neither GIF n
 `--repo findings/visuals` also writes `findings/visuals/<id>/`, beside the Skydex entries:
 
 * `README.md`, which GitHub shows with its moving pictures.
-* `index.html`, the page with maps to turn. GitHub shows only its code, so open it from a clone. It needs `page.js` and `sky.js` from the folder above.
+* `index.html`, the page with maps to turn. It needs `page.js` and `sky.js` from the folder above, and also opens from a clone.
+
+It then rewrites `findings/visuals/index.html`, which lists every finding that has a folder there. GitHub Pages serves the `main` branch, so a merge puts both at
+[pie-tras.github.io/astro-research/findings/visuals](https://pie-tras.github.io/astro-research/findings/visuals/) a minute or two later. Pages serves the whole repository, not only this folder.
 
 The animations there are WebP, about a tenth the size of the GIFs: 8 MB for 11 objects, 3 MB for four. Git keeps every version, so commit them when a finding changes and not after every run.
 The folder of the finding is replaced each time. Do not edit it by hand.

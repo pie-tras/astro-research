@@ -15,6 +15,8 @@ Fast science tools in Rust for high-volume survey data.
 * `eventview` shows detected events: the images around each one, the photometry rings that were used
   and the light curve. See [Viewing events](#viewing-events).
 
+**What we found:** [the findings, with images and maps](https://pie-tras.github.io/astro-research/findings/visuals/), and [every candidate, ranked](findings/README.md).
+
 **To help compute:** `./survey test` sets everything up and searches 1% of the Gaia sky. See
 [docs/run-manager.md](docs/run-manager.md).
 

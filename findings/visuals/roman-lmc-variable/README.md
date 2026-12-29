@@ -2,7 +2,8 @@
 
 The event with the highest signal to noise in 130 Roman images of one crowded field. It is a known star, not a discovery: OGLE lists it as OGLE-LMC-ECL-13722, two stars that eclipse each other every 3.8 days. The images span 21 hours, so they show part of one orbit.
 
-* `index.html` in this folder has maps that turn and zoom. GitHub shows only its code, so clone or download `findings/visuals/` and open it from disk.
+* [The interactive page](https://pie-tras.github.io/astro-research/findings/visuals/roman-lmc-variable/), with maps that turn and zoom
+* [All findings](https://pie-tras.github.io/astro-research/findings/visuals/)
 
 ## Where it is
 

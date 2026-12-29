@@ -25,6 +25,7 @@ def write(spec, out, to, media, shared=None):
     html = (HERE / "page.html").read_text().replace("TITLE", spec.title.replace("&", "&amp;").replace("<", "&lt;"))
     if shared:
         html = html.replace('src="sky.js"', 'src="../sky.js"').replace('src="page.js"', 'src="../page.js"')
+        html = html.replace("<header>", '<header><p><a href="../index.html">All findings</a></p>')
     (to / "index.html").write_text(html)
 
 
