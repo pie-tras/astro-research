@@ -83,9 +83,9 @@ faint a signal can be found, and the fakes do not go through the event filter.
 
 * All but `stars` are [common tables](photometry-format.md): fluxes in microjansky and times in TDB. `stars` has the columns of
   `gaiaphot lightcurves`, in 32 bits, with Vega magnitudes.
-* The filter is described in [event-filter.md](event-filter.md). It was tested with the event settings in the default `run.toml` only. Over 40
-  sections, 0.7% of events passed, 11.7% could not be confirmed and the rest were rejected. That would be about
-  2.4 million passing events in all of Gaia, far too many to look at one by one.
+* The filter is described in [event-filter.md](event-filter.md). It was tested with the event settings in the default `run.toml` only. Over 24
+  sections, 0.5% of events passed, 12.3% could not be confirmed and the rest were rejected. That would be about
+  1.7 million passing events in all of Gaia, far too many to look at one by one.
 * Stars whose G measurements all lack a time are left out. They were 0.1% of the one file checked.
 * The order of sections jumps around the sky, so any first part of a run is a fair sample of all of it.
 
