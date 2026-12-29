@@ -99,7 +99,7 @@ def variables():
         else:
             real = "weak"
         s = status(known, x.published_as, x.unvetted_in)
-        # two lists made from the same images could not be reached, see README.md
+        # one list made from the same images was not read, see README.md
         s = "not checked" if s == "unlisted" else s
         why = f"coherence {c:.2f}; three brightest points hold {100 * x.three_point_share:.0f}% of the signal" if c == c else "too few good points to test"
         if o is not None and not x.known:

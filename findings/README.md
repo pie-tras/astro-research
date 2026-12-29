@@ -18,13 +18,13 @@ what others had published by then. Most were already listed by someone else.
 | Distant movers, Roman program 1400 (XMM-LSS) | 232 | 7 | 214 | **11** | 0 |
 | Distant movers, Roman program 1083 (ecliptic) | 4 | 0 | 4 | 0 | 0 |
 | Asteroids in the same ecliptic images | 13 | 5 | 8 | 0 | 0 |
-| Variable stars and brief events, Roman program 1018 (LMC) | 300 | 106 | 95 | 0 | 99 |
+| Variable stars and brief events, Roman program 1018 (LMC) | 300 | 106 | 107 | 0 | 87 |
 | Variables, ZTF field 354 | 5 | 1 | 0 | 0 | 4 |
 
 * **Nine of the 11 are on Skydex as candidates.** They also show in images that the search did not use. RXL0158 has no such image outside
   F213, and for RXL0214 the test settles nothing, so those two are not posted.
-* **The variable stars are leads, not finds.** 99 are open: 46 are in lists that nobody has vetted, and 53 are in no list we could read. Two more lists
-  from the same images, by N. Hernandez (Zenodo) and vishnu597 (Hugging Face), could not be reached from here, so none of the 53 is called unlisted. The list holds only the 300 strongest events, from the version of `diffphot` before its fix for slow variables.
+* **The variable stars are leads, not finds.** 87 are open: 34 are in lists that nobody has vetted, and 53 are in no list we could read. One more list
+  from the same images, by vishnu597 on Hugging Face, was not read. It holds about 8% of the stars that other searches found and the lists we did read lack, so expect it to have about 4 of the 53. The list holds only the 300 strongest events, from the version of `diffphot` before its fix for slow variables.
 * **OGLE already knew 42 more of them.** They lie within 0.5 arcsec of a star in OGLE's lists; by chance 0.2 would. For 16 the period is short enough to test
   in our 21 hours of images, and 15 follow OGLE's period. The other 26 match in position only. Two of the 42, RLMC-161380402051326 and RLMC-161380282051325, are one star.
 * **VMC, the infrared survey of this field, settles nothing.** None of the open leads is within 0.5 arcsec of one of its variable stars, but neither are 105 of the 106 known ones:
@@ -59,7 +59,7 @@ clean images that should show it.
 | known | In a catalogue, or an orbit was published before Roman took the images |
 | published | Another person listed it from the same or later images |
 | unvetted list | Only in a list that was not vetted, or that rejected it |
-| not checked | In no list we could read, but one that matters could not be reached: two lists from the same images for the LMC stars, Gaia for the ZTF ones |
+| not checked | In no list we could read, but one that matters could not be reached: one list from the same images for the LMC stars, Gaia for the ZTF ones |
 | unlisted | Not in Skydex, JPL's distant orbits, or the Minor Planet Center's orbits and isolated tracklets (nine also passed MPChecker, which covers all asteroids). **Not the same as new** |
 | posted by us | Unlisted until we posted it on Skydex on 29 December 2026 |
 
@@ -78,5 +78,6 @@ The Skydex repository on 29 December 2026 (tables CC BY 4.0). For program 1400: 
 `xmm40d` by @OortCloudd. For program 1083: entries by @Belzedar94, @twobitapps and @lbillings-pixel, and R. Pinho's list as quoted in them. For the LMC: mainly
 `roman-lmc-short-period-variable-candidates` by @pmcao and colleagues, Gaia DR4, and the variable star lists of [OGLE-IV](https://www.astrouw.edu.pl/ogle/ogle4/OCVS/) and
 OGLE-III (Soszynski and colleagues), compared by [match_ogle.py](match_ogle.py) with the result in [input/ogle_matches.csv](input/ogle_matches.csv).
-Also for the LMC: the follow-up `independent-lists-compared` by @praz88, the labels of [scope-ml](https://github.com/scope-ml/roman) (Agrawal and colleagues, in preparation; preliminary, given by an AI from plots),
+Also for the LMC: the follow-up `independent-lists-compared` by @praz88 and the newest versions of its star lists on [Zenodo](https://doi.org/10.5281/zenodo.25661008),
+the eclipsing candidates of [N. Hernandez](https://doi.org/10.5281/zenodo.25522371), the labels of [scope-ml](https://github.com/scope-ml/roman) (Agrawal and colleagues, in preparation; preliminary, given by an AI from plots),
 and the variable star tables of VMC data release 7 in the ESO archive. These were matched within 0.3 arcsec, VMC within 0.5. The match per mover is in [input/published_matches.csv](input/published_matches.csv).
