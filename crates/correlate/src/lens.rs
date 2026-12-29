@@ -212,7 +212,7 @@ mod tests {
                 mass_jupiter: 10f64.powf(rng.between(-2.5, 1.0)),
                 distance_kpc: rng.between(1.0, 7.0),
                 motion: rng.between(3.0, 10.0),
-                angle: rng.between(0.0, 6.28),
+                angle: rng.between(0.0, std::f64::consts::TAU),
                 u0: rng.between(-0.8, 0.8),
                 t0: 6000.0,
             };
