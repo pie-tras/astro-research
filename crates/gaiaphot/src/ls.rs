@@ -46,6 +46,7 @@ const COARSE: usize = 8;
 const BLOCK: usize = FINE * COARSE;
 
 /// A light curve reduced to centred times, normalised weights and weighted residuals.
+#[derive(Default)]
 pub struct Prepared {
     pub(crate) t: Vec<f64>,
     pub(crate) w: Vec<f64>,
@@ -55,18 +56,28 @@ pub struct Prepared {
 
 impl Prepared {
     pub fn new(t: &[f64], y: &[f64], dy: &[f64]) -> Prepared {
+        let mut p = Prepared::default();
+        p.fill(t, y, dy);
+        p
+    }
+
+    /// Populate this buffer from `(t, y, dy)`, reusing its existing allocations.
+    pub fn fill(&mut self, t: &[f64], y: &[f64], dy: &[f64]) {
         let n = t.len();
         assert!(y.len() == n && dy.len() == n);
-        let mut w: Vec<f64> = dy.iter().map(|e| 1.0 / (e * e)).collect();
-        let sw: f64 = w.iter().sum();
-        w.iter_mut().for_each(|w| *w /= sw);
-        let mean: f64 = w.iter().zip(y).map(|(w, y)| w * y).sum();
+        self.w.clear();
+        self.w.extend(dy.iter().map(|e| 1.0 / (e * e)));
+        let sw: f64 = self.w.iter().sum();
+        self.w.iter_mut().for_each(|w| *w /= sw);
+        let mean: f64 = self.w.iter().zip(y).map(|(w, y)| w * y).sum();
         // The power does not depend on the time origin; mid-range keeps the phases small.
         let (lo, hi) = t.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &x| (a.min(x), b.max(x)));
         let mid = 0.5 * (lo + hi);
-        let wy: Vec<f64> = w.iter().zip(y).map(|(w, y)| w * (y - mean)).collect();
-        let yy = wy.iter().zip(y).map(|(wy, y)| wy * (y - mean)).sum();
-        Prepared { t: t.iter().map(|t| t - mid).collect(), w, wy, yy }
+        self.t.clear();
+        self.t.extend(t.iter().map(|&ti| ti - mid));
+        self.wy.clear();
+        self.wy.extend(self.w.iter().zip(y).map(|(&w, &y)| w * (y - mean)));
+        self.yy = self.wy.iter().zip(y).map(|(&wy, &y)| wy * (y - mean)).sum();
     }
 }
 
@@ -109,17 +120,16 @@ fn gls(yy: f64, yc: f64, ys: f64, c: f64, s: f64, cc: f64, cs: f64) -> f64 {
     if det > 1e-12 { (ssv * yc * yc + ccv * ys * ys - 2.0 * csv * yc * ys) / (yy * det) } else { 0.0 }
 }
 
-/// `(cos, sin)` of the fine steps `0..FINE` of `df` for every epoch.
-fn fine_table(p: &Prepared, df: f64) -> Vec<[[f64; FINE]; 2]> {
-    p.t.iter()
-        .map(|&t| {
-            let mut r = [[0.0; FINE]; 2];
-            for k in 0..FINE {
-                (r[1][k], r[0][k]) = sincos_turns::<false>(turns::<false>(df * k as f64, t));
-            }
-            r
-        })
-        .collect()
+/// `(cos, sin)` of the fine steps `0..FINE` of `df` for every epoch, reusing `out`.
+fn fill_fine_table(p: &Prepared, df: f64, out: &mut Vec<[[f64; FINE]; 2]>) {
+    out.clear();
+    out.extend(p.t.iter().map(|&t| {
+        let mut r = [[0.0; FINE]; 2];
+        for k in 0..FINE {
+            (r[1][k], r[0][k]) = sincos_turns::<false>(turns::<false>(df * k as f64, t));
+        }
+        r
+    }));
 }
 
 #[inline(always)]
@@ -178,35 +188,46 @@ fn direct(p: &Prepared, fine: &[[[f64; FINE]; 2]], grid: Grid, first: usize, out
     }
 }
 
+/// Fuse NUFFT deconvolution (`* g[i]`) with GLS power evaluation, avoiding three `Vec<c64>` buffers.
 #[inline(always)]
-fn combine_body<const FMA: bool>(yy: f64, y: &[c64], w: &[c64], w2: &[c64], out: &mut [f64]) {
+fn combine_deconv_body<const FMA: bool>(yy: f64, y: &[c64], w: &[c64], w2: &[c64], g: &[f64], out: &mut [f64]) {
     let n = out.len();
-    let (y, w, w2) = (&y[..n], &w[..n], &w2[..n]);
+    let (y, w, w2, g) = (&y[..n], &w[..n], &w2[..n], &g[..n]);
     for i in 0..n {
-        out[i] = gls(yy, y[i].re, y[i].im, w[i].re, w[i].im, 0.5 * (1.0 + w2[i].re), 0.5 * w2[i].im);
+        let s = g[i];
+        let (yc, ys) = (y[i].re * s, y[i].im * s);
+        let (cm, sm) = (w[i].re * s, w[i].im * s);
+        let (c2, s2) = (w2[i].re * s, w2[i].im * s);
+        out[i] = gls(yy, yc, ys, cm, sm, 0.5 * (1.0 + c2), 0.5 * s2);
     }
 }
 
 dispatch! {
-    fn combine(yy: f64, y: &[c64], w: &[c64], w2: &[c64], out: &mut [f64]) => combine_body
+    fn combine_deconv(yy: f64, y: &[c64], w: &[c64], w2: &[c64], g: &[f64], out: &mut [f64]) => combine_deconv_body
 }
 
 /// FFT plans and buffers, reused from one light curve to the next.
 #[derive(Default)]
-pub struct Workspace([Nufft; 3]);
+pub struct Workspace {
+    nufft: [Nufft; 3],
+    fine: Vec<[[f64; FINE]; 2]>,
+}
 
 /// Power at every grid frequency, on the calling thread.
 pub fn power_into(p: &Prepared, grid: Grid, ws: &mut Workspace, out: &mut [f64]) {
     assert_eq!(out.len(), grid.n);
     if grid.n == 0 {
     } else if p.t.len() < NUFFT_FROM {
-        direct(p, &fine_table(p, grid.df), grid, 0, out);
+        fill_fine_table(p, grid.df, &mut ws.fine);
+        direct(p, &ws.fine, grid, 0, out);
     } else {
-        let [a, b, c] = &mut ws.0;
-        a.run(&p.t, &p.wy, grid.f0, grid.df, grid.n);
-        b.run(&p.t, &p.w, grid.f0, grid.df, grid.n);
-        c.run(&p.t, &p.w, 2.0 * grid.f0, 2.0 * grid.df, grid.n);
-        combine(p.yy, a.output(), b.output(), c.output(), out);
+        let [a, b, c] = &mut ws.nufft;
+        let (gy, gw, gw2, g) = Nufft::run_gls_triple(a, b, c, &p.t, &p.wy, &p.w, grid.f0, grid.df, grid.n, false);
+        let h = grid.n / 2;
+        let m = gy.len();
+        let (neg, pos) = out.split_at_mut(h);
+        combine_deconv(p.yy, &gy[m - h..], &gw[m - h..], &gw2[m - h..], &g[..h], neg);
+        combine_deconv(p.yy, &gy[..grid.n - h], &gw[..grid.n - h], &gw2[..grid.n - h], &g[h..], pos);
     }
 }
 
@@ -219,24 +240,31 @@ pub fn power_par(p: &Prepared, grid: Grid, ws: &mut Workspace) -> Vec<f64> {
     const CHUNK: usize = 16 * BLOCK;
     // The direct sums use every core while the three FFTs use at most three.
     if p.t.len() < NUFFT_FROM * rayon::current_num_threads().div_ceil(3) {
-        let fine = fine_table(p, grid.df);
-        out.par_chunks_mut(CHUNK).enumerate().for_each(|(c, o)| direct(p, &fine, grid, c * CHUNK, o));
+        fill_fine_table(p, grid.df, &mut ws.fine);
+        let fine = &ws.fine;
+        out.par_chunks_mut(CHUNK).enumerate().for_each(|(c, o)| direct(p, fine, grid, c * CHUNK, o));
     } else {
-        let [a, b, c] = &mut ws.0;
+        let [a, b, c] = &mut ws.nufft;
+        let (gy, gw, gw2, g) = Nufft::run_gls_triple(a, b, c, &p.t, &p.wy, &p.w, grid.f0, grid.df, grid.n, true);
+        let h = grid.n / 2;
+        let m = gy.len();
+        let (neg, pos) = out.split_at_mut(h);
         rayon::join(
-            || a.run(&p.t, &p.wy, grid.f0, grid.df, grid.n),
             || {
-                rayon::join(
-                    || b.run(&p.t, &p.w, grid.f0, grid.df, grid.n),
-                    || c.run(&p.t, &p.w, 2.0 * grid.f0, 2.0 * grid.df, grid.n),
-                )
+                neg.par_chunks_mut(CHUNK).enumerate().for_each(|(c, o)| {
+                    let s = c * CHUNK;
+                    let r = m - h + s..m - h + s + o.len();
+                    combine_deconv(p.yy, &gy[r.clone()], &gw[r.clone()], &gw2[r], &g[s..s + o.len()], o);
+                });
+            },
+            || {
+                pos.par_chunks_mut(CHUNK).enumerate().for_each(|(c, o)| {
+                    let s = c * CHUNK;
+                    let r = s..s + o.len();
+                    combine_deconv(p.yy, &gy[r.clone()], &gw[r.clone()], &gw2[r], &g[h + s..h + s + o.len()], o);
+                });
             },
         );
-        let (y, w, w2) = (a.output(), b.output(), c.output());
-        out.par_chunks_mut(CHUNK).enumerate().for_each(|(c, o)| {
-            let r = c * CHUNK..c * CHUNK + o.len();
-            combine(p.yy, &y[r.clone()], &w[r.clone()], &w2[r], o);
-        });
     }
     out
 }
