@@ -39,7 +39,7 @@ additions: image photometry as its own stage, object identity, and a run manager
 | Event viewer | Exists | `diffphot` runs and simulated events | Events from light curves without images |
 | Object identity | Exists | `photdata match`: Gaia to one other dataset, one filter at a time | Joining the same star from overlapping detectors and filters |
 | Correlation and its viewer | Planned | A [study](https://claude.ai/artifact/DD9u832MKeX6Da5NhHqZ2k) of what can work | See [Correlation](#correlation) |
-| Run manager | Planned | Nothing | See [plans.md](plans.md#how-a-long-run-should-work) |
+| Run manager | Exists | `survey`: all Gaia DR4 light curves, in sections, with stop and restart. See [run-manager.md](run-manager.md) | Other datasets, cloud storage |
 
 ## What the outline was missing
 
@@ -105,11 +105,11 @@ Rules:
 
 | Crate | Content |
 | --- | --- |
-| `photdata` (new) | Schema, times, readers and writers shared by all crates |
+| `photdata` | Schema, times, readers and writers shared by all crates |
 | `gaiaphot` | Split over time: Gaia access stays, the kernels move to a crate without "gaia" in its name |
 | `diffphot` | Image photometry, one reader per telescope |
 | `correlate` (new) | Object matching and event linking |
-| `survey` (new) | Run manager |
+| `survey` | Run manager |
 | `eventview` | Same `EventSource` trait, plus linked events |
 
 The split can wait until a second dataset needs it. The schema cannot, since every later stage reads it.
