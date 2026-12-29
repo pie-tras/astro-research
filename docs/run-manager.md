@@ -1,77 +1,105 @@
-# Run manager
+# Searching all of Gaia
 
-`survey` takes all Gaia DR4 light curves through every step, one file ("section") at a time. Stop it whenever you
-like. The same command continues it.
+`survey` searches all Gaia DR4 light curves for periods and one-time events, one file at a time. It needs Linux or
+macOS, about 4 GB of memory and an internet connection.
 
 ```sh
-cargo build --release
-alias survey=target/release/survey
-
-survey init data/gaia                    # writes run.toml and the list of 33,470 sections
-survey run data/gaia --sections 335      # an even 1% sample of the sky
-survey status data/gaia                  # progress, findings, disk use, time left
-survey run data/gaia                     # everything that is left
+git clone https://github.com/pie-tras/astro-research
+cd astro-research
+./survey test
 ```
 
-Decide on the settings in `run.toml` with the 1%, then leave them alone.
+The first start builds the program, which takes a few minutes, and offers to install Rust if it is missing. Then it checks the computer and the
+connection, chooses settings, says how long an even 1% of the sky will take, and asks before it starts.
+
+| Command | What it does |
+| --- | --- |
+| `./survey test` | Search 1% of the sky, to try out the computer and the settings |
+| `./survey full` | Search the rest. Keeps what the test has done |
+| `./survey status` | Progress, findings, time left and problems, ready to paste to others |
+| `./survey combine FOLDER...` | Add the results that others computed |
+
+Press Ctrl-C whenever you like, and give the same command to continue. Results go to `data/gaia`, or to the one run folder that
+is already in `data`; `--dir` chooses another.
+
+Look at the settings in `run.toml` and the results of the test before the full run, and then leave the settings alone.
 
 ## What it needs
 
-| | With the period search | Without (`fmax = 0`) |
+| | 1% test | Everything |
 | --- | --- | --- |
-| Computing, 4 cores | about 1 minute per section, 24 days | about 0.7 s per section, 6 hours |
-| Downloading, 2 at a time | about 5 s per section, 24 hours; little of it is waited for | The same; it sets the pace |
-| Memory | about 2 GB | about 3 GB |
-| Results | about 420 GB | about 320 GB |
+| Computing, 4 threads of a cloud machine | 5 to 7 hours | about 24 days |
+| Download | 39 GB | 3.9 TB |
+| Disk | 5 GB | about 420 GB |
 
-Measured on 29 December 2026, over a few sections with the period search and 40 without, and scaled to all of them. A home
-connection may well be slower. All sections together are about 3.9 TB to download (56% of the files, from four of them), and the 1% sample is 39 GB. Over half of the results without periods are light curves of stars with an event that was not
-rejected. No downloaded file is kept on disk.
+With `fmax = 0` in `run.toml` there is no period search. Computing then takes a few hours for everything, the download sets the pace, and the
+results take about 320 GB. Measured on 29 December 2026 over a few files with the period search and 40 without, and scaled up. No downloaded
+file is kept on disk.
 
-## Fitting it to a computer
+## Options
 
-These options can differ on every start. They never change the results.
+None of these change the results, so they can differ on every start.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--threads` | all cores | Cores to compute with |
-| `--downloads` | 2 | Sections downloaded at once. Each adds up to about 1 GB of memory (estimate) |
+| `--threads` | all but about a sixth | Processor threads to use. Other programs go first in any case |
+| `--downloads` | 1 to 3, by memory | Files downloaded at once. Each adds up to about 1 GB of memory (estimate) |
 | `--max-mb-per-s` | none | Highest average download speed |
-| `--hours`, `--sections` | none | Stop after this long, or this many |
-| `--min-free-gb` | 20 | Stop when the disk has less than this left |
-| `--max-output-gb` | none | Stop when the results take this much |
-| `--part` | 1/1 | Do one share, such as `1/4` on the first of four machines |
+| `--hours` | none | Stop after this long |
+| `--yes` | | Do not ask before starting |
+| `--plain` | | One line per file instead of the live screen |
 
-To keep the computer pleasant to use, start it with `nice survey run ...` on Linux and macOS.
+It stops by itself when less than 20 GB of disk space are left. Without a terminal, as under `cron` or in a script, it does not ask, and prints one line per file.
+
+## Several people
+
+Nobody needs a server or an account. Everyone takes a share, and one person adds the results together:
+
+```sh
+./survey full --share 1-7/10     # a fast computer: seven tenths
+./survey full --share 8-10/10    # a slower one: the other three
+./survey combine /path/to/copy/of/their/data/gaia
+```
+
+* The share is remembered in the folder. The shares of one group must have the same number after the slash, and not overlap.
+* `combine` takes a copy of the other run folder, from a disk or a shared drive. A tenth of everything is about 42 GB. It adds only undamaged
+  files made with the same settings and version, and says how many it left out.
+* So everyone needs the same version of this repository and the same `run.toml`. The last line of `status` shows both. What must agree is the code after "settings".
 
 ## When something goes wrong
 
 | What happens | Result |
 | --- | --- |
-| Ctrl-C | The section being computed is finished first. A second Ctrl-C stops at once, also safely |
-| Crash, power cut, forced stop | Only the sections in progress are lost |
+| Ctrl-C | The current file is finished first. A second Ctrl-C stops at once, also safely |
+| Crash, power cut, forced stop | Only the files in progress are lost |
 | Sleep, or no internet connection | It waits and carries on by itself |
-| Restart of the computer | Run the same command again. Have `cron` (`@reboot`), `launchd` or Task Scheduler do it to make that automatic |
+| Restart of the computer | Give the same command again. Have `cron` (`@reboot`) or `launchd` do it with `--yes` to make that automatic |
 | A file that cannot be read | Three attempts, then noted as failed. The next start tries it again, last |
-| Ten failures in a row | The run stops |
+| Ten failures in a row, or strange results | It stops and says why |
 | A result file is missing or has the wrong size | The next start makes it again |
-| `run.toml` was changed | Finished sections are out of date, and nothing starts until you undo it or pass `--redo` |
-| ESA replaces files | `survey refresh`, then `survey run --redo` repeats only those |
+| `run.toml` or the search itself was changed | It says how many finished files are out of date, and asks before replacing them |
+| ESA replaces files | `./survey refresh FOLDER`, and the next start repeats only those |
 
-Exit codes: 0 all done, 1 error, 3 stopped early, 4 some sections failed, 130 stopped at once.
+Exit codes: 0 all done, 1 error, 3 stopped early, 4 some files failed, 5 results look strange, 130 stopped at once.
+
+## For scripts
+
+`survey init FOLDER` and `survey run FOLDER` ask nothing and choose nothing. `run` has more options, such as `--sections` for a number of files,
+`--max-output-gb`, and `--redo` to replace results that are out of date. Folders are the same for all commands.
 
 ## Does it still work?
 
 Some stars, one in 200 by default, are copied, given a fake dip or a fake period, and searched like the rest. The
-copies are never saved. The run stops by itself if, over the last 20 sections, too few fakes are found,
+copies are never saved. The run stops by itself if, over the last 20 files, too few fakes are found,
 there are too many events, or too many of them pass the filter. The limits are in `run.toml`.
 
-In the measured sections it found 98.7% of fake dips (11 times the star's scatter deep) and 93.7% of fake periods
+In the measured files it found 98.7% of fake dips (11 times the star's scatter deep) and 93.7% of fake periods
 (sines with an amplitude of 4 times the scatter). These strong signals show that the search works. They do not say how
 faint a signal can be found, and the fakes do not go through the event filter.
 
 ## Files
 
+    share.txt                                the share of this folder, if it has one
     run.toml                                 settings that decide the results
     plan.tsv                                 sections in working order
     manifest/<section>.json                  state, input, code version, counts, times, error

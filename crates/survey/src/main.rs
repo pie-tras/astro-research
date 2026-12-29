@@ -167,6 +167,11 @@ fn init(dir: &Path, region: &str) -> Result<Vec<Section>> {
     Ok(plan)
 }
 
+/// How the user calls this program: through the script in the repository, or directly.
+fn me() -> &'static str {
+    if std::env::var_os("SURVEY_HOME").is_some() { "./survey" } else { "survey" }
+}
+
 /// The folder given, or the only one in `data`, or `data/gaia`, which may not exist yet.
 fn folder(given: Option<&Path>) -> Result<PathBuf> {
     if let Some(d) = given {
@@ -214,7 +219,7 @@ fn ask(question: &str, yes: bool, usual: bool) -> Result<bool> {
 fn lock(dir: &Path, share: Share) -> Result<std::fs::File> {
     let name = format!(".lock-{}-of-{}", share.to_string().split('/').next().unwrap_or_default(), share.of);
     let lock = std::fs::File::create(dir.join(name))?;
-    ensure!(lock.try_lock().is_ok(), "{} is already running, perhaps in another terminal. `survey status` shows how far it is", dir.display());
+    ensure!(lock.try_lock().is_ok(), "{} is already running, perhaps in another terminal. `{} status` shows how far it is", dir.display(), me());
     Ok(lock)
 }
 
@@ -276,7 +281,7 @@ fn go(a: &Go, share: Option<Share>, test: bool) -> Result<ExitCode> {
     let work = run::work(&store, &recipe, &plan, &entries, first, share)?;
     let name = if test { "Gaia 1% test" } else { "Gaia full run" };
     let left: Vec<&Section> = [&work.outdated[..], &work.new, &work.failed].concat();
-    let next = "Next: `survey full` searches the rest of the sky and keeps what this test has done.";
+    let next = format!("Next: `{} full` searches the rest of the sky and keeps what this test has done.", me());
     if left.is_empty() {
         eprintln!("The {name} is complete.\n");
         print!("{}", status::report(&store, &cfg, share_of(&store)?)?);
@@ -322,7 +327,7 @@ fn go(a: &Go, share: Option<Share>, test: bool) -> Result<ExitCode> {
     if !test {
         let t = run::work(&store, &recipe, &plan, &entries, Some(status::test_size(&plan)), Share::ALL)?;
         if share == Share::ALL && t.done.len() < status::test_size(&plan) * 9 / 10 {
-            eprintln!("The 1% test is not finished. It is better to run `survey test` first, and look at its results.");
+            eprintln!("The 1% test is not finished. It is better to run `{} test` first, and look at its results.", me());
             usual = false;
         }
     }
@@ -417,9 +422,9 @@ fn main() -> Result<ExitCode> {
             if dir.join(CONFIG).exists() {
                 let (store, cfg) = open(&dir)?;
                 print!("{}", status::report(&store, &cfg, share_of(&store)?)?);
-                println!("\nTo continue: `survey test` or `survey full`. All commands: `survey --help`");
+                println!("\nTo continue: `{0} test` or `{0} full`. All commands: `{0} --help`", me());
             } else {
-                println!("Searches all Gaia light curves for periods and one-time events.\n\nStart with:  survey test\n\nIt checks this computer, says how long an even 1% of the sky will take, and asks before starting.\nAll commands: `survey --help`");
+                println!("Searches all Gaia light curves for periods and one-time events.\n\nStart with:  {0} test\n\nIt checks this computer, says how long an even 1% of the sky will take, and asks before starting.\nAll commands: `{0} --help`", me());
             }
         }
         Some(Command::Test(a)) => return go(&a, None, true),
