@@ -27,17 +27,17 @@ additions: image photometry as its own stage, object identity, and a run manager
 
 | Stage | Status | Today | To reach the target |
 | --- | --- | --- | --- |
-| Gaia input | On main | Cones and lists of sources, DR3 and DR4 | Work through whole files or regions |
-| Roman input | In review | Level 2 images from the public bucket, one detector and filter per run | Many detectors, sky angles and seasons |
-| ZTF input | In review | Images around one position | Enough as a long-baseline test |
+| Gaia input | Exists | Cones and lists of sources, DR3 and DR4 | Work through whole files or regions |
+| Roman input | Exists | Level 2 images from the public bucket, one detector and filter per run | Many detectors, sky angles and seasons |
+| ZTF input | Exists | Images around one position | Enough as a long-baseline test |
 | Hubble, JWST input | Planned | Nothing | See [below](#hubble-and-jwst-are-different) |
-| Image photometry | In review | `diffphot` | Remove its size limits (see gap 2) |
-| Common photometry | In review | `photdata`: [shared tables](photometry-format.md), with converters for Gaia DR4 and `diffphot` | Searches that write their events there; Hubble and JWST converters |
-| Detection: periodic | On main | Lomb-Scargle command; box least squares as a library | A command for transits; events as output |
-| Detection: one-time | In review | Box-shaped dips and brightenings | Microlensing fit, flare rejection |
-| Detection: in images | In review | New, variable and moving sources | Linking over more than one run |
-| Event viewer | On main | `diffphot` runs and simulated events | Events from light curves without images |
-| Object identity | In review | `photdata match`: Gaia to one other dataset, one filter at a time | Joining the same star from overlapping detectors and filters |
+| Image photometry | Exists | `diffphot` | Remove its size limits (see gap 2) |
+| Common photometry | Exists | `photdata`: [shared tables](photometry-format.md), with converters for Gaia DR4 and `diffphot` | Searches that write their events there; Hubble and JWST converters |
+| Detection: periodic | Exists | Lomb-Scargle command; box least squares as a library | A command for transits; events as output |
+| Detection: one-time | Exists | Box-shaped dips and brightenings | Microlensing fit, flare rejection |
+| Detection: in images | Exists | New, variable and moving sources | Linking over more than one run |
+| Event viewer | Exists | `diffphot` runs and simulated events | Events from light curves without images |
+| Object identity | Exists | `photdata match`: Gaia to one other dataset, one filter at a time | Joining the same star from overlapping detectors and filters |
 | Correlation and its viewer | Planned | A [study](https://claude.ai/artifact/DD9u832MKeX6Da5NhHqZ2k) of what can work | See [Correlation](#correlation) |
 | Run manager | Planned | Nothing | See [plans.md](plans.md#how-a-long-run-should-work) |
 
@@ -45,7 +45,7 @@ additions: image photometry as its own stage, object identity, and a run manager
 
 In order of how much trouble each would cause if left late.
 
-1. **Vetting.** At full scale false events are the main product. The Gaia per-CCD pilot (PR 4) found dips in
+1. **Vetting.** At full scale false events are the main product. The Gaia per-CCD pilot found dips in
    about 1.3 of every 1,000 fluxes, a million times the expected real rate. Every detector needs
    rejection rules, known-object checks and a measured false-alarm rate. Faster code produces false
    events faster.

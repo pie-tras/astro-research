@@ -36,7 +36,7 @@ corrected by brightness and region.
 | One level 2 image, one detector | 207 MB | Measured, public bucket |
 | Large Magellanic Cloud series | 15,570 images, 3.2 TB | Measured, program 1018 |
 | One 70-day bulge season | About 900,000 images, 190 TB | 1.7 square degrees every 12.1 minutes |
-| Subtract and measure one season | About 600 core-hours | 130 images in 75 s on 4 cores (`diffphot`, in review) |
+| Subtract and measure one season | About 600 core-hours | 130 images in 75 s on 4 cores (`diffphot`) |
 | Download one season at 20 MB/s | Over 100 days | Compute must go to the data |
 | Transit search, stars to magnitude 21 | About 1,400 core-hours per 5,000 periods | 152 ms per star, about 33 million stars |
 
@@ -76,6 +76,18 @@ regions, then everything. Decide the thresholds on the 1% and do not change them
 
 ### Where to run
 
+**Decided:** long runs start on Alex's own computer, and may move to cloud machines later. What follows from that:
+
+* **Gaia comes first.** It is the full dataset that fits a home machine. Roman stays at test fields until the cloud step.
+* **Stream, do not store.** The G columns are about 1.5 TB to download, but only the sections in progress
+  need disk space. Results take about 0.4 TB at one row per star, or far less if quiet stars are only counted.
+* **Survive interruptions.** The computer will sleep, restart and be used for other things. The run
+  manager must resume by itself, and take limits on cores, disk and download speed.
+* **Keep the way to the cloud open.** A section must depend only on its manifest row, and all file access must go
+  through one interface that can later point to a bucket. Moving then means starting the same program on
+  several machines.
+
+
 | Place | Gaia | Roman | Notes |
 | --- | --- | --- | --- |
 | Own computer | Good: weeks at 4 cores, days at 16 or more | Test fields only | Free, but limited by the home connection |
@@ -88,22 +100,21 @@ regions, then everything. Decide the thresholds on the 1% and do not change them
 
 Each step is useful by itself.
 
-1. **Merge what is in review:** `diffphot`, the one-time event search and the viewer fix.
-2. **Automatic checks** on every pull request: Rust tests and `validate.py` on a small saved sample.
-3. **Common tables, version 2,** with `gaiaphot` writing events that `eventview` can open.
-4. **Run manager and a 1% Gaia run.** Compare with Gaia's own variable star tables, which include
+1. **Automatic checks** on every pull request: Rust tests and `validate.py` on a small saved sample.
+2. **Common tables, version 2,** with `gaiaphot` writing events that `eventview` can open.
+3. **Run manager and a 1% Gaia run,** on Alex's computer. Compare with Gaia's own variable star tables, which include
    transits and microlensing, and filter with its `SpuriousSignal` table (180 GB).
-5. **Full Gaia run,** if the 1% gives a believable false-alarm rate.
-6. **TESS or Kepler light curves,** to show that the transit search recovers known planets, and a faster
+4. **Full Gaia run,** if the 1% gives a believable false-alarm rate.
+5. **TESS or Kepler light curves,** to show that the transit search recovers known planets, and a faster
    dense transit search.
-7. **Roman at scale:** growing references, all detectors, no silent limits, run in `us-east-1`.
-8. **Object matching, then correlation.** Begin with one brightening seen from two places, and TNOs at predicted
+6. **Roman at scale:** growing references, all detectors, no silent limits. This is when cloud machines in `us-east-1` are needed.
+7. **Object matching, then correlation.** Begin with one brightening seen from two places, and TNOs at predicted
    positions. Add the linked viewer with the first real case.
-9. **Hubble variables and JWST** as follow-up of events, and Rubin alerts for slow movers.
+8. **Hubble variables and JWST** as follow-up of events, and Rubin alerts for slow movers.
 
 ## Open questions
 
-* **Where will long runs happen?** This decides how the run manager starts jobs and where results are kept.
+* **How strong is the computer?** Cores, free disk space and download speed decide whether the full Gaia run takes days or weeks.
 * **Which target leads?** Gaia first favours variable stars and a proof of scale. Free-floating planets
-  and TNOs need Roman, so they favour moving steps 7 and 8 up.
+  and TNOs need Roman, so they favour moving steps 6 and 7, and the cloud, up.
 * **Is there Rubin data-rights access?** Without it, only alerts and published orbits are usable.
