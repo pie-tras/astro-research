@@ -18,6 +18,7 @@ needed for checking and benchmarks.
 | `crates/survey` | Run manager: takes all of Gaia DR4 through every step, and can stop and restart. See [run-manager.md](run-manager.md) |
 | `crates/changes` | Searches all of Gaia DR4 for [changing eclipses, vanished stars and lasting changes](changes.md), apart from `survey` |
 | `crates/eventview` | Desktop viewer (wgpu, egui) for events, photometry rings and light curves |
+| `setup-python`, `python/requirements.txt` | Make the `.venv` that every script here runs in |
 | `python/validate.py` | Compares every kernel with astropy; exits non-zero on a mismatch |
 | `python/bench.py` | Times every kernel against astropy |
 | `python/lens_validate.py`, `lens_known.py`, `lens_bench.py` | Check and time the [microlensing fit](microlensing.md) |

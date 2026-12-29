@@ -18,6 +18,8 @@ Fast science tools in Rust for high-volume survey data.
 **To help compute:** `./survey test` sets everything up and searches 1% of the Gaia sky. See
 [docs/run-manager.md](docs/run-manager.md).
 
+**To use the Python scripts:** `./setup-python` once, then `. .venv/bin/activate`.
+
 Layout, usage, architecture, plans and methods are described in [docs/](docs/README.md).
 
 ## Where the data comes from
@@ -357,15 +359,12 @@ search on one core only matches astropy, whose own kernel is already C.
 ## Checking it yourself
 
 ```sh
-python -m venv .venv && . .venv/bin/activate && pip install astropy scipy pyarrow
-cargo build --release && cp target/release/libgaiaphot.so python/gaiaphot.so
+./setup-python && . .venv/bin/activate
 python python/validate.py stars.parquet --epochs epochs.parquet
 python python/bench.py --catalog stars.parquet --epochs epochs.parquet
 
-pip install asdf gwcs photutils lz4
-cp target/release/libdiffphot.so python/diffphot.so
 python python/diffphot_validate.py --roman ecliptic --ztf ztf
 python python/diffphot_bench.py --roman ecliptic --ztf ztf
 ```
 
-On macOS the libraries end in `.dylib`; copy them to the same `.so` names.
+`./setup-python` installs every package the scripts need into `.venv` and builds the Rust libraries they import. Run it again after a `git pull`.

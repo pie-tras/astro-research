@@ -43,7 +43,7 @@ The extra pass reads times and G fluxes only: about 1.4 TB, 5 to 6 hours at 74 M
 * **Built:** `python/quiet_dips.py` reads the results of a run, without a download, and may be used while `survey` runs. 1% of the sky takes 10 seconds.
 
 ```sh
-pip install numpy pyarrow
+./setup-python && . .venv/bin/activate   # once
 python python/quiet_dips.py data/gaia -o dips.csv
 python python/quiet_dips.py data/gaia -o gentle.csv --min-visits 3 --max-days 1500 --quiet 4 --max-strays 0.2 --max-change 1 --max-drift 1
 ```

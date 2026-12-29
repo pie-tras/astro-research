@@ -8,7 +8,8 @@ the planet's mass and distance. We looked for such pairs in Gaia DR4 in two ways
 * **Blind, against the ROME/REA survey.** Nothing found, and about 0.02 planets expected.
 
 ```sh
-pip install -r python/requirements-ci.txt pandas pyarrow   # and cargo build --release
+./setup-python && . .venv/bin/activate   # once
+cargo build --release
 python python/two_telescopes.py plan   --work data/two    # 12 GB of downloads the first time
 python python/two_telescopes.py search --work data/two
 python python/two_telescopes.py lenses --work data/two
