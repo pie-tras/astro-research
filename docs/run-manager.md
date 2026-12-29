@@ -25,7 +25,7 @@ Decide on the settings in `run.toml` with the 1%, then leave them alone.
 | Results | about 420 GB | about 320 GB |
 
 Measured on 29 December 2026, over a few sections with the period search and 40 without, and scaled to all of them. A home
-connection may well be slower. Over half of the results without periods are light curves of stars with an event that was not
+connection may well be slower. All sections together are about 3.9 TB to download (56% of the files, from four of them), and the 1% sample is 39 GB. Over half of the results without periods are light curves of stars with an event that was not
 rejected. No downloaded file is kept on disk.
 
 ## Fitting it to a computer
