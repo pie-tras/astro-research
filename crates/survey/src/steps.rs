@@ -21,26 +21,31 @@ pub struct Curves {
     pub time: Vec<f64>,
     pub flux: Vec<f64>,
     pub err: Vec<f64>,
+    /// The rows as they came, with every column that was read.
+    pub raw: Vec<RecordBatch>,
 }
 
 const COLUMNS: [&str; 4] = ["source_id", "g_obs_time", "g_flux", "g_flux_error"];
+/// Read as well, to be saved with the stars that have an event.
+const MORE: [&str; 7] =
+    ["bp_obs_time", "bp_flux", "bp_flux_error", "rp_obs_time", "rp_flux", "rp_flux_error", "transit_proc_flags"];
 
-/// Download the G light curves of a section. Nothing is written to disk.
+/// Download the light curves of a section. Nothing is written to disk.
 pub fn read(s: &Section) -> Result<Curves> {
     let size = remote::get_range(&s.url, "0-0")?.1;
     ensure!(size == s.bytes, "{} has {size} bytes and not the {} in the plan; `survey refresh` updates the plan", s.url, s.bytes);
-    let file = RemoteParquet::open(&s.url, COLUMNS[0], &COLUMNS)?;
+    let file = RemoteParquet::open(&s.url, COLUMNS[0], &[&COLUMNS[..], &MORE].concat())?;
     let all = [(i64::MIN, i64::MAX)];
     let batches = file.prune(&all).into_iter().map(|g| file.read(g, &all)).collect::<Result<Vec<_>>>()?;
-    Curves::new(&batches)
+    Curves::new(batches)
 }
 
 impl Curves {
     /// From tables in the layout of the DR4 epoch photometry. Points without a time are left out.
-    pub fn new(batches: &[RecordBatch]) -> Result<Curves> {
+    pub fn new(batches: Vec<RecordBatch>) -> Result<Curves> {
         let mut id: Vec<i64> = Vec::new();
         let mut columns: [Vec<f64>; 3] = Default::default();
-        for b in batches {
+        for b in &batches {
             let column = |n: &str, t| Ok::<_, anyhow::Error>(cast(b.column_by_name(n).with_context(|| format!("no column {n}"))?, t)?);
             let ids = column(COLUMNS[0], &DataType::Int64)?;
             ensure!(ids.null_count() == 0, "source_id has nulls");
@@ -67,6 +72,7 @@ impl Curves {
         }
         let take = |v: &[f64]| order.iter().map(|&i| v[i]).collect();
         (c.time, c.flux, c.err) = (take(&time), take(&flux), take(&err));
+        c.raw = batches;
         Ok(c)
     }
 

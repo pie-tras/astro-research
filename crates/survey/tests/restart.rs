@@ -1,9 +1,10 @@
 //! Runs over made-up light curves: stopping, continuing, failures and lost connections.
 
 use anyhow::{Result, bail};
+use arrow::array::{ArrayRef, Float64Array, Int64Array, RecordBatch};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::time::Duration;
 use survey::config::{Config, DEFAULT};
@@ -79,7 +80,7 @@ impl Input for Made {
                 bail!("damaged file");
             }
         }
-        let mut c = Curves::default();
+        let (mut ids, mut time, mut flux): (Vec<i64>, Vec<f64>, Vec<f64>) = Default::default();
         let first: i64 = s.id.parse::<i64>()? * 1000 + 1;
         for id in first..first + 20 {
             let mut x = id as u64;
@@ -90,9 +91,17 @@ impl Input for Made {
             let t: Vec<f64> = (0..60).map(|k| 1700.0 + 25.0 * k as f64 + 10.0 * random()).collect();
             let mut f: Vec<f64> = t.iter().map(|_| 1000.0 + 3.0 * (random() + random() - 1.0)).collect();
             f[30] -= 15.0;
-            c.push(id, &t, &f, &[1.0; 60]);
+            ids.extend([id; 60]);
+            time.extend(t);
+            flux.extend(f);
         }
-        Ok(c)
+        let error = vec![1.0; ids.len()];
+        Curves::new(vec![RecordBatch::try_from_iter([
+            ("source_id", Arc::new(Int64Array::from(ids)) as ArrayRef),
+            ("g_obs_time", Arc::new(Float64Array::from(time))),
+            ("g_flux", Arc::new(Float64Array::from(flux))),
+            ("g_flux_error", Arc::new(Float64Array::from(error))),
+        ])?])
     }
     fn online(&self) -> bool {
         self.offline.load(Relaxed) == 0
@@ -138,7 +147,7 @@ fn stopped_and_continued_equals_uninterrupted() {
     assert_eq!(go(&b, &plan, &limits(), &input), End::Finished);
     assert_eq!(input.calls.load(Relaxed), 12 - before, "finished sections must not be read again");
     let r = results(&a);
-    assert_eq!(r.len(), 36);
+    assert_eq!(r.len(), 48);
     assert!(r == results(&b));
     // Nothing is left to do.
     let input = Made::default();
@@ -203,7 +212,7 @@ fn damaged_results_and_changed_settings() {
     let mut c = config();
     c.save.stars = false;
     run::run(&d.store(), &c, &plan, &Limits { redo: true, ..limits() }, &Made::default(), &GO).unwrap();
-    assert_eq!(results(&d).len(), 10);
+    assert_eq!(results(&d).len(), 15);
 }
 
 #[test]

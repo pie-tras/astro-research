@@ -149,6 +149,9 @@ fn start(a: &Run) -> Result<ExitCode> {
         redo: a.redo,
         retry_wait: Duration::from_secs(5),
     };
+    // Lets readers of the tables convert the fluxes back.
+    let (name, bands) = survey::tables::bands()?;
+    store.put(&name, &bands)?;
     let end = run::run(&store, &cfg, &manifest::read_plan(&store)?, &limits, &Gaia, &STOP)?;
     Ok(match end {
         End::Finished => {

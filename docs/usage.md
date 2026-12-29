@@ -1,8 +1,6 @@
 # Usage
 
-Needs a recent stable Rust toolchain (edition 2024). The commands on this page work on main unless a
-section says otherwise.
-
+Needs a recent stable Rust toolchain (edition 2024). 
 ```sh
 cargo build --release
 alias gaiaphot=target/release/gaiaphot
@@ -73,11 +71,12 @@ cargo run --release -p eventview -- path/to/run     # one or more run directorie
 
 Keys and controls are in the [main README](../README.md#viewing-events).
 
-## In review: images and one-time events
-
-These need the pull requests listed in [topology.md](topology.md#in-review). Their READMEs have the options.
+## 4. Images and one-time events
 
 ```sh
+alias diffphot=target/release/diffphot
+alias eventview=target/release/eventview
+
 diffphot fetch-roman --program 1018 --prefix r0101802001001 --every 5 --out data/lmc
 diffphot run --dataset "Roman LMC" --out data/runs/lmc data/lmc/*.asdf
 gaiaphot lightcurves data/runs/lmc/flux.parquet --zero-point 0 --fmax 12 --out data/lmc.csv
@@ -85,6 +84,32 @@ eventview data/runs/lmc
 
 gaiaphot events data/epochs.parquet --gap 4000 --side 6 --out data/events.csv
 ```
+
+The first command downloads 130 images, 14 GB. Add `--limit 24` for a small trial. Options, ZTF and the
+per-CCD search are in the [main README](../README.md#difference-images).
+
+`diffphot run` measures at most 50,000 stars and saves at most 500 stationary events by default. Raise
+`--max-stars` and `--max-events` for crowded fields.
+
+## Common tables
+
+`photdata` turns each telescope's output into the [tables shared by all](photometry-format.md), in the directory given by
+`--store` (default `data/store`). A section is a name you choose for the piece of data. Importing it again replaces it.
+
+```sh
+alias photdata=target/release/photdata
+gaiaphot cone --ra 80.42 --dec -69.46 --radius 0.1 --out data/lmc-gaia.parquet --columns \
+  source_id,ra,dec,ref_epoch,ra_error,dec_error,pmra,pmdec,pmra_error,pmdec_error,parallax,parallax_error,phot_g_mean_flux,phot_g_mean_flux_error
+photdata import-gaia --section lmc --sources data/lmc-gaia.parquet     # and --epochs for light curves
+photdata import-diffphot data/runs/lmc --dataset roman_1018 --section wfi01-f146
+photdata match --dataset roman_1018                       # the same stars in Gaia and Roman
+photdata coverage --ra 80.42 --dec -69.46                 # every exposure that looked there
+photdata check                                            # all files follow the layout
+gaiaphot lightcurves data/store/measurements/roman_1018/wfi01-f146.parquet --band F146 --out data/lmc.csv
+```
+
+`gaiaphot lightcurves` and `gaiaphot events` read `measurements` files directly. Magnitudes are then AB.
+For runs made before 29 December 2026, `coverage` uses cells around the measured stars, because the image outlines were not saved.
 
 ## Check and time it
 

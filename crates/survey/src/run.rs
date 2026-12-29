@@ -10,6 +10,8 @@ use crate::steps::{self, Curves};
 use crate::store::Store;
 use crate::tables;
 use anyhow::{Context, Result, bail, ensure};
+use photdata::gaia;
+use photdata::store::Origin;
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Mutex;
@@ -121,14 +123,13 @@ fn save(store: &dyn Store, s: &Section, c: &Curves, cfg: &Config, recipe: &str, 
     let work = catch_unwind(AssertUnwindSafe(|| {
         let r = steps::process(c, cfg);
         *counts = r.counts;
-        let info = [
-            ("dataset", tables::DATASET.to_string()),
-            ("section", s.id.clone()),
-            ("software", format!("survey {}", env!("SURVEY_COMMIT"))),
-            ("inputs", s.url.clone()),
-            ("recipe", recipe.to_string()),
-        ];
-        tables::encode(&s.id, c, &r, cfg, &info)
+        let origin = Origin {
+            dataset: gaia::DR4.into(),
+            section: s.id.clone(),
+            software: format!("survey {}", env!("SURVEY_COMMIT")),
+            more: vec![("inputs".into(), s.url.clone()), ("recipe".into(), recipe.into())],
+        };
+        tables::encode(c, &r, cfg, &origin)
     }));
     let files = match work.unwrap_or_else(|p| Err(panic_error(&*p))) {
         Ok(f) => f,

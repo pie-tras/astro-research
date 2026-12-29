@@ -3491,6 +3491,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "photdata"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "arrow",
+ "cdshealpix",
+ "clap",
+ "parquet",
+ "rayon",
+]
+
+[[package]]
+name = "photdata-py"
+version = "0.1.0"
+dependencies = [
+ "numpy",
+ "photdata",
+ "pyo3",
+ "rayon",
+]
+
+[[package]]
 name = "pin-project"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4438,6 +4460,7 @@ dependencies = [
  "fs4",
  "gaiaphot",
  "parquet",
+ "photdata",
  "rayon",
  "serde",
  "serde_json",

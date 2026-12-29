@@ -7,9 +7,9 @@ There are four levels. Passing one says nothing about the next.
 | Level | Question | How | State |
 | --- | --- | --- | --- |
 | 1. Arithmetic | Do we compute what we claim? | Same arrays through our code and astropy, photutils or numpy | Done for every kernel |
-| 2. Recovery | Would we find a real signal? | Put in fakes, count what comes back | Images and one-time dips, in review. Not done for periods or transits |
-| 3. Known objects | Do we find what is known? | Compare with published objects | A few cases, in review |
-| 4. False alarms | How much of what we find is wrong? | Data that should hold nothing, inspection | One pilot, in review. No full-survey rate |
+| 2. Recovery | Would we find a real signal? | Put in fakes, count what comes back | Images and one-time dips. Not done for periods or transits |
+| 3. Known objects | Do we find what is known? | Compare with published objects | A few cases |
+| 4. False alarms | How much of what we find is wrong? | Data that should hold nothing, inspection | One pilot. No full-survey rate |
 
 astropy settles level 1 only. A search can match it to the last digit and still report mostly
 artifacts. New kernels must pass level 1 and a benchmark before merging. A new search should also
@@ -17,9 +17,7 @@ pass level 2 before a large run, and levels 3 and 4 before its events are called
 
 Level 1 results and timings are in the [main README](../README.md#correctness).
 
-## Methods on main
-
-### Magnitudes and clipping
+## Magnitudes and clipping
 
 `m = zp - 2.5 log10(flux)`, with first-order error `1.0857 err / flux`. This error is poor for faint
 stars, and fluxes at or below zero have no magnitude and are dropped, which makes faint stars look
@@ -29,7 +27,7 @@ The DR4 zero points were recovered from the release itself, by comparing its flu
 Clipping removes points beyond 3 standard deviations of the median, up to five times. Real short
 events are clipped too, so clipped values must not feed an event search.
 
-### Period search
+## Period search
 
 Generalised Lomb-Scargle ([Zechmeister and Kürster 2009](https://arxiv.org/abs/0901.2573)): a sine
 plus a constant, weighted by the errors, at evenly spaced frequencies. Sums are exact below 90
@@ -48,16 +46,44 @@ Limits:
   galaxies ([Holl et al. 2023](https://arxiv.org/abs/2212.11971)). DR4 has a `SpuriousSignal` table
   for filtering these; we do not use it yet.
 
-### Transit search
+## The same star in two catalogues
+
+`photdata match` moves each Gaia star to the date of the other catalogue with its proper motion, takes out the
+offset between the two frames, and gives each pair within 1.5 arcsec the probability that it is one star. That compares how many pairs there
+are at each separation with how many chance would give, separately for bright and faint stars. Both come from the data,
+so no error bars are needed. Matches need a probability of 0.5. Other stars within 0.6 arcsec are kept as `blend`.
+
+Checks on Gaia DR4 and Roman program 1018 in the Large Magellanic Cloud, 0.25 Roman stars per square arcsec:
+
+| Check | Wrong matches |
+| --- | --- |
+| Sum of the probabilities | 1.1% |
+| Matching a sky shifted by 6 arcsec, where every match is wrong | 1.0% |
+| Brightness, which the matching does not use: pairs outside the usual G - F146 range | 0.1% within 0.03 arcsec, 1 to 4% from 0.03 to 0.2, 11% from 0.2 to 0.3, about half beyond |
+
+In a simulation at 0.15 stars per square arcsec, 99.6% of 12,056 common stars were matched correctly, and 0.3% of all matches were wrong.
+
+Limits:
+
+* Beyond 0.3 arcsec (68 matches here) half are wrong. Add a limit on `separation` where that matters.
+* Parallax is ignored. It moves the nearest stars by up to 0.8 arcsec.
+* Stars without a known proper motion are taken as fixed.
+* The offset is one shift for the whole field, not a rotation or a stretch.
+
+## Magnitudes from different places
+
+The common tables use the official DR4 conversion to µJy
+([table 5.1](https://gea.esac.esa.int/archive/documentation/GDR4/Data_processing/chap_cu5pho/cu5pho_sec_photProc/cu5pho_sssec_extPhotCal.html)).
+The same page says that the archive's own magnitudes, which `gaiaphot` reproduces, are 0.0036 (G) and 0.0060 (BP) too bright.
+
+## Transit search
 
 Box least squares: a flat star with a box-shaped dip, at each trial period, duration and phase. By
 default it copies an astropy fault that ignores points in the last phase bin; `keep_last_bin` turns
 that off. **A science run should keep them.** Slow changes of the star must be removed
 before the search, and nothing here does that yet.
 
-## Methods in review
-
-### Difference images (`diffphot`)
+## Difference images (`diffphot`)
 
 * **Roman:** each pixel's brightness is fitted against the sub-pixel shift between exposures. Images are not
   resampled, because Roman's pixels are too coarse for its stars.
@@ -67,7 +93,7 @@ before the search, and nothing here does that yet.
   appears at the right time. Two slow movers near 43 au are candidates only.
 * **Watch for:** paired positive and negative residuals on bright stars, which pass as variables.
 
-### One-time events
+## One-time events
 
 Compares each short run of points with its surroundings. It finds that something happened, not what. In a pilot on
 330 million Gaia per-CCD fluxes, dips were equally common near the ecliptic and far from it, so there is
