@@ -65,7 +65,7 @@ pub fn get(url: &str) -> Result<Vec<u8>> {
 }
 
 /// `range` is the value after `bytes=`. Returns the body and the size of the whole file.
-fn get_range(url: &str, range: &str) -> Result<(Bytes, u64)> {
+pub fn get_range(url: &str, range: &str) -> Result<(Bytes, u64)> {
     let (status, total, body) = retry(url, || {
         let mut r = agent().get(url).header("Range", format!("bytes={range}")).call()?;
         let total = r
