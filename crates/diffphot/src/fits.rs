@@ -18,7 +18,7 @@ impl Header {
     /// Header and the offset of the data after it.
     pub fn parse(b: &[u8]) -> Result<(Header, usize)> {
         let mut cards = Vec::new();
-        for (i, c) in b.chunks_exact(80).enumerate() {
+        for (i, c) in b.as_chunks::<80>().0.iter().enumerate() {
             let c = std::str::from_utf8(c).context("not a FITS header")?;
             if i == 0 {
                 ensure!(c.starts_with("SIMPLE") || c.starts_with("XTENSION"), "not a FITS file");

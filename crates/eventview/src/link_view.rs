@@ -176,10 +176,8 @@ impl LinkView {
                 ui.weak("Off by");
                 ui.label(format!("{off:.1} mas"));
             }
-            if let Some(event) = m.event {
-                if ui.button("Open images").clicked() {
-                    action = Some(Action::OpenEvent(event));
-                }
+            if let Some(event) = m.event && ui.button("Open images").clicked() {
+                action = Some(Action::OpenEvent(event));
             }
         });
         action

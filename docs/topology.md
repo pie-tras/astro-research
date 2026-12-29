@@ -113,4 +113,4 @@ flowchart LR
   between them. It refuses a run whose `format_version` is not `1`.
 * `gaiaphot` results do not reach the viewer yet. Its searches write tables that nothing else reads.
 * Git ignores `data/`, `target/`, `.venv/` and `python/*.so`. Keep downloads in `data/`.
-* The repository has no continuous integration and no licence file.
+* Local CI runs via `scripts/ci.sh` (Clippy, all workspace tests, doc link checks and offline Python/astropy parity). `.github/workflows/ci.yml` runs the same script but currently has automatic `push`/`pull_request` triggers disabled while GitHub Actions minutes are exhausted (manual `workflow_dispatch` only). The repository has no licence file yet.

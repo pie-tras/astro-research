@@ -1120,7 +1120,7 @@ fn save_events(
         Place::Fixed(x, y) => (*x, *y),
         Place::Moving(t) => t.at(times[e.peak]),
     };
-    let sky: Vec<(f64, f64)> = found.iter().map(|e| home(e)).map(|(x, y)| wcs.to_world(x, y)).collect();
+    let sky: Vec<(f64, f64)> = found.iter().map(&home).map(|(x, y)| wcs.to_world(x, y)).collect();
     let mut taken = std::collections::HashSet::new();
     let id: Vec<i64> = sky
         .iter()

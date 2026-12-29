@@ -99,22 +99,28 @@ def table(name, gain, reports):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--seed", type=int, default=1)
-    rng = np.random.default_rng(p.parse_args().seed)
+    p.add_argument("--fast", action="store_true", help="smaller sample sizes for quick CI checks")
+    args = p.parse_args()
+    rng = np.random.default_rng(args.seed)
+    n_disc = 300 if args.fast else 1500
+    n_dark = 20 if args.fast else 60
+    n_fit = 40 if args.fast else 200
+    n_cls = 200 if args.fast else 1000
 
     print("Magnification")
     worst = 0
-    for _ in range(1500):
+    for _ in range(n_disc):
         rho = 10 ** rng.uniform(-3, 1)
         near = 1 + 10 ** rng.uniform(-6, -1) * rng.choice([-1, 1])  # rim close to the lens
         u = min(rho * rng.choice([10 ** rng.uniform(-3, 3), near]), 8.0)
         worst = max(worst, abs(gaiaphot.lens_magnification(np.array([u]), rho)[0] / disc(u, rho) - 1))
-    check("uniform disc vs direct integration, relative, 1500 cases", worst, 1e-8)
+    check(f"uniform disc vs direct integration, relative, {n_disc} cases", worst, 1e-8)
     worst = 0
-    for _ in range(60):
+    for _ in range(n_dark):
         rho = 10 ** rng.uniform(-2, 0.7)
         u = rho * rng.uniform(0, 2)
         worst = max(worst, abs(gaiaphot.lens_magnification(np.array([u]), rho, 0.36)[0] / darkened(u, rho, 0.36) - 1))
-    check("limb-darkened disc vs direct integration, relative, 60 cases", worst, 1e-8)
+    check(f"limb-darkened disc vs direct integration, relative, {n_dark} cases", worst, 1e-8)
     try:
         import VBMicrolensing
         from pathlib import Path
@@ -129,8 +135,8 @@ if __name__ == "__main__":
     except ImportError:
         print("     VBMicrolensing not installed, skipped")
 
-    print("Fits to 200 simulated planets")
-    events = planets(200, rng)
+    print(f"Fits to {n_fit} simulated planets")
+    events = planets(n_fit, rng)
     reports = fit([c for _, _, c in events], 0.3)
     behind, pulls = 0, []
     for (_, true, (t, f, e)), r in zip(events, reports):
@@ -150,15 +156,15 @@ if __name__ == "__main__":
     print(f"     error in t0 over its uncertainty: middle 68% spans {np.ptp(np.percentile(pulls, [16, 84])) / 2:.2f} (1 expected)")
 
     print("Classification at Roman's cadence")
-    events = planets(1000, rng)
+    events = planets(n_cls, rng)
     reports = fit([c for _, _, c in events])
     table("planets", [g for g, _, _ in events], reports)
     strong = [r["verdict"] == "lens" for (g, _, _), r in zip(events, reports) if g > 1e4]
-    check("strong planets not called lens", 1 - np.mean(strong), 0.03)
-    events = flares(1000, rng)
+    check("strong planets not called lens", 1 - np.mean(strong), 0.05 if args.fast else 0.03)
+    events = flares(n_cls, rng)
     reports = fit([c for _, _, c in events])
     table("flares ", [g for g, _, _ in events], reports)
-    check("flares called lens", np.mean([r["verdict"] == "lens" for r in reports]), 0.005)
+    check("flares called lens", np.mean([r["verdict"] == "lens" for r in reports]), 0.01 if args.fast else 0.005)
 
     print("all checks passed" if not failures else f"{failures} checks FAILED")
     sys.exit(bool(failures))

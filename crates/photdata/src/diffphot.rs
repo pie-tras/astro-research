@@ -123,7 +123,7 @@ pub fn import(run: &Path, store: &Store, dataset: &str, section: &str, run_path:
             if c.len() < 6 {
                 return field;
             }
-            let v = c.chunks_exact(2).map(|p| sky::unit(p[0], p[1])).fold([0.0; 3], |s, u| [s[0] + u[0], s[1] + u[1], s[2] + u[2]]);
+            let v = c.as_chunks::<2>().0.iter().map(|p| sky::unit(p[0], p[1])).fold([0.0; 3], |s, u| [s[0] + u[0], s[1] + u[1], s[2] + u[2]]);
             (v[1].atan2(v[0]).to_degrees().rem_euclid(360.0), v[2].atan2(v[0].hypot(v[1])).to_degrees())
         })
         .collect();

@@ -94,7 +94,7 @@ pub fn read(key: &str, text: &str) -> Result<Vec<Series>> {
 
 /// A number in the header of a FITS file.
 fn card(head: &[u8], key: &str) -> Option<f64> {
-    let c = head.chunks_exact(80).find(|c| c.starts_with(format!("{key:<8}=").as_bytes()))?;
+    let c = head.as_chunks::<80>().0.iter().find(|c| c.starts_with(format!("{key:<8}=").as_bytes()))?;
     std::str::from_utf8(&c[10..]).ok()?.split('/').next()?.trim().parse().ok()
 }
 

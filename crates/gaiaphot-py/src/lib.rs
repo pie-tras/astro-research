@@ -60,6 +60,7 @@ fn sigma_clipped_stats<'py>(
 
 #[pyfunction]
 #[pyo3(signature = (t, y, dy, f0, df, n, parallel=true))]
+#[allow(clippy::too_many_arguments)]
 fn lombscargle<'py>(
     py: Python<'py>, t: In, y: In, dy: In, f0: f64, df: f64, n: usize, parallel: bool,
 ) -> PyResult<Vec64<'py>> {

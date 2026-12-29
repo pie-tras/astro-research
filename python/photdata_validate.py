@@ -1,6 +1,6 @@
 """Check photdata against astropy, and time it. Exits non-zero on a mismatch.
 
-    python photdata_validate.py GAIA_SOURCES.parquet [--store STORE --dataset roman_1018]
+    python photdata_validate.py [GAIA_SOURCES.parquet] [--store STORE --dataset roman_1018] [--synthetic]
 
 GAIA_SOURCES is the output of `gaiaphot cone` with ref_epoch, pmra and pmdec. With --store, also checks saved matches.
 """
@@ -12,7 +12,6 @@ import time
 
 import astropy.units as u
 import numpy as np
-import pyarrow.parquet as pq
 from astropy.coordinates import SkyCoord, search_around_sky
 from astropy.time import Time
 from astropy_healpix import HEALPix
@@ -41,13 +40,29 @@ def best(f, n=3):
 
 
 p = argparse.ArgumentParser()
-p.add_argument("sources")
+p.add_argument("sources", nargs="?")
 p.add_argument("--store")
 p.add_argument("--dataset")
+p.add_argument("--synthetic", action="store_true", help="run offline on a synthetic star field")
 a = p.parse_args()
-cat = pq.read_table(a.sources)
+if not a.synthetic and a.sources is None:
+    p.error("pass GAIA_SOURCES.parquet or --synthetic")
+
 col = lambda t, c: np.asarray(t[c].to_numpy(zero_copy_only=False), dtype=float).copy()
-ra, dec, pmra, pmdec = (col(cat, c) for c in ("ra", "dec", "pmra", "pmdec"))
+if a.sources is not None and not a.synthetic:
+    import pyarrow.parquet as pq
+
+    cat = pq.read_table(a.sources)
+    ra, dec, pmra, pmdec = (col(cat, c) for c in ("ra", "dec", "pmra", "pmdec"))
+else:
+    rng = np.random.default_rng(7)
+    n_src = 5000
+    dec = rng.uniform(-70.0, -69.0, n_src)
+    ra = (80.42 + rng.uniform(-0.5, 0.5, n_src) / np.cos(np.radians(dec))) % 360.0
+    pmra = rng.normal(0.0, 20.0, n_src)
+    pmdec = rng.normal(0.0, 20.0, n_src)
+    pmra[:100] = np.nan
+    pmdec[:100] = np.nan
 rows = []
 
 t = np.linspace(1600, 6500, 2001)
@@ -91,6 +106,8 @@ for radius in (1.5, 5.0):
     rows.append((f"{len(x)} pairs within {radius} arcsec", "search_around_sky", len(ra), slow, fast))
 
 if a.store:
+    import pyarrow.parquet as pq
+
     read = lambda t, d: pq.read_table(sorted(glob.glob(f"{a.store}/{t}/{d}/*.parquet")))
     o = read("objects", "all")
     o = {c: o[c].to_numpy(zero_copy_only=False) for c in ("object_id", "dataset", "source_id", "relation", "separation")}

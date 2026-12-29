@@ -443,7 +443,11 @@ mod tests {
                 let mut out = Stars::default();
                 let mut add = |e: f64, n: f64, f: f64, doubt| {
                     let p = sky::moved(ra0, dec0, (e + s.0) * ARCSEC, (n + s.1) * ARCSEC);
-                    (out.ra.push(p.0), out.dec.push(p.1), out.flux.push(f), out.err.push(0.01 * f), out.doubt.push(doubt));
+                    out.ra.push(p.0);
+                    out.dec.push(p.1);
+                    out.flux.push(f);
+                    out.err.push(0.01 * f);
+                    out.doubt.push(doubt);
                 };
                 for (k, p) in star.iter().enumerate() {
                     let wave = if k == 5 { 1.0 + 0.3 * (v as f64).sin() } else { 1.0 };

@@ -10,7 +10,7 @@ use crate::rng::Rng;
 /// 4 G / (c^2 au), in mas per solar mass.
 const KAPPA: f64 = 8.144;
 const JUPITERS: f64 = 1047.57;
-const AU_DAY_KM_S: f64 = 1731.456_84;
+const AU_DAY_KM_S: f64 = 1_731.456_84;
 
 /// What a single-site fit of the light curve gives.
 #[derive(Clone, Copy, Debug)]
