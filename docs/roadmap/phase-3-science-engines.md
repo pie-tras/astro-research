@@ -89,7 +89,8 @@ PR #12 demonstrates 4 slow-mover detections in Roman program 1083 (~14 hr baseli
 
 ## P3.4 — General Time-Series, Multi-Band Variability & NUFFT Speedups
 
-1. **NUFFT & Lomb–Scargle Optimizations (`ls.rs`, `nufft.rs`, `lightcurve.rs`):**
+1. **GPU & CPU Lomb–Scargle / NUFFT Optimizations (`ls.rs`, `ls_gpu.rs`, `nufft.rs`, `lightcurve.rs`):**
+   - **Batched GPU Lomb–Scargle (`ls_gpu.rs`, `wgpu` WGSL + optional CUDA backend for Colab):** Compute exact `u32` fixed-point coarse phase increments on CPU in `f64` (zero `f32` phase-wrap error over 5.5-year+ baselines), run the `FINE = 4` rotation/accumulation inner loop and top-4 peak reduction in `f32` on GPU (targeting ~15–30x Lomb–Scargle speedup on RTX 3080 / Colab L4), and refine the top-4 peaks + low-frequency bins (`k < 16`) in exact `f64` on CPU so `Peak { freq, power, fap }` matches `astropy` identically. Overlap `events::find` and dense high-epoch (`n > 256`) NUFFT stars on CPU while the GPU processes the bulk.
    - Reuse per-thread `Prepared` and `fine_table` scratch buffers across stars in `lightcurve::summarize` (eliminating ~8B heap allocations across Gaia DR4).
    - Share a single Kaiser–Bessel spreading pass for `(wy, w)` at frequency `f` (cutting NUFFT spreading work by ~33%) and parallelize spreading across Rayon threads for single dense Roman curves (`power_par` currently caps at 3 threads).
    - Add **flux-space periodograms** (avoiding inverse-variance magnitude bias on faint/deep-eclipsing stars).
