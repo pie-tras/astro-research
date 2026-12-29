@@ -5,16 +5,44 @@ use crate::detect::{self, Detection};
 use crate::events::{self, Hit, Track};
 use crate::fits::{self, Image};
 use crate::frame::{self, Frame};
-use crate::output::{self, bools, f64s, i32_opt, i32s, i64_opt, i64s, strings};
+use crate::output::{self, ROW_GROUP_ROWS, TableWriter, bools, f64s, i32_opt, i32s, i64_opt, i64s, strings};
 use crate::wcs::{Tan, Wcs};
 use crate::{kernel, phase, resample};
 use anyhow::{Context, Result, bail, ensure};
+use arrow::datatypes::DataType;
 use half::f16;
 use half::slice::HalfFloatSliceExt;
 use memmap2::MmapMut;
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
+
+/// Largest static cutout side in pixels before switching a moving track to epoch-centered per-plane stamps.
+pub(crate) const MAX_STATIC_CUTOUT_SIDE: usize = 128;
+
+/// RAII temporary directory removed automatically on scope exit, error, or panic.
+pub struct TempDir(PathBuf);
+
+impl TempDir {
+    pub fn create(base: &Path, tag: &str) -> Result<TempDir> {
+        static SEQ: AtomicU64 = AtomicU64::new(0);
+        let seq = SEQ.fetch_add(1, Ordering::Relaxed);
+        let path = base.join(format!("{tag}-{}-{seq}", std::process::id()));
+        std::fs::create_dir_all(&path).with_context(|| path.display().to_string())?;
+        Ok(TempDir(path))
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -51,7 +79,7 @@ pub struct Fake {
 }
 
 /// Add Gaussian stars, integrated over each pixel, before anything else touches the image.
-fn inject(f: &mut Frame, fakes: &[Fake], fwhm: f64) {
+pub(crate) fn inject(f: &mut Frame, fakes: &[Fake], fwhm: f64) {
     let k = 2.3548200450309493 / (fwhm * std::f64::consts::SQRT_2);
     let (nx, ny) = (f.image.nx as i64, f.image.ny as i64);
     for s in fakes.iter().filter(|s| (s.start..=s.end).contains(&f.mjd_utc)) {
@@ -68,10 +96,10 @@ fn inject(f: &mut Frame, fakes: &[Fake], fwhm: f64) {
 
 /// A scratch plane on disk, mapped into memory. Half precision halves the disk traffic, which limits the speed; its
 /// rounding is at most 1/2000 of a pixel's value, well under the noise of these images.
-struct Plane(MmapMut);
+pub(crate) struct Plane(MmapMut);
 
 impl Plane {
-    fn save(path: &Path, data: &[f32]) -> Result<Plane> {
+    pub(crate) fn save(path: &Path, data: &[f32]) -> Result<Plane> {
         let mut half = vec![f16::ZERO; data.len()];
         half.par_chunks_mut(1 << 16).zip(data.par_chunks(1 << 16)).for_each(|(h, d)| h.convert_from_f32_slice(d));
         // SAFETY: f16 is two plain bytes.
@@ -79,22 +107,22 @@ impl Plane {
         std::fs::write(path, bytes).with_context(|| path.display().to_string())?;
         Plane::open(path)
     }
-    fn open(path: &Path) -> Result<Plane> {
+    pub(crate) fn open(path: &Path) -> Result<Plane> {
         let f = std::fs::File::open(path).with_context(|| path.display().to_string())?;
         // SAFETY: the scratch files belong to this process, which does not change them once they are read. The map is
         // private: writing to it copies the page in memory.
         Ok(Plane(unsafe { memmap2::MmapOptions::new().map_copy(&f)? }))
     }
-    fn half(&self) -> &[f16] {
+    pub(crate) fn half(&self) -> &[f16] {
         // SAFETY: a mapping is page-aligned and any bit pattern is a valid f16.
         let (a, v, b) = unsafe { self.0.align_to::<f16>() };
         assert!(a.is_empty() && b.is_empty());
         v
     }
-    fn set(&mut self, i: usize, v: f32) {
+    pub(crate) fn set(&mut self, i: usize, v: f32) {
         self.0[2 * i..2 * i + 2].copy_from_slice(&f16::from_f32(v).to_bits().to_ne_bytes());
     }
-    fn full(&self) -> Vec<f32> {
+    pub(crate) fn full(&self) -> Vec<f32> {
         let h = self.half();
         let mut out = vec![0f32; h.len()];
         out.par_chunks_mut(1 << 16).zip(h.par_chunks(1 << 16)).for_each(|(o, h)| h.convert_to_f32_slice(o));
@@ -102,17 +130,53 @@ impl Plane {
     }
 }
 
-/// Writable planes that threads fill in separate rows.
-struct Shared(*mut f16, usize);
-// SAFETY: `row` is only called with distinct rows from different threads.
+/// Writable `f16` planes that threads fill in disjoint tiles or rows.
+pub(crate) struct Shared(*mut f16, usize);
+// SAFETY: callers only access disjoint ranges concurrently.
 unsafe impl Sync for Shared {}
 impl Shared {
-    /// SAFETY: no two live slices may cover the same row.
+    /// SAFETY: no two live slices may overlap.
     #[allow(clippy::mut_from_ref)]
-    unsafe fn row(&self, y: usize, nx: usize) -> &mut [f16] {
-        assert!((y + 1) * nx <= self.1);
-        unsafe { std::slice::from_raw_parts_mut(self.0.add(y * nx), nx) }
+    unsafe fn tile_row(&self, y: usize, x0: usize, w: usize, nx: usize) -> &mut [f16] {
+        assert!(y * nx + x0 + w <= self.1);
+        unsafe { std::slice::from_raw_parts_mut(self.0.add(y * nx + x0), w) }
     }
+}
+
+/// Writable `f32` planes that threads fill in disjoint tiles.
+pub(crate) struct SharedF32(pub(crate) *mut f32, pub(crate) usize);
+// SAFETY: callers only access disjoint ranges concurrently.
+unsafe impl Sync for SharedF32 {}
+impl SharedF32 {
+    /// SAFETY: no two live slices may overlap.
+    #[allow(clippy::mut_from_ref)]
+    pub(crate) unsafe fn slice(&self, off: usize, len: usize) -> &mut [f32] {
+        assert!(off + len <= self.1);
+        unsafe { std::slice::from_raw_parts_mut(self.0.add(off), len) }
+    }
+}
+
+/// Choose cache-friendly 2-D tile dimensions `(tx, ty)` so each thread's `3 * tx * ty * n` scratch stays ~4 MiB.
+pub(crate) fn tile_shape(nx: usize, ny: usize, n: usize) -> (usize, usize) {
+    let max_px = (4 * 1024 * 1024 / (12 * n.max(1))).clamp(64, 8192);
+    let ty0 = 32usize.min(ny).max(1);
+    let tx = (max_px / ty0).clamp(16, 256);
+    let tx = (tx / 16 * 16).max(16).min(nx).max(1);
+    let ty = (max_px / tx).clamp(1, 32).min(ny).max(1);
+    (tx, ty)
+}
+
+/// Disjoint `(x0, y0, tw, th)` rectangles covering `nx x ny`.
+pub(crate) fn tiles(nx: usize, ny: usize, tx: usize, ty: usize) -> Vec<(usize, usize, usize, usize)> {
+    let mut out = Vec::with_capacity(nx.div_ceil(tx) * ny.div_ceil(ty));
+    for y0 in (0..ny).step_by(ty) {
+        let th = ty.min(ny - y0);
+        for x0 in (0..nx).step_by(tx) {
+            let tw = tx.min(nx - x0);
+            out.push((x0, y0, tw, th));
+        }
+    }
+    out
 }
 
 struct Epoch {
@@ -180,25 +244,46 @@ pub fn run(c: &Config) -> Result<()> {
 
 // ---- Roman: per-pixel model of the dither phase ----
 
+/// Five reference anchor points (centre and four inset corners) used to measure whole-pixel shifts and roll spread.
+pub(crate) fn alignment_points(nx: usize, ny: usize) -> [(f64, f64); 5] {
+    let m = 100.0f64.min(nx as f64 / 4.0).min(ny as f64 / 4.0);
+    [(nx as f64 / 2.0, ny as f64 / 2.0), (m, m), (nx as f64 - m, m), (m, ny as f64 - m), (nx as f64 - m, ny as f64 - m)]
+}
+
+/// Alignment of one exposure relative to the reference pointing.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Alignment {
+    pub(crate) shift: (i32, i32),
+    pub(crate) offset: (f64, f64),
+    pub(crate) spread: f64,
+}
+
+/// Whole-pixel shift, sub-pixel dither offset, and max corner spread (px) relative to `points`/`sky`.
+pub(crate) fn align_wcs(wcs: &Wcs, points: [(f64, f64); 5], sky: [(f64, f64); 5], name: &str) -> Result<Alignment> {
+    let mut d = [(0.0, 0.0); 5];
+    for ((d, p), s) in d.iter_mut().zip(points).zip(sky) {
+        let q = wcs.to_pixel(s.0, s.1, p).with_context(|| format!("{name}: bad WCS"))?;
+        *d = (q.0 - p.0, q.1 - p.1);
+    }
+    let m = (d.iter().map(|d| d.0).sum::<f64>() / 5.0, d.iter().map(|d| d.1).sum::<f64>() / 5.0);
+    let spread = d.iter().map(|d| (d.0 - m.0).hypot(d.1 - m.1)).fold(0.0, f64::max);
+    let shift = (m.0.round() as i32, m.1.round() as i32);
+    Ok(Alignment { shift, offset: (m.0 - shift.0 as f64, m.1 - shift.1 as f64), spread })
+}
+
 fn roman_stack(c: &Config) -> Result<Stack> {
     let first = frame::roman(&c.inputs[typical_pointing(&c.inputs)?])?;
     let (nx, ny) = (first.image.nx, first.image.ny);
-    let points = [(nx as f64 / 2.0, ny as f64 / 2.0), (100.0, 100.0), (nx as f64 - 100.0, 100.0), (100.0, ny as f64 - 100.0), (nx as f64 - 100.0, ny as f64 - 100.0)];
+    let points = alignment_points(nx, ny);
     let sky = points.map(|(x, y)| first.wcs.to_world(x, y));
     let load = |(i, path): (usize, &PathBuf)| -> Result<Epoch> {
         let mut f = frame::roman(path)?;
         inject(&mut f, &c.inject, frame::roman_fwhm(&first.filter));
         ensure!((f.image.nx, f.image.ny) == (nx, ny) && f.filter == first.filter && f.instrument == first.instrument, "{}: another size, filter or detector", f.name);
-        let mut d = [(0.0, 0.0); 5];
-        for ((d, p), s) in d.iter_mut().zip(points).zip(sky) {
-            let q = f.wcs.to_pixel(s.0, s.1, p).with_context(|| format!("{}: bad WCS", f.name))?;
-            *d = (q.0 - p.0, q.1 - p.1);
-        }
-        let m = (d.iter().map(|d| d.0).sum::<f64>() / 5.0, d.iter().map(|d| d.1).sum::<f64>() / 5.0);
-        let spread = d.iter().map(|d| (d.0 - m.0).hypot(d.1 - m.1)).fold(0.0, f64::max);
-        let shift = (m.0.round() as i32, m.1.round() as i32);
-        let mut e = epoch(&f, sky[0], shift, (m.0 - shift.0 as f64, m.1 - shift.1 as f64));
-        if spread > 0.1 || m.0.abs().max(m.1.abs()) > nx as f64 / 2.0 {
+        let Alignment { shift, offset, spread } = align_wcs(&f.wcs, points, sky, &f.name)?;
+        let mut e = epoch(&f, sky[0], shift, offset);
+        let mx = (shift.0 as f64 + offset.0).abs().max((shift.1 as f64 + offset.1).abs());
+        if spread > 0.1 || mx > nx as f64 / 2.0 {
             eprintln!("{}: left out, it is rotated or far away from the others", f.name);
             return Ok(e);
         }
@@ -232,31 +317,70 @@ fn roman_stack(c: &Config) -> Result<Stack> {
     let mut ref_sigma = vec![0f32; nx * ny];
     let mut excess = vec![1f32; nx * ny];
     let gain = (phase::terms(degree) as f32 / n as f32).sqrt();
-    let rows = reference.data.par_chunks_mut(nx).zip(ref_sigma.par_chunks_mut(nx)).zip(excess.par_chunks_mut(nx));
-    rows.enumerate().for_each_init(
-        || (vec![0f32; nx * n], vec![0f32; nx * n], vec![0f32; nx * n], vec![0f32; nx], phase::Work::default(), Vec::new()),
-        |(val, err, res, line, w, tmp), (y, ((r, rs), ex))| {
+    let (tx, ty) = tile_shape(nx, ny, n);
+    let tile_list = tiles(nx, ny, tx, ty);
+    let max_tile_px = tx * ty;
+    let ref_out = SharedF32(reference.data.as_mut_ptr(), nx * ny);
+    let rs_out = SharedF32(ref_sigma.as_mut_ptr(), nx * ny);
+    let ex_out = SharedF32(excess.as_mut_ptr(), nx * ny);
+    tile_list.into_par_iter().for_each_init(
+        || {
+            (
+                vec![0f32; max_tile_px * n],
+                vec![0f32; max_tile_px * n],
+                vec![0f32; max_tile_px * n],
+                vec![0f32; max_tile_px],
+                vec![0f32; max_tile_px],
+                vec![0f32; tx],
+                phase::Work::default(),
+                Vec::new(),
+            )
+        },
+        |(val, err, res, floors, rtile, line, w, tmp), (x0, y0, tw, th)| {
+            let npix = tw * th;
+            let (val, err, res) = (&mut val[..npix * n], &mut err[..npix * n], &mut res[..npix * n]);
+            let (floors, rtile, line) = (&mut floors[..npix], &mut rtile[..npix], &mut line[..tw]);
             for (e, s) in sci.iter().enumerate() {
-                s[y * nx..][..nx].convert_to_f32_slice(line);
-                scatter_row(line, val, e, n);
+                for dy in 0..th {
+                    s[(y0 + dy) * nx + x0..][..tw].convert_to_f32_slice(line);
+                    scatter_row(line, &mut val[dy * tw * n..(dy + 1) * tw * n], e, n);
+                }
             }
             for (e, s) in sig.iter().enumerate() {
-                s[y * nx..][..nx].convert_to_f32_slice(line);
-                scatter_row(line, err, e, n);
+                for dy in 0..th {
+                    s[(y0 + dy) * nx + x0..][..tw].convert_to_f32_slice(line);
+                    scatter_row(line, &mut err[dy * tw * n..(dy + 1) * tw * n], e, n);
+                }
             }
-            for x in 0..nx {
-                let (v, s, d) = (&val[x * n..][..n], &err[x * n..][..n], &mut res[x * n..][..n]);
+            for p in 0..npix {
+                let s = &err[p * n..(p + 1) * n];
                 let good = s.iter().filter(|s| **s > 0.0 && s.is_finite());
-                let floor = good.clone().sum::<f32>() / good.count().max(1) as f32;
-                r[x] = fit.pixel(v, floor, w, d);
-                rs[x] = floor * gain;
-                ex[x] = temporal(d, |i| s[i], tmp);
+                floors[p] = good.clone().sum::<f32>() / good.count().max(1) as f32;
+            }
+            fit.fit_batch(val, floors, w, rtile, res);
+            for dy in 0..th {
+                let row_off = (y0 + dy) * nx + x0;
+                // SAFETY: tiles partition `nx x ny` into strictly disjoint rectangles.
+                unsafe {
+                    ref_out.slice(row_off, tw).copy_from_slice(&rtile[dy * tw..(dy + 1) * tw]);
+                    let rs = rs_out.slice(row_off, tw);
+                    let ex = ex_out.slice(row_off, tw);
+                    for dx in 0..tw {
+                        let p = dy * tw + dx;
+                        rs[dx] = floors[p] * gain;
+                        let s = &err[p * n..(p + 1) * n];
+                        ex[dx] = temporal(&res[p * n..(p + 1) * n], |i| s[i], tmp);
+                    }
+                }
             }
             for (e, o) in out.iter().enumerate() {
-                // SAFETY: each row is handled by one thread, and each epoch has its own map.
-                let o = unsafe { o.row(y, nx) };
-                line.iter_mut().zip(res.chunks_exact(n)).for_each(|(l, r)| *l = r[e]);
-                o.convert_from_f32_slice(line);
+                for dy in 0..th {
+                    // SAFETY: each tile covers disjoint `(y, x0..x0+tw)` ranges, and each epoch has its own map.
+                    let dst = unsafe { o.tile_row(y0 + dy, x0, tw, nx) };
+                    let row_res = &res[dy * tw * n..(dy + 1) * tw * n];
+                    line.iter_mut().zip(row_res.chunks_exact(n)).for_each(|(l, r)| *l = r[e]);
+                    dst.convert_from_f32_slice(line);
+                }
             }
         },
     );
@@ -282,9 +406,10 @@ fn roman_stack(c: &Config) -> Result<Stack> {
 
 /// The image whose corners lie closest to the median position of all images' corners. The grid of the reference
 /// is taken from it, so that one image with a poor WCS cannot spoil the run.
-fn typical_pointing(inputs: &[PathBuf]) -> Result<usize> {
-    let at = [(0.0, 0.0), (4087.0, 0.0), (0.0, 4087.0), (4087.0, 4087.0)];
-    let corners: Vec<[(f64, f64); 4]> = inputs.par_iter().map(|p| frame::roman_wcs(p).map(|w| at.map(|(x, y)| w.to_world(x, y)))).collect::<Result<_>>()?;
+pub(crate) fn typical_pointing_meta(metas: &[frame::RomanMeta]) -> usize {
+    let (xmax, ymax) = ((metas[0].nx - 1) as f64, (metas[0].ny - 1) as f64);
+    let at = [(0.0, 0.0), (xmax, 0.0), (0.0, ymax), (xmax, ymax)];
+    let corners: Vec<[(f64, f64); 4]> = metas.par_iter().map(|m| at.map(|(x, y)| m.wcs.to_world(x, y))).collect();
     let origin = corners[0].map(|c| [c.0, c.1]);
     let flat: Vec<[f64; 8]> = corners
         .iter()
@@ -299,11 +424,16 @@ fn typical_pointing(inputs: &[PathBuf]) -> Result<usize> {
         v[v.len() / 2]
     });
     let off = |f: &[f64; 8]| f.iter().zip(&mid).map(|(a, b)| (a - b).powi(2)).sum::<f64>();
-    Ok((0..flat.len()).min_by(|&a, &b| off(&flat[a]).total_cmp(&off(&flat[b]))).unwrap())
+    (0..flat.len()).min_by(|&a, &b| off(&flat[a]).total_cmp(&off(&flat[b]))).unwrap()
+}
+
+fn typical_pointing(inputs: &[PathBuf]) -> Result<usize> {
+    let metas: Vec<frame::RomanMeta> = inputs.par_iter().map(|p| frame::roman_meta(p)).collect::<Result<_>>()?;
+    Ok(typical_pointing_meta(&metas))
 }
 
 /// Outer corners of an image, in order around it.
-fn outline(w: &Wcs, nx: usize, ny: usize) -> Vec<f64> {
+pub(crate) fn outline(w: &Wcs, nx: usize, ny: usize) -> Vec<f64> {
     let (x, y) = (nx as f64 - 0.5, ny as f64 - 0.5);
     [(-0.5, -0.5), (x, -0.5), (x, y), (-0.5, y)].iter().flat_map(|p| <[f64; 2]>::from(w.to_world(p.0, p.1))).collect()
 }
@@ -327,29 +457,32 @@ fn epoch(f: &Frame, sky: (f64, f64), shift: (i32, i32), offset: (f64, f64)) -> E
 }
 
 /// `out(x, y) = data(x + shift.0, y + shift.1)`.
-fn shifted(data: &[f32], nx: usize, shift: (i32, i32), fill: f32) -> Vec<f32> {
+pub(crate) fn shifted(data: &[f32], nx: usize, shift: (i32, i32), fill: f32) -> Vec<f32> {
     let ny = data.len() / nx;
     let mut out = vec![fill; data.len()];
     let (dx, dy) = (shift.0 as i64, shift.1 as i64);
-    let (a, b) = ((-dx).max(0) as usize, (nx as i64 - dx.max(0)) as usize);
-    for (y, o) in out.chunks_exact_mut(nx).enumerate() {
-        let s = y as i64 + dy;
-        if s >= 0 && s < ny as i64 {
-            o[a..b].copy_from_slice(&data[(s * nx as i64 + a as i64 + dx) as usize..][..b - a]);
+    let a = (-dx).clamp(0, nx as i64) as usize;
+    let b = (nx as i64 - dx.max(0)).clamp(0, nx as i64) as usize;
+    if a < b {
+        for (y, o) in out.chunks_exact_mut(nx).enumerate() {
+            let s = y as i64 + dy;
+            if s >= 0 && s < ny as i64 {
+                o[a..b].copy_from_slice(&data[(s * nx as i64 + a as i64 + dx) as usize..][..b - a]);
+            }
         }
     }
     out
 }
 
 /// Put a row into column `e` of a pixel by epoch table.
-fn scatter_row(row: &[f32], table: &mut [f32], e: usize, n: usize) {
+pub(crate) fn scatter_row(row: &[f32], table: &mut [f32], e: usize, n: usize) {
     for (v, t) in row.iter().zip(table.chunks_exact_mut(n)) {
         t[e] = *v;
     }
 }
 
 /// Robust scatter over time of a pixel's residual over its error, at least 1.
-fn temporal(d: &[f32], sigma: impl Fn(usize) -> f32, tmp: &mut Vec<f32>) -> f32 {
+pub(crate) fn temporal(d: &[f32], sigma: impl Fn(usize) -> f32, tmp: &mut Vec<f32>) -> f32 {
     tmp.clear();
     tmp.extend(d.iter().enumerate().map(|(i, d)| (d / sigma(i)).abs()).filter(|v| v.is_finite()));
     if tmp.len() < 3 {
@@ -361,7 +494,7 @@ fn temporal(d: &[f32], sigma: impl Fn(usize) -> f32, tmp: &mut Vec<f32>) -> f32 
 
 /// Subtraction leaves an error of about `fraction` of the brightest neighbouring reference pixel. With a matching
 /// kernel (`reach` > 0) it spreads over the kernel's width, at a third of that. Pixels within `reach` of a clump of masked ones, which is a saturated star, are given no weight at all.
-fn residue(flat: &[f32], nx: usize, fraction: f32, reach: usize) -> Vec<f32> {
+pub(crate) fn residue(flat: &[f32], nx: usize, fraction: f32, reach: usize) -> Vec<f32> {
     let ny = flat.len() / nx;
     let mut out = vec![0f32; flat.len()];
     out.par_chunks_mut(nx).enumerate().for_each(|(y, o)| {
@@ -551,7 +684,7 @@ fn find(s: &mut Stack, c: &Config) -> Vec<Hit> {
 }
 
 /// Not a cosmic ray or bad pixel: the light is not all in one pixel, and few neighbours are masked.
-fn star_like(d: &[f32], nx: usize, ny: usize, h: &Detection) -> bool {
+pub(crate) fn star_like(d: &[f32], nx: usize, ny: usize, h: &Detection) -> bool {
     let (x, y) = (h.x.round() as usize, h.y.round() as usize);
     if x < 2 || y < 2 || x + 2 >= nx || y + 2 >= ny {
         return false;
@@ -573,12 +706,12 @@ fn star_like(d: &[f32], nx: usize, ny: usize, h: &Detection) -> bool {
 
 // ---- Photometry and output ----
 
-struct Star {
-    d: Detection,
-    ra: f64,
-    dec: f64,
-    flux: f64,
-    err: f64,
+pub(crate) struct Star {
+    pub(crate) d: Detection,
+    pub(crate) ra: f64,
+    pub(crate) dec: f64,
+    pub(crate) flux: f64,
+    pub(crate) err: f64,
 }
 
 /// Measurements of many positions over all epochs, position by epoch.
@@ -610,28 +743,24 @@ fn light_curves(s: &Stack, r: Radii, n: usize, place: impl Fn(usize, usize) -> (
 }
 
 /// Scatter that the errors do not explain, as a fraction of a star's flux, against log flux. From the stars themselves.
-struct Floor(Vec<(f64, f64)>);
+pub(crate) struct Floor(Vec<(f64, f64)>);
 
 impl Floor {
-    fn new(stars: &[Star], curves: &[Phot], m: usize) -> Floor {
-        let mut v: Vec<(f64, f64)> = stars
-            .par_iter()
-            .zip(curves.par_chunks(m))
-            .filter_map(|(s, c)| {
-                let good: Vec<&Phot> = c.iter().filter(|p| p.flag == 0).collect();
-                if good.len() < 5 || s.flux <= 0.0 {
-                    return None;
-                }
-                let med = |mut v: Vec<f64>| {
-                    v.sort_unstable_by(f64::total_cmp);
-                    v[v.len() / 2]
-                };
-                let centre = med(good.iter().map(|p| p.flux).collect());
-                let scatter = 1.4826 * med(good.iter().map(|p| (p.flux - centre).abs()).collect());
-                let err = med(good.iter().map(|p| p.err).collect());
-                Some((s.flux.log10(), (scatter * scatter - err * err) / (s.flux * s.flux)))
-            })
-            .collect();
+    pub(crate) fn star_sample(ref_flux: f64, mut fluxes: Vec<f64>, mut errs: Vec<f64>) -> Option<(f64, f64)> {
+        if fluxes.len() < 5 || !(ref_flux > 0.0) {
+            return None;
+        }
+        let mid = fluxes.len() / 2;
+        let centre = *fluxes.select_nth_unstable_by(mid, f64::total_cmp).1;
+        for f in &mut fluxes {
+            *f = (*f - centre).abs();
+        }
+        let scatter = 1.4826 * *fluxes.select_nth_unstable_by(mid, f64::total_cmp).1;
+        let err = *errs.select_nth_unstable_by(mid, f64::total_cmp).1;
+        Some((ref_flux.log10(), (scatter * scatter - err * err) / (ref_flux * ref_flux)))
+    }
+
+    pub(crate) fn from_samples(mut v: Vec<(f64, f64)>) -> Floor {
         v.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
         let size = (v.len() / 20).clamp(20, 500);
         Floor(
@@ -645,7 +774,20 @@ impl Floor {
                 .collect(),
         )
     }
-    fn at(&self, flux: f64) -> f64 {
+
+    fn new(stars: &[Star], curves: &[Phot], m: usize) -> Floor {
+        let v: Vec<(f64, f64)> = stars
+            .par_iter()
+            .zip(curves.par_chunks(m))
+            .filter_map(|(s, c)| {
+                let (fluxes, errs): (Vec<f64>, Vec<f64>) = c.iter().filter(|p| p.flag == 0).map(|p| (p.flux, p.err)).unzip();
+                Floor::star_sample(s.flux, fluxes, errs)
+            })
+            .collect();
+        Floor::from_samples(v)
+    }
+
+    pub(crate) fn at(&self, flux: f64) -> f64 {
         if self.0.is_empty() || !(flux > 0.0) {
             return 0.0;
         }
@@ -660,23 +802,26 @@ impl Floor {
     }
 }
 
-enum Place {
+pub(crate) enum Place {
     Fixed(f64, f64),
     Moving(Track),
 }
 
-struct Event {
-    path: Place,
-    star: Option<usize>,
-    snr: f64,
-    peak: usize,
+pub(crate) struct Event {
+    pub(crate) path: Place,
+    pub(crate) star: Option<usize>,
+    pub(crate) snr: f64,
+    pub(crate) peak: usize,
     /// Found because its light curve drifts, not by detections in single images.
-    slow: bool,
+    pub(crate) slow: bool,
 }
 
 /// An object that crosses only a few pixels an hour is itself in many of the images its reference is made from. Fit the
 /// pixels it crosses again, leaving out the images that have it within `reach`, and correct the difference images.
 fn without_movers(s: &mut Stack, tracks: &[Track], degree: usize, reach: f64) {
+    if tracks.is_empty() {
+        return;
+    }
     let (nx, ny) = (s.nx, s.ny);
     let live: Vec<usize> = (0..s.epochs.len()).filter(|&e| s.epochs[e].planes.is_some()).collect();
     let offsets: Vec<(f64, f64)> = live.iter().map(|&e| s.epochs[e].offset).collect();
@@ -699,19 +844,46 @@ fn without_movers(s: &mut Stack, tracks: &[Track], degree: usize, reach: f64) {
             }
         }
     }
+    let pixels: Vec<(usize, usize)> = pixels.into_iter().collect();
     let n = live.len();
-    let (mut w, mut out) = (phase::Work::default(), vec![0f32; n]);
-    for (y, x) in pixels {
-        let i = y * nx + x;
-        let all: Vec<f32> = live.iter().map(|&e| s.epochs[e].planes.as_ref().unwrap().science.half()[i].to_f32()).collect();
-        let kept: Vec<f32> = all.iter().enumerate().map(|(k, v)| if near(k, x, y) { f32::NAN } else { *v }).collect();
-        let sigma: f32 = live.iter().map(|&e| s.epochs[e].planes.as_ref().unwrap().sigma.half()[i].to_f32()).sum::<f32>() / n as f32;
-        let Some(c) = fit.model(&kept, sigma, &mut w, &mut out) else { continue };
+    let updates: Vec<(usize, f32, Vec<f32>)> = {
+        let sci: Vec<&[f16]> = live.iter().map(|&e| s.epochs[e].planes.as_ref().unwrap().science.half()).collect();
+        let sig: Vec<&[f16]> = live.iter().map(|&e| s.epochs[e].planes.as_ref().unwrap().sigma.half()).collect();
+        pixels
+            .par_iter()
+            .map_init(
+                || (phase::Work::default(), vec![0f32; n], vec![0f32; n], vec![0f32; n]),
+                |(w, all, kept, out), &(y, x)| {
+                    let i = y * nx + x;
+                    let mut sum_s = 0.0f32;
+                    for k in 0..n {
+                        let v = sci[k][i].to_f32();
+                        all[k] = v;
+                        kept[k] = if near(k, x, y) { f32::NAN } else { v };
+                        sum_s += sig[k][i].to_f32();
+                    }
+                    let c = fit.model(kept, sum_s / n as f32, w, out)?;
+                    let diffs: Vec<f32> = all.iter().zip(out.iter()).map(|(a, m)| a - m).collect();
+                    Some((i, c, diffs))
+                },
+            )
+            .flatten()
+            .collect()
+    };
+    for &(i, c, _) in &updates {
         s.reference.data[i] = c;
-        for (k, &e) in live.iter().enumerate() {
-            s.epochs[e].planes.as_mut().unwrap().diff.set(i, all[k] - out[k]);
-        }
     }
+    let mut diffs_planes: Vec<(usize, &mut Plane)> = s
+        .epochs
+        .iter_mut()
+        .filter_map(|e| e.planes.as_mut().map(|p| &mut p.diff))
+        .enumerate()
+        .collect();
+    diffs_planes.par_iter_mut().for_each(|(k, plane)| {
+        for (i, _, diffs) in &updates {
+            plane.set(*i, diffs[*k]);
+        }
+    });
 }
 
 /// Add up an event's difference images, each weighted by the change it shows, and keep the event if the sum looks
@@ -981,28 +1153,95 @@ fn measure_and_save(s: &mut Stack, hits: Vec<Hit>, c: &Config, roman: bool) -> R
             ("input_version", strings(ep.iter().map(|e| e.version.clone()))),
         ],
     )?;
-    let sky: Vec<(f64, f64)> = hits.par_iter().map(|h| wcs.to_world(h.x, h.y)).collect();
-    output::table(
-        &at("detections.parquet"),
-        &meta,
-        vec![
-            ("epoch", i32s(hits.iter().map(|h| h.epoch as i32))),
-            ("x", f64s(hits.iter().map(|h| h.x + ep[h.epoch].offset.0))),
-            ("y", f64s(hits.iter().map(|h| h.y + ep[h.epoch].offset.1))),
-            ("ra", f64s(sky.iter().map(|p| p.0))),
-            ("dec", f64s(sky.iter().map(|p| p.1))),
-            ("snr", f64s(hits.iter().map(|h| h.snr))),
-        ],
-    )?;
+    write_detections_stream(&at("detections.parquet"), &meta, &hits, &wcs, |e| ep[e].offset)?;
     save_stars(&at("sources.parquet"), &at("flux.parquet"), &meta, &stars, &curves, &times, radii, s.ujy)?;
     save_events(s, &found, &detected, &ev_curves, &ev_ref, &stars, &times, radii, &wcs, c, &meta, &spot)?;
     eprintln!("saved to {} in {:.1?}", c.out.display(), t.elapsed());
     Ok(())
 }
 
-/// Turn detections, and stars that vary, into events, strongest first.
-fn group(s: &Stack, hits: &[Hit], stars: &[Star], curves: &[Phot], times: &[f64], c: &Config, radius: f64) -> Vec<Event> {
-    let m = s.epochs.len();
+pub(crate) fn flux_schema() -> arrow::datatypes::SchemaRef {
+    output::schema(&[
+        ("source_id", DataType::Int64),
+        ("epoch", DataType::Int32),
+        ("g_obs_time", DataType::Float64),
+        ("g_flux", DataType::Float64),
+        ("g_flux_error", DataType::Float64),
+        ("flag", DataType::Int32),
+    ])
+}
+
+pub(crate) fn detections_schema() -> arrow::datatypes::SchemaRef {
+    output::schema(&[
+        ("epoch", DataType::Int32),
+        ("x", DataType::Float64),
+        ("y", DataType::Float64),
+        ("ra", DataType::Float64),
+        ("dec", DataType::Float64),
+        ("snr", DataType::Float64),
+    ])
+}
+
+pub(crate) fn event_epochs_schema() -> arrow::datatypes::SchemaRef {
+    output::schema(&[
+        ("event_id", DataType::Int64),
+        ("epoch", DataType::Int32),
+        ("time", DataType::Float64),
+        ("mjd_utc", DataType::Float64),
+        ("x", DataType::Float64),
+        ("y", DataType::Float64),
+        ("r_ap", DataType::Float64),
+        ("r_in", DataType::Float64),
+        ("r_out", DataType::Float64),
+        ("flux", DataType::Float64),
+        ("flux_err", DataType::Float64),
+        ("rel_flux", DataType::Float64),
+        ("rel_flux_err", DataType::Float64),
+        ("detected", DataType::Boolean),
+        ("flag", DataType::Int32),
+        ("plane", DataType::Int32),
+        ("ra", DataType::Float64),
+        ("dec", DataType::Float64),
+    ])
+}
+
+pub(crate) fn write_detections_stream(
+    path: &Path, meta: &[(&str, String)], hits: &[Hit], wcs: &Wcs, offset_of: impl Fn(usize) -> (f64, f64) + Sync,
+) -> Result<()> {
+    let mut w = TableWriter::create(path, meta, detections_schema())?;
+    for chunk in hits.chunks(ROW_GROUP_ROWS) {
+        let sky: Vec<(f64, f64)> = chunk.par_iter().map(|h| wcs.to_world(h.x, h.y)).collect();
+        w.write(vec![
+            i32s(chunk.iter().map(|h| h.epoch as i32)),
+            f64s(chunk.iter().map(|h| h.x + offset_of(h.epoch).0)),
+            f64s(chunk.iter().map(|h| h.y + offset_of(h.epoch).1)),
+            f64s(sky.iter().map(|p| p.0)),
+            f64s(sky.iter().map(|p| p.1)),
+            f64s(chunk.iter().map(|h| h.snr)),
+        ])?;
+    }
+    w.finish()
+}
+
+/// Lag-1 autocorrelation score for slow variability of one star's good epochs.
+pub(crate) fn star_drift_score(good: &[(usize, f64, f64)]) -> (f64, f64, usize) {
+    if good.len() < 20 {
+        return (f64::NAN, 0.0, 0);
+    }
+    let w: f64 = good.iter().map(|&(_, _, e)| e.powi(-2)).sum();
+    let mean = good.iter().map(|&(_, f, e)| f * e.powi(-2)).sum::<f64>() / w;
+    let u: Vec<f64> = good.iter().map(|&(_, f, e)| ((f - mean) / e).clamp(-10.0, 10.0)).collect();
+    let v = u.windows(2).map(|w| w[0] * w[1]).sum::<f64>() / ((u.len() - 1) as f64).sqrt();
+    let (k, top) = u.iter().enumerate().fold((0, 0.0f64), |a, (i, u)| if u.abs() > a.1 { (i, u.abs()) } else { a });
+    (v, top, good[k].0)
+}
+
+/// Turn detections and precomputed slow-drift scores into events, strongest first.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn group_from_scores(
+    hits: &[Hit], stars: &[Star], score: &[(f64, f64, usize)], times: &[f64],
+    rate: Option<(f64, f64)>, exposure_s: f64, min_detections: usize, radius: f64,
+) -> Vec<Event> {
     let mut used = vec![false; hits.len()];
     let mut out: Vec<Event> = Vec::new();
     let mut grid: std::collections::HashMap<(i32, i32), Vec<usize>> = Default::default();
@@ -1012,17 +1251,23 @@ fn group(s: &Stack, hits: &[Hit], stars: &[Star], curves: &[Phot], times: &[f64]
     let star_at = |x: f64, y: f64| {
         let (a, b) = ((x / 4.0) as i32, (y / 4.0) as i32);
         let d = |i: &usize| (stars[*i].d.x - x).hypot(stars[*i].d.y - y);
-        (-1..=1).flat_map(|i| (-1..=1).map(move |j| (a + i, b + j))).filter_map(|k| grid.get(&k)).flatten().copied().filter(|i| d(i) <= radius).min_by(|a, b| d(a).total_cmp(&d(b)))
+        (-1..=1)
+            .flat_map(|i| (-1..=1).map(move |j| (a + i, b + j)))
+            .filter_map(|k| grid.get(&k))
+            .flatten()
+            .copied()
+            .filter(|i| d(i) <= radius)
+            .min_by(|a, b| d(a).total_cmp(&d(b)))
     };
     // First, because a slow object lingers long enough in one place to pass for a stationary one.
-    if let Some(rate) = c.rate {
-        let trail = s.epochs[0].exposure / 86400.0;
-        for (t, g) in events::moving(hits, &mut used, times, rate, 1.0, trail, c.min_detections.max(6)) {
+    if let Some(rate) = rate {
+        let trail = exposure_s / 86400.0;
+        for (t, g) in events::moving(hits, &mut used, times, rate, 1.0, trail, min_detections.max(6)) {
             let p = *g.iter().max_by(|&&a, &&b| hits[a].snr.total_cmp(&hits[b].snr)).unwrap();
             out.push(Event { path: Place::Moving(t), star: None, snr: hits[p].snr, peak: hits[p].epoch, slow: false });
         }
     }
-    for g in events::stationary(hits, &mut used, radius, c.min_detections) {
+    for g in events::stationary(hits, &mut used, radius, min_detections) {
         let w: f64 = g.iter().map(|&i| hits[i].snr.abs()).sum();
         let (x, y) = g.iter().fold((0.0, 0.0), |a, &i| (a.0 + hits[i].x * hits[i].snr.abs() / w, a.1 + hits[i].y * hits[i].snr.abs() / w));
         let p = *g.iter().max_by(|&&a, &&b| hits[a].snr.abs().total_cmp(&hits[b].snr.abs())).unwrap();
@@ -1031,23 +1276,6 @@ fn group(s: &Stack, hits: &[Hit], stars: &[Star], curves: &[Phot], times: &[f64]
         out.push(Event { path: Place::Fixed(x, y), star, snr: hits[p].snr.abs(), peak: hits[p].epoch, slow: false });
     }
     let known: std::collections::HashSet<usize> = out.iter().filter_map(|e| e.star).collect();
-    // Slow changes too faint for any single image: neighbouring epochs of a constant star are not correlated.
-    let score: Vec<(f64, f64, usize)> = stars
-        .par_iter()
-        .zip(curves.par_chunks(m))
-        .map(|(_, c)| {
-            let good: Vec<(usize, &Phot)> = c.iter().enumerate().filter(|(_, p)| p.flag == 0).collect();
-            if good.len() < 20 {
-                return (f64::NAN, 0.0, 0);
-            }
-            let w: f64 = good.iter().map(|(_, p)| p.err.powi(-2)).sum();
-            let mean = good.iter().map(|(_, p)| p.flux * p.err.powi(-2)).sum::<f64>() / w;
-            let u: Vec<f64> = good.iter().map(|(_, p)| ((p.flux - mean) / p.err).clamp(-10.0, 10.0)).collect();
-            let v = u.windows(2).map(|w| w[0] * w[1]).sum::<f64>() / ((u.len() - 1) as f64).sqrt();
-            let (k, top) = u.iter().enumerate().fold((0, 0.0f64), |a, (i, u)| if u.abs() > a.1 { (i, u.abs()) } else { a });
-            (v, top, good[k].0)
-        })
-        .collect();
     let mut finite: Vec<f64> = score.iter().map(|s| s.0).filter(|v| v.is_finite()).collect();
     if finite.len() >= 50 {
         finite.sort_unstable_by(f64::total_cmp);
@@ -1067,19 +1295,31 @@ fn group(s: &Stack, hits: &[Hit], stars: &[Star], curves: &[Phot], times: &[f64]
     out
 }
 
-#[allow(clippy::too_many_arguments)]
-fn save_stars(sources: &Path, flux: &Path, meta: &[(&str, String)], stars: &[Star], curves: &[Phot], times: &[f64], r: Radii, ujy: f64) -> Result<()> {
-    let id: Vec<i64> = stars.iter().map(|s| output::position_id(s.ra, s.dec)).collect();
-    // One row per identifier, in case two stars share one.
-    let mut seen = std::collections::HashSet::new();
-    let keep: Vec<usize> = (0..stars.len()).filter(|&i| seen.insert(id[i])).collect();
+/// Turn detections, and stars that vary, into events, strongest first.
+fn group(s: &Stack, hits: &[Hit], stars: &[Star], curves: &[Phot], times: &[f64], c: &Config, radius: f64) -> Vec<Event> {
+    let m = s.epochs.len();
+    // Slow changes too faint for any single image: neighbouring epochs of a constant star are not correlated.
+    let score: Vec<(f64, f64, usize)> = stars
+        .par_iter()
+        .zip(curves.par_chunks(m))
+        .map(|(_, c)| {
+            let good: Vec<(usize, f64, f64)> = c.iter().enumerate().filter(|(_, p)| p.flag == 0).map(|(e, p)| (e, p.flux, p.err)).collect();
+            star_drift_score(&good)
+        })
+        .collect();
+    group_from_scores(hits, stars, &score, times, c.rate, s.epochs[0].exposure, c.min_detections, radius)
+}
+
+pub(crate) fn write_sources_table(
+    sources: &Path, meta: &[(&str, String)], stars: &[Star], ids: &[i64], keep: &[usize], r: Radii, ujy: f64,
+) -> Result<()> {
     let col = |f: &dyn Fn(&Star) -> f64| f64s(keep.iter().map(|&i| f(&stars[i])));
     let same = |v: f64| f64s(keep.iter().map(move |_| v));
     output::table(
         sources,
         meta,
         vec![
-            ("source_id", i64s(keep.iter().map(|&i| id[i]))),
+            ("source_id", i64s(keep.iter().map(|&i| ids[i]))),
             ("ra", col(&|s| s.ra)),
             ("dec", col(&|s| s.dec)),
             ("x", col(&|s| s.d.x)),
@@ -1090,24 +1330,36 @@ fn save_stars(sources: &Path, flux: &Path, meta: &[(&str, String)], stars: &[Sta
             ("r_in", same(r.inner)),
             ("r_out", same(r.outer)),
         ],
-    )?;
-    let m = times.len();
-    let rows = || keep.iter().flat_map(|&i| (0..m).map(move |e| (i, e)));
-    let good = |i: usize, e: usize, v: f64| if curves[i * m + e].flag == 0 { v } else { f64::NAN };
-    output::table(
-        flux,
-        meta,
-        vec![
-            ("source_id", i64s(rows().map(|(i, _)| id[i]))),
-            ("epoch", i32s(rows().map(|(_, e)| e as i32))),
-            ("g_obs_time", f64s(rows().map(|(_, e)| times[e]))),
-            ("g_flux", f64s(rows().map(|(i, e)| good(i, e, 1.0 + curves[i * m + e].flux / stars[i].flux)))),
-            ("g_flux_error", f64s(rows().map(|(i, e)| good(i, e, curves[i * m + e].err / stars[i].flux)))),
-            ("flag", i32s(rows().map(|(i, e)| curves[i * m + e].flag))),
-        ],
     )
 }
 
+#[allow(clippy::too_many_arguments)]
+fn save_stars(sources: &Path, flux: &Path, meta: &[(&str, String)], stars: &[Star], curves: &[Phot], times: &[f64], r: Radii, ujy: f64) -> Result<()> {
+    let id: Vec<i64> = stars.iter().map(|s| output::position_id(s.ra, s.dec)).collect();
+    // One row per identifier, in case two stars share one.
+    let mut seen = std::collections::HashSet::new();
+    let keep: Vec<usize> = (0..stars.len()).filter(|&i| seen.insert(id[i])).collect();
+    write_sources_table(sources, meta, stars, &id, &keep, r, ujy)?;
+    let m = times.len();
+    let mut w = TableWriter::create(flux, meta, flux_schema())?;
+    if m == 0 || keep.is_empty() {
+        return w.finish();
+    }
+    let stars_per_batch = (ROW_GROUP_ROWS / m).max(1);
+    for star_chunk in keep.chunks(stars_per_batch) {
+        let rows = || star_chunk.iter().flat_map(|&i| (0..m).map(move |e| (i, e)));
+        let good = |i: usize, e: usize, v: f64| if curves[i * m + e].flag == 0 { v } else { f64::NAN };
+        w.write(vec![
+            i64s(rows().map(|(i, _)| id[i])),
+            i32s(rows().map(|(_, e)| e as i32)),
+            f64s(rows().map(|(_, e)| times[e])),
+            f64s(rows().map(|(i, e)| good(i, e, 1.0 + curves[i * m + e].flux / stars[i].flux))),
+            f64s(rows().map(|(i, e)| good(i, e, curves[i * m + e].err / stars[i].flux))),
+            i32s(rows().map(|(i, e)| curves[i * m + e].flag)),
+        ])?;
+    }
+    w.finish()
+}
 
 #[allow(clippy::too_many_arguments)]
 fn save_events(
@@ -1165,73 +1417,114 @@ fn save_events(
             ("cutout_path", strings(id.iter().map(|i| Some(format!("cutouts/{i}.fits"))))),
         ],
     )?;
-    // Rows sorted by event_id, then epoch.
+    // Rows sorted by event_id, then epoch, streamed in bounded row groups.
     let mut order: Vec<usize> = (0..found.len()).collect();
     order.sort_by_key(|&i| id[i]);
-    let rows = || order.iter().flat_map(|&i| (0..m).map(move |e| (i, e)));
     let p = |i: usize, e: usize| &curves[i * m + e];
     let place = |i: usize, e: usize| {
         let (x, y) = spot(&found[i], e);
         wcs.to_world(x - s.epochs[e].offset.0, y - s.epochs[e].offset.1)
     };
     let rf = |i: usize| if refs[i].0 > 0.0 { refs[i].0 } else { f64::NAN };
-    output::table(
-        &c.out.join("event_epochs.parquet"),
-        meta,
-        vec![
-            ("event_id", i64s(rows().map(|(i, _)| id[i]))),
-            ("epoch", i32s(rows().map(|(_, e)| e as i32))),
-            ("time", f64s(rows().map(|(_, e)| times[e]))),
-            ("mjd_utc", f64s(rows().map(|(_, e)| s.epochs[e].mjd_utc))),
-            ("x", f64s(rows().map(|(i, e)| spot(&found[i], e).0))),
-            ("y", f64s(rows().map(|(i, e)| spot(&found[i], e).1))),
-            ("r_ap", f64s(rows().map(|_| r.ap))),
-            ("r_in", f64s(rows().map(|_| r.inner))),
-            ("r_out", f64s(rows().map(|_| r.outer))),
-            ("flux", f64s(rows().map(|(i, e)| p(i, e).flux * u))),
-            ("flux_err", f64s(rows().map(|(i, e)| p(i, e).err * u))),
-            ("rel_flux", f64s(rows().map(|(i, e)| 1.0 + p(i, e).flux / rf(i)))),
-            ("rel_flux_err", f64s(rows().map(|(i, e)| p(i, e).err / rf(i)))),
-            ("detected", bools(rows().map(|(i, e)| detected[i][e]))),
-            ("flag", i32s(rows().map(|(i, e)| p(i, e).flag))),
-            ("plane", i32_opt(rows().map(|(_, e)| plane[e]))),
-            ("ra", f64s(rows().map(|(i, e)| place(i, e).0))),
-            ("dec", f64s(rows().map(|(i, e)| place(i, e).1))),
-        ],
-    )?;
+    let mut ew = TableWriter::create(&c.out.join("event_epochs.parquet"), meta, event_epochs_schema())?;
+    if m > 0 && !order.is_empty() {
+        let events_per_batch = (ROW_GROUP_ROWS / m).max(1);
+        for ev_chunk in order.chunks(events_per_batch) {
+            let rows = || ev_chunk.iter().flat_map(|&i| (0..m).map(move |e| (i, e)));
+            ew.write(vec![
+                i64s(rows().map(|(i, _)| id[i])),
+                i32s(rows().map(|(_, e)| e as i32)),
+                f64s(rows().map(|(_, e)| times[e])),
+                f64s(rows().map(|(_, e)| s.epochs[e].mjd_utc)),
+                f64s(rows().map(|(i, e)| spot(&found[i], e).0)),
+                f64s(rows().map(|(i, e)| spot(&found[i], e).1)),
+                f64s(rows().map(|_| r.ap)),
+                f64s(rows().map(|_| r.inner)),
+                f64s(rows().map(|_| r.outer)),
+                f64s(rows().map(|(i, e)| p(i, e).flux * u)),
+                f64s(rows().map(|(i, e)| p(i, e).err * u)),
+                f64s(rows().map(|(i, e)| 1.0 + p(i, e).flux / rf(i))),
+                f64s(rows().map(|(i, e)| p(i, e).err / rf(i))),
+                bools(rows().map(|(i, e)| detected[i][e])),
+                i32s(rows().map(|(i, e)| p(i, e).flag)),
+                i32_opt(rows().map(|(_, e)| plane[e])),
+                f64s(rows().map(|(i, e)| place(i, e).0)),
+                f64s(rows().map(|(i, e)| place(i, e).1)),
+            ])?;
+        }
+    }
+    ew.finish()?;
+    let live_epochs: Vec<usize> = (0..m).filter(|&k| s.epochs[k].planes.is_some()).collect();
     found.par_iter().zip(&id).try_for_each(|(e, id)| {
-        const MARGIN: f64 = 20.0;
+        const MARGIN: usize = 20;
         let (mut a, mut b) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
-        for k in (0..m).filter(|&k| s.epochs[k].planes.is_some()) {
+        for &k in &live_epochs {
             let (x, y) = spot(e, k);
             a = (a.0.min(x), a.1.min(y));
             b = (b.0.max(x), b.1.max(y));
         }
-        let lo = |v: f64| (v.round() - MARGIN).max(0.0) as usize;
-        let hi = |v: f64, n: usize| ((v.round() + MARGIN).max(0.0) as usize + 1).min(n);
+        let lo = |v: f64| (v.round() - MARGIN as f64).max(0.0) as usize;
+        let hi = |v: f64, n: usize| ((v.round() + MARGIN as f64).max(0.0) as usize + 1).min(n);
         let (x0, y0, x1, y1) = (lo(a.0), lo(a.1), hi(b.0, s.nx), hi(b.1, s.ny));
         if x0 >= x1 || y0 >= y1 {
             bail!("event {id} is off the image");
         }
-        let (w, h) = (x1 - x0, y1 - y0);
-        let cut = |d: &[f32], out: &mut Vec<f32>| (y0..y1).for_each(|y| out.extend_from_slice(&d[y * s.nx + x0..][..w]));
-        let mut cards = s.wcs.cards(x0 as f64, y0 as f64);
-        cards.push(("X0".into(), x0.to_string()));
-        cards.push(("Y0".into(), y0.to_string()));
-        let (mut r, mut sci, mut diff) = (Vec::new(), Vec::new(), Vec::new());
-        cut(&s.reference.data, &mut r);
-        for p in s.epochs.iter().filter_map(|e| e.planes.as_ref()) {
-            for (p, out) in [(&p.science, &mut sci), (&p.diff, &mut diff)] {
-                (y0..y1).for_each(|y| out.extend(p.half()[y * s.nx + x0..][..w].iter().map(|v| v.to_f32())));
+        let per_plane = matches!(e.path, Place::Moving(_)) && (x1 - x0).max(y1 - y0) > MAX_STATIC_CUTOUT_SIDE;
+        let n = live_epochs.len();
+        if per_plane {
+            let (w, h) = ((2 * MARGIN + 1).min(s.nx), (2 * MARGIN + 1).min(s.ny));
+            let clamp_origin = |x: f64, y: f64| {
+                let ox = (x.round() as i64 - MARGIN as i64).clamp(0, (s.nx - w) as i64) as usize;
+                let oy = (y.round() as i64 - MARGIN as i64).clamp(0, (s.ny - h) as i64) as usize;
+                (ox, oy)
+            };
+            let (px, py) = spot(e, e.peak);
+            let (rx0, ry0) = clamp_origin(px, py);
+            let mut ref_cards = s.wcs.cards(rx0 as f64, ry0 as f64);
+            ref_cards.push(("X0".into(), rx0.to_string()));
+            ref_cards.push(("Y0".into(), ry0.to_string()));
+            let mut cube_cards = ref_cards.clone();
+            cube_cards.push(("PERPLANE".into(), "T".into()));
+            let mut r = Vec::with_capacity(w * h);
+            (ry0..ry0 + h).for_each(|y| r.extend_from_slice(&s.reference.data[y * s.nx + rx0..][..w]));
+            let (mut sci, mut diff, mut offsets) = (Vec::with_capacity(w * h * n), Vec::with_capacity(w * h * n), Vec::with_capacity(2 * n));
+            for &k in &live_epochs {
+                let (cx, cy) = spot(e, k);
+                let (ox, oy) = clamp_origin(cx, cy);
+                offsets.push(ox as f32);
+                offsets.push(oy as f32);
+                let p = s.epochs[k].planes.as_ref().unwrap();
+                for (plane_ref, out) in [(&p.science, &mut sci), (&p.diff, &mut diff)] {
+                    (oy..oy + h).for_each(|y| out.extend(plane_ref.half()[y * s.nx + ox..][..w].iter().map(|v| v.to_f32())));
+                }
             }
+            let mut f = Vec::new();
+            fits::hdu(&mut f, None, &[], &[], &[]);
+            fits::hdu(&mut f, Some("REF"), &[w, h], &r, &ref_cards);
+            fits::hdu(&mut f, Some("SCI"), &[w, h, n], &sci, &cube_cards);
+            fits::hdu(&mut f, Some("DIFF"), &[w, h, n], &diff, &cube_cards);
+            fits::hdu(&mut f, Some("OFFSETS"), &[2, n], &offsets, &[]);
+            fits::write(&c.out.join(format!("cutouts/{id}.fits")), &f)
+        } else {
+            let (w, h) = (x1 - x0, y1 - y0);
+            let cut = |d: &[f32], out: &mut Vec<f32>| (y0..y1).for_each(|y| out.extend_from_slice(&d[y * s.nx + x0..][..w]));
+            let mut cards = s.wcs.cards(x0 as f64, y0 as f64);
+            cards.push(("X0".into(), x0.to_string()));
+            cards.push(("Y0".into(), y0.to_string()));
+            let (mut r, mut sci, mut diff) = (Vec::new(), Vec::new(), Vec::new());
+            cut(&s.reference.data, &mut r);
+            for p in s.epochs.iter().filter_map(|e| e.planes.as_ref()) {
+                for (p, out) in [(&p.science, &mut sci), (&p.diff, &mut diff)] {
+                    (y0..y1).for_each(|y| out.extend(p.half()[y * s.nx + x0..][..w].iter().map(|v| v.to_f32())));
+                }
+            }
+            let mut f = Vec::new();
+            fits::hdu(&mut f, None, &[], &[], &[]);
+            fits::hdu(&mut f, Some("REF"), &[w, h], &r, &cards);
+            fits::hdu(&mut f, Some("SCI"), &[w, h, n], &sci, &cards);
+            fits::hdu(&mut f, Some("DIFF"), &[w, h, n], &diff, &cards);
+            fits::write(&c.out.join(format!("cutouts/{id}.fits")), &f)
         }
-        let n = sci.len() / (w * h);
-        let mut f = Vec::new();
-        fits::hdu(&mut f, None, &[], &[], &[]);
-        fits::hdu(&mut f, Some("REF"), &[w, h], &r, &cards);
-        fits::hdu(&mut f, Some("SCI"), &[w, h, n], &sci, &cards);
-        fits::hdu(&mut f, Some("DIFF"), &[w, h, n], &diff, &cards);
-        fits::write(&c.out.join(format!("cutouts/{id}.fits")), &f)
     })
 }
 

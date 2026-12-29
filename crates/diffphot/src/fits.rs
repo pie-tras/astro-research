@@ -100,8 +100,8 @@ fn pad(out: &mut Vec<u8>, start: usize, fill: u8) {
     out.resize(start + (out.len() - start).next_multiple_of(2880), fill);
 }
 
-/// Append one HDU. `shape` is in FITS order (NAXIS1 first) and may be empty.
-pub fn hdu(out: &mut Vec<u8>, name: Option<&str>, shape: &[usize], data: &[f32], cards: &[(String, String)]) {
+/// Append one FITS header padded to a 2880-byte block. `shape` is in FITS order (NAXIS1 first) and may be empty.
+pub fn hdu_header(out: &mut Vec<u8>, name: Option<&str>, shape: &[usize], cards: &[(String, String)]) {
     let start = out.len();
     if start == 0 {
         card(out, "SIMPLE", "T");
@@ -127,11 +127,26 @@ pub fn hdu(out: &mut Vec<u8>, name: Option<&str>, shape: &[usize], data: &[f32],
     }
     out.extend(format!("{:<80}", "END").bytes());
     pad(out, start, b' ');
+}
+
+/// Convert float32 values to big-endian FITS bytes.
+pub fn be_bytes(data: &[f32], out: &mut Vec<u8>) {
     let at = out.len();
     out.resize(at + data.len() * 4, 0);
-    out[at..].par_chunks_mut(1 << 18).zip(data.par_chunks(1 << 16)).for_each(|(o, d)| {
-        o.as_chunks_mut::<4>().0.iter_mut().zip(d).for_each(|(o, v)| *o = v.to_be_bytes());
-    });
+    if data.len() >= 1 << 16 {
+        out[at..].par_chunks_mut(1 << 18).zip(data.par_chunks(1 << 16)).for_each(|(o, d)| {
+            o.as_chunks_mut::<4>().0.iter_mut().zip(d).for_each(|(o, v)| *o = v.to_be_bytes());
+        });
+    } else {
+        out[at..].as_chunks_mut::<4>().0.iter_mut().zip(data).for_each(|(o, v)| *o = v.to_be_bytes());
+    }
+}
+
+/// Append one HDU. `shape` is in FITS order (NAXIS1 first) and may be empty.
+pub fn hdu(out: &mut Vec<u8>, name: Option<&str>, shape: &[usize], data: &[f32], cards: &[(String, String)]) {
+    let start = out.len();
+    hdu_header(out, name, shape, cards);
+    be_bytes(data, out);
     pad(out, start, 0);
 }
 

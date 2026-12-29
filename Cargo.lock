@@ -1279,6 +1279,8 @@ dependencies = [
  "parquet",
  "rayon",
  "saphyr-parser",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

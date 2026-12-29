@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, bail, ensure};
 use clap::{Args, Parser, Subcommand};
 use diffphot::aperture::Radii;
-use diffphot::{fetch, pipeline};
+use diffphot::{fetch, pipeline, streaming};
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -60,6 +60,10 @@ enum Command {
     },
     /// Subtract, find events, measure light curves and save them
     Run(Run),
+    /// Build and persist a reusable Roman dither-phase reference model from a stratified subset of images
+    BuildRef(BuildRef),
+    /// Stream Roman exposures against a persisted reference model with bounded memory and zero full-frame scratch
+    Subtract(Subtract),
 }
 
 #[derive(Args)]
@@ -113,11 +117,110 @@ struct Run {
     save_frames: bool,
 }
 
+#[derive(Args)]
+struct BuildRef {
+    /// Roman level 2 (.asdf) images of one field, detector and filter
+    #[arg(required = true)]
+    images: Vec<PathBuf>,
+    /// Output directory for the reusable reference model
+    #[arg(long)]
+    out: PathBuf,
+    /// Optional scratch directory when the selected reference frames exceed 256 MiB in memory (defaults to a temporary folder inside --out)
+    #[arg(long)]
+    work: Option<PathBuf>,
+    /// Maximum stratified images used to fit the dither-phase model (0 uses all usable images)
+    #[arg(long, default_value_t = 200)]
+    max_ref_images: usize,
+    /// Degree of the polynomial in the dither phase. Chosen from the number of images by default
+    #[arg(long)]
+    degree: Option<usize>,
+    /// Aperture, inner and outer annulus radius in pixels
+    #[arg(long, value_delimiter = ',')]
+    radii: Vec<f64>,
+    /// Significance a reference star needs
+    #[arg(long, default_value_t = 30.0)]
+    star_threshold: f64,
+    /// Optional cap on reference stars (unbounded by default)
+    #[arg(long)]
+    max_stars: Option<usize>,
+    /// Add artificial stars to the images first, to test recovery
+    #[arg(long)]
+    inject: Option<PathBuf>,
+}
+
+#[derive(Args)]
+struct Subtract {
+    /// Roman level 2 (.asdf) images to subtract against --ref-model
+    #[arg(required = true)]
+    images: Vec<PathBuf>,
+    /// Reference model directory created by `diffphot build-ref` (must differ from --out)
+    #[arg(long)]
+    ref_model: PathBuf,
+    /// Name of the data set, saved with the results
+    #[arg(long)]
+    dataset: String,
+    #[arg(long)]
+    out: PathBuf,
+    /// Optional temporary directory for sharded star-photometry transposition (defaults to a temporary folder inside --out; emptied afterwards)
+    #[arg(long)]
+    work: Option<PathBuf>,
+    /// Exposures processed concurrently per streaming batch (defaults to thread count clamped to 4..=16)
+    #[arg(long)]
+    batch_size: Option<usize>,
+    /// Significance a single-image detection needs
+    #[arg(long, default_value_t = 5.5)]
+    threshold: f64,
+    /// Images an event must be detected in
+    #[arg(long, default_value_t = 3)]
+    min_detections: usize,
+    /// Look for moving objects with speeds in this range, pixels per hour: 3,60
+    #[arg(long, value_delimiter = ',')]
+    moving: Vec<f64>,
+    /// Most stationary events to save (0 for unlimited). Moving objects are always kept; each saves its cutouts from every image
+    #[arg(long, default_value_t = 500)]
+    max_events: usize,
+    /// Half-width in pixels of event cutouts (20 gives 41 x 41 stamps)
+    #[arg(long, default_value_t = 20)]
+    cutout_half: usize,
+    /// Add artificial stars to the images first, to test recovery
+    #[arg(long)]
+    inject: Option<PathBuf>,
+    /// Also save every full science and difference image
+    #[arg(long)]
+    save_frames: bool,
+}
+
 fn pair(v: &[f64], what: &str) -> Result<Option<(f64, f64)>> {
     match v {
         [] => Ok(None),
         [a, b] if a < b => Ok(Some((*a, *b))),
         _ => bail!("{what} needs two increasing numbers"),
+    }
+}
+
+fn parse_radii(v: &[f64]) -> Result<Option<Radii>> {
+    match v {
+        [] => Ok(None),
+        [ap, inner, outer] => {
+            ensure!(0.0 < *ap && ap <= inner && inner < outer, "--radii must increase");
+            Ok(Some(Radii { ap: *ap, inner: *inner, outer: *outer }))
+        }
+        _ => bail!("--radii needs three numbers"),
+    }
+}
+
+fn parse_inject(path: &Option<PathBuf>) -> Result<Vec<pipeline::Fake>> {
+    match path {
+        None => Ok(Vec::new()),
+        Some(p) => std::fs::read_to_string(p)
+            .with_context(|| p.display().to_string())?
+            .lines()
+            .map(|l| {
+                let v = l.split(',').map(|v| v.trim().parse::<f64>()).collect::<Result<Vec<_>, _>>()?;
+                ensure!(v.len() == 5, "--inject needs five numbers on each line");
+                Ok(pipeline::Fake { ra: v[0], dec: v[1], flux: v[2], start: v[3], end: v[4] })
+            })
+            .collect(),
     }
 }
 
@@ -133,42 +236,23 @@ fn main() -> Result<()> {
             eprintln!("{} images and reference {} after {:.1?}", f.len(), r.display(), start.elapsed());
         }
         Command::Run(a) => {
-            let radii = match a.radii[..] {
-                [] => None,
-                [ap, inner, outer] => {
-                    ensure!(0.0 < ap && ap <= inner && inner < outer, "--radii must increase");
-                    Some(Radii { ap, inner, outer })
-                }
-                _ => bail!("--radii needs three numbers"),
-            };
+            let radii = parse_radii(&a.radii)?;
             let region = match a.region[..] {
                 [] => None,
                 [ra, dec, w] => Some((ra, dec, w as usize)),
                 _ => bail!("--region needs RA, Dec and a width"),
             };
-            let fakes = match &a.inject {
-                None => Vec::new(),
-                Some(p) => std::fs::read_to_string(p)
-                    .with_context(|| p.display().to_string())?
-                    .lines()
-                    .map(|l| {
-                        let v = l.split(',').map(|v| v.trim().parse::<f64>()).collect::<Result<Vec<_>, _>>()?;
-                        ensure!(v.len() == 5, "--inject needs five numbers on each line");
-                        Ok(pipeline::Fake { ra: v[0], dec: v[1], flux: v[2], start: v[3], end: v[4] })
-                    })
-                    .collect::<Result<_>>()?,
-            };
+            let fakes = parse_inject(&a.inject)?;
             let base = a.work.unwrap_or_else(std::env::temp_dir);
-            // A directory of its own, so that emptying it cannot touch anything else.
-            let work = base.join(format!("diffphot-{}", std::process::id()));
-            std::fs::create_dir_all(&work).with_context(|| work.display().to_string())?;
-            let r = pipeline::run(&pipeline::Config {
+            // RAII directory guard ensures temporary scratch is removed on error or panic.
+            let work = pipeline::TempDir::create(&base, "diffphot")?;
+            pipeline::run(&pipeline::Config {
                 dataset: a.dataset,
                 inputs: a.images,
                 reference: a.reference,
                 region,
                 out: a.out,
-                work: work.clone(),
+                work: work.path().to_path_buf(),
                 degree: a.degree,
                 radii,
                 threshold: a.threshold,
@@ -179,9 +263,39 @@ fn main() -> Result<()> {
                 rate: pair(&a.moving, "--moving")?,
                 save_frames: a.save_frames,
                 inject: fakes,
-            });
-            std::fs::remove_dir_all(&work).ok();
-            r?;
+            })?;
+            eprintln!("finished in {:.1?}", start.elapsed());
+        }
+        Command::BuildRef(a) => {
+            streaming::build_ref(&streaming::BuildRefConfig {
+                inputs: a.images,
+                out: a.out,
+                work: a.work,
+                max_ref_images: a.max_ref_images,
+                degree: a.degree,
+                radii: parse_radii(&a.radii)?,
+                star_threshold: a.star_threshold,
+                max_stars: a.max_stars,
+                inject: parse_inject(&a.inject)?,
+            })?;
+            eprintln!("finished in {:.1?}", start.elapsed());
+        }
+        Command::Subtract(a) => {
+            streaming::subtract(&streaming::SubtractConfig {
+                dataset: a.dataset,
+                inputs: a.images,
+                ref_model: a.ref_model,
+                out: a.out,
+                work: a.work,
+                batch_size: a.batch_size,
+                threshold: a.threshold,
+                min_detections: a.min_detections,
+                rate: pair(&a.moving, "--moving")?,
+                max_events: (a.max_events > 0).then_some(a.max_events),
+                save_frames: a.save_frames,
+                cutout_half: a.cutout_half,
+                inject: parse_inject(&a.inject)?,
+            })?;
             eprintln!("finished in {:.1?}", start.elapsed());
         }
     }

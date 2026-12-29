@@ -4,8 +4,10 @@
 //! Over many dithered frames, each pixel's value is a smooth function of that offset, which a polynomial in (fx, fy)
 //! fitted to the pixel's own history describes. The reference for a frame is the polynomial at the frame's offset.
 
-use crate::linalg::{cholesky, solve_factored};
+use crate::linalg::{cholesky, cholesky_body, solve_factored_body};
 use gaiaphot::dispatch;
+use gaiaphot::simd::fma;
+use rayon::prelude::*;
 
 /// Largest supported number of polynomial terms (degree 5).
 pub const MAX_TERMS: usize = 21;
@@ -42,100 +44,83 @@ pub struct Fit {
     k: usize,
     /// Basis values, frame by term.
     b: Vec<f64>,
-    /// Term by frame, single precision.
+    /// Term by frame, double precision, for branch-free SIMD `Bᵀ y`.
+    bt64: Vec<f64>,
+    /// Precomputed pseudoinverse `(Bᵀ B)⁻¹ Bᵀ` (term by frame) when all frames are usable.
+    pinv: Option<Vec<f64>>,
+    /// Term by frame, single precision, for prediction.
     bt: Vec<f32>,
     /// Normal matrix of all frames, and its factor.
     gram: Vec<f64>,
-    factor: Option<Vec<f64>>,
     pub clip: f32,
 }
 
 #[derive(Default)]
 pub struct Work {
     model: Vec<f32>,
-    dev: Vec<f32>,
+    /// IEEE-754 bit patterns of non-negative `|residual|`, ordered identically to `f32::total_cmp`.
+    dev: Vec<u32>,
     good: Vec<bool>,
+    ym: Vec<f64>,
 }
 
 impl Fit {
     pub fn new(offsets: &[(f64, f64)], degree: usize) -> Fit {
         let (n, k) = (offsets.len(), terms(degree));
         let b: Vec<f64> = offsets.iter().flat_map(|&(x, y)| basis(x, y, degree)).collect();
-        let bt = (0..k).flat_map(|t| b.iter().skip(t).step_by(k).map(|&v| v as f32)).collect();
+        let bt64: Vec<f64> = (0..k).flat_map(|t| b.iter().skip(t).step_by(k).copied()).collect();
+        let bt: Vec<f32> = bt64.iter().map(|&v| v as f32).collect();
         let mut gram = vec![0.0; k * k];
-        b.chunks(k).for_each(|r| add_outer(&mut gram, r, 1.0));
+        b.chunks(k).for_each(|r| add_outer::<false>(&mut gram, r, 1.0));
         let mut f = gram.clone();
-        let factor = cholesky(&mut f, k).then_some(f);
-        Fit { n, k, b, bt, gram, factor, clip: 4.5 }
+        let pinv = cholesky(&mut f, k).then(|| {
+            let mut p = vec![0.0f64; k * n];
+            let mut col = vec![0.0f64; k];
+            for e in 0..n {
+                col.copy_from_slice(&b[e * k..(e + 1) * k]);
+                solve_factored_body::<false>(&f, k, &mut col);
+                for t in 0..k {
+                    p[t * n + e] = col[t];
+                }
+            }
+            p
+        });
+        Fit { n, k, b, bt64, pinv, bt, gram, clip: 4.5 }
+    }
+
+    pub fn terms_count(&self) -> usize {
+        self.k
+    }
+
+    pub fn frames(&self) -> usize {
+        self.n
     }
 
     /// Fit one pixel's values over the frames, ignoring NaN and clipping outliers beyond `clip` times the larger of
     /// the scatter and `floor`. Leaves the residuals in `out` and returns the reference value at zero offset.
     pub fn pixel(&self, y: &[f32], floor: f32, w: &mut Work, out: &mut [f32]) -> f32 {
-        let (n, k) = (self.n, self.k);
-        w.good.clear();
-        w.good.extend(y.iter().map(|v| v.is_finite()));
-        w.model.resize(n, 0.0);
-        let mut coef = [0f64; MAX_TERMS];
-        for round in 0..4 {
-            let kept = w.good.iter().filter(|&&g| g).count();
-            if kept < k + 3 {
-                out.fill(f32::NAN);
-                return f32::NAN;
-            }
-            coef = [0.0; MAX_TERMS];
-            for (i, r) in self.b.chunks_exact(k).enumerate() {
-                if w.good[i] {
-                    let v = y[i] as f64;
-                    r.iter().zip(&mut coef).for_each(|(b, c)| *c += b * v);
-                }
-            }
-            let ok = if let (true, Some(f)) = (kept == n, &self.factor) {
-                solve_factored(f, k, &mut coef[..k]);
-                true
-            } else {
-                let mut g = [0f64; MAX_TERMS * MAX_TERMS];
-                let g = &mut g[..k * k];
-                g.copy_from_slice(&self.gram);
-                for (i, r) in self.b.chunks_exact(k).enumerate() {
-                    if !w.good[i] {
-                        add_outer(g, r, -1.0);
-                    }
-                }
-                let ok = cholesky(g, k);
-                if ok {
-                    solve_factored(g, k, &mut coef[..k]);
-                }
-                ok
-            };
-            if !ok {
-                out.fill(f32::NAN);
-                return f32::NAN;
-            }
-            predict(&self.bt, &coef[..k], &mut w.model, y, out);
-            if round == 3 {
-                break;
-            }
-            w.dev.clear();
-            w.dev.extend(out.iter().zip(&w.good).filter(|(_, g)| **g).map(|(r, _)| r.abs()));
-            let m = w.dev.len() / 2;
-            let mad = *w.dev.select_nth_unstable_by(m, f32::total_cmp).1;
-            let limit = self.clip * (1.4826 * mad).max(floor);
-            let mut changed = false;
-            for (g, (r, y)) in w.good.iter_mut().zip(out.iter().zip(y)) {
-                let keep = y.is_finite() && r.abs() <= limit;
-                changed |= keep != *g;
-                *g = keep;
-            }
-            if !changed {
-                break;
-            }
-        }
-        coef[0] as f32
+        let mut r = f32::NAN;
+        fit_one_dispatch(self, y, floor, w, out, &mut r);
+        r
     }
-}
 
-impl Fit {
+    /// Like [`Fit::pixel`], and writes all fitted polynomial coefficients into `coefs[..k]`.
+    pub fn pixel_coefs(&self, y: &[f32], floor: f32, w: &mut Work, out: &mut [f32], coefs: &mut [f32]) -> f32 {
+        let mut r = f32::NAN;
+        fit_one_coefs_dispatch(self, y, floor, w, out, coefs, &mut r);
+        r
+    }
+
+    /// Fit a contiguous batch of pixels (`vals` and `out_res` have shape `[npix, n]`) under a single SIMD dispatch.
+    pub fn fit_batch(&self, vals: &[f32], floors: &[f32], w: &mut Work, out_ref: &mut [f32], out_res: &mut [f32]) {
+        fit_batch_dispatch(self, vals, floors, w, out_ref, out_res);
+    }
+
+    /// Fit a batch of pixels and also write term-major coefficients `[k, npix]` into `out_coefs`.
+    pub fn fit_batch_coefs(&self, vals: &[f32], floors: &[f32], w: &mut Work, out_ref: &mut [f32], out_res: &mut [f32], out_coefs: &mut [f32]) {
+        fit_batch_coefs_dispatch(self, vals, floors, w, out_ref, out_res, out_coefs);
+    }
+
     /// Like [`Fit::pixel`], but leaves the model's value in `out` for every frame, also those that are NaN in `y`.
     pub fn model(&self, y: &[f32], floor: f32, w: &mut Work, out: &mut [f32]) -> Option<f32> {
         let c = self.pixel(y, floor, w, out);
@@ -147,28 +132,468 @@ impl Fit {
     }
 }
 
-fn add_outer(g: &mut [f64], r: &[f64], w: f64) {
+#[inline(always)]
+fn fma32<const FMA: bool>(a: f32, b: f32, c: f32) -> f32 {
+    if FMA { a.mul_add(b, c) } else { a * b + c }
+}
+
+#[inline(always)]
+fn add_outer<const FMA: bool>(g: &mut [f64], r: &[f64], w: f64) {
     let k = r.len();
     for i in 0..k {
-        for j in 0..=i {
-            g[i * k + j] += w * r[i] * r[j];
+        let wi = w * r[i];
+        let row = &mut g[i * k..i * k + i + 1];
+        for (gij, &rj) in row.iter_mut().zip(&r[..=i]) {
+            *gij = fma::<FMA>(wi, rj, *gij);
+        }
+    }
+}
+
+#[inline(always)]
+fn sum_f64(x: &[f64]) -> f64 {
+    let n = x.len();
+    let k = n / 8 * 8;
+    let mut s = [0.0f64; 8];
+    for c in x[..k].as_chunks::<8>().0 {
+        for i in 0..8 {
+            s[i] += c[i];
+        }
+    }
+    let mut acc = (s[0] + s[1]) + (s[2] + s[3]) + ((s[4] + s[5]) + (s[6] + s[7]));
+    for &v in &x[k..] {
+        acc += v;
+    }
+    acc
+}
+
+/// Four-row batched dot products `r_m · x`, loading each 8-lane chunk of `x` once.
+#[inline(always)]
+fn dots4<const FMA: bool>(x: &[f64], rows: [&[f64]; 4]) -> [f64; 4] {
+    let n = x.len();
+    let k = n / 8 * 8;
+    let mut s = [[0.0f64; 8]; 4];
+    let xc = x[..k].as_chunks::<8>().0;
+    let r0 = rows[0][..k].as_chunks::<8>().0;
+    let r1 = rows[1][..k].as_chunks::<8>().0;
+    let r2 = rows[2][..k].as_chunks::<8>().0;
+    let r3 = rows[3][..k].as_chunks::<8>().0;
+    for idx in 0..xc.len() {
+        let xv = &xc[idx];
+        let a = &r0[idx];
+        let b = &r1[idx];
+        let c = &r2[idx];
+        let d = &r3[idx];
+        for l in 0..8 {
+            let xvl = xv[l];
+            s[0][l] = fma::<FMA>(a[l], xvl, s[0][l]);
+            s[1][l] = fma::<FMA>(b[l], xvl, s[1][l]);
+            s[2][l] = fma::<FMA>(c[l], xvl, s[2][l]);
+            s[3][l] = fma::<FMA>(d[l], xvl, s[3][l]);
+        }
+    }
+    let mut out = [0.0f64; 4];
+    for m in 0..4 {
+        let sm = &s[m];
+        let mut acc = (sm[0] + sm[1]) + (sm[2] + sm[3]) + ((sm[4] + sm[5]) + (sm[6] + sm[7]));
+        for (&rv, &xv) in rows[m][k..].iter().zip(&x[k..]) {
+            acc = fma::<FMA>(rv, xv, acc);
+        }
+        out[m] = acc;
+    }
+    out
+}
+
+#[inline(always)]
+fn dot1<const FMA: bool>(x: &[f64], r: &[f64]) -> f64 {
+    let n = x.len();
+    let k = n / 8 * 8;
+    let mut s = [0.0f64; 8];
+    for (xv, rv) in x[..k].as_chunks::<8>().0.iter().zip(r[..k].as_chunks::<8>().0) {
+        for l in 0..8 {
+            s[l] = fma::<FMA>(rv[l], xv[l], s[l]);
+        }
+    }
+    let mut acc = (s[0] + s[1]) + (s[2] + s[3]) + ((s[4] + s[5]) + (s[6] + s[7]));
+    for (&rv, &xv) in r[k..].iter().zip(&x[k..]) {
+        acc = fma::<FMA>(rv, xv, acc);
+    }
+    acc
+}
+
+#[inline(always)]
+fn matvec_rows<const FMA: bool>(mat: &[f64], x: &[f64], k: usize, start: usize, out: &mut [f64]) {
+    let n = x.len();
+    let mut t = start;
+    while t + 4 <= k {
+        let d = dots4::<FMA>(
+            x,
+            [&mat[t * n..][..n], &mat[(t + 1) * n..][..n], &mat[(t + 2) * n..][..n], &mat[(t + 3) * n..][..n]],
+        );
+        out[t..t + 4].copy_from_slice(&d);
+        t += 4;
+    }
+    while t < k {
+        out[t] = dot1::<FMA>(x, &mat[t * n..][..n]);
+        t += 1;
+    }
+}
+
+/// Evaluate `model = B c`, `out = y - model`, keeping 16-lane accumulators in SIMD registers across all terms,
+/// and return the maximum `|out[i]|` over finite `y[i]`.
+#[inline(always)]
+fn predict_body<const FMA: bool>(bt: &[f32], c: &[f64], model: &mut [f32], y: &[f32], out: &mut [f32]) -> f32 {
+    let n = model.len();
+    let k = c.len();
+    let mut cf = [0.0f32; MAX_TERMS];
+    for (o, &v) in cf[..k].iter_mut().zip(c) {
+        *o = v as f32;
+    }
+    let c0 = cf[0];
+    let mut max_v = [0.0f32; 16];
+    let whole = n / 16 * 16;
+    let mut i = 0;
+    while i < whole {
+        let mut m = [c0; 16];
+        for t in 1..k {
+            let ct = cf[t];
+            let b: &[f32; 16] = bt[t * n + i..][..16].try_into().unwrap();
+            for l in 0..16 {
+                m[l] = fma32::<FMA>(b[l], ct, m[l]);
+            }
+        }
+        let ys: &[f32; 16] = y[i..][..16].try_into().unwrap();
+        let ms: &mut [f32; 16] = (&mut model[i..][..16]).try_into().unwrap();
+        let os: &mut [f32; 16] = (&mut out[i..][..16]).try_into().unwrap();
+        for l in 0..16 {
+            ms[l] = m[l];
+            let r = ys[l] - m[l];
+            os[l] = r;
+            // `max` ignores NaN in the second operand, so NaN frames do not spoil `max_v`.
+            let ra = r.abs();
+            if ra > max_v[l] {
+                max_v[l] = ra;
+            }
+        }
+        i += 16;
+    }
+    let mut max_abs = 0.0f32;
+    for &v in &max_v {
+        if v > max_abs {
+            max_abs = v;
+        }
+    }
+    for j in whole..n {
+        let mut m = c0;
+        for t in 1..k {
+            m = fma32::<FMA>(bt[t * n + j], cf[t], m);
+        }
+        model[j] = m;
+        let r = y[j] - m;
+        out[j] = r;
+        let ra = r.abs();
+        if ra > max_abs {
+            max_abs = ra;
+        }
+    }
+    max_abs
+}
+
+#[inline(always)]
+fn fit_pixel_core<const FMA: bool>(
+    fit: &Fit, y: &[f32], floor: f32, w: &mut Work, out: &mut [f32],
+) -> Option<[f64; MAX_TERMS]> {
+    let (n, k) = (fit.n, fit.k);
+    w.good.resize(n, false);
+    w.ym.resize(n, 0.0);
+    w.model.resize(n, 0.0);
+    let mut kept = 0usize;
+    for i in 0..n {
+        let v = y[i];
+        let ok = v.is_finite();
+        w.good[i] = ok;
+        w.ym[i] = if ok { v as f64 } else { 0.0 };
+        kept += usize::from(ok);
+    }
+    let n_finite = kept;
+    let floor_limit = fit.clip * floor;
+    let mut coef = [0f64; MAX_TERMS];
+    for round in 0..4 {
+        if kept < k + 3 {
+            out.fill(f32::NAN);
+            return None;
+        }
+        let ok = if let (true, Some(pinv)) = (kept == n, &fit.pinv) {
+            matvec_rows::<FMA>(pinv, &w.ym, k, 0, &mut coef[..k]);
+            true
+        } else {
+            // Term 0 of the dither-phase basis is identically 1.
+            coef[0] = sum_f64(&w.ym);
+            matvec_rows::<FMA>(&fit.bt64, &w.ym, k, 1, &mut coef[..k]);
+            let mut g = [0f64; MAX_TERMS * MAX_TERMS];
+            let g = &mut g[..k * k];
+            if kept * 2 >= n {
+                g.copy_from_slice(&fit.gram);
+                for (i, r) in fit.b.chunks_exact(k).enumerate() {
+                    if !w.good[i] {
+                        add_outer::<FMA>(g, r, -1.0);
+                    }
+                }
+            } else {
+                // Heavy clipping: rebuild from good epochs instead of downdating to avoid cancellation.
+                g.fill(0.0);
+                for (i, r) in fit.b.chunks_exact(k).enumerate() {
+                    if w.good[i] {
+                        add_outer::<FMA>(g, r, 1.0);
+                    }
+                }
+            }
+            let ok = cholesky_body::<FMA>(g, k);
+            if ok {
+                solve_factored_body::<FMA>(g, k, &mut coef[..k]);
+            }
+            ok
+        };
+        if !ok {
+            out.fill(f32::NAN);
+            return None;
+        }
+        let max_abs = predict_body::<FMA>(&fit.bt, &coef[..k], &mut w.model, y, out);
+        if round == 3 {
+            break;
+        }
+        // Since `limit = clip * max(1.4826 * mad, floor) >= floor_limit`, if every finite frame is already
+        // in `w.good` and within `floor_limit`, the clipping mask cannot change; skip MAD completely.
+        if kept == n_finite && max_abs <= floor_limit && coef[0].is_finite() {
+            break;
+        }
+        w.dev.clear();
+        if kept == n {
+            w.dev.extend(out.iter().map(|r| r.abs().to_bits()));
+        } else {
+            w.dev.extend(out.iter().zip(&w.good).filter(|(_, g)| **g).map(|(r, _)| r.abs().to_bits()));
+        }
+        let m = w.dev.len() / 2;
+        let mad = f32::from_bits(*w.dev.select_nth_unstable(m).1);
+        let limit = fit.clip * (1.4826 * mad).max(floor);
+        let mut changed = false;
+        kept = 0;
+        for i in 0..n {
+            let yv = y[i];
+            let keep = yv.is_finite() && out[i].abs() <= limit;
+            changed |= keep != w.good[i];
+            w.good[i] = keep;
+            w.ym[i] = if keep { yv as f64 } else { 0.0 };
+            kept += usize::from(keep);
+        }
+        if !changed {
+            break;
+        }
+    }
+    Some(coef)
+}
+
+dispatch! {
+    fn fit_one_dispatch(fit: &Fit, y: &[f32], floor: f32, w: &mut Work, out: &mut [f32], out_ref: &mut f32) => fit_one_body
+}
+#[inline(always)]
+fn fit_one_body<const FMA: bool>(fit: &Fit, y: &[f32], floor: f32, w: &mut Work, out: &mut [f32], out_ref: &mut f32) {
+    *out_ref = fit_pixel_core::<FMA>(fit, y, floor, w, out).map_or(f32::NAN, |c| c[0] as f32);
+}
+
+dispatch! {
+    fn fit_one_coefs_dispatch(fit: &Fit, y: &[f32], floor: f32, w: &mut Work, out: &mut [f32], coefs: &mut [f32], out_ref: &mut f32) => fit_one_coefs_body
+}
+#[inline(always)]
+fn fit_one_coefs_body<const FMA: bool>(
+    fit: &Fit, y: &[f32], floor: f32, w: &mut Work, out: &mut [f32], coefs: &mut [f32], out_ref: &mut f32,
+) {
+    match fit_pixel_core::<FMA>(fit, y, floor, w, out) {
+        Some(c) => {
+            for (o, &v) in coefs[..fit.k].iter_mut().zip(&c[..fit.k]) {
+                *o = v as f32;
+            }
+            *out_ref = c[0] as f32;
+        }
+        None => {
+            coefs[..fit.k].fill(f32::NAN);
+            *out_ref = f32::NAN;
         }
     }
 }
 
 dispatch! {
-    /// `out = y - B c`.
-    fn predict(bt: &[f32], c: &[f64], model: &mut [f32], y: &[f32], out: &mut [f32]) => predict_body
+    fn fit_batch_dispatch(fit: &Fit, vals: &[f32], floors: &[f32], w: &mut Work, out_ref: &mut [f32], out_res: &mut [f32]) => fit_batch_body
+}
+#[inline(always)]
+fn fit_batch_body<const FMA: bool>(
+    fit: &Fit, vals: &[f32], floors: &[f32], w: &mut Work, out_ref: &mut [f32], out_res: &mut [f32],
+) {
+    let n = fit.n;
+    for p in 0..floors.len() {
+        let y = &vals[p * n..(p + 1) * n];
+        let o = &mut out_res[p * n..(p + 1) * n];
+        out_ref[p] = fit_pixel_core::<FMA>(fit, y, floors[p], w, o).map_or(f32::NAN, |c| c[0] as f32);
+    }
+}
+
+dispatch! {
+    fn fit_batch_coefs_dispatch(
+        fit: &Fit, vals: &[f32], floors: &[f32], w: &mut Work, out_ref: &mut [f32], out_res: &mut [f32], out_coefs: &mut [f32],
+    ) => fit_batch_coefs_body
+}
+#[inline(always)]
+fn fit_batch_coefs_body<const FMA: bool>(
+    fit: &Fit, vals: &[f32], floors: &[f32], w: &mut Work, out_ref: &mut [f32], out_res: &mut [f32], out_coefs: &mut [f32],
+) {
+    let (n, k, npix) = (fit.n, fit.k, floors.len());
+    for p in 0..npix {
+        let y = &vals[p * n..(p + 1) * n];
+        let o = &mut out_res[p * n..(p + 1) * n];
+        match fit_pixel_core::<FMA>(fit, y, floors[p], w, o) {
+            Some(c) => {
+                out_ref[p] = c[0] as f32;
+                for t in 0..k {
+                    out_coefs[t * npix + p] = c[t] as f32;
+                }
+            }
+            None => {
+                out_ref[p] = f32::NAN;
+                for t in 0..k {
+                    out_coefs[t * npix + p] = f32::NAN;
+                }
+            }
+        }
+    }
+}
+
+/// Evaluate a persisted term-major `[k, ny, nx]` dither-phase model against an unshifted `sci` frame at whole-pixel
+/// `shift`, writing `diff[y, x] = sci[y + dy, x + dx] - sum_t basis[t] * coefs[t, y, x]` into `out_diff`.
+pub fn eval_frame(coefs: &[f32], nx: usize, ny: usize, shift: (i32, i32), basis: &[f32], sci: &[f32], out_diff: &mut [f32]) {
+    let npix = nx * ny;
+    assert_eq!(coefs.len(), basis.len() * npix);
+    assert_eq!(sci.len(), npix);
+    assert_eq!(out_diff.len(), npix);
+    let (dx, dy) = (shift.0 as i64, shift.1 as i64);
+    out_diff.par_chunks_mut(nx).enumerate().for_each(|(y, diff_row)| {
+        let sy = y as i64 + dy;
+        if sy < 0 || sy >= ny as i64 {
+            diff_row.fill(f32::NAN);
+            return;
+        }
+        eval_row_dispatch(coefs, npix, y * nx, basis, &sci[sy as usize * nx..][..nx], dx, diff_row);
+    });
+}
+
+dispatch! {
+    fn eval_row_dispatch(coefs: &[f32], npix: usize, row_off: usize, basis: &[f32], sci_row: &[f32], dx: i64, out_diff: &mut [f32]) => eval_row_body
 }
 
 #[inline(always)]
-fn predict_body<const FMA: bool>(bt: &[f32], c: &[f64], model: &mut [f32], y: &[f32], out: &mut [f32]) {
-    model.fill(0.0);
-    for (row, &c) in bt.chunks_exact(model.len()).zip(c) {
-        let c = c as f32;
-        model.iter_mut().zip(row).for_each(|(m, b)| *m += b * c);
+fn eval_row_body<const FMA: bool>(
+    coefs: &[f32], npix: usize, row_off: usize, basis: &[f32], sci_row: &[f32], dx: i64, out_diff: &mut [f32],
+) {
+    let nx = out_diff.len();
+    let b0 = basis[0];
+    let c0 = &coefs[row_off..row_off + nx];
+    if b0 == 1.0 {
+        out_diff.copy_from_slice(c0);
+    } else {
+        for (o, &c) in out_diff.iter_mut().zip(c0) {
+            *o = b0 * c;
+        }
     }
-    out.iter_mut().zip(y.iter().zip(&*model)).for_each(|(o, (y, m))| *o = y - m);
+    for (t, &bt) in basis.iter().enumerate().skip(1) {
+        let ct = &coefs[t * npix + row_off..][..nx];
+        for (o, &c) in out_diff.iter_mut().zip(ct) {
+            *o = fma32::<FMA>(bt, c, *o);
+        }
+    }
+    let a = (-dx).max(0).min(nx as i64) as usize;
+    let b = (nx as i64 - dx.max(0)).clamp(0, nx as i64) as usize;
+    out_diff[..a].fill(f32::NAN);
+    if a < b {
+        let src = &sci_row[(a as i64 + dx) as usize..][..b - a];
+        for (o, &s) in out_diff[a..b].iter_mut().zip(src) {
+            *o = s - *o;
+        }
+    }
+    out_diff[b..].fill(f32::NAN);
+}
+
+/// Evaluate a persisted term-major `[k, ny, nx]` dither-phase model only over `[x0..x0 + w, y0..y0 + h]`,
+/// writing shifted `out_sci`, `out_diff`, and `out_sigma` stamps without allocating a full frame.
+#[allow(clippy::too_many_arguments)]
+pub fn eval_box(
+    coefs: &[f32], nx: usize, ny: usize, shift: (i32, i32), basis: &[f32], sci: &[f32], sigma: &[f32],
+    x0: usize, y0: usize, w: usize, h: usize, out_sci: &mut [f32], out_diff: &mut [f32], out_sigma: &mut [f32],
+) {
+    assert!(x0 + w <= nx && y0 + h <= ny);
+    assert_eq!(out_sci.len(), w * h);
+    assert_eq!(out_diff.len(), w * h);
+    assert_eq!(out_sigma.len(), w * h);
+    eval_box_dispatch(coefs, nx, ny, shift, basis, sci, sigma, x0, y0, w, h, out_sci, out_diff, out_sigma);
+}
+
+dispatch! {
+    #[allow(clippy::too_many_arguments)]
+    fn eval_box_dispatch(
+        coefs: &[f32], nx: usize, ny: usize, shift: (i32, i32), basis: &[f32], sci: &[f32], sigma: &[f32],
+        x0: usize, y0: usize, w: usize, h: usize, out_sci: &mut [f32], out_diff: &mut [f32], out_sigma: &mut [f32],
+    ) => eval_box_body
+}
+
+#[inline(always)]
+#[allow(clippy::too_many_arguments)]
+fn eval_box_body<const FMA: bool>(
+    coefs: &[f32], nx: usize, ny: usize, shift: (i32, i32), basis: &[f32], sci: &[f32], sigma: &[f32],
+    x0: usize, y0: usize, w: usize, h: usize, out_sci: &mut [f32], out_diff: &mut [f32], out_sigma: &mut [f32],
+) {
+    let npix = nx * ny;
+    let (dx, dy) = (shift.0 as i64, shift.1 as i64);
+    let b0 = basis[0];
+    for j in 0..h {
+        let y = y0 + j;
+        let sy = y as i64 + dy;
+        let dst_s = &mut out_sci[j * w..(j + 1) * w];
+        let dst_d = &mut out_diff[j * w..(j + 1) * w];
+        let dst_e = &mut out_sigma[j * w..(j + 1) * w];
+        if sy < 0 || sy >= ny as i64 {
+            dst_s.fill(f32::NAN);
+            dst_d.fill(f32::NAN);
+            dst_e.fill(0.0);
+            continue;
+        }
+        let row_off = y * nx + x0;
+        let c0 = &coefs[row_off..row_off + w];
+        if b0 == 1.0 {
+            dst_d.copy_from_slice(c0);
+        } else {
+            for (o, &c) in dst_d.iter_mut().zip(c0) {
+                *o = b0 * c;
+            }
+        }
+        for (t, &bt) in basis.iter().enumerate().skip(1) {
+            let ct = &coefs[t * npix + row_off..][..w];
+            for (o, &c) in dst_d.iter_mut().zip(ct) {
+                *o = fma32::<FMA>(bt, c, *o);
+            }
+        }
+        let srow = &sci[sy as usize * nx..][..nx];
+        let erow = &sigma[sy as usize * nx..][..nx];
+        for i in 0..w {
+            let sx = (x0 + i) as i64 + dx;
+            if sx >= 0 && sx < nx as i64 {
+                let s = srow[sx as usize];
+                dst_s[i] = s;
+                dst_d[i] = s - dst_d[i];
+                dst_e[i] = erow[sx as usize];
+            } else {
+                dst_s[i] = f32::NAN;
+                dst_d[i] = f32::NAN;
+                dst_e[i] = 0.0;
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -195,5 +620,85 @@ mod tests {
         let c = f.pixel(&y, 0.1, &mut Work::default(), &mut out);
         assert!((c - 100.0).abs() < 1e-3);
         assert!((out[40] - 50.0).abs() < 1e-2 && out[7].is_nan() && out[3].abs() < 1e-3);
+    }
+
+    #[test]
+    fn heavy_clipping_rebuilds_gram_accurately() {
+        let off: Vec<(f64, f64)> = (0..120).map(|i| ((i as f64 * 0.618).fract() - 0.5, (i as f64 * 0.414).fract() - 0.5)).collect();
+        let f = Fit::new(&off, 2);
+        let mut y: Vec<f32> = off.iter().map(|(x, y)| (50.0 - 12.0 * x + 9.0 * y + 4.0 * x * y) as f32).collect();
+        // Mask >65% of epochs so `kept < n / 2` exercises the Gram rebuild path.
+        y[..80].fill(f32::NAN);
+        let mut out = vec![0.0; 120];
+        let mut coefs = vec![0.0; terms(2)];
+        let c = f.pixel_coefs(&y, 0.05, &mut Work::default(), &mut out, &mut coefs);
+        assert!((c - 50.0).abs() < 1e-3, "got {c}");
+        assert!((coefs[0] - 50.0).abs() < 1e-3);
+        assert!((coefs[1] + 12.0).abs() < 1e-2);
+        assert!((coefs[2] - 9.0).abs() < 1e-2);
+        assert!(out[80..].iter().all(|r| r.abs() < 1e-3));
+    }
+
+    #[test]
+    fn eval_frame_and_eval_box_match_fit_batch_coefs() {
+        let (nx, ny) = (24, 20);
+        let npix = nx * ny;
+        let off: Vec<(f64, f64)> = (0..120).map(|i| ((i as f64 * 0.618).fract() - 0.5, (i as f64 * 0.755).fract() - 0.5)).collect();
+        let deg = 3;
+        let k = terms(deg);
+        let fit = Fit::new(&off, deg);
+        let mut vals = vec![0f32; npix * off.len()];
+        for p in 0..npix {
+            let (px, py) = ((p % nx) as f64, (p / nx) as f64);
+            for (e, &(fx, fy)) in off.iter().enumerate() {
+                vals[p * off.len() + e] = (10.0 + px * 0.5 + py * 0.3 + (2.0 + 0.1 * px) * fx - 1.5 * fy * fy + 0.8 * fx * fy * fx) as f32;
+            }
+        }
+        let floors = vec![0.01f32; npix];
+        let mut out_ref = vec![0f32; npix];
+        let mut out_res = vec![0f32; npix * off.len()];
+        let mut coefs = vec![0f32; k * npix];
+        fit.fit_batch_coefs(&vals, &floors, &mut Work::default(), &mut out_ref, &mut out_res, &mut coefs);
+
+        // Evaluate frame 17 with a non-zero integer shift and verify exact agreement with `eval_box`.
+        let e = 17;
+        let shift = (2, -1);
+        let b: Vec<f32> = basis(off[e].0, off[e].1, deg).into_iter().map(|v| v as f32).collect();
+        let mut sci = vec![f32::NAN; npix];
+        let mut sigma = vec![1.5f32; npix];
+        for y in 0..ny {
+            for x in 0..nx {
+                let (sx, sy) = (x as i64 + shift.0 as i64, y as i64 + shift.1 as i64);
+                if sx >= 0 && sx < nx as i64 && sy >= 0 && sy < ny as i64 {
+                    sci[sy as usize * nx + sx as usize] = vals[(y * nx + x) * off.len() + e];
+                    sigma[sy as usize * nx + sx as usize] = 1.0 + (x as f32) * 0.01;
+                }
+            }
+        }
+        // Plant a +7.5 transient at reference pixel (10, 8) -> detector (12, 7).
+        sci[7 * nx + 12] += 7.5;
+
+        let mut diff = vec![0f32; npix];
+        eval_frame(&coefs, nx, ny, shift, &b, &sci, &mut diff);
+        assert!((diff[8 * nx + 10] - 7.5).abs() < 1e-3, "got {}", diff[8 * nx + 10]);
+        assert!(diff[8 * nx + 11].abs() < 1e-3, "got {}", diff[8 * nx + 11]);
+        assert!(diff[0].is_nan(), "y=0 with dy=-1 must be NaN");
+
+        let (x0, y0, w, h) = (6, 4, 9, 9);
+        let (mut bsci, mut bdiff, mut bsig) = (vec![0f32; w * h], vec![0f32; w * h], vec![0f32; w * h]);
+        eval_box(&coefs, nx, ny, shift, &b, &sci, &sigma, x0, y0, w, h, &mut bsci, &mut bdiff, &mut bsig);
+        for j in 0..h {
+            for i in 0..w {
+                let full = diff[(y0 + j) * nx + (x0 + i)];
+                let sub = bdiff[j * w + i];
+                if full.is_nan() {
+                    assert!(sub.is_nan());
+                } else {
+                    assert!((full - sub).abs() < 1e-5, "{full} vs {sub}");
+                }
+            }
+        }
+        assert!((bdiff[4 * w + 4] - 7.5).abs() < 1e-3);
+        assert!((bsig[4 * w + 4] - 1.10).abs() < 1e-5);
     }
 }

@@ -13,5 +13,6 @@ pub mod output;
 pub mod phase;
 pub mod pipeline;
 pub mod resample;
+pub mod streaming;
 pub mod time;
 pub mod wcs;

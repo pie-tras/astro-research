@@ -44,8 +44,52 @@ pub fn roman(path: &Path) -> Result<Frame> {
     roman_from(&bytes, file_name(path)).with_context(|| path.display().to_string())
 }
 
+/// Metadata parsed from a Roman level 2 ASDF YAML header without reading pixel blocks.
+#[derive(Debug, Clone)]
+pub struct RomanMeta {
+    pub name: String,
+    pub instrument: String,
+    pub filter: String,
+    pub nx: usize,
+    pub ny: usize,
+    pub wcs: Wcs,
+    pub mjd_utc: f64,
+    pub exposure: f64,
+    pub observer: [f64; 3],
+    pub ujy: f64,
+    pub version: Option<String>,
+}
+
+fn roman_meta_from_tree(tree: &asdf::Node, name: String) -> Result<RomanMeta> {
+    let shape = tree.at("roman.data.shape")?.seq()?;
+    ensure!(shape.len() == 2, "roman.data is not 2-D");
+    let (ny, nx) = (shape[0].f64()? as usize, shape[1].f64()? as usize);
+    let m = tree.at("roman.meta")?;
+    let text = |p: &str| m.at(p).and_then(|n| n.str());
+    let iso = |p: &str| text(p).and_then(|s| time::parse_iso(s).with_context(|| format!("bad time {s}")));
+    let num = |p: &str| m.at(p).and_then(|n| n.f64());
+    // The times of all images are moved to the centre of the solar system, which takes the position from there.
+    let origin = text("ephemeris.ephemeris_reference_frame").unwrap_or("ICRS/BCRS");
+    ensure!(origin.contains("BCRS"), "telescope position is given in {origin}, not from the solar system's barycentre");
+    Ok(RomanMeta {
+        name,
+        instrument: text("instrument.detector").map(|d| format!("Roman {d}"))?,
+        filter: text("instrument.optical_element")?.to_string(),
+        nx,
+        ny,
+        wcs: Wcs::Gwcs(asdf::gwcs(m.at("wcs")?)?),
+        mjd_utc: (iso("exposure.start_time")? + iso("exposure.end_time")?) / 2.0,
+        exposure: num("exposure.exposure_time")?,
+        observer: [num("ephemeris.spatial_x")?, num("ephemeris.spatial_y")?, num("ephemeris.spatial_z")?],
+        // MJy/sr per (DN/s), times the pixel's solid angle.
+        ujy: num("photometry.conversion_megajanskys")? * num("photometry.pixel_area")? * 1e12,
+        version: text("calibration_software_version").ok().map(String::from),
+    })
+}
+
 fn roman_from(bytes: &[u8], name: String) -> Result<Frame> {
     let f = asdf::File::parse(bytes)?;
+    let meta = roman_meta_from_tree(&f.tree, name)?;
     let ((data, nx, ny), (dq, _, _)) = (f.array("roman.data", "float32")?, f.array("roman.dq", "uint32")?);
     let (err, _, _) = f.array("roman.err", "float16")?;
     ensure!(data.len() == dq.len() && err.len() * 2 == data.len(), "planes differ in size");
@@ -65,36 +109,46 @@ fn roman_from(bytes: &[u8], name: String) -> Result<Frame> {
             }
         },
     );
-    let m = f.tree.at("roman.meta")?;
-    let text = |p: &str| m.at(p).and_then(|n| n.str());
-    let iso = |p: &str| text(p).and_then(|s| time::parse_iso(s).with_context(|| format!("bad time {s}")));
-    let num = |p: &str| m.at(p).and_then(|n| n.f64());
-    // The times of all images are moved to the centre of the solar system, which takes the position from there.
-    let origin = text("ephemeris.ephemeris_reference_frame").unwrap_or("ICRS/BCRS");
-    ensure!(origin.contains("BCRS"), "telescope position is given in {origin}, not from the solar system's barycentre");
     Ok(Frame {
-        name,
-        instrument: text("instrument.detector").map(|d| format!("Roman {d}"))?,
-        filter: text("instrument.optical_element")?.to_string(),
+        name: meta.name,
+        instrument: meta.instrument,
+        filter: meta.filter,
         image,
         sigma,
-        wcs: Wcs::Gwcs(asdf::gwcs(m.at("wcs")?)?),
-        mjd_utc: (iso("exposure.start_time")? + iso("exposure.end_time")?) / 2.0,
-        exposure: num("exposure.exposure_time")?,
-        observer: [num("ephemeris.spatial_x")?, num("ephemeris.spatial_y")?, num("ephemeris.spatial_z")?],
+        wcs: meta.wcs,
+        mjd_utc: meta.mjd_utc,
+        exposure: meta.exposure,
+        observer: meta.observer,
         fwhm: None,
-        // MJy/sr per (DN/s), times the pixel's solid angle.
-        ujy: num("photometry.conversion_megajanskys")? * num("photometry.pixel_area")? * 1e12,
-        version: text("calibration_software_version").ok().map(String::from),
+        ujy: meta.ujy,
+        version: meta.version,
     })
+}
+
+fn read_asdf_tree(path: &Path) -> Result<std::sync::Arc<asdf::Node>> {
+    let mut head = Vec::new();
+    std::fs::File::open(path).and_then(|f| f.take(1 << 20).read_to_end(&mut head)).with_context(|| path.display().to_string())?;
+    let end = match asdf::tree_end(&head) {
+        Ok(end) => end,
+        Err(_) => {
+            // Fall back to reading a larger header if a file's YAML tree exceeds 1 MiB.
+            head.clear();
+            std::fs::File::open(path).and_then(|f| f.take(8 << 20).read_to_end(&mut head)).with_context(|| path.display().to_string())?;
+            asdf::tree_end(&head).with_context(|| path.display().to_string())?
+        }
+    };
+    asdf::parse_yaml(std::str::from_utf8(&head[..end])?).with_context(|| path.display().to_string())
+}
+
+/// Header metadata and WCS of a Roman image, without unpacking pixel arrays.
+pub fn roman_meta(path: &Path) -> Result<RomanMeta> {
+    let tree = read_asdf_tree(path)?;
+    roman_meta_from_tree(&tree, file_name(path)).with_context(|| path.display().to_string())
 }
 
 /// Only the WCS of a Roman image, from the start of the file.
 pub fn roman_wcs(path: &Path) -> Result<Wcs> {
-    let mut head = Vec::new();
-    std::fs::File::open(path).and_then(|f| f.take(1 << 20).read_to_end(&mut head)).with_context(|| path.display().to_string())?;
-    let end = asdf::tree_end(&head).with_context(|| path.display().to_string())?;
-    let tree = asdf::parse_yaml(std::str::from_utf8(&head[..end])?)?;
+    let tree = read_asdf_tree(path)?;
     Ok(Wcs::Gwcs(asdf::gwcs(tree.at("roman.meta.wcs")?)?))
 }
 
