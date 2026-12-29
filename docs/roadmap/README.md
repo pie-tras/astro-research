@@ -10,7 +10,7 @@ This roadmap translates the [December 2026 codebase audit](../audit.md) into con
 | --- | --- | --- | --- |
 | **Phase 1** | [phase-1-foundation.md](phase-1-foundation.md) | Fix verified correctness/soundness bugs, add CI + offline tests, package Python wheels with GIL release & Arrow interchange, deduplicate workspace | 1–2 weeks |
 | **Phase 2** | [phase-2-roman-scale.md](phase-2-roman-scale.md) | Remove Roman-season RAM and scratch-disk walls, add forced ePSF photometry, scale `photdata` to HATS/partitioned stores, generalize `survey` for Roman + cloud | 3–5 weeks |
-| **Phase 3** | [phase-3-science-engines.md](phase-3-science-engines.md) | Deliver high-speed science engines for exoplanets (dense BLS/FFA + detrending + TLS), FFPs/microlensing (extending PR #11/#12), TNOs (`wgpu` GPU shift-and-stack + curved linking + L1 occultations), and multi-band variability | Ongoing (parallel tracks) |
+| **Phase 3** | [phase-3-science-engines.md](phase-3-science-engines.md) | Deliver high-speed science engines for exoplanets (detrending first, then dense BLS/FFA + TLS), FFPs/microlensing (extending PR #11/#12), TNOs (CUDA-first `f32` / optional `wgpu` GPU shift-and-stack + curved linking + L1 occultations), and multi-band variability | Ongoing (parallel tracks) |
 
 ## Dependency Flow & Open PR Coordination
 
@@ -39,21 +39,37 @@ flowchart TD
   PR12 --> P2_6["P2.6: eventview v2/v3, ASDF & vetting write-back"]
   P2_3 --> P2_6
 
-  P1_1 --> P3_1["P3.1: Exoplanets (FFA/BLS, detrending, TLS, vetting)"]
+  P1_1 --> P3_1["P3.1: Exoplanets (detrending, FFA/BLS, TLS, vetting)"]
   P2_2 --> P3_1
   PR11 --> P3_2["P3.2: FFPs & Microlensing (cross-star vet, 2L1S, parallax)"]
   P2_2 --> P3_2
   P2_3 --> P3_2
-  PR12 --> P3_3["P3.3: TNOs (wgpu shift-and-stack, HelioLinC, L1 ramp)"]
+  PR12 --> P3_3["P3.3: TNOs (CUDA/wgpu shift-and-stack, HelioLinC, L1 ramp)"]
   P2_2 --> P3_3
   P2_3 --> P3_3
   P1_6 --> P3_4["P3.4: Multi-band/harmonic LS & variability features"]
 ```
 
+## Recommended Execution Order
+
+1. **`P1.4` CI & offline parity tests (PR #19):** Local `./scripts/ci.sh` runner with GitHub Actions automatic triggers disabled until Actions minutes are available.
+2. **`P2.1` Streaming reference-then-subtract (`diffphot`):** Eliminates the Roman-season RAM and scratch-disk walls and adds release LTO, `mimalloc`, and `diffphot` AVX-512/FMA dispatch for high-vCPU cloud VMs.
+3. **`P3.1` Transit detrending & systematics removal:** Prioritized ahead of faster dense BLS/FFA because transit searches without detrending are not usable for science, and this immediately makes existing `gaiaphot::bls` actionable on TESS/Kepler/Roman data.
+4. **`P2.5` Cloud-ready `survey` + `P2.3` partitioned `photdata`:** Adds `GcsStore` alongside `S3Store`, 30-second Spot preemption safety, compacted manifests, and prebuilt `x86_64` binaries in GCS.
+5. **`P3.1` Faster dense BLS/FFA + TLS & `P3.3` CUDA-first `f32` GPU shift-and-stack:** Unlocks high-throughput batched GPU compute across both the local RTX 3080 and Google Colab L4/A100/H100.
+
 ## Hardware Strategy
 
-- **Local workstation (Ryzen 9 5900X, 12 cores, 64 GB RAM, 1.6 TB disk, RTX 3080):** Ideal for all Phase 1 work, full Gaia DR4 runs, TESS/Kepler transit benchmarks, Roman commissioning fields, and **GPU prototyping via `wgpu` compute shaders** (shift-and-stack TNO search, batched dense BLS/FFA, and batched pixel fits).
-- **Cloud (`us-east-1` next to MAST/STScI Roman buckets):** Required once Phase 2 unlocks full 72-day Roman GBTDS seasons (~190 TB raw / ~31 TB L2 per season across 18 SCAs), using `survey`'s pluggable object-store backend and interruptible spot workers.
+- **Local workstation (Ryzen 9 5900X, 12c/24t Zen 3 AVX2+FMA, 64 GB RAM, 1.6 TB disk, RTX 3080):** Primary environment for development, local CI (`./scripts/ci.sh`), `eventview`, TESS/Kepler transit benchmarks, Roman commissioning fields, steady \$0 runs, and local CUDA/GPU kernel prototyping (RTX 3080 shares the same 1:64 FP64:FP32 throughput ratio as Colab L4).
+- **GCP Compute Engine Spot VMs + GCS (supplemented by Google AI Ultra / Developer Program Premium credits: \$40/mo on Ultra 5x or \$100/mo on Ultra 20x, valid 12 months and stacking):**
+  - Prefer **`x86_64` AVX-512 Spot VMs (`c3`/`c4` Intel Sapphire/Emerald Rapids or `c3d` AMD Genoa)** over ARM (`c4a` Axion): `gaiaphot/src/simd.rs` already implements runtime AVX-512F+DQ+VL+BW+AVX2+FMA dispatch (~1.5–2x per core over AVX2), whereas `aarch64` falls back to 128-bit NEON.
+  - **`europe-west4`** (adjacent to the ESA CDN) for full Gaia DR4 `survey` runs (~2,000 core-hours ≈ \$30–\$50 on Spot, fitting within accumulated monthly credits).
+  - **`us-east4`** (Northern Virginia, next to STScI's AWS `us-east-1` public Roman bucket `stpubdata`; GCP internet ingress is free and AWS Open Data sponsors egress) for Roman test and multi-SCA `diffphot` runs with checkpoints and outputs in GCS. Full 72-day Roman GBTDS bulge seasons (~190 TB raw / ~31 TB L2 per season across 18 SCAs) still favor AWS `us-east-1` Spot EC2 or the Roman Research Nexus if network latency or scale demands in-region compute.
+- **Google Colab GPUs (Google AI Ultra: 1,000 or 2,000 monthly CCUs, 90-day rollover, L4/A100/H100 + 24-hour background execution):**
+  - Reserved for heavy **`f32` GPU compute** in Phase 3: TNO shift-and-stack (`P3.3`) and batched dense BLS/FFA (`P3.1`).
+  - Target **CUDA-first (`cudarc`/PTX) with optional `wgpu`** (keeping `wgpu` for `eventview` GUI), because headless Vulkan ICDs are often missing or finicky inside Colab Linux containers whereas NVIDIA CUDA (`libcuda.so`/`nvcc`) is preinstalled on both Colab and the local RTX 3080.
+  - Run bulk GPU grid searches in **`f32`** (centering times/coordinates in `f64` on CPU and refining top-K candidates in `f64` on CPU) to avoid the 1:64 FP64 penalty on Colab **L4** (24 GB VRAM, ~3–5x fewer CCUs/hr than A100/H100) and the local RTX 3080.
+  - Prebuild a single `x86_64-unknown-linux-gnu` release binary (or `maturin` wheel) locally or on a CPU Spot VM, store it in GCS, and pull it into Colab in ~2 s instead of spending GPU CCUs compiling Rust; stream checkpoints and outputs directly to GCS to survive 24-hour disconnects.
 
 ## Scientific & Engineering Definition of Done
 

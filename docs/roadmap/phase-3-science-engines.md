@@ -1,6 +1,6 @@
 # Phase 3: High-Speed Multi-Phenomenon Science Engines
 
-**Goal:** Deliver specialized, benchmarked Rust (+ optional `wgpu` GPU) discovery and vetting engines covering the target Roman Space Telescope photometric phenomena: **exoplanets**, **free-floating planets (FFPs) / microlensing**, **trans-Neptunian objects (TNOs / KBOs)**, and **general multi-band stellar variability**.
+**Goal:** Deliver specialized, benchmarked Rust (+ CUDA-first / optional `wgpu` GPU for local RTX 3080 & Google Colab L4/A100/H100) discovery and vetting engines covering the target Roman Space Telescope photometric phenomena: **exoplanets**, **free-floating planets (FFPs) / microlensing**, **trans-Neptunian objects (TNOs / KBOs)**, and **general multi-band stellar variability**.
 
 Each engine builds on Phase 1's clean core kernels and Phase 2's Roman-scale streaming photometry/store, and is gated by Levels 1–4 validation ([science.md](../science.md#how-we-decide-something-is-correct)).
 
@@ -8,7 +8,13 @@ Each engine builds on Phase 1's clean core kernels and Phase 2's Roman-scale str
 
 ## P3.1 — Exoplanet Transit Discovery & Vetting Engine
 
-### 1. 15–50x Faster Dense Transit Search (BLS Overhaul + Fast Folding Algorithm)
+### 1. Fast Rust Detrending & Systematics Removal (Priority First)
+This lands **ahead of** faster dense BLS/FFA because transit and event searches without removing stellar variability and instrumental drifts are not usable for science (`docs/science.md:83-84`), and it immediately makes existing `gaiaphot::bls` actionable on TESS, Kepler, and Roman commissioning light curves:
+- **Single-star detrending (Wōtan-style):** Sliding biweight (`Tukey's biweight`), Savitzky–Golay, median/trimmed-mean, and penalized B-spline detrenders with iterative outlier/transit masking (vectorized in Rust, >50x faster than Python `wotan`).
+- **Ensemble cotrending (Roman/TESS systematics):** Fast SVD/PCA **Cotrending Basis Vectors (CBVs)** and **SysRem** (Tamuz+ 2005) per Roman SCA/exposure block to remove shared thermal, focus, zodiacal, and pointing systematics before transit search.
+- **1D Gaussian Process (Celerite-style):** Exact $O(N)$ semi-separable SHO / Matérn-3/2 GP solver for active/spotted host stars where sliding filters distort multi-hour transits.
+
+### 2. 15–50x Faster Dense Transit Search (BLS Overhaul + Fast Folding Algorithm)
 Currently `gaiaphot::bls` is 18x faster than `astropy` on sparse Gaia curves, but only **1.0x `astropy` on 1 core** on dense 5,000-epoch Roman-like light curves (~152 ms/star -> ~1,400 core-hours for 33M bulge stars at only 5,000 periods, and real Roman 72-day seasons need 30k–100k trial periods).
 
 - **Fused dense BLS kernel (arbitrary cadences):**
@@ -19,15 +25,10 @@ Currently `gaiaphot::bls` is 18x faster than `astropy` on sparse Gaia curves, bu
      This reduces each bin evaluation from **5 `f64` divisions + `sqrt` + 3 memory passes** (`differences`, `objective`, `.position`) to a **single fused SIMD pass** with 1 reciprocal multiply/division and zero `sqrt`s!
   4. Re-balance Rayon parallel scheduling (`with_min_len` scaled by `n_bins`, or chunking periods by work weight `~period`) to eliminate load skew across short vs long periods, and allow callers to reuse a `bls::Workspace` across stars.
 - **Fast Folding Algorithm (FFA) for regular cadences (Roman 12.1 min, TESS 2/10/30 min, Kepler 30 min):**
-  - Implement a Staelin (1969) / Morello+ (2020 `riptide`) / Panahi & Zucker (2021) **Fast Folding Algorithm** in Rust (with AVX2/AVX-512 SIMD + optional `wgpu` compute shader on RTX 3080): folds a regularly sampled `N`-point time series over all `O(N)` base periods in $O(N \log N)$ instead of $O(N \cdot N_P)$ — targeting **20–100x speedup** over binned BLS on Roman GBTDS and TESS light curves while preserving exact phase coherence over 72-day baselines.
+  - Implement a Staelin (1969) / Morello+ (2020 `riptide`) / Panahi & Zucker (2021) **Fast Folding Algorithm** in Rust (with AVX2/AVX-512 SIMD on CPU + **CUDA-first (`cudarc`/PTX, optional `wgpu`) `f32` batched GPU kernels** runnable on both the local **RTX 3080** and **Google Colab L4/A100/H100**): folds a regularly sampled `N`-point time series over all `O(N)` base periods in $O(N \log N)$ instead of $O(N \cdot N_P)$ — targeting **20–100x speedup** over binned BLS on Roman GBTDS and TESS light curves while preserving exact phase coherence over 72-day baselines.
+  - **GPU precision split (`f32` scan, `f64` refinement):** Center timestamps and weighted fluxes in `f64` on CPU, execute the batched period/duration scan in **`f32`** on GPU (both Colab L4 and RTX 3080 have 1:64 FP64:FP32 throughput, so `f32` delivers 20–60x higher throughput and stretches monthly Colab CCUs), and refine top-K candidates in exact `f64` on CPU.
 - **CLI & Period Grid:**
   - Expose `gaiaphot transit` / `astro transit` CLI (accepting `photdata` `measurements` or TESS/Kepler FITS/Parquet), including an automatic physically-motivated period/duration grid (`autoperiod` scaled by stellar density / baseline).
-
-### 2. Fast Rust Detrending & Systematics Removal
-BLS and event searches fail without removing stellar variability and instrumental drifts (`docs/science.md:83-84`):
-- **Single-star detrending (Wōtan-style):** Sliding biweight (`Tukey's biweight`), Savitzky–Golay, median/trimmed-mean, and penalized B-spline detrenders with iterative outlier/transit masking (vectorized in Rust, >50x faster than Python `wotan`).
-- **Ensemble cotrending (Roman/TESS systematics):** Fast SVD/PCA **Cotrending Basis Vectors (CBVs)** and **SysRem** (Tamuz+ 2005) per Roman SCA/exposure block to remove shared thermal, focus, zodiacal, and pointing systematics before transit search.
-- **1D Gaussian Process (Celerite-style):** Exact $O(N)$ semi-separable SHO / Matérn-3/2 GP solver for active/spotted host stars where sliding filters distort multi-hour transits.
 
 ### 3. Limb-Darkened Transit Least Squares (TLS) & Automated Vetting
 - **TLS refinement (Hippke & Heller 2019):** On top-K BLS/FFA candidates, refine with quadratic limb-darkened Mandel–Agol transit templates (precomputed lookup table over `(b, u1, u2)` for fast SIMD evaluation), boosting small-planet SNR by ~10–15% and distinguishing U-shaped planets from V-shaped grazing eclipsing binaries.
@@ -66,13 +67,14 @@ PR #11 (`crates/gaiaphot/src/lens.rs`) already provides an impressive Rust PSPL/
 
 PR #12 demonstrates 4 slow-mover detections in Roman program 1083 (~14 hr baseline) and shows that blind occultation dip linking at 42 AU is nearly ruled out on single-epoch exposures while known-track stacking works down to ~50 km. Real Roman TNO discovery at 40–100+ AU requires going below single-frame detection limits and handling curved multi-day/multi-season trajectories:
 
-1. **GPU (`wgpu`) Shift-and-Stack Engine (KBMOD-style) for Faint TNOs:**
+1. **GPU (CUDA-first / optional `wgpu`) Shift-and-Stack Engine (KBMOD-style) for Faint TNOs:**
    - **Why:** Single-frame 5.5-sigma detection misses the bulk of Roman's TNO population (25–28 mag at 40–150 AU). Stacking 50–200 Roman difference images along trial velocity trajectories pushes sensitivity **1.5–2.5 mag fainter** (unlocking orders of magnitude more KBOs, Sednoids, and Planet-9-region objects).
-   - **Design:** Build a dedicated crate (`crates/shiftstack`) using `wgpu` compute shaders (already a workspace dependency via `eventview`, immediately runnable on the local **RTX 3080** and on cloud Vulkan/CUDA GPUs):
+   - **Design:** Build a dedicated crate (`crates/shiftstack`) behind a small `GpuBackend` trait — **CUDA-first (`cudarc`/PTX)** with an optional `wgpu` fallback (keeping `wgpu` for `eventview`'s GUI). Headless Vulkan ICDs are often missing or finicky inside Google Colab Linux containers, whereas NVIDIA CUDA (`libcuda.so`/`nvcc`) is always preinstalled on both **Google Colab (L4/A100/H100)** and the local **RTX 3080**:
      1. Ingest a stack of sky-registered difference images `(psi = D / sigma^2, phi = 1 / sigma^2)` (ZOGY/matched-filter `psi`/`phi` maps) in `f32` tiles (`512 x 512` or `1024 x 1024`).
-     2. Evaluate a 2D heliocentric reflex-corrected velocity grid `(v_x, v_y)` (parameterized by distance `d` and inclination/ecliptic motion, automatically accounting for Roman's exact L2 barycentric trajectory `obs_x/y/z` so tracks don't smear over multi-day baselines!).
-     3. Accumulate $\sum \psi_k / \sqrt{\sum \phi_k}$ with **sigma-clipped / trimmed coaddition** on GPU to reject single-frame cosmic rays and unmasked star residuals without CPU round-trips.
-     4. Cluster surviving velocity-position peaks, perform CPU/GPU ePSF postage-stamp vetting (checking split-half temporal consistency: first-half stack SNR vs second-half stack SNR + PSF correlation), and write candidates into `photdata` `Events` + `Detections`.
+     2. Compute sky-to-pixel centering and Roman's L2 barycentric reflex trajectory (`obs_x/y/z`) in `f64` on CPU so multi-day tracks do not smear, then evaluate the 2D heliocentric velocity grid `(v_x, v_y)` (parameterized by distance `d` and inclination/ecliptic motion) in **`f32`** on GPU — delivering 20–60x higher throughput than `f64` on 1:64 FP64 architectures like Colab **L4** (24 GB VRAM, optimal CCU-per-search efficiency) and the local **RTX 3080**, while scaling cleanly to A100/H100.
+     3. Accumulate $\sum \psi_k / \sqrt{\sum \phi_k}$ in `f32` with **sigma-clipped / trimmed coaddition** on GPU to reject single-frame cosmic rays and unmasked star residuals without CPU round-trips.
+     4. Cluster surviving velocity-position peaks, perform `f64` astrometric refinement and CPU/GPU ePSF postage-stamp vetting (checking split-half temporal consistency: first-half stack SNR vs second-half stack SNR + PSF correlation), and write candidates into `photdata` `Events` + `Detections`.
+     5. **Colab & GCS execution:** Pull a prebuilt `x86_64-unknown-linux-gnu` release binary (or `maturin` wheel) from GCS in ~2 s instead of burning 3–5 minutes of GPU CCUs compiling Rust, and stream completed tile checkpoints and candidate tables directly back to GCS so 24-hour Colab background sessions resume cleanly across disconnects.
 2. **Curved Orbit Linking & Precision Moving-Object Astrometry:**
    - Replace `diffphot/src/events.rs`'s linear pixel-space `Track` (`O(reach^2)` blowup, breaks past ~1–2 days due to L2 reflex curvature) with **barycentric/heliocentric tracklet linking** (extending PR #12's `correlate orbits` with HelioLinC / THOR-style heliocentric transformation over `P2.3`'s time-indexed `Detections` spanning all 18 Roman SCAs and multi-week seasons).
    - **Measure real per-epoch astrometric centroids + covariances:** Fit ePSF centroids on each epoch's difference stamp and store measured `(ra, dec, ra_err, dec_err)` in `event_epochs.parquet` / `Detections` (instead of writing linear-track predictions as `pipeline.rs:1157-1183` currently does).
