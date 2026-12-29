@@ -16,6 +16,7 @@ p{max-width:68ch;margin:0 0 12px;color:var(--soft)}
 button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 16px;cursor:pointer}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 button:focus-visible,canvas:focus-visible{outline:3px solid var(--known);outline-offset:2px}
+a{color:var(--known)}#links{display:flex;flex-wrap:wrap;gap:4px 20px}#links:empty{display:none}
 #stage{position:relative;height:min(66vh,680px);min-height:380px;border-block:1px solid var(--line)}
 canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:pan-y}
 #bar{position:absolute;left:max(20px,calc(50% - 600px));top:16px;display:flex;gap:8px;flex-wrap:wrap}
@@ -35,7 +36,7 @@ li:not(:last-child)::after{content:"";position:absolute;left:50%;bottom:8px;widt
 .out{font-size:15px;color:var(--soft)}.out::before{content:"Set aside: "}
 @media(max-width:760px){li{grid-template-columns:1fr;gap:10px}#names button{padding:0 12px}}
 </style></head><body>
-<header><h1 id="title">TITLE</h1><p id="summary"></p></header>
+<header><h1 id="title">TITLE</h1><p id="summary"></p><p id="links"></p></header>
 <div id="stage"><canvas id="view" tabindex="0" aria-label="Map that turns. Drag it, or use the arrow keys, plus and minus."></canvas>
 <div id="bar"><button id="solar" aria-pressed="true">Solar system</button><button id="sky" aria-pressed="false">Night sky</button><button id="near" aria-label="Zoom in">+</button><button id="wide" aria-label="Zoom out">−</button></div>
 <p id="says"></p></div>
