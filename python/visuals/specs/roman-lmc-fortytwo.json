@@ -1,0 +1,408 @@
+{
+ "id": "roman-lmc-fortytwo",
+ "title": "Forty-two more faint stars that keep time for weeks",
+ "field": "These stars",
+ "lead": 160881002024982,
+ "summary": "Faint stars beside the field of our eighteen, toward the Large Magellanic Cloud. They dim by 18 to 63% every 5 to 17 hours, in step on three visits of the Roman telescope over 20 days. Most are probably pairs of stars that almost touch. We posted them on Skydex on 30 December 2026, as candidates that are in none of the 23 lists we compared.",
+ "links": [
+  {
+   "text": "The 42 on Skydex",
+   "url": "https://skydex.org/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries"
+  }
+ ],
+ "objects": [
+  {
+   "id": 160881002024982,
+   "name": "J052145.72-694500.6",
+   "note": "Very close pair with two unequal dips, probably: orbit 6.5 hours, dips up to 37%"
+  },
+  {
+   "id": 161334322060592,
+   "name": "J052240.12-692338.7",
+   "note": "Very close pair, probably: orbit 7.5 hours, dips up to 34%"
+  },
+  {
+   "id": 161463102064027,
+   "name": "J052255.57-692135.0",
+   "note": "Very close pair, probably: orbit 4.9 hours, dips up to 60%"
+  },
+  {
+   "id": 161211982062166,
+   "name": "J052225.44-692242.0",
+   "note": "Pair with some room, probably: one dip of 37% every 14.5 hours. The orbit may take twice that"
+  },
+  {
+   "id": 161433642067193,
+   "name": "J052252.04-691941.0",
+   "note": "Pair with some room, probably: one dip of 26% every 8.1 hours. The orbit may take twice that"
+  },
+  {
+   "id": 160505242025295,
+   "name": "J052100.63-694449.4",
+   "note": "Very close pair, probably: orbit 7.6 hours, dips up to 35%"
+  },
+  {
+   "id": 161484122061818,
+   "name": "J052258.09-692254.5",
+   "note": "Very close pair, probably: orbit 8.2 hours, dips up to 29%"
+  },
+  {
+   "id": 160519802027461,
+   "name": "J052102.38-694331.4",
+   "note": "Very close pair, probably: orbit 8.4 hours, dips up to 34%"
+  },
+  {
+   "id": 161257002057538,
+   "name": "J052230.84-692528.6",
+   "note": "Pair with some room, probably: one dip of 29% every 9.0 hours. The orbit may take twice that"
+  },
+  {
+   "id": 161429602063305,
+   "name": "J052251.55-692201.0",
+   "note": "Very close pair, probably: orbit 5.3 hours, dips up to 51%"
+  },
+  {
+   "id": 161079842064945,
+   "name": "J052209.58-692102.0",
+   "note": "Very close pair, probably: orbit 5.9 hours, dips up to 47%"
+  },
+  {
+   "id": 160469402025686,
+   "name": "J052056.33-694435.3",
+   "note": "Very close pair with two unequal dips, probably: orbit 6.5 hours, dips up to 63%"
+  },
+  {
+   "id": 161194562069041,
+   "name": "J052223.35-691834.5",
+   "note": "Very close pair, probably: orbit 6.5 hours, dips up to 31%"
+  },
+  {
+   "id": 161266362059605,
+   "name": "J052231.96-692414.2",
+   "note": "Very close pair, probably: orbit 7.1 hours, dips up to 36%"
+  },
+  {
+   "id": 161207082065439,
+   "name": "J052224.85-692044.2",
+   "note": "Very close pair, probably: orbit 6.6 hours, dips up to 40%"
+  },
+  {
+   "id": 160525982027403,
+   "name": "J052103.12-694333.5",
+   "note": "Very close pair, probably: orbit 6.2 hours, dips up to 35%"
+  },
+  {
+   "id": 160480902028708,
+   "name": "J052057.71-694246.5",
+   "note": "Very close pair, probably: orbit 7.7 hours, dips up to 30%"
+  },
+  {
+   "id": 161425062063803,
+   "name": "J052251.01-692143.1",
+   "note": "Very close pair, probably: orbit 5.9 hours, dips up to 42%"
+  },
+  {
+   "id": 160736002025918,
+   "name": "J052128.32-694426.9",
+   "note": "Very close pair, probably: orbit 6.6 hours, dips up to 51%"
+  },
+  {
+   "id": 161196222061730,
+   "name": "J052223.55-692257.7",
+   "note": "Very close pair, probably: orbit 6.5 hours, dips up to 38%"
+  },
+  {
+   "id": 161520662064556,
+   "name": "J052302.48-692116.0",
+   "note": "Very close pair, probably: orbit 6.1 hours, dips up to 27%"
+  },
+  {
+   "id": 160790722024345,
+   "name": "J052134.89-694523.6",
+   "note": "Very close pair, probably: orbit 6.3 hours, dips up to 36%"
+  },
+  {
+   "id": 160446122026785,
+   "name": "J052053.53-694355.7",
+   "note": "Very close pair, probably: orbit 8.4 hours, dips up to 45%"
+  },
+  {
+   "id": 160539762024872,
+   "name": "J052104.77-694504.6",
+   "note": "Pair with two unequal stars, probably: orbit 9.8 hours, dips up to 43%"
+  },
+  {
+   "id": 160489242027744,
+   "name": "J052058.71-694321.2",
+   "note": "Very close pair with two unequal dips, probably: orbit 6.3 hours, dips up to 36%"
+  },
+  {
+   "id": 160365122024171,
+   "name": "J052043.82-694529.8",
+   "note": "Very close pair with two unequal dips, probably: orbit 7.6 hours, dips up to 31%"
+  },
+  {
+   "id": 161157282058860,
+   "name": "J052218.87-692441.0",
+   "note": "Very close pair, probably: orbit 6.0 hours, dips up to 40%"
+  },
+  {
+   "id": 160957722023842,
+   "name": "J052154.93-694541.7",
+   "note": "Very close pair, probably: orbit 6.2 hours, dips up to 46%"
+  },
+  {
+   "id": 161026262027214,
+   "name": "J052203.15-694340.3",
+   "note": "Pair with some room, probably: one dip of 20% every 11.2 hours. The orbit may take twice that"
+  },
+  {
+   "id": 161073942057567,
+   "name": "J052208.87-692527.6",
+   "note": "Pair with two unequal stars, probably: orbit 8.8 hours, dips up to 18%"
+  },
+  {
+   "id": 161403122066834,
+   "name": "J052248.38-691954.0",
+   "note": "Very close pair with two unequal dips, probably: orbit 5.6 hours, dips up to 48%"
+  },
+  {
+   "id": 161255122059311,
+   "name": "J052230.62-692424.8",
+   "note": "Very close pair, probably: orbit 6.3 hours, dips up to 30%"
+  },
+  {
+   "id": 160391222021396,
+   "name": "J052046.95-694709.7",
+   "note": "Pair with two unequal stars, probably: orbit 17.0 hours, dips up to 22%"
+  },
+  {
+   "id": 160445282027554,
+   "name": "J052053.43-694328.0",
+   "note": "Very close pair, probably: orbit 6.0 hours, dips up to 26%"
+  },
+  {
+   "id": 160853782025297,
+   "name": "J052142.46-694449.3",
+   "note": "Very close pair with two unequal dips, probably: orbit 7.9 hours, dips up to 46%"
+  },
+  {
+   "id": 160527682022576,
+   "name": "J052103.32-694627.2",
+   "note": "Very close pair, probably: orbit 6.3 hours, dips up to 20%"
+  },
+  {
+   "id": 161276242057326,
+   "name": "J052233.15-692536.3",
+   "note": "Pair with two unequal stars, probably: orbit 13.2 hours, dips up to 24%"
+  },
+  {
+   "id": 161536422062686,
+   "name": "J052304.37-692223.3",
+   "note": "Very close pair, probably: orbit 6.1 hours, dips up to 23%"
+  },
+  {
+   "id": 160714062022225,
+   "name": "J052125.69-694639.9",
+   "note": "Very close pair with two unequal dips, probably: orbit 6.1 hours, dips up to 30%"
+  },
+  {
+   "id": 160356702021028,
+   "name": "J052042.81-694723.0",
+   "note": "Very close pair, probably: orbit 6.7 hours, dips up to 38%"
+  },
+  {
+   "id": 160858962028446,
+   "name": "J052143.08-694255.9",
+   "note": "Pair with two unequal stars, probably: orbit 14.1 hours, dips up to 31%"
+  },
+  {
+   "id": 161355162063927,
+   "name": "J052242.62-692138.6",
+   "note": "Pair with some room, probably: one dip of 28% every 10.6 hours. The orbit may take twice that"
+  }
+ ],
+ "source": {
+  "kind": "periodic",
+  "stars": "findings/skydex/findings/code/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries/targets.csv",
+  "photometry": "findings/skydex/findings/code/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries/three_visit_photometry.csv",
+  "exposures": "diffphot/runs/roman-lmc/images.parquet",
+  "detector": "discovery_sca",
+  "frames": 20,
+  "visits": {
+   "Nov29_P1018": "29-30 November",
+   "Nov17_P1018": "17 November",
+   "Nov09_P1006": "9-10 November"
+  }
+ },
+ "meaning": {
+  "probably": "Two stars that circle each other closely, so that each passes in front of the other once per orbit. The dips came back on time on three visits, which a one-time event or a fault would not do. That the cause is a pair is judged from the light curves alone, so these are candidates.",
+  "groups": [
+   {
+    "what": "32 very close pairs",
+    "why": "Their light changes all the time, as it does when two stars almost touch and pull each other out of shape. One orbit takes 4.9 to 8.4 hours. In 7 of them the two dips of an orbit are clearly unequal, so one star is probably hotter than the other. The fastest, J052255.57-692135.0, is also the faintest of the 42, and its orbit is close to the shortest known for such pairs."
+   },
+   {
+    "what": "5 pairs of unequal stars",
+    "why": "They have a deep and a shallow dip in each orbit of 8.8 to 17 hours, and seem to have more room between them. The deep dip is probably the cooler star covering the hotter one."
+   },
+   {
+    "what": "5 with one narrow dip per cycle",
+    "why": "They are steady between dips, so their stars have more room. If both stars look alike, every second dip is the other star's, and the orbit is twice as long as the cycle."
+   },
+   {
+    "what": "What kind of stars they are",
+    "why": "We do not know yet. Their colours come from one to three images each, taken at an unknown point of the cycle, and that is too few to tell."
+   }
+  ],
+  "others": [
+   {
+    "what": "A planet passing in front",
+    "verdict": "Very unlikely",
+    "why": "A planet like Jupiter blocks about 1% of the light of a star like the Sun. These stars lose 18 to 63%."
+   },
+   {
+    "what": "A pulsating star",
+    "verdict": "Unlikely",
+    "why": "In a nearby field of the same galaxy, a survey with the James Webb Space Telescope found 49 pulsating stars, and none changes by more than about 25% in infrared light. 36 of our 42 do. For the six that change less, the shape of the light curve is the main argument."
+   },
+   {
+    "what": "Dust around the star",
+    "verdict": "Very unlikely",
+    "why": "Dust makes dips that change their shape and their timing. These repeat the same dip for 20 days."
+   },
+   {
+    "what": "Dark spots on a turning star",
+    "verdict": "Unlikely",
+    "why": "Spots can keep time for weeks, but they rarely dim a star this much, and usually once per turn. 37 of the 42 show two dips per cycle."
+   },
+   {
+    "what": "A fault in the images",
+    "verdict": "Very unlikely",
+    "why": "The three visits had the telescope turned to different angles, and the earliest saw most of these stars with another detector. None of the ordinary stars tested in the same way passed: 0 of 453 and 0 of 518. The highest of them came close to the limit of the last test, so the stars just above that limit are the least certain."
+   }
+  ],
+  "next": [
+   {
+    "what": "The 23 held back.",
+    "why": "Another 23 stars look the same, but the earliest visit covered their dips too poorly, or their position or period was less sure. More images of this field would settle them."
+   },
+   {
+    "what": "Colours through a whole orbit.",
+    "why": "A pulsating star changes colour as it heats and cools. A pair of similar stars hardly does. The images in eight filters taken so far are too few for that."
+   },
+   {
+    "what": "A model of each pair.",
+    "why": "The shape of the dips gives the relative sizes and temperatures of the two stars, and whether they touch."
+   },
+   {
+    "what": "Spectra.",
+    "why": "They would show the two stars moving back and forth, which is proof. At this faintness, in such a crowded field, that is hard even for the largest telescopes."
+   }
+  ],
+  "sources": [
+   {
+    "text": "Periods of contact binaries (Rucinski 2007)",
+    "url": "https://arxiv.org/abs/0708.3020"
+   },
+   {
+    "text": "The JWST survey (Wang and colleagues 2025)",
+    "url": "https://arxiv.org/abs/2506.21971"
+   },
+   {
+    "text": "Dust dips of young stars (Ansdell and colleagues 2016)",
+    "url": "https://arxiv.org/abs/1510.08853"
+   },
+   {
+    "text": "The DECam survey, one of the 23 lists (Franco and colleagues 2023)",
+    "url": "https://arxiv.org/abs/2304.08133"
+   },
+   {
+    "text": "Our full report",
+    "url": "https://github.com/pie-tras/astro-research/blob/main/docs/roman-lmc-multi-sca.md"
+   }
+  ]
+ },
+ "flow_title": "How these stars were found",
+ "flow": [
+  {
+   "step": "Download the calibrated images",
+   "methods": [
+    "data"
+   ],
+   "text": "Images of two crowded fields over 21 hours, with two detectors and one filter: 162 from each.",
+   "tool": "diffphot (fetch)",
+   "from": [
+    "Public Roman images, program 1018, 29-30 November 2026"
+   ],
+   "count": 324,
+   "unit": "images"
+  },
+  {
+   "step": "Subtract a reference",
+   "methods": [
+    "difference"
+   ],
+   "text": "Take the average image away from each, and measure every star in what remains.",
+   "tool": "diffphot build-ref, subtract",
+   "count": 674494,
+   "unit": "stars measured"
+  },
+  {
+   "step": "Look for a rhythm, and check it on two other visits",
+   "methods": [
+    "light-curves",
+    "unused"
+   ],
+   "text": "Search each star for dips that repeat. Then ask whether the light curve predicts what the star did 12 and 20 days earlier, at other angles.",
+   "tool": "gaiaphot lightcurves, fast_fold",
+   "from": [
+    "108 images of 17 November 2026",
+    "106 images of 9-10 November 2026"
+   ],
+   "count": 95,
+   "unit": "stars that keep time"
+  },
+  {
+   "step": "Compare with what others published",
+   "methods": [
+    "published"
+   ],
+   "text": "Match against 23 lists from the ground, Gaia, Hubble, JWST and other people who search the Roman images, on 30 December 2026.",
+   "from": [
+    "OGLE, VMC, Gaia, Hubble, JWST, Skydex, Zenodo, Hugging Face and others"
+   ],
+   "count": 66,
+   "unit": "in none of them",
+   "out": [
+    {
+     "count": 29,
+     "why": "listed by others or by us"
+    }
+   ]
+  },
+  {
+   "step": "Keep only the clearest",
+   "methods": [
+    "unused",
+    "candidates"
+   ],
+   "text": "Look at every star, then ask for a strong match on all three visits, one clear period, and a change that sits exactly on the star.",
+   "tool": "verify.py, beside the Skydex entry",
+   "count": {
+    "rows": "findings/skydex/findings/code/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries/targets.csv"
+   },
+   "unit": "pass, posted on Skydex",
+   "out": [
+    {
+     "count": 1,
+     "why": "with noisy images at the edge"
+    },
+    {
+     "count": 23,
+     "why": "held back, less certain"
+    }
+   ]
+  }
+ ]
+}
