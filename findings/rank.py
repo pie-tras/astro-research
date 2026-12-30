@@ -10,7 +10,8 @@ import pandas as pd
 HERE = Path(__file__).parent
 REAL = ["confirmed", "strong", "good", "fair", "weak"]
 STATUS = ["unlisted", "posted by us", "not checked", "unvetted list", "published", "known"]
-# Our own Skydex entries: https://skydex.org/roman-xmm-lss-nine-distant and https://skydex.org/roman-lmc-nineteen-variable-stars
+# Our own Skydex entries: https://skydex.org/roman-xmm-lss-nine-distant, https://skydex.org/roman-lmc-nineteen-variable-stars
+# and https://skydex.org/roman-lmc-wfi01-faint-eclipsing-binaries
 POSTED = {f"RXL{i:04d}" for i in (181, 182, 200, 201, 204, 217, 224, 226, 230)}
 POSTED_LMC = set(pd.read_csv(HERE / "skydex/findings/code/roman-lmc-nineteen-variable-stars/objects.csv").id)
 
@@ -133,6 +134,31 @@ def variables():
     return rows
 
 
+def repeated_variables():
+    """Stars of the search of all 350,491 stars, which repeat on another night. The 25 that variables() has too are left out."""
+    old = pd.read_csv(HERE / "input/lmc_variables.csv")
+    rows = []
+    for x in pd.read_csv(HERE / "roman_lmc_wfi01_two_visit.csv", keep_default_na=False).itertuples():
+        # 0.35 is the cosine of the declination
+        if ((((old.ra - x.ra) * 0.35 * 3600) ** 2 + ((old.dec - x.dec) * 3600) ** 2) ** 0.5).min() < 0.3:
+            continue
+        lists = [m.strip() for m in x.matched_prior_lists.split(";") if m.strip()]
+        catalogues = [m for m in lists if m.startswith(("JWST", "Hubble"))]
+        unvetted = [m for m in lists if m.startswith(("vishnu597", "scope-ml"))]
+        ours = [m for m in lists if m == "roman-lmc-wfi01-faint-eclipsing-binaries"]
+        published = [m for m in lists if m not in catalogues + unvetted + ours]
+        s = "posted by us" if ours else status("; ".join(catalogues), "; ".join(published), "; ".join(unvetted))
+        why = f"repeats 12 days earlier (correlation {float(x.r17):.2f})"
+        if str(x.three_visit_gold) == "True":
+            why += f" and 20 days earlier on other detectors ({float(x.r09_f146):.2f})"
+        why += f"; {x.visually_vetted_note}" if x.visually_vetted_note else ""
+        rows.append(dict(id=x.designation, kind="variable", field="Roman 1018 LMC, all stars", ra=x.ra, dec=x.dec, mag_f146=x.F146_ab_p1006,
+                         real="strong" if str(x.three_visit_gold) == "True" or catalogues or published else "good", status=s,
+                         known_as="; ".join(catalogues), published_as="; ".join(published) or "; ".join(unvetted) or "".join(f"{m} (ours)" for m in ours),
+                         evidence=why))
+    return rows
+
+
 def others():
     rows = []
     for x in pd.read_csv(HERE / "input/other.csv", keep_default_na=False, na_values={"mjd_utc": [""]}).to_dict("records"):
@@ -144,7 +170,8 @@ def others():
 
 
 def main():
-    t = pd.DataFrame(movers() + fast_movers() + variables() + others())
+    t = pd.DataFrame(movers() + fast_movers() + variables() + repeated_variables() + others())
+    t["detections"] = t.detections.astype("Int64")
     t["_r"] = t.real.map(REAL.index)
     # S/N means different things for movers and variables: inside one rating, movers come first
     t["_k"] = ~t.kind.str.contains("mover")
