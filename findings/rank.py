@@ -10,10 +10,14 @@ import pandas as pd
 HERE = Path(__file__).parent
 REAL = ["confirmed", "strong", "good", "fair", "weak"]
 STATUS = ["unlisted", "posted by us", "not checked", "unvetted list", "published", "known"]
-# Our own Skydex entries: https://skydex.org/roman-xmm-lss-nine-distant, https://skydex.org/roman-lmc-nineteen-variable-stars
-# and https://skydex.org/roman-lmc-wfi01-faint-eclipsing-binaries
+# Our own Skydex entries: https://skydex.org/roman-xmm-lss-nine-distant, https://skydex.org/roman-lmc-nineteen-variable-stars,
+# https://skydex.org/roman-lmc-wfi01-faint-eclipsing-binaries and https://skydex.org/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries
 POSTED = {f"RXL{i:04d}" for i in (181, 182, 200, 201, 204, 217, 224, 226, 230)}
 POSTED_LMC = set(pd.read_csv(HERE / "skydex/findings/code/roman-lmc-nineteen-variable-stars/objects.csv").id)
+
+
+HELD_BACK = {"09=": "weak match with the third visit", "alias_gap": "period less certain", "diff_dr": "change less well centred on the star",
+             "prior_sep": "a listed star is close"}
 
 
 def status(known, published, unvetted=""):
@@ -159,6 +163,24 @@ def repeated_variables():
     return rows
 
 
+def two_more_detectors():
+    """Eclipsing binary candidates on WFI13 and WFI04, seen in three visits. Stars in other people's lists are not in this file."""
+    rows = []
+    for x in pd.read_csv(HERE / "roman_lmc_wfi13_wfi04_three_visit.csv", keep_default_na=False).itertuples():
+        posted = x.tier == "gold_42"
+        third = float(x.r_p1006_f146)
+        why = (f"repeats 12 days earlier (correlation {float(x.r_nov17):.2f}) {'and' if third >= 0.4 else 'but not'} 20 days earlier ({third:.2f}); "
+               f"period {float(x.period_d) * 24:.2f} hours, {float(x.depth_pct):.0f}% deep")
+        if not posted:
+            for code, words in HELD_BACK.items():
+                if code in x.hold_reason:
+                    why += f"; held back: {words}"
+        rows.append(dict(id=x.designation, kind="variable", field="Roman 1018 LMC, WFI13 and WFI04", ra=x.ra_deg, dec=x.dec_deg, mag_f146=x.F146_ab,
+                         real="strong" if posted else "good", status="posted by us" if posted else "unlisted",
+                         published_as="roman-lmc-wfi13-wfi04-faint-eclipsing-binaries (ours)" if posted else "", evidence=why))
+    return rows
+
+
 def others():
     rows = []
     for x in pd.read_csv(HERE / "input/other.csv", keep_default_na=False, na_values={"mjd_utc": [""]}).to_dict("records"):
@@ -170,7 +192,7 @@ def others():
 
 
 def main():
-    t = pd.DataFrame(movers() + fast_movers() + variables() + repeated_variables() + others())
+    t = pd.DataFrame(movers() + fast_movers() + variables() + repeated_variables() + two_more_detectors() + others())
     t["detections"] = t.detections.astype("Int64")
     t["_r"] = t.real.map(REAL.index)
     # S/N means different things for movers and variables: inside one rating, movers come first
