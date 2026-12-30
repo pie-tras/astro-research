@@ -62,6 +62,8 @@ pub struct Work {
     dev: Vec<u32>,
     good: Vec<bool>,
     ym: Vec<f64>,
+    /// Scratch buffer for sorting `(residual, frame_index)` during trimmed-seed outlier rescue.
+    order: Vec<(f32, usize)>,
 }
 
 impl Fit {
@@ -299,6 +301,55 @@ fn predict_body<const FMA: bool>(bt: &[f32], c: &[f64], model: &mut [f32], y: &[
 }
 
 #[inline(always)]
+fn solve_normal<const FMA: bool>(
+    fit: &Fit, good: &[bool], ym: &[f64], kept: usize, coef: &mut [f64],
+) -> bool {
+    let (n, k) = (fit.n, fit.k);
+    if let (true, Some(pinv)) = (kept == n, &fit.pinv) {
+        matvec_rows::<FMA>(pinv, ym, k, 0, &mut coef[..k]);
+        return true;
+    }
+    // Term 0 of the dither-phase basis is identically 1.
+    coef[0] = sum_f64(ym);
+    matvec_rows::<FMA>(&fit.bt64, ym, k, 1, &mut coef[..k]);
+    let mut g = [0f64; MAX_TERMS * MAX_TERMS];
+    let g = &mut g[..k * k];
+    if kept * 2 >= n {
+        g.copy_from_slice(&fit.gram);
+        for (i, r) in fit.b.chunks_exact(k).enumerate() {
+            if !good[i] {
+                add_outer::<FMA>(g, r, -1.0);
+            }
+        }
+    } else {
+        // Heavy clipping: rebuild from good epochs instead of downdating to avoid cancellation.
+        g.fill(0.0);
+        for (i, r) in fit.b.chunks_exact(k).enumerate() {
+            if good[i] {
+                add_outer::<FMA>(g, r, 1.0);
+            }
+        }
+    }
+    let ok = cholesky_body::<FMA>(g, k);
+    if ok {
+        solve_factored_body::<FMA>(g, k, &mut coef[..k]);
+    }
+    ok
+}
+
+#[inline(always)]
+fn mad_good(out: &[f32], good: &[bool], kept: usize, n: usize, dev: &mut Vec<u32>) -> f32 {
+    dev.clear();
+    if kept == n {
+        dev.extend(out.iter().map(|r| r.abs().to_bits()));
+    } else {
+        dev.extend(out.iter().zip(good).filter(|(_, g)| **g).map(|(r, _)| r.abs().to_bits()));
+    }
+    let m = dev.len() / 2;
+    f32::from_bits(*dev.select_nth_unstable(m).1)
+}
+
+#[inline(always)]
 fn fit_pixel_core<const FMA: bool>(
     fit: &Fit, y: &[f32], floor: f32, w: &mut Work, out: &mut [f32],
 ) -> Option<[f64; MAX_TERMS]> {
@@ -317,64 +368,32 @@ fn fit_pixel_core<const FMA: bool>(
     let n_finite = kept;
     let floor_limit = fit.clip * floor;
     let mut coef = [0f64; MAX_TERMS];
+    let mut fast_exit = false;
+    let mut last_mad = 0.0f32;
+    let mut have_mad = false;
     for round in 0..4 {
         if kept < k + 3 {
             out.fill(f32::NAN);
             return None;
         }
-        let ok = if let (true, Some(pinv)) = (kept == n, &fit.pinv) {
-            matvec_rows::<FMA>(pinv, &w.ym, k, 0, &mut coef[..k]);
-            true
-        } else {
-            // Term 0 of the dither-phase basis is identically 1.
-            coef[0] = sum_f64(&w.ym);
-            matvec_rows::<FMA>(&fit.bt64, &w.ym, k, 1, &mut coef[..k]);
-            let mut g = [0f64; MAX_TERMS * MAX_TERMS];
-            let g = &mut g[..k * k];
-            if kept * 2 >= n {
-                g.copy_from_slice(&fit.gram);
-                for (i, r) in fit.b.chunks_exact(k).enumerate() {
-                    if !w.good[i] {
-                        add_outer::<FMA>(g, r, -1.0);
-                    }
-                }
-            } else {
-                // Heavy clipping: rebuild from good epochs instead of downdating to avoid cancellation.
-                g.fill(0.0);
-                for (i, r) in fit.b.chunks_exact(k).enumerate() {
-                    if w.good[i] {
-                        add_outer::<FMA>(g, r, 1.0);
-                    }
-                }
-            }
-            let ok = cholesky_body::<FMA>(g, k);
-            if ok {
-                solve_factored_body::<FMA>(g, k, &mut coef[..k]);
-            }
-            ok
-        };
-        if !ok {
+        if !solve_normal::<FMA>(fit, &w.good, &w.ym, kept, &mut coef) {
             out.fill(f32::NAN);
             return None;
         }
         let max_abs = predict_body::<FMA>(&fit.bt, &coef[..k], &mut w.model, y, out);
         if round == 3 {
+            have_mad = false;
             break;
         }
         // Since `limit = clip * max(1.4826 * mad, floor) >= floor_limit`, if every finite frame is already
         // in `w.good` and within `floor_limit`, the clipping mask cannot change; skip MAD completely.
         if kept == n_finite && max_abs <= floor_limit && coef[0].is_finite() {
+            fast_exit = true;
             break;
         }
-        w.dev.clear();
-        if kept == n {
-            w.dev.extend(out.iter().map(|r| r.abs().to_bits()));
-        } else {
-            w.dev.extend(out.iter().zip(&w.good).filter(|(_, g)| **g).map(|(r, _)| r.abs().to_bits()));
-        }
-        let m = w.dev.len() / 2;
-        let mad = f32::from_bits(*w.dev.select_nth_unstable(m).1);
-        let limit = fit.clip * (1.4826 * mad).max(floor);
+        last_mad = mad_good(out, &w.good, kept, n, &mut w.dev);
+        have_mad = true;
+        let limit = fit.clip * (1.4826 * last_mad).max(floor);
         let mut changed = false;
         kept = 0;
         for i in 0..n {
@@ -389,7 +408,86 @@ fn fit_pixel_core<const FMA: bool>(
             break;
         }
     }
-    Some(coef)
+    if fast_exit || !coef[0].is_finite() {
+        return Some(coef);
+    }
+
+    // When a deep, multi-frame eclipse or flare falls inside one repeating dither locus, round-0 OLS
+    // bends into the event and inflates MAD enough to mask sigma-clipping (leaving a baseline step on
+    // other visits to the same dither locus). If standard clipping still leaves scatter well above the
+    // noise floor, test two one-sided trimmed seeds (dropping the lowest or highest third of residuals)
+    // and adopt a seed only if it retains >= 55% of finite frames and cuts inlier MAD by > 15%.
+    let mad_std = if have_mad { last_mad } else { mad_good(out, &w.good, kept, n, &mut w.dev) };
+    if 1.4826 * mad_std <= 1.5 * floor || n_finite < 2 * (k + 3) {
+        return Some(coef);
+    }
+
+    w.order.clear();
+    for (i, (&yv, &rv)) in y.iter().zip(out.iter()).enumerate() {
+        if yv.is_finite() && rv.is_finite() {
+            w.order.push((rv, i));
+        }
+    }
+    let nf = w.order.len();
+    if nf < 2 * (k + 3) {
+        return Some(coef);
+    }
+    w.order.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+    let drop = (nf / 3).max(1);
+    let min_keep = (k + 3).max((nf * 55).div_ceil(100));
+    let mut best_coef = coef;
+    let mut best_mad = mad_std;
+    let seeds = [(drop, nf), (0, nf - drop)];
+    let mut s_coef = [0f64; MAX_TERMS];
+    for (lo, hi) in seeds {
+        if hi - lo < min_keep {
+            continue;
+        }
+        w.good.fill(false);
+        w.ym.fill(0.0);
+        for &(_, idx) in &w.order[lo..hi] {
+            w.good[idx] = true;
+            w.ym[idx] = y[idx] as f64;
+        }
+        let mut s_kept = hi - lo;
+        let mut ok = true;
+        let mut s_mad = f32::INFINITY;
+        for round in 0..4 {
+            if !solve_normal::<FMA>(fit, &w.good, &w.ym, s_kept, &mut s_coef) || !s_coef[0].is_finite() {
+                ok = false;
+                break;
+            }
+            predict_body::<FMA>(&fit.bt, &s_coef[..k], &mut w.model, y, out);
+            s_mad = mad_good(out, &w.good, s_kept, n, &mut w.dev);
+            if round == 3 {
+                break;
+            }
+            let limit = fit.clip * (1.4826 * s_mad).max(floor);
+            let mut changed = false;
+            s_kept = 0;
+            for i in 0..n {
+                let yv = y[i];
+                let keep = yv.is_finite() && out[i].abs() <= limit;
+                changed |= keep != w.good[i];
+                w.good[i] = keep;
+                w.ym[i] = if keep { yv as f64 } else { 0.0 };
+                s_kept += usize::from(keep);
+            }
+            if s_kept < min_keep {
+                ok = false;
+                break;
+            }
+            if !changed {
+                break;
+            }
+        }
+        if ok && s_kept >= min_keep && s_mad < 0.85 * best_mad {
+            best_coef = s_coef;
+            best_mad = s_mad;
+        }
+    }
+    predict_body::<FMA>(&fit.bt, &best_coef[..k], &mut w.model, y, out);
+    Some(best_coef)
 }
 
 dispatch! {
@@ -700,5 +798,90 @@ mod tests {
         }
         assert!((bdiff[4 * w + 4] - 7.5).abs() < 1e-3);
         assert!((bsig[4 * w + 4] - 1.10).abs() < 1e-5);
+    }
+
+    #[test]
+    fn clustered_eclipse_in_repeating_dither_locus_has_no_baseline_step() {
+        // Reproduce a 3-observation cadence where obs 1 (0..54) and obs 3 (108..162) share the same
+        // negative-fx dither strip while obs 2 (54..108) spans the full pixel. A deep multi-frame
+        // eclipse or flare inside obs 1 must not drag the degree-4 surface down and induce a step on obs 3.
+        let mut off = Vec::with_capacity(162);
+        for i in 0..54 {
+            let fx = -0.45 + 0.49 * ((i as f64 * 0.618).fract());
+            let fy = ((i as f64 * 0.755).fract()) - 0.5;
+            off.push((fx, fy));
+        }
+        for i in 0..54 {
+            let fx = ((i as f64 * 0.414).fract()) - 0.5;
+            let fy = ((i as f64 * 0.331).fract()) - 0.5;
+            off.push((fx, fy));
+        }
+        for i in 0..54 {
+            let fx = -0.45 + 0.49 * ((i as f64 * 0.618).fract());
+            let fy = ((i as f64 * 0.755).fract()) - 0.5;
+            off.push((fx, fy));
+        }
+        assert_eq!(auto_degree(&off), 4);
+        let fit = Fit::new(&off, 4);
+
+        let clean: Vec<f32> = off
+            .iter()
+            .enumerate()
+            .map(|(i, &(fx, fy))| {
+                let psf = 100.0 + 18.0 * fx - 14.0 * fy - 30.0 * fx * fx + 10.0 * fx * fy - 22.0 * fy * fy;
+                // Deterministic pseudo-noise around ~0.35 counts.
+                let noise = 0.4 * ((i as f64 * 12.9898).sin() * 43758.5453).fract() - 0.2;
+                (psf + noise) as f32
+            })
+            .collect();
+
+        // Case 1: 35-frame -25% eclipse concentrated in obs 1 (frames 10..45).
+        let mut y_ecl = clean.clone();
+        for v in &mut y_ecl[10..45] {
+            *v *= 0.75;
+        }
+        let mut out = vec![0f32; 162];
+        let c = fit.pixel(&y_ecl, 0.5, &mut Work::default(), &mut out);
+        assert!((c - 100.0).abs() < 0.3, "reference biased: {c}");
+        let mean = |s: &[f32]| s.iter().sum::<f32>() / s.len() as f32;
+        let step_obs3_vs_obs2 = (mean(&out[108..162]) - mean(&out[54..108])).abs();
+        assert!(step_obs3_vs_obs2 < 0.2, "baseline step obs3-obs2 too large: {step_obs3_vs_obs2}");
+        let eclipse_bias = mean(&out[10..45]) - mean(&(10..45).map(|i| y_ecl[i] - clean[i]).collect::<Vec<_>>());
+        assert!(eclipse_bias.abs() < 0.5, "eclipse depth attenuated: {eclipse_bias}");
+
+        // Case 2: 35-frame +30% flare concentrated in obs 1 (frames 10..45).
+        let mut y_flare = clean.clone();
+        for v in &mut y_flare[10..45] {
+            *v *= 1.30;
+        }
+        let c_fl = fit.pixel(&y_flare, 0.5, &mut Work::default(), &mut out);
+        assert!((c_fl - 100.0).abs() < 0.3, "flare reference biased: {c_fl}");
+        let flare_step = (mean(&out[108..162]) - mean(&out[54..108])).abs();
+        assert!(flare_step < 0.2, "flare baseline step obs3-obs2 too large: {flare_step}");
+    }
+
+    #[test]
+    fn underestimated_noise_floor_does_not_overclip() {
+        let off: Vec<(f64, f64)> = (0..160)
+            .map(|i| (((i as f64 * 0.618).fract()) - 0.5, ((i as f64 * 0.755).fract()) - 0.5))
+            .collect();
+        let fit = Fit::new(&off, 4);
+        // True scatter (~1.5) is 3x the supplied floor (0.5), with no true outliers.
+        let y: Vec<f32> = off
+            .iter()
+            .enumerate()
+            .map(|(i, &(fx, fy))| {
+                let s = 100.0 + 12.0 * fx - 8.0 * fy - 15.0 * fx * fx;
+                let u1 = ((i as f64 * 12.9898 + 1.0).sin() * 43758.5453).fract().clamp(1e-6, 1.0 - 1e-6);
+                let u2 = ((i as f64 * 78.233 + 2.0).sin() * 24634.6345).fract();
+                let g = (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos();
+                (s + 1.5 * g) as f32
+            })
+            .collect();
+        let mut out = vec![0f32; off.len()];
+        let c = fit.pixel(&y, 0.5, &mut Work::default(), &mut out);
+        assert!((c - 100.0).abs() < 0.6, "noisy reference drifted: {c}");
+        let mean_res = out.iter().sum::<f32>() / out.len() as f32;
+        assert!(mean_res.abs() < 0.3, "mean residual drifted: {mean_res}");
     }
 }

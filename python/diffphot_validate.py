@@ -157,16 +157,51 @@ def run_common_checks(d, e, sci_path, ref_path, rng, crop_snr, crop_ker, n_stars
     stack[rng.random(stack.shape) < 0.01] += 300
     gr, res = diffphot.phase_model(np.moveaxis(stack, 2, 0).copy(), np.ones((60, 60), "f4"), fx, fy, 3, 4)
     wr, wres = np.empty((60, 60)), np.empty(stack.shape)
+    k_terms = basis.shape[1]
     for i in np.ndindex(60, 60):
         v = stack[i].astype(float)
-        good = np.isfinite(v)
-        for _ in range(4):
+        finite = np.isfinite(v)
+        good = finite.copy()
+        for rd in range(4):
             q = np.linalg.lstsq(basis[good], v[good], rcond=None)[0]
             z = v - basis @ q
-            new = np.abs(z) <= 4.5 * max(1.4826 * np.sort(np.abs(z[good]))[good.sum() // 2], 1)
-            if np.array_equal(new, good) or _ == 3:
+            if rd == 3:
+                break
+            mad = np.sort(np.abs(z[good]))[good.sum() // 2]
+            new = finite & (np.abs(z) <= 4.5 * max(1.4826 * mad, 1))
+            if np.array_equal(new, good):
                 break
             good = new
+        mad_std = np.sort(np.abs(z[good]))[good.sum() // 2]
+        nf = int(finite.sum())
+        if 1.4826 * mad_std > 1.5 and nf >= 2 * (k_terms + 3):
+            fin_idx = np.flatnonzero(finite)
+            order = fin_idx[np.argsort(z[fin_idx])]
+            drop = max(1, nf // 3)
+            min_keep = max(k_terms + 3, (nf * 55 + 99) // 100)
+            best_q, best_z, best_mad = q, z, mad_std
+            for seed_idx in (order[drop:], order[:-drop]):
+                if len(seed_idx) < min_keep:
+                    continue
+                sg = np.zeros(n, dtype=bool)
+                sg[seed_idx] = True
+                ok = True
+                for rd in range(4):
+                    sq = np.linalg.lstsq(basis[sg], v[sg], rcond=None)[0]
+                    sz = v - basis @ sq
+                    smad = np.sort(np.abs(sz[sg]))[sg.sum() // 2]
+                    if rd == 3:
+                        break
+                    snew = finite & (np.abs(sz) <= 4.5 * max(1.4826 * smad, 1))
+                    if snew.sum() < min_keep:
+                        ok = False
+                        break
+                    if np.array_equal(snew, sg):
+                        break
+                    sg = snew
+                if ok and sg.sum() >= min_keep and smad < 0.85 * best_mad:
+                    best_q, best_z, best_mad = sq, sz, smad
+            q, z = best_q, best_z
         wr[i], wres[i] = q[0], z
     check("reference against numpy.linalg.lstsq with clipping", gr, wr, 2e-4)
     check("residuals against numpy.linalg.lstsq with clipping", res.reshape(60, 60, n), wres, 2e-4)
