@@ -66,8 +66,8 @@ data:
   usage_rules: Public data without exclusive access
 known_check:
   date: "2026-12-29"
-  sources: ["Skydex, all tables for this field, including roman-lmc-short-period-variable-candidates with its rejected stars", "OGLE-IV and OGLE-III variable stars", "Gaia DR4 variability flag", "VMC DR7 variable stars", "vishnu597's 4,076 candidates on Hugging Face", "Eclipsing candidates of N. Hernandez and lists of @praz88 on Zenodo", "scope-ml labels"]
-  result: "No match for the 19. A twentieth star was left out because Gaia DR4 flags it as variable, without a type. SIMBAD and VSX were not asked. The entry nearest to the first star, roman-lmc-j052206-693134, is 35 arcsec away and another star. Four of the 19 are Gaia DR4 sources; Gaia gives no variability result for them. VMC settles little here: it also misses 105 of 106 known variables that we found."
+  sources: ["Skydex, all tables for this field, including roman-lmc-short-period-variable-candidates with its rejected stars", "OGLE-IV and OGLE-III variable stars", "Gaia DR4 variability flag", "VMC DR7 variable stars", "vishnu597's 4,076 candidates on Hugging Face", "Eclipsing candidates of N. Hernandez and lists of @praz88 on Zenodo", "scope-ml labels", "AAVSO VSX, through the copy in Harvard's VizieR (30 December 2026 UTC)"]
+  result: "No match for the 19. A twentieth star was left out because Gaia DR4 flags it as variable, without a type. VSX lists 1,981 stars in the field, none within 4.9 arcsec of the 19; it holds only 15 of the 66 OGLE stars we used as a control, so it is far from complete here. SIMBAD could not be reached. The entry nearest to the first star, roman-lmc-j052206-693134, is 35 arcsec away and another star. Four of the 19 are Gaia DR4 sources; Gaia gives no variability result for them. VMC settles little here: it also misses 105 of 106 known variables that we found."
 reported_to: "not yet"
 viewer_data:
   plot:
