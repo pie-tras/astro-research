@@ -114,10 +114,10 @@ fn stars_of(path: &Path, ids: &[i64]) -> Result<Vec<RecordBatch>> {
 }
 
 fn files_table(all: &[(&Section, &Entry)]) -> String {
-    let mut t = "section\tcode\tfinished\tstars\tpoints\tevents\tpassed\tunconfirmed\tfake_dips\tfake_dips_found\tfake_periods\tfake_periods_found\n".to_string();
+    let mut t = "section\tcode\tfinished\tstars\tpoints\tevents\tpassed\tunconfirmed\tfake_dips\tfake_dips_found\tfake_dips_passed\tfake_dips_rejected\tfake_periods\tfake_periods_found\n".to_string();
     for (s, e) in all {
         let c: Counts = e.counts;
-        let n = [c.stars, c.points, c.events, c.events_passed, c.events_unconfirmed, c.fake_dips, c.fake_dips_found, c.fake_periods, c.fake_periods_found];
+        let n = [c.stars, c.points, c.events, c.events_passed, c.events_unconfirmed, c.fake_dips, c.fake_dips_found, c.fake_dips_passed, c.fake_dips_rejected, c.fake_periods, c.fake_periods_found];
         writeln!(t, "{}\t{}\t{}\t{}", s.id, e.code, e.finished, n.map(|n| n.to_string()).join("\t")).unwrap();
     }
     t

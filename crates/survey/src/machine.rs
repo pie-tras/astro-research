@@ -48,7 +48,7 @@ impl Machine {
 }
 
 /// The columns that are read are this share of a file.
-pub const SHARE_READ: f64 = 0.56;
+pub const SHARE_READ: f64 = 0.67;
 
 /// Bytes per second that the connection manages, from a few seconds of downloading.
 pub fn download_speed(from: &Section) -> Result<f64> {

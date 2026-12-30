@@ -8,11 +8,11 @@ use crate::events::{Event, Found, median};
 use rayon::prelude::*;
 
 /// Raised whenever the verdict on an unchanged event can change.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 /// Light curves of many stars, sorted by time within each star. Missing values are NaN.
 ///
-/// `bp`, `rp` (flux and error), `n_ccd` and `window` may be empty, which skips the tests that need them.
+/// `bp`, `rp` (flux and error), `n_ccd`, `window` and `transit` may be empty, which skips the tests that need them.
 #[derive(Clone, Copy, Default)]
 pub struct Curves<'a> {
     /// Star `i` owns the points `offsets[i]..offsets[i + 1]`.
@@ -26,6 +26,8 @@ pub struct Curves<'a> {
     pub n_ccd: &'a [i32],
     /// Gaia's `transit_acq_flags`, which tell how the pixels around the star were read out.
     pub window: &'a [i32],
+    /// Gaia's `transit_id`, which tells where on the detectors and when on board the star was seen.
+    pub transit: &'a [i64],
 }
 
 /// Change of one band during an event, relative to the star's usual flux in it.
@@ -61,6 +63,58 @@ pub struct Measures {
     /// The same excess within half an hour and within a day, counting only events that nothing else rejects, and
     /// their number over the expected one. For rejected events both are zero.
     pub episode: [(f64, f64); 2],
+    /// Points of the event read out together with a bright star, and the change of G in its other points.
+    pub beside_bright: usize,
+    pub elsewhere: Change,
+    /// Detector row, 1 to 7, of the event's first point, or 0 if not given.
+    pub row: u8,
+    /// The star's usual flux in G, and whether its windows are read out as one line of pixels.
+    pub level: f64,
+    pub one_line: bool,
+}
+
+/// Where and when a `transit_id` was seen: detector row, and the time on board in units of 0.2048 ms. Both fields of
+/// view fall on the same detectors, so it does not matter which one saw the star.
+fn readout(transit: i64) -> (i64, i64) {
+    ((transit >> 12) & 7, transit >> 17)
+}
+
+/// Detector row of a transit, 1 to 7.
+pub fn row(transit: i64) -> u8 {
+    (transit >> 12 & 7) as u8
+}
+
+/// The transits of all stars brighter than [`Limits::bright`], sorted as [`beside`] needs them.
+pub fn bright_transits(c: &Curves, l: &Limits) -> Vec<i64> {
+    if c.transit.is_empty() {
+        return Vec::new();
+    }
+    let mut out: Vec<i64> = c
+        .offsets
+        .par_windows(2)
+        .map_init(Vec::new, |s, w| {
+            let f = &c.flux[w[0]..w[1]];
+            // Most stars are faint, which saves their medians.
+            if !f.iter().any(|x| *x > l.bright) {
+                return &[][..];
+            }
+            s.clear();
+            s.extend(f.iter().copied().filter(|x| x.is_finite()));
+            if median(s) > l.bright { &c.transit[w[0]..w[1]] } else { &[] }
+        })
+        .flatten_iter()
+        .copied()
+        .collect();
+    out.par_sort_unstable_by_key(|&t| readout(t));
+    out
+}
+
+/// Whether one of the `bright` transits, other than this one, was read out in the same detector row within `ms`.
+pub fn beside(bright: &[i64], transit: i64, ms: f64) -> bool {
+    let (place, time) = readout(transit);
+    let reach = (ms / 0.2048) as i64;
+    let from = bright.partition_point(|&b| readout(b) < (place, time - reach));
+    bright[from..].iter().take_while(|&&b| readout(b) <= (place, time + reach)).any(|&b| b != transit)
 }
 
 /// Gaia sweeps a degree per minute, so stars seen this close in time (days) crossed the same detectors
@@ -113,7 +167,7 @@ impl<'a> Band<'a> {
     }
 
     /// Weighted mean of the points in `inside`, relative to the usual flux.
-    fn change(&self, inside: std::ops::Range<usize>) -> Change {
+    fn change(&self, inside: impl Iterator<Item = usize>) -> Change {
         let (mut w, mut wf) = (0.0, 0.0);
         for i in inside.filter(|&i| self.f[i].is_finite() && self.e[i] > 0.0) {
             let x = (self.e[i].max(self.typical) * self.scale).powi(-2);
@@ -147,11 +201,14 @@ fn window_kind(flags: i32) -> i32 {
     flags & 0x70
 }
 
+/// Bits of `transit_acq_flags` for a window in which each line across the scan is summed to one number.
+const ONE_LINE: i32 = 0x30;
+
 /// Numbers to judge each event by, in the order of `found`, the output of [`crate::events::find`] on `c`.
 pub fn measure<'a>(c: &Curves<'a>, found: &[(Found, Vec<Event>)], l: &Limits) -> Vec<Vec<Measures>> {
     let n = c.time.len();
     assert!(found.len() + 1 == c.offsets.len() && [c.flux.len(), c.err.len()] == [n; 2]);
-    let optional = [c.bp[0].len(), c.bp[1].len(), c.rp[0].len(), c.rp[1].len(), c.n_ccd.len(), c.window.len()];
+    let optional = [c.bp[0].len(), c.bp[1].len(), c.rp[0].len(), c.rp[1].len(), c.n_ccd.len(), c.window.len(), c.transit.len()];
     assert!(optional.iter().all(|&l| l == n || l == 0));
 
     let mut all: Vec<f64> = c.time.iter().zip(c.flux).filter(|x| x.0.is_finite() && x.1.is_finite()).map(|x| *x.0).collect();
@@ -162,6 +219,7 @@ pub fn measure<'a>(c: &Curves<'a>, found: &[(Found, Vec<Event>)], l: &Limits) ->
     }
     then.iter_mut().for_each(|v| v.sort_unstable_by(f64::total_cmp));
 
+    let bright = bright_transits(c, l);
     let mut out: Vec<Vec<Measures>> = found
         .par_iter()
         .enumerate()
@@ -180,6 +238,10 @@ pub fn measure<'a>(c: &Curves<'a>, found: &[(Found, Vec<Event>)], l: &Limits) ->
                     };
                     let (g, bp, rp) = (band(&[c.flux, c.err]), band(&c.bp), band(&c.rp));
                     let change = |b: &Option<Band>, i: std::ops::Range<usize>| b.as_ref().map_or(NONE, |b| b.change(i));
+                    let level = g.as_ref().map_or(f64::NAN, |g| g.level);
+                    let near = |i: usize| c.transit.get(r.start + i).is_some_and(|&t| beside(&bright, t, l.bright_ms));
+                    let beside_bright = inside.clone().filter(|&i| near(i)).count();
+                    let elsewhere = g.as_ref().filter(|_| beside_bright > 0).map_or(NONE, |g| g.change(inside.clone().filter(|&i| !near(i))));
                     let g = change(&g, inside.clone());
                     let seen = |i: std::ops::Range<usize>| colour(g, change(&bp, i.clone()), change(&rp, i), l);
                     // Glitches of one band are common, so only those that look as good as the event count.
@@ -218,6 +280,11 @@ pub fn measure<'a>(c: &Curves<'a>, found: &[(Found, Vec<Event>)], l: &Limits) ->
                         other_window,
                         shared,
                         episode: [(0.0, 0.0); 2],
+                        beside_bright,
+                        elsewhere,
+                        row: c.transit.get(ev.start).map_or(0, |&t| row(t)),
+                        level,
+                        one_line: c.window.get(ev.start).is_some_and(|&w| w & ONE_LINE == ONE_LINE),
                     }
                 })
                 .collect()
@@ -272,11 +339,18 @@ pub const COLOUR_UNCLEAR: u32 = 1 << 9;
 /// brighten G, BP and RP alike.
 pub const ONE_VISIT: u32 = 1 << 10;
 
+/// Read out within milliseconds of a bright star in the same detector row, which dims every star read out at that
+/// moment by about 3%, and brightens faint ones that its spikes reach. Rejects.
+pub const BRIGHT_STAR: u32 = 1 << 12;
+/// Looks like such a dimming, but no bright star is known there. It may be missing from the input, which holds one
+/// piece of sky and not the other piece that Gaia sees at the same time. Does not reject.
+pub const MAYBE_BRIGHT_STAR: u32 = 1 << 13;
+
 /// Seen while unusually many stars had such events, over minutes or a day. BP and RP confirm nothing then, since
 /// stray light reaches all bands.
 pub const EPISODE: u32 = 1 << 11;
 
-pub const NAMES: [(u32, &str); 12] = [
+pub const NAMES: [(u32, &str); 14] = [
     (BUSY_STAR, "busy_star"),
     (SHARED_MOMENT, "shared_moment"),
     (OTHER_WINDOW, "other_window"),
@@ -289,6 +363,8 @@ pub const NAMES: [(u32, &str); 12] = [
     (COLOUR_UNCLEAR, "colour_unclear"),
     (ONE_VISIT, "one_visit"),
     (EPISODE, "episode"),
+    (BRIGHT_STAR, "bright_star"),
+    (MAYBE_BRIGHT_STAR, "maybe_bright_star"),
 ];
 
 /// Names of the reasons, comma-separated.
@@ -337,6 +413,15 @@ pub struct Limits {
     pub bp_most: f64,
     /// Errors at which a change in BP and RP counts as seen.
     pub colour_seen: f64,
+    /// Flux of G = 12.4, above which a star disturbs others.
+    pub bright: f64,
+    /// Largest time between the two readouts, in milliseconds.
+    pub bright_ms: f64,
+    /// Deepest dip that a bright star causes.
+    pub bright_dip: f64,
+    /// Depths, and faintest usual flux (G = 16.2), of dips that may come from a bright star outside the input.
+    pub maybe_bright: (f64, f64),
+    pub maybe_flux: f64,
 }
 
 impl Status {
@@ -365,6 +450,11 @@ impl Default for Limits {
             colour_most: 1.5,
             bp_most: 6.0,
             colour_seen: 4.0,
+            bright: 1.95e5,
+            bright_ms: 9.0,
+            bright_dip: 0.1,
+            maybe_bright: (0.02, 0.055),
+            maybe_flux: 5.9e3,
         }
     }
 }
@@ -432,6 +522,24 @@ fn too_many(count: usize, n: usize, l: &Limits) -> bool {
     count > l.outliers && count as f64 > l.outlier_share * n as f64
 }
 
+/// The other points of the event do not show it by themselves, and it is not too deep.
+fn from_bright_star(m: &Measures, l: &Limits) -> bool {
+    let alone = m.elsewhere.height * m.g.height.signum() >= l.min_change * m.elsewhere.err;
+    m.beside_bright > 0 && !alone && m.g.height > -l.bright_dip
+}
+
+/// A bright star dims G in all rows, but BP and RP only in the last three, where their windows are read out at the same
+/// moment. In row 5 they dim half as much as G.
+fn like_bright_star(m: &Measures, l: &Limits) -> bool {
+    let colour = combine(m.bp, m.rp).height / m.g.height;
+    let depth = -m.g.height;
+    (m.row > 5 || m.row == 5 && !(colour > 0.8))
+        && m.one_line
+        && m.points == 1
+        && m.level > l.maybe_flux
+        && (l.maybe_bright.0..l.maybe_bright.1).contains(&depth)
+}
+
 pub fn judge(m: &Measures, l: &Limits) -> Verdict {
     let mut r = 0;
     let mut flag = |bit: u32, on: bool| r |= if on { bit } else { 0 };
@@ -442,17 +550,20 @@ pub fn judge(m: &Measures, l: &Limits) -> Verdict {
     flag(FEW_CCDS, m.n_ccd > 0 && m.n_ccd < l.min_ccd);
     flag(FEW_POINTS, m.outside < l.min_outside);
     flag(USUAL_RANGE, !(m.g.height.abs() >= l.min_change * m.g.err));
+    flag(BRIGHT_STAR, from_bright_star(m, l));
     let colour = colour(m.g, m.bp, m.rp, l);
     flag(NOT_IN_COLOUR, colour == Colour::Absent);
     flag(COLOUR_EXCESS, colour == Colour::Excess);
     let seen = matches!(colour, Colour::Seen | Colour::SeenTwice) && !too_many(m.chance_colour, m.outside, l);
     let episode = m.episode.iter().any(|e| e.0 >= l.episode.0 && e.1 >= l.episode.1);
+    let maybe = like_bright_star(m, l);
     let status = if r != 0 {
         Status::Reject
-    } else if seen && !episode {
+    } else if seen && !episode && !maybe {
         Status::Pass
     } else {
         r |= if episode { EPISODE } else { 0 };
+        r |= if maybe { MAYBE_BRIGHT_STAR } else { 0 };
         r |= match colour {
             _ if seen => 0,
             Colour::Missing => NO_COLOUR,
@@ -480,6 +591,12 @@ mod tests {
         bands: [[Vec<f64>; 2]; 3],
         n_ccd: Vec<i32>,
         window: Vec<i32>,
+        transit: Vec<i64>,
+    }
+
+    /// Seen in a detector row, at a time in ms.
+    fn transit(row: i64, ms: f64) -> i64 {
+        (((ms / 0.2048) as i64) << 17) | (row << 12) | 1000
     }
 
     impl Sky {
@@ -493,6 +610,7 @@ mod tests {
                 bands: [band(0.005, 0), band(0.02, 333), band(0.02, 666)],
                 n_ccd: vec![9; n],
                 window: vec![0x2030; n],
+                transit: (0..n).map(|i| transit(1 + i as i64 % 7, i as f64 * 1e6)).collect(),
             }
         }
 
@@ -516,6 +634,7 @@ mod tests {
                 rp: [&rp[0], &rp[1]],
                 n_ccd: &self.n_ccd,
                 window: &self.window,
+                transit: &self.transit,
             };
             let l = Limits::default();
             measure(&c, &found, &l)[star].iter().map(|m| judge(m, &l)).collect()
@@ -600,12 +719,57 @@ mod tests {
     }
 
     #[test]
+    fn bright_star_beside() {
+        let mut s = Sky::new(13);
+        // Star 0 is bright and seen at 0.5 s in row 6; the others are of G = 15.
+        for (star, x) in (0..13).flat_map(|s| [(s, 0), (s, 1), (s, 2)]) {
+            let by = if star == 0 { 1000.0 } else { 20.0 };
+            // with a fifth of the usual noise
+            s.bands[x][0][star * POINTS..][..POINTS].iter_mut().for_each(|f| *f = by * (800.0 + 0.2 * *f));
+            s.bands[x][1][star * POINTS..][..POINTS].iter_mut().for_each(|f| *f *= by * 0.2);
+        }
+        s.transit[10] = transit(6, 500.0);
+        let grey = [-0.04; 3];
+        let put = |s: &mut Sky, star: usize, row, ms, by: [f64; 3]| {
+            s.transit[star * POINTS + 10 + star] = transit(row, ms);
+            s.change(star, 10 + star, by);
+        };
+        put(&mut s, 1, 6, 505.0, grey);
+        put(&mut s, 2, 6, 495.0, [-0.3; 3]); // too deep
+        put(&mut s, 3, 5, 505.0, grey);
+        put(&mut s, 4, 5, 505.0, [-0.04, -0.02, -0.02]);
+        put(&mut s, 5, 1, 500.0, grey);
+        put(&mut s, 6, 6, 520.0, grey);
+        put(&mut s, 7, 6, 499.0, [0.3; 3]);
+        s.transit[7 * POINTS + 17] |= 1 << 15; // the other field of view
+        put(&mut s, 8, 7, 900.0, [-0.08; 3]);
+        put(&mut s, 9, 6, 501.0, grey);
+        s.change(9, 30, grey); // seen again, without the bright star
+        put(&mut s, 10, 6, 501.0, grey);
+        s.change(10, 21, grey); // the next visit as well, so one event of two points
+        put(&mut s, 11, 6, 1500.0, grey);
+        s.window[11 * POINTS..12 * POINTS].fill(0x2040);
+        let maybe = (Status::Unconfirmed, ONE_VISIT | MAYBE_BRIGHT_STAR);
+        assert_eq!(s.only(1), (Status::Reject, BRIGHT_STAR));
+        assert_eq!(s.only(2), (Status::Pass, ONE_VISIT));
+        assert_eq!(s.only(3), (Status::Pass, ONE_VISIT));
+        assert_eq!(s.only(4), maybe);
+        assert_eq!(s.only(5), (Status::Pass, ONE_VISIT));
+        assert_eq!(s.only(6), maybe);
+        assert_eq!(s.only(7), (Status::Reject, BRIGHT_STAR));
+        assert_eq!(s.only(8), (Status::Pass, ONE_VISIT));
+        assert_eq!(s.verdicts(9).iter().filter(|v| v.reasons & BRIGHT_STAR != 0).count(), 1);
+        assert!(s.verdicts(10).iter().all(|v| v.reasons & BRIGHT_STAR == 0));
+        assert_eq!(s.only(11), (Status::Pass, ONE_VISIT));
+    }
+
+    #[test]
     fn works_without_the_optional_columns() {
         let mut s = Sky::new(1);
         s.change(0, 10, [-0.3; 3]);
         s.bands[1] = Default::default();
         s.bands[2] = Default::default();
-        (s.n_ccd, s.window) = Default::default();
+        (s.n_ccd, s.window, s.transit) = Default::default();
         assert_eq!(s.only(0), (Status::Unconfirmed, NO_COLOUR | ONE_VISIT));
         assert_eq!(reason_names(NO_COLOUR | ONE_VISIT), "no_colour,one_visit");
     }

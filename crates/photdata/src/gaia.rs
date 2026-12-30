@@ -87,11 +87,13 @@ pub fn sources(b: &RecordBatch) -> Result<RecordBatch> {
 const TROUBLE: i64 = 0xC000;
 
 /// `measurements` from rows of EpochPhotometry: one row per band and transit that has a time. Gaia's own transit flags
-/// are kept in the extra column `transit_proc_flags`.
+/// are kept in the extra column `transit_proc_flags`, and `transit_id`, which tells where on the detectors a star was seen,
+/// in the rows of the first band.
 pub fn measurements(b: &RecordBatch) -> Result<RecordBatch> {
     let id = column::ids(b, "source_id")?;
     let native = if b.column_by_name("transit_proc_flags").is_some() { column::integers(b, "transit_proc_flags")? } else { vec![None; id.len()] };
-    let (mut source, mut band, mut t, mut f, mut e, mut flag, mut raw) = (vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
+    let transit = b.column_by_name("transit_id").map(|_| column::integers(b, "transit_id")).transpose()?;
+    let (mut source, mut band, mut t, mut f, mut e, mut flag, mut raw, mut place) = (vec![], vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
     for k in &BANDS {
         let c = |s: &str| format!("{}_{s}", k.prefix);
         if b.column_by_name(&c("flux")).is_none() {
@@ -107,9 +109,10 @@ pub fn measurements(b: &RecordBatch) -> Result<RecordBatch> {
             e.push(err[i] * k.ujy);
             flag.push(if good { 0 } else { 16 });
             raw.push(native[i]);
+            place.push(transit.as_ref().filter(|_| k.name == BANDS[0].name).and_then(|t| t[i]));
         }
     }
-    let rows = Table::Measurements.batch(vec![
+    let mut columns = vec![
         ("dataset", same(DR4, source.len())),
         ("source_id", i64s(source)),
         ("band", strings(band)),
@@ -118,8 +121,11 @@ pub fn measurements(b: &RecordBatch) -> Result<RecordBatch> {
         ("flux_err", f64s(e)),
         ("flag", i32s(flag)),
         ("transit_proc_flags", column::i64_opt(raw)),
-    ])?;
-    Table::Measurements.sorted(&rows)
+    ];
+    if transit.is_some() {
+        columns.push(("transit_id", column::i64_opt(place)));
+    }
+    Table::Measurements.sorted(&Table::Measurements.batch(columns)?)
 }
 
 /// `exposures` from the G times of the stars of a section: one row each time the scan crossed a cell. Give it all

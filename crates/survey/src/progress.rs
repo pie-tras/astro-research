@@ -170,11 +170,15 @@ impl<'a> Live<'a> {
 /// How many of the hidden fake signals were found, in words.
 pub fn self_check(c: &Counts) -> String {
     let share = |found: u64, all: u64| format!("{:.1}%", 100.0 * found as f64 / all as f64);
-    match (c.fake_dips, c.fake_periods) {
-        (0, _) => "no results yet".into(),
+    let mut text = match (c.fake_dips, c.fake_periods) {
+        (0, _) => return "no results yet".into(),
         (d, 0) => format!("{} of hidden test dips found", share(c.fake_dips_found, d)),
         (d, p) => format!("{} of hidden test dips and {} of test periods found", share(c.fake_dips_found, d), share(c.fake_periods_found, p)),
+    };
+    if c.fake_dips_found > 0 {
+        text += &format!("; the filter wrongly rejected {} of those dips", share(c.fake_dips_rejected, c.fake_dips_found));
     }
+    text
 }
 
 impl Observer for Live<'_> {

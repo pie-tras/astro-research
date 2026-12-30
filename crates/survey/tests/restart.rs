@@ -146,7 +146,7 @@ fn stopped_and_continued_equals_uninterrupted() {
     assert_eq!(go(&b, &plan, &limits(), &input), End::Finished);
     assert_eq!(input.calls.load(Relaxed), 12 - before, "finished sections must not be read again");
     let r = results(&a);
-    assert_eq!(r.len(), 48);
+    assert_eq!(r.len(), 60);
     assert!(r == results(&b));
     // Nothing is left to do.
     let input = Made::default();
@@ -211,7 +211,7 @@ fn damaged_results_and_changed_settings() {
     let mut c = config();
     c.save.stars = false;
     run::run(&d.store(), &c, &plan, &Limits { redo: true, ..limits() }, &Made::default(), &GO, &Plain::default()).unwrap();
-    assert_eq!(results(&d).len(), 15);
+    assert_eq!(results(&d).len(), 20);
 }
 
 #[test]
@@ -294,7 +294,7 @@ fn shares_as_text() {
 #[test]
 fn an_export_holds_what_passed_and_what_was_asked_for() {
     use photdata::schema::Table;
-    let (d, x, plan) = (Dir::new("whole"), Dir::new("part"), plan(12));
+    let (d, x, plan) = (Dir::new("exported"), Dir::new("part"), plan(12));
     go(&d, &plan, &Limits { sections: Some(9), ..limits() }, &Made::default());
     let (before, entries) = (results(&d), manifest::read(&d.store()).unwrap());
     let done: Vec<_> = plan.iter().filter_map(|s| Some((s, entries.get(&s.id)?))).collect();

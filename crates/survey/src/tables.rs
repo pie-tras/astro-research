@@ -1,11 +1,12 @@
 //! The result files of a section. All knowledge of their layout is in this file.
 //!
-//! They are the common tables of `photdata`, and one table of our own, `stars`, with a row per star.
+//! They are the common tables of `photdata`, and two of our own: `stars`, with a row per star, and `bright`, with the
+//! transits of bright stars. Those also disturb stars of other sections, which can be looked up once all are done.
 
 use crate::config::Config;
 use crate::steps::{Curves, Found, Results};
 use anyhow::{Context, Result};
-use arrow::array::{ArrayRef, BooleanArray, Float32Array, Float64Array, Int64Array, RecordBatch, UInt32Array};
+use arrow::array::{ArrayRef, BooleanArray, Float32Array, Float64Array, Int64Array, Int64Builder, ListBuilder, RecordBatch, UInt32Array};
 use arrow::compute::{concat_batches, filter_record_batch};
 use gaiaphot::lightcurve::Summary;
 use gaiaphot::vet::{self, Status};
@@ -20,9 +21,10 @@ use photdata::{gaia, id, sky, time};
 use std::sync::Arc;
 
 /// Raise when what is written into the tables changes.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 const STARS: &str = "stars";
+const BRIGHT: &str = "bright";
 const COMMON: [Table; 3] = [Table::Events, Table::Exposures, Table::Measurements];
 
 pub fn path(table: &str, section: &str) -> String {
@@ -31,7 +33,7 @@ pub fn path(table: &str, section: &str) -> String {
 
 /// Every file a section can have, whatever the settings.
 pub fn paths(section: &str) -> Vec<String> {
-    COMMON.iter().map(|t| t.name()).chain([STARS]).map(|t| path(t, section)).collect()
+    COMMON.iter().map(|t| t.name()).chain([STARS, BRIGHT]).map(|t| path(t, section)).collect()
 }
 
 /// Name and content of each file.
@@ -39,6 +41,7 @@ pub fn encode(c: &Curves, r: &Results, cfg: &Config, o: &Origin) -> Result<Vec<(
     let mut out = vec![
         common(Table::Events, &events(c, &r.events)?, o)?,
         common(Table::Exposures, &gaia::passes(&c.raw)?, o)?,
+        (path(BRIGHT, &o.section), own(BRIGHT, &RecordBatch::try_from_iter([("transit_id", i64s(r.bright.iter().copied()))])?, o)?),
     ];
     if cfg.save.stars {
         out.push((path(STARS, &o.section), own(STARS, &stars(c, &r.summaries)?, o)?));
@@ -117,6 +120,14 @@ fn events(c: &Curves, e: &[Found]) -> Result<RecordBatch> {
         .collect::<Result<_>>()?;
     let places: Vec<(f64, f64)> = e.iter().map(|e| gaia::cell_position(source(e))).collect();
     let amplitude = |e: &Found| e.event.height * e.event.level * band.ujy;
+    // Rejected events are 90% of all, and nobody asks where they were seen.
+    let mut transits = ListBuilder::new(Int64Builder::new());
+    for e in e {
+        match c.transit.get(e.event.start..e.event.start + e.event.width) {
+            Some(t) if e.verdict.status != Status::Reject => transits.append_value(t.iter().map(|&t| Some(t))),
+            _ => transits.append_null(),
+        }
+    }
     let same_star: Vec<usize> = e.chunk_by(|a, b| a.star == b.star).flat_map(|s| s.iter().map(|_| s.len())).collect();
     let params = e.iter().zip(&same_star).map(|(e, n)| {
         serde_json::json!({"outside_chi2": (e.event.outside_chi2 * 1e3).round() / 1e3, "events_of_source": n}).to_string()
@@ -142,6 +153,7 @@ fn events(c: &Curves, e: &[Found]) -> Result<RecordBatch> {
         ("amplitude", real(&amplitude)),
         ("amplitude_err", real(&|e| amplitude(e).abs() / e.event.snr.abs())),
         ("params", strings(params)),
+        ("transit_ids", Arc::new(transits.finish())),
         ("vet_status", strings(e.iter().map(|e| e.verdict.status.name()))),
         ("vet_reasons", string_opt(e.iter().map(|e| Some(vet::reason_names(e.verdict.reasons)).filter(|r| !r.is_empty())))),
     ])

@@ -42,8 +42,8 @@ fn oddities(c: &Counts, limits: &Checks) -> Vec<String> {
     low("dips", c.fake_dips_found, c.fake_dips, limits.min_dips_found);
     low("periods", c.fake_periods_found, c.fake_periods, limits.min_periods_found);
     let passed = 1e6 * c.events_passed as f64 / c.points.max(1) as f64;
-    if c.points > 20_000_000 && !(5.0..=60.0).contains(&passed) {
-        out.push(format!("{passed:.0} events per million points passed the filter, where 10 to 40 are usual"));
+    if c.points > 20_000_000 && !(3.0..=50.0).contains(&passed) {
+        out.push(format!("{passed:.0} events per million points passed the filter, where 5 to 30 are usual"));
     }
     out
 }

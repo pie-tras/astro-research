@@ -22,4 +22,4 @@ window = 20
 min_dips_found = 0.9
 min_periods_found = 0.8 
 max_events_per_million_points = 10000.0
-max_passed_per_million_points = 100.0     # after the filter; 10 to 40 is usual
+max_passed_per_million_points = 100.0     # after the filter; 5 to 30 is usual
