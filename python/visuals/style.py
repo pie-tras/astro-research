@@ -9,6 +9,7 @@ GROUND, INK, SOFT, FAINT = "#0c0d10", "#f2f1ec", "#a5a8b0", "#3a3e48"
 FIND = "#ff7a52"  # the finding
 KNOWN = "#5fa8e8"  # an orbit, or anything else that is catalogued
 FIND_RGB = (255, 122, 82)
+NIGHT_RGB = ((95, 168, 232), (233, 207, 141))  # KNOWN and a yellow: the second and third night of one light curve
 plt.rcParams.update({
     "figure.facecolor": GROUND, "axes.facecolor": GROUND, "savefig.facecolor": GROUND, "text.color": INK, "axes.edgecolor": FAINT,
     "axes.labelcolor": SOFT, "xtick.color": SOFT, "ytick.color": SOFT, "font.size": 11, "font.family": "DejaVu Sans"})

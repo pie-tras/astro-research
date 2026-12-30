@@ -7,6 +7,9 @@ import numpy as np
 import pandas as pd
 
 
+ROOT = Path(__file__).resolve().parents[2]
+
+
 def slug(name):
     """A name that can be part of a file name."""
     return re.sub(r"[^A-Za-z0-9.-]+", "-", name).strip("-")
@@ -27,10 +30,10 @@ class Spec:
 
     def file(self, name):
         """A path in the description: beside it, or under the data directory."""
-        for base in (self.path.parent, self.data):
+        for base in (self.path.parent, self.data, ROOT):
             if (base / name).exists():
                 return base / name
-        raise FileNotFoundError(f"{name}: neither beside {self.path} nor under {self.data}")
+        raise FileNotFoundError(f"{name}: neither beside {self.path}, nor under {self.data}, nor in the repository")
 
     def table(self, name):
         f = self.file(name)
@@ -47,6 +50,9 @@ class Spec:
         """One row per object: id, name, note, ra, dec, mjd, distance_au, distance_err_au. Distance is missing for stars."""
         if self.source["kind"] == "movers":
             t = self.table(self.source["movers"]).rename(columns={"mjd_utc": "mjd"})
+        elif self.source["kind"] == "periodic":
+            t = self.table(self.source["stars"]).rename(columns={"source_id": "id", "ra_deg": "ra", "dec_deg": "dec"})
+            t["mjd"] = self.table(self.source["exposures"]).mjd_utc.median()
         else:
             run = self.source["run"]
             t = self.table(f"{run}/events.parquet").rename(columns={"event_id": "id"})

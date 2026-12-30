@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy.ndimage import map_coordinates
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # for roman_movers
 PX = 0.055  # arcsec: half a Roman pixel
 HALF = 16.0  # arcsec to either side of the path
 END = 18.0  # arcsec beyond its ends
@@ -88,12 +89,39 @@ def still_visits(x, most=8, gap=3.0):
     return first.iloc[best[0]], best[1]
 
 
-def fetch(spec, work, threads=8):
-    """Strips and stills of every object: {id: (strip, visits, still, still visits)}. Each row of the visits has its piece in `s`."""
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+def gather(todo, threads=8):
+    """Cuts pieces out of exposures and keeps them: {exposure: [(grid, file), ...]}."""
     import pyarrow.parquet as pq
     import roman_movers as R
 
+    def one(job):
+        name, wants = job
+        c = pq.read_table(io.BytesIO(R.get(R.MAST, params={"product_name": f"{name}_cat.parquet"})), columns=["ra_psf", "dec_psf", "x_psf", "y_psf"])
+        c = c.to_pandas().dropna()
+        # The exposure's own source list says which pixel each position is.
+        o = c[["ra_psf", "dec_psf"]].mean().values
+        x, y = powers(*(c[["ra_psf", "dec_psf"]].values - o).T), c[["x_psf", "y_psf"]].values
+        use = np.ones(len(c), bool)
+        for _ in range(3):
+            fit = np.linalg.lstsq(x[use], y[use], rcond=None)[0]
+            miss = np.hypot(*(x @ fit - y).T)
+            use = miss < 5 * np.median(miss) + 0.01
+        image = R.science_plane(name)
+        for grid, f in wants:
+            ra, dec = grid.sky()
+            q = (powers((ra - o[0]).ravel(), (dec - o[1]).ravel()) @ fit).reshape(*ra.shape, 2)
+            s = map_coordinates(image, [q[..., 1], q[..., 0]], order=1, cval=np.nan, prefilter=False).astype("f4")
+            part = f.with_suffix(".part")
+            with open(part, "wb") as h:
+                np.save(h, s)
+            part.rename(f)
+
+    with ThreadPoolExecutor(threads) as p:
+        list(p.map(one, todo.items()))
+
+
+def fetch(spec, work, threads=8):
+    """Strips and stills of every object: {id: (strip, visits, still, still visits)}. Each row of the visits has its piece in `s`."""
     src = spec.source
     e, v = spec.table(src["exposures"]), spec.table(src["places"])
     v = v[v.id.isin(spec.ids) & ~v.band.isin(src.get("skip_bands", []))].sort_values(["id", "mjd"]).reset_index(drop=True)
@@ -125,30 +153,7 @@ def fetch(spec, work, threads=8):
             todo.setdefault(name, []).append((grid, f))
     print(f"{len(v)} places in {v.exposure.nunique()} exposures, {len(todo)} to fetch", flush=True)
 
-    def one(job):
-        name, wants = job
-        c = pq.read_table(io.BytesIO(R.get(R.MAST, params={"product_name": f"{name}_cat.parquet"})), columns=["ra_psf", "dec_psf", "x_psf", "y_psf"])
-        c = c.to_pandas().dropna()
-        # The exposure's own source list says which pixel each position is.
-        o = c[["ra_psf", "dec_psf"]].mean().values
-        x, y = powers(*(c[["ra_psf", "dec_psf"]].values - o).T), c[["x_psf", "y_psf"]].values
-        use = np.ones(len(c), bool)
-        for _ in range(3):
-            fit = np.linalg.lstsq(x[use], y[use], rcond=None)[0]
-            miss = np.hypot(*(x @ fit - y).T)
-            use = miss < 5 * np.median(miss) + 0.01
-        image = R.science_plane(name)
-        for grid, f in wants:
-            ra, dec = grid.sky()
-            q = (powers((ra - o[0]).ravel(), (dec - o[1]).ravel()) @ fit).reshape(*ra.shape, 2)
-            s = map_coordinates(image, [q[..., 1], q[..., 0]], order=1, cval=np.nan, prefilter=False).astype("f4")
-            part = f.with_suffix(".part")
-            with open(part, "wb") as h:
-                np.save(h, s)
-            part.rename(f)
-
-    with ThreadPoolExecutor(threads) as p:
-        list(p.map(one, todo.items()))
+    gather(todo, threads)
     return out
 
 
