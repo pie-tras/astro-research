@@ -2,7 +2,7 @@
 """Recompute three-visit out-of-sample confirmation and negative-control rates.
 
 Needs numpy and pandas. Reads targets.csv, three_visit_photometry.csv, and
-quiet_controls.csv in this directory. For each of the 23 targets:
+quiet_controls.csv in this directory. For each of the 19 targets:
   1. Fits a 6-harmonic template to Nov 29-30 (Program 1018) and scores Nov 17
      (+13 deg roll, 12.1 days earlier) out-of-sample with a single offset.
   2. Fits a joint 6-harmonic template to Program 1018 (Nov 29-30 + Nov 17) and
