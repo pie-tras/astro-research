@@ -1973,1356 +1973,2317 @@
   "gain_median_abs": 0.007745805241051618,
   "gain_p90_abs": 0.026592482032014208,
   "gain_max_abs": 0.21592365227013244,
+  "integrated_gain_median_abs": 0.007978302116385061,
+  "integrated_gain_p90_abs": 0.02538410217133218,
+  "integrated_gain_max_abs": 0.08642610158404707,
+  "peak_tail_counts": {
+    "below_095": 7,
+    "above_105": 0,
+    "below_090": 3
+  },
+  "integrated_tail_counts": {
+    "below_095": 1,
+    "above_105": 0,
+    "below_090": 0
+  },
+  "gain_tail_casda_query_status": [
+    "OK"
+  ],
+  "gain_tail": [
+    {
+      "image_id": 7477,
+      "sbid": 51147,
+      "field": "VAST_0102+06",
+      "n": 8,
+      "peak_ratio": 0.9353983984982599,
+      "integrated_ratio": 0.9954320153643854,
+      "peak_over_integrated_ratio": 0.9435885238339574,
+      "beam_bmaj_arcsec": 14.49999999999972,
+      "beam_bmin_arcsec": 13.39999999999992,
+      "beam_bpa_deg": -75.71,
+      "nominal_beam_area_over_field_median": 1.0075187969924873,
+      "casda_raw_i_quality": [
+        "GOOD"
+      ],
+      "casda_raw_i_filenames": [
+        "image.i.VAST_0102+06.SB51147.cont.taylor.0.restored.conv.fits"
+      ]
+    },
+    {
+      "image_id": 7558,
+      "sbid": 51257,
+      "field": "VAST_0624-06",
+      "n": 12,
+      "peak_ratio": 0.9344698740944003,
+      "integrated_ratio": 0.9672748805804283,
+      "peak_over_integrated_ratio": 0.9644237098575206,
+      "beam_bmaj_arcsec": 15.3,
+      "beam_bmin_arcsec": 11.19999999999996,
+      "beam_bpa_deg": 79.37,
+      "nominal_beam_area_over_field_median": 1.0408163265306207,
+      "casda_raw_i_quality": [
+        "UNCERTAIN"
+      ],
+      "casda_raw_i_filenames": [
+        "image.i.VAST_0624-06.SB51257.cont.taylor.0.restored.conv.fits"
+      ]
+    },
+    {
+      "image_id": 7712,
+      "sbid": 51137,
+      "field": "VAST_2233+00",
+      "n": 11,
+      "peak_ratio": 0.9341813485001622,
+      "integrated_ratio": 1.0301691889001428,
+      "peak_over_integrated_ratio": 0.9142693903965456,
+      "beam_bmaj_arcsec": 15.39999999999972,
+      "beam_bmin_arcsec": 12.19999999999968,
+      "beam_bpa_deg": 84.04,
+      "nominal_beam_area_over_field_median": 1.0300438596490926,
+      "casda_raw_i_quality": [
+        "UNCERTAIN"
+      ],
+      "casda_raw_i_filenames": [
+        "image.i.VAST_2233+00.SB51137.cont.taylor.0.restored.conv.fits"
+      ]
+    },
+    {
+      "image_id": 7806,
+      "sbid": 52566,
+      "field": "VAST_0420+00",
+      "n": 16,
+      "peak_ratio": 0.8988967030962528,
+      "integrated_ratio": 0.978320254948514,
+      "peak_over_integrated_ratio": 0.9306645001868022,
+      "beam_bmaj_arcsec": 14.899999999999679,
+      "beam_bmin_arcsec": 12.19999999999968,
+      "beam_bpa_deg": 85.1,
+      "nominal_beam_area_over_field_median": 1.0360786548874064,
+      "casda_raw_i_quality": [
+        "UNCERTAIN"
+      ],
+      "casda_raw_i_filenames": [
+        "image.i.VAST_0420+00.SB52566.cont.taylor.0.restored.conv.fits"
+      ]
+    },
+    {
+      "image_id": 7994,
+      "sbid": 52550,
+      "field": "VAST_2257+00",
+      "n": 5,
+      "peak_ratio": 0.7840763477298676,
+      "integrated_ratio": 0.9934878966289397,
+      "peak_over_integrated_ratio": 0.7977947543962584,
+      "beam_bmaj_arcsec": 13.99999999999968,
+      "beam_bmin_arcsec": 11.299999999999681,
+      "beam_bpa_deg": 77.01,
+      "nominal_beam_area_over_field_median": 0.9074743302930954,
+      "casda_raw_i_quality": [
+        "UNCERTAIN"
+      ],
+      "casda_raw_i_filenames": [
+        "image.i.VAST_2257+00.SB52550.cont.taylor.0.restored.conv.fits"
+      ]
+    },
+    {
+      "image_id": 7999,
+      "sbid": 52551,
+      "field": "VAST_2322+00",
+      "n": 7,
+      "peak_ratio": 0.8206808272391862,
+      "integrated_ratio": 1.0040259861461303,
+      "peak_over_integrated_ratio": 0.7815681153516048,
+      "beam_bmaj_arcsec": 13.6999999999998,
+      "beam_bmin_arcsec": 11.399999999999759,
+      "beam_bpa_deg": 77.2,
+      "nominal_beam_area_over_field_median": 0.9036102753992066,
+      "casda_raw_i_quality": [
+        "UNCERTAIN"
+      ],
+      "casda_raw_i_filenames": [
+        "image.i.VAST_2322+00.SB52551.cont.taylor.0.restored.conv.fits"
+      ]
+    },
+    {
+      "image_id": 8772,
+      "sbid": 63338,
+      "field": "VAST_0241-06",
+      "n": 8,
+      "peak_ratio": 0.9409003803175688,
+      "integrated_ratio": 0.9135738984159529,
+      "peak_over_integrated_ratio": 1.004342596127652,
+      "beam_bmaj_arcsec": 15.3,
+      "beam_bmin_arcsec": 11.19999999999996,
+      "beam_bpa_deg": 82.51,
+      "nominal_beam_area_over_field_median": 1.0421455938697455,
+      "casda_raw_i_quality": [
+        "GOOD"
+      ],
+      "casda_raw_i_filenames": [
+        "image.i.VAST_0241-06.SB63338.cont.taylor.0.restored.conv.fits"
+      ]
+    }
+  ],
   "gain_rows": [
     {
       "image_id": 7252,
       "n": 8,
-      "ratio": 0.9990644054855948
+      "ratio": 0.9990644054855948,
+      "peak_ratio": 0.9990644054855948,
+      "integrated_ratio": 0.9961242126835032,
+      "peak_over_integrated_ratio": 0.9933161369859955
     },
     {
       "image_id": 7253,
       "n": 7,
-      "ratio": 1.0111519508533358
+      "ratio": 1.0111519508533358,
+      "peak_ratio": 1.0111519508533358,
+      "integrated_ratio": 0.998228187726304,
+      "peak_over_integrated_ratio": 1.006325717043997
     },
     {
       "image_id": 7258,
       "n": 8,
-      "ratio": 1.0025771634392249
+      "ratio": 1.0025771634392249,
+      "peak_ratio": 1.0025771634392249,
+      "integrated_ratio": 0.9982200452997833,
+      "peak_over_integrated_ratio": 0.9951559065560182
     },
     {
       "image_id": 7275,
       "n": 8,
-      "ratio": 1.0071320565940032
+      "ratio": 1.0071320565940032,
+      "peak_ratio": 1.0071320565940032,
+      "integrated_ratio": 1.0014543222954895,
+      "peak_over_integrated_ratio": 1.0122446840176076
     },
     {
       "image_id": 7310,
       "n": 14,
-      "ratio": 1.0117326209480584
+      "ratio": 1.0117326209480584,
+      "peak_ratio": 1.0117326209480584,
+      "integrated_ratio": 1.001242360278305,
+      "peak_over_integrated_ratio": 1.0120042154020807
     },
     {
       "image_id": 7328,
       "n": 8,
-      "ratio": 0.9981028741694065
+      "ratio": 0.9981028741694065,
+      "peak_ratio": 0.9981028741694065,
+      "integrated_ratio": 1.0361245689050294,
+      "peak_over_integrated_ratio": 0.9881197598546756
     },
     {
       "image_id": 7330,
       "n": 8,
-      "ratio": 0.9979362606763886
+      "ratio": 0.9979362606763886,
+      "peak_ratio": 0.9979362606763886,
+      "integrated_ratio": 0.9982641296027557,
+      "peak_over_integrated_ratio": 1.0118510273280101
     },
     {
       "image_id": 7334,
       "n": 16,
-      "ratio": 1.0109173470703485
+      "ratio": 1.0109173470703485,
+      "peak_ratio": 1.0109173470703485,
+      "integrated_ratio": 1.0071988120577609,
+      "peak_over_integrated_ratio": 1.0060255700149934
     },
     {
       "image_id": 7391,
       "n": 8,
-      "ratio": 0.9936397542254156
+      "ratio": 0.9936397542254156,
+      "peak_ratio": 0.9936397542254156,
+      "integrated_ratio": 1.0152956553271633,
+      "peak_over_integrated_ratio": 0.9794161303487247
     },
     {
       "image_id": 7400,
       "n": 16,
-      "ratio": 1.0068399136370125
+      "ratio": 1.0068399136370125,
+      "peak_ratio": 1.0068399136370125,
+      "integrated_ratio": 1.0051232744060243,
+      "peak_over_integrated_ratio": 0.9996512294324524
     },
     {
       "image_id": 7403,
       "n": 8,
-      "ratio": 1.0100700990660236
+      "ratio": 1.0100700990660236,
+      "peak_ratio": 1.0100700990660236,
+      "integrated_ratio": 1.0146362613293098,
+      "peak_over_integrated_ratio": 1.00152048623848
     },
     {
       "image_id": 7407,
       "n": 8,
-      "ratio": 1.0017969867660383
+      "ratio": 1.0017969867660383,
+      "peak_ratio": 1.0017969867660383,
+      "integrated_ratio": 1.006567224617571,
+      "peak_over_integrated_ratio": 1.01141287638246
     },
     {
       "image_id": 7412,
       "n": 8,
-      "ratio": 0.9805067286031559
+      "ratio": 0.9805067286031559,
+      "peak_ratio": 0.9805067286031559,
+      "integrated_ratio": 0.9842644446000404,
+      "peak_over_integrated_ratio": 1.0095647528678766
     },
     {
       "image_id": 7415,
       "n": 8,
-      "ratio": 1.0156430966154604
+      "ratio": 1.0156430966154604,
+      "peak_ratio": 1.0156430966154604,
+      "integrated_ratio": 0.9873541724131489,
+      "peak_over_integrated_ratio": 1.0272690404270621
     },
     {
       "image_id": 7417,
       "n": 12,
-      "ratio": 0.9877563688455997
+      "ratio": 0.9877563688455997,
+      "peak_ratio": 0.9877563688455997,
+      "integrated_ratio": 0.9879139434024695,
+      "peak_over_integrated_ratio": 1.006315539185676
     },
     {
       "image_id": 7420,
       "n": 8,
-      "ratio": 0.9864025765372701
+      "ratio": 0.9864025765372701,
+      "peak_ratio": 0.9864025765372701,
+      "integrated_ratio": 0.9990428920514076,
+      "peak_over_integrated_ratio": 0.990116343199098
     },
     {
       "image_id": 7423,
       "n": 8,
-      "ratio": 0.9932254274691411
+      "ratio": 0.9932254274691411,
+      "peak_ratio": 0.9932254274691411,
+      "integrated_ratio": 0.9933422997136494,
+      "peak_over_integrated_ratio": 1.0012085009172467
     },
     {
       "image_id": 7424,
       "n": 8,
-      "ratio": 0.9986547191536812
+      "ratio": 0.9986547191536812,
+      "peak_ratio": 0.9986547191536812,
+      "integrated_ratio": 0.9947937432736913,
+      "peak_over_integrated_ratio": 1.0030983392335324
     },
     {
       "image_id": 7435,
       "n": 10,
-      "ratio": 0.9874183061040396
+      "ratio": 0.9874183061040396,
+      "peak_ratio": 0.9874183061040396,
+      "integrated_ratio": 1.0078515383556483,
+      "peak_over_integrated_ratio": 0.9829874300023786
     },
     {
       "image_id": 7446,
       "n": 11,
-      "ratio": 0.992059673455688
+      "ratio": 0.992059673455688,
+      "peak_ratio": 0.992059673455688,
+      "integrated_ratio": 0.9975515844840813,
+      "peak_over_integrated_ratio": 0.9928905314572575
     },
     {
       "image_id": 7447,
       "n": 16,
-      "ratio": 1.0088415036137524
+      "ratio": 1.0088415036137524,
+      "peak_ratio": 1.0088415036137524,
+      "integrated_ratio": 1.0195635494508477,
+      "peak_over_integrated_ratio": 0.9788615249017821
     },
     {
       "image_id": 7454,
       "n": 7,
-      "ratio": 1.0002733062067062
+      "ratio": 1.0002733062067062,
+      "peak_ratio": 1.0002733062067062,
+      "integrated_ratio": 1.0064115281256758,
+      "peak_over_integrated_ratio": 0.9952938039428966
     },
     {
       "image_id": 7473,
       "n": 16,
-      "ratio": 1.0216657600578218
+      "ratio": 1.0216657600578218,
+      "peak_ratio": 1.0216657600578218,
+      "integrated_ratio": 0.9958223472526826,
+      "peak_over_integrated_ratio": 1.008912396595145
     },
     {
       "image_id": 7477,
       "n": 8,
-      "ratio": 0.9353983984982599
+      "ratio": 0.9353983984982599,
+      "peak_ratio": 0.9353983984982599,
+      "integrated_ratio": 0.9954320153643854,
+      "peak_over_integrated_ratio": 0.9435885238339574
     },
     {
       "image_id": 7484,
       "n": 8,
-      "ratio": 1.0059489942872188
+      "ratio": 1.0059489942872188,
+      "peak_ratio": 1.0059489942872188,
+      "integrated_ratio": 1.0101527031086435,
+      "peak_over_integrated_ratio": 1.0031030311339726
     },
     {
       "image_id": 7490,
       "n": 7,
-      "ratio": 1.0218869413403922
+      "ratio": 1.0218869413403922,
+      "peak_ratio": 1.0218869413403922,
+      "integrated_ratio": 1.0199766677309923,
+      "peak_over_integrated_ratio": 1.0018728601053684
     },
     {
       "image_id": 7492,
       "n": 8,
-      "ratio": 1.0252429095465003
+      "ratio": 1.0252429095465003,
+      "peak_ratio": 1.0252429095465003,
+      "integrated_ratio": 1.0477082213209803,
+      "peak_over_integrated_ratio": 0.9906891239453697
     },
     {
       "image_id": 7505,
       "n": 8,
-      "ratio": 1.00719254343926
+      "ratio": 1.00719254343926,
+      "peak_ratio": 1.00719254343926,
+      "integrated_ratio": 0.9988930596460599,
+      "peak_over_integrated_ratio": 1.0067167781111528
     },
     {
       "image_id": 7510,
       "n": 8,
-      "ratio": 0.9986669261373871
+      "ratio": 0.9986669261373871,
+      "peak_ratio": 0.9986669261373871,
+      "integrated_ratio": 1.004233154275223,
+      "peak_over_integrated_ratio": 1.0002005969031411
     },
     {
       "image_id": 7530,
       "n": 8,
-      "ratio": 1.0015754775421333
+      "ratio": 1.0015754775421333,
+      "peak_ratio": 1.0015754775421333,
+      "integrated_ratio": 0.9972983786303582,
+      "peak_over_integrated_ratio": 0.9990081402272666
     },
     {
       "image_id": 7532,
       "n": 8,
-      "ratio": 1.0028371170431165
+      "ratio": 1.0028371170431165,
+      "peak_ratio": 1.0028371170431165,
+      "integrated_ratio": 0.9920647707262686,
+      "peak_over_integrated_ratio": 1.0173329033568432
     },
     {
       "image_id": 7545,
       "n": 8,
-      "ratio": 1.0069371065704664
+      "ratio": 1.0069371065704664,
+      "peak_ratio": 1.0069371065704664,
+      "integrated_ratio": 0.9987378005782412,
+      "peak_over_integrated_ratio": 0.997630533830872
     },
     {
       "image_id": 7555,
       "n": 8,
-      "ratio": 1.017082362621609
+      "ratio": 1.017082362621609,
+      "peak_ratio": 1.017082362621609,
+      "integrated_ratio": 1.0326936123279,
+      "peak_over_integrated_ratio": 1.002399953273332
     },
     {
       "image_id": 7558,
       "n": 12,
-      "ratio": 0.9344698740944003
+      "ratio": 0.9344698740944003,
+      "peak_ratio": 0.9344698740944003,
+      "integrated_ratio": 0.9672748805804283,
+      "peak_over_integrated_ratio": 0.9644237098575206
     },
     {
       "image_id": 7602,
       "n": 8,
-      "ratio": 1.02041774066833
+      "ratio": 1.02041774066833,
+      "peak_ratio": 1.02041774066833,
+      "integrated_ratio": 1.026157742444631,
+      "peak_over_integrated_ratio": 1.0006182232405896
     },
     {
       "image_id": 7670,
       "n": 8,
-      "ratio": 1.023537161147562
+      "ratio": 1.023537161147562,
+      "peak_ratio": 1.023537161147562,
+      "integrated_ratio": 1.0254551868379396,
+      "peak_over_integrated_ratio": 1.0059818781820946
     },
     {
       "image_id": 7672,
       "n": 8,
-      "ratio": 0.9993375154821489
+      "ratio": 0.9993375154821489,
+      "peak_ratio": 0.9993375154821489,
+      "integrated_ratio": 1.0026136809800694,
+      "peak_over_integrated_ratio": 0.9970311774417441
     },
     {
       "image_id": 7673,
       "n": 8,
-      "ratio": 1.0115033507285287
+      "ratio": 1.0115033507285287,
+      "peak_ratio": 1.0115033507285287,
+      "integrated_ratio": 1.0049487505344992,
+      "peak_over_integrated_ratio": 1.0035289109216847
     },
     {
       "image_id": 7681,
       "n": 8,
-      "ratio": 0.9965185886586285
+      "ratio": 0.9965185886586285,
+      "peak_ratio": 0.9965185886586285,
+      "integrated_ratio": 0.9677649557116231,
+      "peak_over_integrated_ratio": 1.025681341166495
     },
     {
       "image_id": 7686,
       "n": 8,
-      "ratio": 1.0078250554810309
+      "ratio": 1.0078250554810309,
+      "peak_ratio": 1.0078250554810309,
+      "integrated_ratio": 1.0018514363859872,
+      "peak_over_integrated_ratio": 0.999852166768008
     },
     {
       "image_id": 7687,
       "n": 8,
-      "ratio": 0.996697817992499
+      "ratio": 0.996697817992499,
+      "peak_ratio": 0.996697817992499,
+      "integrated_ratio": 0.9995371231955889,
+      "peak_over_integrated_ratio": 1.0055217638783502
     },
     {
       "image_id": 7694,
       "n": 14,
-      "ratio": 1.011035875891662
+      "ratio": 1.011035875891662,
+      "peak_ratio": 1.011035875891662,
+      "integrated_ratio": 1.003954383719186,
+      "peak_over_integrated_ratio": 1.0068520123523745
     },
     {
       "image_id": 7701,
       "n": 10,
-      "ratio": 0.9967700189563701
+      "ratio": 0.9967700189563701,
+      "peak_ratio": 0.9967700189563701,
+      "integrated_ratio": 0.9869613262009885,
+      "peak_over_integrated_ratio": 1.0037848828168816
     },
     {
       "image_id": 7712,
       "n": 11,
-      "ratio": 0.9341813485001622
+      "ratio": 0.9341813485001622,
+      "peak_ratio": 0.9341813485001622,
+      "integrated_ratio": 1.0301691889001428,
+      "peak_over_integrated_ratio": 0.9142693903965456
     },
     {
       "image_id": 7713,
       "n": 16,
-      "ratio": 1.0202863548033707
+      "ratio": 1.0202863548033707,
+      "peak_ratio": 1.0202863548033707,
+      "integrated_ratio": 1.0030944875793275,
+      "peak_over_integrated_ratio": 1.001625251661949
     },
     {
       "image_id": 7719,
       "n": 5,
-      "ratio": 1.0100039793990996
+      "ratio": 1.0100039793990996,
+      "peak_ratio": 1.0100039793990996,
+      "integrated_ratio": 0.9969367710078332,
+      "peak_over_integrated_ratio": 1.0046555038355243
     },
     {
       "image_id": 7724,
       "n": 7,
-      "ratio": 1.0035140685809616
+      "ratio": 1.0035140685809616,
+      "peak_ratio": 1.0035140685809616,
+      "integrated_ratio": 0.9962514012653488,
+      "peak_over_integrated_ratio": 1.012105349110494
     },
     {
       "image_id": 7749,
       "n": 16,
-      "ratio": 0.9897277419512642
+      "ratio": 0.9897277419512642,
+      "peak_ratio": 0.9897277419512642,
+      "integrated_ratio": 0.9934840646704081,
+      "peak_over_integrated_ratio": 0.9796613269654788
     },
     {
       "image_id": 7753,
       "n": 8,
-      "ratio": 0.9958175872917365
+      "ratio": 0.9958175872917365,
+      "peak_ratio": 0.9958175872917365,
+      "integrated_ratio": 0.9815499491653097,
+      "peak_over_integrated_ratio": 1.0212324550022327
     },
     {
       "image_id": 7760,
       "n": 8,
-      "ratio": 1.0028373519766398
+      "ratio": 1.0028373519766398,
+      "peak_ratio": 1.0028373519766398,
+      "integrated_ratio": 0.9813964983839218,
+      "peak_over_integrated_ratio": 1.0022641029366564
     },
     {
       "image_id": 7766,
       "n": 7,
-      "ratio": 0.986876623313755
+      "ratio": 0.986876623313755,
+      "peak_ratio": 0.986876623313755,
+      "integrated_ratio": 0.9855900406549575,
+      "peak_over_integrated_ratio": 0.9955765987108965
     },
     {
       "image_id": 7768,
       "n": 8,
-      "ratio": 0.98625186675048
+      "ratio": 0.98625186675048,
+      "peak_ratio": 0.98625186675048,
+      "integrated_ratio": 1.017923209112291,
+      "peak_over_integrated_ratio": 0.9833837174199667
     },
     {
       "image_id": 7781,
       "n": 8,
-      "ratio": 1.0029295707981478
+      "ratio": 1.0029295707981478,
+      "peak_ratio": 1.0029295707981478,
+      "integrated_ratio": 1.0210578391416507,
+      "peak_over_integrated_ratio": 0.9926387802884167
     },
     {
       "image_id": 7786,
       "n": 8,
-      "ratio": 1.0061660463883877
+      "ratio": 1.0061660463883877,
+      "peak_ratio": 1.0061660463883877,
+      "integrated_ratio": 1.007220244765437,
+      "peak_over_integrated_ratio": 1.0065509872126412
     },
     {
       "image_id": 7806,
       "n": 16,
-      "ratio": 0.8988967030962528
+      "ratio": 0.8988967030962528,
+      "peak_ratio": 0.8988967030962528,
+      "integrated_ratio": 0.978320254948514,
+      "peak_over_integrated_ratio": 0.9306645001868022
     },
     {
       "image_id": 7808,
       "n": 8,
-      "ratio": 1.0307521066932992
+      "ratio": 1.0307521066932992,
+      "peak_ratio": 1.0307521066932992,
+      "integrated_ratio": 1.0123667523613653,
+      "peak_over_integrated_ratio": 1.0091258107612986
     },
     {
       "image_id": 7821,
       "n": 8,
-      "ratio": 0.9650247758767267
+      "ratio": 0.9650247758767267,
+      "peak_ratio": 0.9650247758767267,
+      "integrated_ratio": 0.9891592779126686,
+      "peak_over_integrated_ratio": 0.9664448903687708
     },
     {
       "image_id": 7831,
       "n": 8,
-      "ratio": 1.0099360900027792
+      "ratio": 1.0099360900027792,
+      "peak_ratio": 1.0099360900027792,
+      "integrated_ratio": 1.0178182661984194,
+      "peak_over_integrated_ratio": 1.0006840752550088
     },
     {
       "image_id": 7834,
       "n": 12,
-      "ratio": 1.0042327923171792
+      "ratio": 1.0042327923171792,
+      "peak_ratio": 1.0042327923171792,
+      "integrated_ratio": 0.9913413342148214,
+      "peak_over_integrated_ratio": 1.0124227453859254
     },
     {
       "image_id": 7877,
       "n": 8,
-      "ratio": 0.9911177737154311
+      "ratio": 0.9911177737154311,
+      "peak_ratio": 0.9911177737154311,
+      "integrated_ratio": 0.9912165087453237,
+      "peak_over_integrated_ratio": 1.0079954367101451
     },
     {
       "image_id": 7945,
       "n": 8,
-      "ratio": 1.01159017012951
+      "ratio": 1.01159017012951,
+      "peak_ratio": 1.01159017012951,
+      "integrated_ratio": 1.0158453028719592,
+      "peak_over_integrated_ratio": 0.9987918037477185
     },
     {
       "image_id": 7947,
       "n": 8,
-      "ratio": 1.0060375493073161
+      "ratio": 1.0060375493073161,
+      "peak_ratio": 1.0060375493073161,
+      "integrated_ratio": 1.0008333209217501,
+      "peak_over_integrated_ratio": 1.0015044294408952
     },
     {
       "image_id": 7948,
       "n": 8,
-      "ratio": 1.010834602467789
+      "ratio": 1.010834602467789,
+      "peak_ratio": 1.010834602467789,
+      "integrated_ratio": 1.0024832313960967,
+      "peak_over_integrated_ratio": 1.0104862623899378
     },
     {
       "image_id": 7956,
       "n": 8,
-      "ratio": 1.0147404468073753
+      "ratio": 1.0147404468073753,
+      "peak_ratio": 1.0147404468073753,
+      "integrated_ratio": 0.9768851942015433,
+      "peak_over_integrated_ratio": 1.0134889688596684
     },
     {
       "image_id": 7961,
       "n": 8,
-      "ratio": 0.9825450242941572
+      "ratio": 0.9825450242941572,
+      "peak_ratio": 0.9825450242941572,
+      "integrated_ratio": 0.9876126071674476,
+      "peak_over_integrated_ratio": 1.0069779803353835
     },
     {
       "image_id": 7962,
       "n": 8,
-      "ratio": 0.9959987758635995
+      "ratio": 0.9959987758635995,
+      "peak_ratio": 0.9959987758635995,
+      "integrated_ratio": 1.0058139549222862,
+      "peak_over_integrated_ratio": 0.9954799950985505
     },
     {
       "image_id": 7969,
       "n": 14,
-      "ratio": 1.0029673909450174
+      "ratio": 1.0029673909450174,
+      "peak_ratio": 1.0029673909450174,
+      "integrated_ratio": 0.9985053378176927,
+      "peak_over_integrated_ratio": 1.0015213099918814
     },
     {
       "image_id": 7976,
       "n": 10,
-      "ratio": 1.0022423864225263
+      "ratio": 1.0022423864225263,
+      "peak_ratio": 1.0022423864225263,
+      "integrated_ratio": 1.0053098913827934,
+      "peak_over_integrated_ratio": 0.9908959123929386
     },
     {
       "image_id": 7987,
       "n": 11,
-      "ratio": 1.0136305996460135
+      "ratio": 1.0136305996460135,
+      "peak_ratio": 1.0136305996460135,
+      "integrated_ratio": 1.0048388983513172,
+      "peak_over_integrated_ratio": 1.006304673948864
     },
     {
       "image_id": 7988,
       "n": 16,
-      "ratio": 1.0040134174251487
+      "ratio": 1.0040134174251487,
+      "peak_ratio": 1.0040134174251487,
+      "integrated_ratio": 0.9897275308911992,
+      "peak_over_integrated_ratio": 1.005855471910443
     },
     {
       "image_id": 7994,
       "n": 5,
-      "ratio": 0.7840763477298676
+      "ratio": 0.7840763477298676,
+      "peak_ratio": 0.7840763477298676,
+      "integrated_ratio": 0.9934878966289397,
+      "peak_over_integrated_ratio": 0.7977947543962584
     },
     {
       "image_id": 7999,
       "n": 7,
-      "ratio": 0.8206808272391862
+      "ratio": 0.8206808272391862,
+      "peak_ratio": 0.8206808272391862,
+      "integrated_ratio": 1.0040259861461303,
+      "peak_over_integrated_ratio": 0.7815681153516048
     },
     {
       "image_id": 8026,
       "n": 16,
-      "ratio": 0.9996320165529569
+      "ratio": 0.9996320165529569,
+      "peak_ratio": 0.9996320165529569,
+      "integrated_ratio": 1.0075859233261046,
+      "peak_over_integrated_ratio": 0.9925311493220841
     },
     {
       "image_id": 8030,
       "n": 8,
-      "ratio": 1.0010858876284057
+      "ratio": 1.0010858876284057,
+      "peak_ratio": 1.0010858876284057,
+      "integrated_ratio": 0.9769078480012194,
+      "peak_over_integrated_ratio": 1.023663893612973
     },
     {
       "image_id": 8037,
       "n": 8,
-      "ratio": 0.9780157601945578
+      "ratio": 0.9780157601945578,
+      "peak_ratio": 0.9780157601945578,
+      "integrated_ratio": 0.9723062728547766,
+      "peak_over_integrated_ratio": 1.0007176063541783
     },
     {
       "image_id": 8043,
       "n": 7,
-      "ratio": 0.9943677234837068
+      "ratio": 0.9943677234837068,
+      "peak_ratio": 0.9943677234837068,
+      "integrated_ratio": 0.9848248816625088,
+      "peak_over_integrated_ratio": 1.0050590699743112
     },
     {
       "image_id": 8045,
       "n": 8,
-      "ratio": 1.0126753895282268
+      "ratio": 1.0126753895282268,
+      "peak_ratio": 1.0126753895282268,
+      "integrated_ratio": 1.014378346293971,
+      "peak_over_integrated_ratio": 1.0010108056441585
     },
     {
       "image_id": 8058,
       "n": 8,
-      "ratio": 1.000987102380407
+      "ratio": 1.000987102380407,
+      "peak_ratio": 1.000987102380407,
+      "integrated_ratio": 1.0082021998830322,
+      "peak_over_integrated_ratio": 0.9980340642051375
     },
     {
       "image_id": 8063,
       "n": 8,
-      "ratio": 1.0147400816315153
+      "ratio": 1.0147400816315153,
+      "peak_ratio": 1.0147400816315153,
+      "integrated_ratio": 1.0362277383104797,
+      "peak_over_integrated_ratio": 0.9823154928269655
     },
     {
       "image_id": 8083,
       "n": 16,
-      "ratio": 0.9906904213498415
+      "ratio": 0.9906904213498415,
+      "peak_ratio": 0.9906904213498415,
+      "integrated_ratio": 0.9985791016484307,
+      "peak_over_integrated_ratio": 0.9893626290917217
     },
     {
       "image_id": 8085,
       "n": 8,
-      "ratio": 0.9925415496326954
+      "ratio": 0.9925415496326954,
+      "peak_ratio": 0.9925415496326954,
+      "integrated_ratio": 1.0015351872330966,
+      "peak_over_integrated_ratio": 0.9956616243401353
     },
     {
       "image_id": 8098,
       "n": 8,
-      "ratio": 0.9934649839557561
+      "ratio": 0.9934649839557561,
+      "peak_ratio": 0.9934649839557561,
+      "integrated_ratio": 1.0386974901080945,
+      "peak_over_integrated_ratio": 0.983286690934499
     },
     {
       "image_id": 8108,
       "n": 8,
-      "ratio": 1.0153020993157345
+      "ratio": 1.0153020993157345,
+      "peak_ratio": 1.0153020993157345,
+      "integrated_ratio": 1.0060889851391512,
+      "peak_over_integrated_ratio": 1.0284263020261843
     },
     {
       "image_id": 8111,
       "n": 12,
-      "ratio": 1.0046296029373583
+      "ratio": 1.0046296029373583,
+      "peak_ratio": 1.0046296029373583,
+      "integrated_ratio": 0.9964145460882097,
+      "peak_over_integrated_ratio": 1.0084637829942262
     },
     {
       "image_id": 8153,
       "n": 8,
-      "ratio": 1.0110913726669652
+      "ratio": 1.0110913726669652,
+      "peak_ratio": 1.0110913726669652,
+      "integrated_ratio": 1.0097140762270411,
+      "peak_over_integrated_ratio": 1.0048596730295967
     },
     {
       "image_id": 8217,
       "n": 8,
-      "ratio": 0.9917700441728099
+      "ratio": 0.9917700441728099,
+      "peak_ratio": 0.9917700441728099,
+      "integrated_ratio": 0.9918269224956545,
+      "peak_over_integrated_ratio": 1.0082870292675365
     },
     {
       "image_id": 8219,
       "n": 8,
-      "ratio": 0.9957912604732027
+      "ratio": 0.9957912604732027,
+      "peak_ratio": 0.9957912604732027,
+      "integrated_ratio": 0.99494333945591,
+      "peak_over_integrated_ratio": 1.0021990331057564
     },
     {
       "image_id": 8220,
       "n": 8,
-      "ratio": 1.0026217936372772
+      "ratio": 1.0026217936372772,
+      "peak_ratio": 1.0026217936372772,
+      "integrated_ratio": 1.0023383527569427,
+      "peak_over_integrated_ratio": 0.9983331440287708
     },
     {
       "image_id": 8228,
       "n": 8,
-      "ratio": 1.0028337466884323
+      "ratio": 1.0028337466884323,
+      "peak_ratio": 1.0028337466884323,
+      "integrated_ratio": 1.00665971902215,
+      "peak_over_integrated_ratio": 0.9938299303432205
     },
     {
       "image_id": 8233,
       "n": 8,
-      "ratio": 0.9921040297660748
+      "ratio": 0.9921040297660748,
+      "peak_ratio": 0.9921040297660748,
+      "integrated_ratio": 0.9832580007244613,
+      "peak_over_integrated_ratio": 1.0031678476953885
     },
     {
       "image_id": 8234,
       "n": 8,
-      "ratio": 1.0076867412554096
+      "ratio": 1.0076867412554096,
+      "peak_ratio": 1.0076867412554096,
+      "integrated_ratio": 0.9987692635523737,
+      "peak_over_integrated_ratio": 1.0004511344501195
     },
     {
       "image_id": 8241,
       "n": 14,
-      "ratio": 0.9971777636039972
+      "ratio": 0.9971777636039972,
+      "peak_ratio": 0.9971777636039972,
+      "integrated_ratio": 0.9914390155621218,
+      "peak_over_integrated_ratio": 1.0022203555977425
     },
     {
       "image_id": 8248,
       "n": 10,
-      "ratio": 0.9961084920107486
+      "ratio": 0.9961084920107486,
+      "peak_ratio": 0.9961084920107486,
+      "integrated_ratio": 0.9996534399204104,
+      "peak_over_integrated_ratio": 0.9956371951942721
     },
     {
       "image_id": 8259,
       "n": 11,
-      "ratio": 0.9956311293070025
+      "ratio": 0.9956311293070025,
+      "peak_ratio": 0.9956311293070025,
+      "integrated_ratio": 0.988243755311491,
+      "peak_over_integrated_ratio": 1.0034299622051843
     },
     {
       "image_id": 8260,
       "n": 16,
-      "ratio": 1.0059888100801668
+      "ratio": 1.0059888100801668,
+      "peak_ratio": 1.0059888100801668,
+      "integrated_ratio": 1.0013514348405705,
+      "peak_over_integrated_ratio": 0.994310198788871
     },
     {
       "image_id": 8266,
       "n": 5,
-      "ratio": 1.007069552793045
+      "ratio": 1.007069552793045,
+      "peak_ratio": 1.007069552793045,
+      "integrated_ratio": 1.0147007448633516,
+      "peak_over_integrated_ratio": 0.9941065260546198
     },
     {
       "image_id": 8271,
       "n": 7,
-      "ratio": 1.0232146717972797
+      "ratio": 1.0232146717972797,
+      "peak_ratio": 1.0232146717972797,
+      "integrated_ratio": 0.9994590053164563,
+      "peak_over_integrated_ratio": 1.029682040954187
     },
     {
       "image_id": 8293,
       "n": 16,
-      "ratio": 1.0166332173052517
+      "ratio": 1.0166332173052517,
+      "peak_ratio": 1.0166332173052517,
+      "integrated_ratio": 1.011533029429991,
+      "peak_over_integrated_ratio": 1.0027589531488377
     },
     {
       "image_id": 8295,
       "n": 8,
-      "ratio": 0.9937014402502455
+      "ratio": 0.9937014402502455,
+      "peak_ratio": 0.9937014402502455,
+      "integrated_ratio": 0.966458976894847,
+      "peak_over_integrated_ratio": 1.0071510715758873
     },
     {
       "image_id": 8299,
       "n": 8,
-      "ratio": 1.031639467828993
+      "ratio": 1.031639467828993,
+      "peak_ratio": 1.031639467828993,
+      "integrated_ratio": 1.0095152536961285,
+      "peak_over_integrated_ratio": 1.0307279597779533
     },
     {
       "image_id": 8302,
       "n": 7,
-      "ratio": 1.002928185754494
+      "ratio": 1.002928185754494,
+      "peak_ratio": 1.002928185754494,
+      "integrated_ratio": 0.9922488110531532,
+      "peak_over_integrated_ratio": 1.010762799191471
     },
     {
       "image_id": 8304,
       "n": 8,
-      "ratio": 1.0049259260894152
+      "ratio": 1.0049259260894152,
+      "peak_ratio": 1.0049259260894152,
+      "integrated_ratio": 0.9950256167041498,
+      "peak_over_integrated_ratio": 1.0072006536020273
     },
     {
       "image_id": 8309,
       "n": 8,
-      "ratio": 0.9946583051351148
+      "ratio": 0.9946583051351148,
+      "peak_ratio": 0.9946583051351148,
+      "integrated_ratio": 1.0024149596852925,
+      "peak_over_integrated_ratio": 0.9909059414706828
     },
     {
       "image_id": 8312,
       "n": 8,
-      "ratio": 1.012376453197711
+      "ratio": 1.012376453197711,
+      "peak_ratio": 1.012376453197711,
+      "integrated_ratio": 1.0155554853896454,
+      "peak_over_integrated_ratio": 1.0261727046118778
     },
     {
       "image_id": 8331,
       "n": 16,
-      "ratio": 1.00186247957403
+      "ratio": 1.00186247957403,
+      "peak_ratio": 1.00186247957403,
+      "integrated_ratio": 1.0130985163419886,
+      "peak_over_integrated_ratio": 0.9877802656978533
     },
     {
       "image_id": 8333,
       "n": 8,
-      "ratio": 0.9827361040082807
+      "ratio": 0.9827361040082807,
+      "peak_ratio": 0.9827361040082807,
+      "integrated_ratio": 0.9837130978918738,
+      "peak_over_integrated_ratio": 1.0137543805786065
     },
     {
       "image_id": 8346,
       "n": 8,
-      "ratio": 0.9928361463880646
+      "ratio": 0.9928361463880646,
+      "peak_ratio": 0.9928361463880646,
+      "integrated_ratio": 1.0280568433740638,
+      "peak_over_integrated_ratio": 0.9696637845473052
     },
     {
       "image_id": 8356,
       "n": 8,
-      "ratio": 0.9944946936485017
+      "ratio": 0.9944946936485017,
+      "peak_ratio": 0.9944946936485017,
+      "integrated_ratio": 0.9825827357139594,
+      "peak_over_integrated_ratio": 1.0197458680700278
     },
     {
       "image_id": 8359,
       "n": 12,
-      "ratio": 0.9986099434483611
+      "ratio": 0.9986099434483611,
+      "peak_ratio": 0.9986099434483611,
+      "integrated_ratio": 1.0196503740324563,
+      "peak_over_integrated_ratio": 0.9964282832478728
     },
     {
       "image_id": 8401,
       "n": 8,
-      "ratio": 1.009649949477116
+      "ratio": 1.009649949477116,
+      "peak_ratio": 1.009649949477116,
+      "integrated_ratio": 1.0015363130643413,
+      "peak_over_integrated_ratio": 1.0084103399787419
     },
     {
       "image_id": 8445,
       "n": 8,
-      "ratio": 1.004775135729254
+      "ratio": 1.004775135729254,
+      "peak_ratio": 1.004775135729254,
+      "integrated_ratio": 1.0000522823530589,
+      "peak_over_integrated_ratio": 1.0069949507061564
     },
     {
       "image_id": 8447,
       "n": 8,
-      "ratio": 0.9963916675854891
+      "ratio": 0.9963916675854891,
+      "peak_ratio": 0.9963916675854891,
+      "integrated_ratio": 0.9861890226037049,
+      "peak_over_integrated_ratio": 1.0026858367047315
     },
     {
       "image_id": 8448,
       "n": 8,
-      "ratio": 1.0100247150574915
+      "ratio": 1.0100247150574915,
+      "peak_ratio": 1.0100247150574915,
+      "integrated_ratio": 1.003626110940834,
+      "peak_over_integrated_ratio": 0.9925543985629524
     },
     {
       "image_id": 8456,
       "n": 8,
-      "ratio": 0.9852348980917072
+      "ratio": 0.9852348980917072,
+      "peak_ratio": 0.9852348980917072,
+      "integrated_ratio": 0.9970343663810239,
+      "peak_over_integrated_ratio": 0.9894170280144139
     },
     {
       "image_id": 8461,
       "n": 8,
-      "ratio": 0.9997608495485413
+      "ratio": 0.9997608495485413,
+      "peak_ratio": 0.9997608495485413,
+      "integrated_ratio": 1.0021226540538244,
+      "peak_over_integrated_ratio": 0.9974859073758594
     },
     {
       "image_id": 8462,
       "n": 8,
-      "ratio": 0.9990089917686606
+      "ratio": 0.9990089917686606,
+      "peak_ratio": 0.9990089917686606,
+      "integrated_ratio": 1.001116726250709,
+      "peak_over_integrated_ratio": 1.001894978416514
     },
     {
       "image_id": 8469,
       "n": 14,
-      "ratio": 0.9970512978217212
+      "ratio": 0.9970512978217212,
+      "peak_ratio": 0.9970512978217212,
+      "integrated_ratio": 0.9896881640457293,
+      "peak_over_integrated_ratio": 1.0032621380797497
     },
     {
       "image_id": 8476,
       "n": 10,
-      "ratio": 1.0061643996348733
+      "ratio": 1.0061643996348733,
+      "peak_ratio": 1.0061643996348733,
+      "integrated_ratio": 0.9971918709461142,
+      "peak_over_integrated_ratio": 1.0064794239213968
     },
     {
       "image_id": 8482,
       "n": 11,
-      "ratio": 1.0011784385023579
+      "ratio": 1.0011784385023579,
+      "peak_ratio": 1.0011784385023579,
+      "integrated_ratio": 1.0052050811631965,
+      "peak_over_integrated_ratio": 1.0117117331013945
     },
     {
       "image_id": 8483,
       "n": 16,
-      "ratio": 0.9911079510026106
+      "ratio": 0.9911079510026106,
+      "peak_ratio": 0.9911079510026106,
+      "integrated_ratio": 1.0239450970652073,
+      "peak_over_integrated_ratio": 0.9734287671487223
     },
     {
       "image_id": 8556,
       "n": 5,
-      "ratio": 0.9908770758680255
+      "ratio": 0.9908770758680255,
+      "peak_ratio": 0.9908770758680255,
+      "integrated_ratio": 0.97644630410685,
+      "peak_over_integrated_ratio": 1.0124474580221567
     },
     {
       "image_id": 8558,
       "n": 7,
-      "ratio": 1.0099544466522792
+      "ratio": 1.0099544466522792,
+      "peak_ratio": 1.0099544466522792,
+      "integrated_ratio": 1.0055090663824207,
+      "peak_over_integrated_ratio": 1.0176589055141718
     },
     {
       "image_id": 8568,
       "n": 16,
-      "ratio": 1.0026807738946575
+      "ratio": 1.0026807738946575,
+      "peak_ratio": 1.0026807738946575,
+      "integrated_ratio": 1.004754583215171,
+      "peak_over_integrated_ratio": 0.996409173368709
     },
     {
       "image_id": 8570,
       "n": 8,
-      "ratio": 0.9912149493117453
+      "ratio": 0.9912149493117453,
+      "peak_ratio": 0.9912149493117453,
+      "integrated_ratio": 0.9782550001334582,
+      "peak_over_integrated_ratio": 1.0122638832199806
     },
     {
       "image_id": 8573,
       "n": 8,
-      "ratio": 1.0065399439342646
+      "ratio": 1.0065399439342646,
+      "peak_ratio": 1.0065399439342646,
+      "integrated_ratio": 1.0107406935512735,
+      "peak_over_integrated_ratio": 0.9918317564691307
     },
     {
       "image_id": 8574,
       "n": 7,
-      "ratio": 1.0265521784185525
+      "ratio": 1.0265521784185525,
+      "peak_ratio": 1.0265521784185525,
+      "integrated_ratio": 1.0003018325651396,
+      "peak_over_integrated_ratio": 1.0279602628996667
     },
     {
       "image_id": 8590,
       "n": 8,
-      "ratio": 1.0202855804438054
+      "ratio": 1.0202855804438054,
+      "peak_ratio": 1.0202855804438054,
+      "integrated_ratio": 1.0134231667291052,
+      "peak_over_integrated_ratio": 1.0061347109950973
     },
     {
       "image_id": 8603,
       "n": 8,
-      "ratio": 1.032062406977841
+      "ratio": 1.032062406977841,
+      "peak_ratio": 1.032062406977841,
+      "integrated_ratio": 1.0093863897742508,
+      "peak_over_integrated_ratio": 1.020809803382789
     },
     {
       "image_id": 8613,
       "n": 8,
-      "ratio": 0.9766875979978387
+      "ratio": 0.9766875979978387,
+      "peak_ratio": 0.9766875979978387,
+      "integrated_ratio": 1.0099869480995598,
+      "peak_over_integrated_ratio": 0.98033785295996
     },
     {
       "image_id": 8616,
       "n": 12,
-      "ratio": 1.032048976072709
+      "ratio": 1.032048976072709,
+      "peak_ratio": 1.032048976072709,
+      "integrated_ratio": 1.0170396668274166,
+      "peak_over_integrated_ratio": 1.0276358938677246
     },
     {
       "image_id": 8658,
       "n": 8,
-      "ratio": 0.970177600102452
+      "ratio": 0.970177600102452,
+      "peak_ratio": 0.970177600102452,
+      "integrated_ratio": 0.9996643524872716,
+      "peak_over_integrated_ratio": 0.9728030578848434
     },
     {
       "image_id": 8697,
       "n": 8,
-      "ratio": 1.0049196523965351
+      "ratio": 1.0049196523965351,
+      "peak_ratio": 1.0049196523965351,
+      "integrated_ratio": 0.9792924176843074,
+      "peak_over_integrated_ratio": 1.017834077322613
     },
     {
       "image_id": 8699,
       "n": 8,
-      "ratio": 0.9841673375532618
+      "ratio": 0.9841673375532618,
+      "peak_ratio": 0.9841673375532618,
+      "integrated_ratio": 0.9949475754000511,
+      "peak_over_integrated_ratio": 0.9872113122755446
     },
     {
       "image_id": 8700,
       "n": 8,
-      "ratio": 1.0011491606243965
+      "ratio": 1.0011491606243965,
+      "peak_ratio": 1.0011491606243965,
+      "integrated_ratio": 0.9974179606882246,
+      "peak_over_integrated_ratio": 0.9950554297443303
     },
     {
       "image_id": 8708,
       "n": 8,
-      "ratio": 1.0003019134866147
+      "ratio": 1.0003019134866147,
+      "peak_ratio": 1.0003019134866147,
+      "integrated_ratio": 1.0082293482583493,
+      "peak_over_integrated_ratio": 0.9984096508309962
     },
     {
       "image_id": 8713,
       "n": 8,
-      "ratio": 0.9948986918554228
+      "ratio": 0.9948986918554228,
+      "peak_ratio": 0.9948986918554228,
+      "integrated_ratio": 1.0047930297449477,
+      "peak_over_integrated_ratio": 0.9996424118572279
     },
     {
       "image_id": 8714,
       "n": 8,
-      "ratio": 1.0107174077536387
+      "ratio": 1.0107174077536387,
+      "peak_ratio": 1.0107174077536387,
+      "integrated_ratio": 1.0002049907900692,
+      "peak_over_integrated_ratio": 1.0086706536633065
     },
     {
       "image_id": 8721,
       "n": 14,
-      "ratio": 0.9934167449326203
+      "ratio": 0.9934167449326203,
+      "peak_ratio": 0.9934167449326203,
+      "integrated_ratio": 1.001513082542424,
+      "peak_over_integrated_ratio": 0.996847911051145
     },
     {
       "image_id": 8728,
       "n": 10,
-      "ratio": 1.0024486632634821
+      "ratio": 1.0024486632634821,
+      "peak_ratio": 1.0024486632634821,
+      "integrated_ratio": 0.999024116715796,
+      "peak_over_integrated_ratio": 1.0019785156226668
     },
     {
       "image_id": 8734,
       "n": 11,
-      "ratio": 0.9949597017768831
+      "ratio": 0.9949597017768831,
+      "peak_ratio": 0.9949597017768831,
+      "integrated_ratio": 0.9930074055989583,
+      "peak_over_integrated_ratio": 1.0009766953335137
     },
     {
       "image_id": 8735,
       "n": 16,
-      "ratio": 0.9963732771247358
+      "ratio": 0.9963732771247358,
+      "peak_ratio": 0.9963732771247358,
+      "integrated_ratio": 1.0001678770756,
+      "peak_over_integrated_ratio": 0.9969102203135648
     },
     {
       "image_id": 8761,
       "n": 8,
-      "ratio": 0.9935848452874632
+      "ratio": 0.9935848452874632,
+      "peak_ratio": 0.9935848452874632,
+      "integrated_ratio": 1.000152817202999,
+      "peak_over_integrated_ratio": 1.0082295685555003
     },
     {
       "image_id": 8772,
       "n": 8,
-      "ratio": 0.9409003803175688
+      "ratio": 0.9409003803175688,
+      "peak_ratio": 0.9409003803175688,
+      "integrated_ratio": 0.9135738984159529,
+      "peak_over_integrated_ratio": 1.004342596127652
     },
     {
       "image_id": 8777,
       "n": 8,
-      "ratio": 1.0119865844755864
+      "ratio": 1.0119865844755864,
+      "peak_ratio": 1.0119865844755864,
+      "integrated_ratio": 1.022117545503061,
+      "peak_over_integrated_ratio": 0.994707574641353
     },
     {
       "image_id": 8785,
       "n": 16,
-      "ratio": 0.9964866082468343
+      "ratio": 0.9964866082468343,
+      "peak_ratio": 0.9964866082468343,
+      "integrated_ratio": 1.0082476454290863,
+      "peak_over_integrated_ratio": 0.9897394363864601
     },
     {
       "image_id": 8827,
       "n": 5,
-      "ratio": 1.01798923522583
+      "ratio": 1.01798923522583,
+      "peak_ratio": 1.01798923522583,
+      "integrated_ratio": 1.0219468238965512,
+      "peak_over_integrated_ratio": 0.991934685631756
     },
     {
       "image_id": 8830,
       "n": 7,
-      "ratio": 1.0097053543760706
+      "ratio": 1.0097053543760706,
+      "peak_ratio": 1.0097053543760706,
+      "integrated_ratio": 0.9899106612998844,
+      "peak_over_integrated_ratio": 1.009579479790409
     },
     {
       "image_id": 8840,
       "n": 16,
-      "ratio": 0.9822459229573528
+      "ratio": 0.9822459229573528,
+      "peak_ratio": 0.9822459229573528,
+      "integrated_ratio": 0.9936291854484327,
+      "peak_over_integrated_ratio": 0.9862673457407715
     },
     {
       "image_id": 8843,
       "n": 8,
-      "ratio": 0.9971906822135085
+      "ratio": 0.9971906822135085,
+      "peak_ratio": 0.9971906822135085,
+      "integrated_ratio": 1.0035721458341147,
+      "peak_over_integrated_ratio": 0.9551012557183463
     },
     {
       "image_id": 8846,
       "n": 8,
-      "ratio": 0.9953571813905453
+      "ratio": 0.9953571813905453,
+      "peak_ratio": 0.9953571813905453,
+      "integrated_ratio": 1.0283783736559566,
+      "peak_over_integrated_ratio": 0.9640618494575031
     },
     {
       "image_id": 8852,
       "n": 8,
-      "ratio": 0.9948877329182272
+      "ratio": 0.9948877329182272,
+      "peak_ratio": 0.9948877329182272,
+      "integrated_ratio": 1.0080348058541837,
+      "peak_over_integrated_ratio": 1.005250416369848
     },
     {
       "image_id": 8854,
       "n": 8,
-      "ratio": 1.015780971603879
+      "ratio": 1.015780971603879,
+      "peak_ratio": 1.015780971603879,
+      "integrated_ratio": 1.02168910219082,
+      "peak_over_integrated_ratio": 0.9829325136444189
     },
     {
       "image_id": 8866,
       "n": 8,
-      "ratio": 0.9785607947062296
+      "ratio": 0.9785607947062296,
+      "peak_ratio": 0.9785607947062296,
+      "integrated_ratio": 0.9873875916181156,
+      "peak_over_integrated_ratio": 0.9851035984136838
     },
     {
       "image_id": 8867,
       "n": 8,
-      "ratio": 0.975718831269335
+      "ratio": 0.975718831269335,
+      "peak_ratio": 0.975718831269335,
+      "integrated_ratio": 1.0023867065890695,
+      "peak_over_integrated_ratio": 0.9779992574470961
     },
     {
       "image_id": 8871,
       "n": 14,
-      "ratio": 1.0369054876354022
+      "ratio": 1.0369054876354022,
+      "peak_ratio": 1.0369054876354022,
+      "integrated_ratio": 1.0207800748555744,
+      "peak_over_integrated_ratio": 1.011343647937926
     },
     {
       "image_id": 8878,
       "n": 11,
-      "ratio": 1.0130934799090598
+      "ratio": 1.0130934799090598,
+      "peak_ratio": 1.0130934799090598,
+      "integrated_ratio": 0.9988551723062878,
+      "peak_over_integrated_ratio": 1.015928794815948
     },
     {
       "image_id": 8879,
       "n": 16,
-      "ratio": 0.997761834082831
+      "ratio": 0.997761834082831,
+      "peak_ratio": 0.997761834082831,
+      "integrated_ratio": 1.0034365231179359,
+      "peak_over_integrated_ratio": 0.9924866285912897
     },
     {
       "image_id": 8904,
       "n": 7,
-      "ratio": 0.9965656912341142
+      "ratio": 0.9965656912341142,
+      "peak_ratio": 0.9965656912341142,
+      "integrated_ratio": 1.009939001274785,
+      "peak_over_integrated_ratio": 0.9867582992400624
     },
     {
       "image_id": 8917,
       "n": 8,
-      "ratio": 0.9950052319284993
+      "ratio": 0.9950052319284993,
+      "peak_ratio": 0.9950052319284993,
+      "integrated_ratio": 1.0026524915538555,
+      "peak_over_integrated_ratio": 0.9863089633720088
     },
     {
       "image_id": 8922,
       "n": 8,
-      "ratio": 0.995598127358807
+      "ratio": 0.995598127358807,
+      "peak_ratio": 0.995598127358807,
+      "integrated_ratio": 0.9819098721015683,
+      "peak_over_integrated_ratio": 1.005302269550264
     },
     {
       "image_id": 8936,
       "n": 16,
-      "ratio": 1.0088475844452294
+      "ratio": 1.0088475844452294,
+      "peak_ratio": 1.0088475844452294,
+      "integrated_ratio": 0.9875588191434408,
+      "peak_over_integrated_ratio": 1.0173365587383794
     },
     {
       "image_id": 8949,
       "n": 8,
-      "ratio": 1.014640049044497
+      "ratio": 1.014640049044497,
+      "peak_ratio": 1.014640049044497,
+      "integrated_ratio": 1.0100938861843527,
+      "peak_over_integrated_ratio": 1.0135753302497068
     },
     {
       "image_id": 8960,
       "n": 12,
-      "ratio": 1.0026389431135185
+      "ratio": 1.0026389431135185,
+      "peak_ratio": 1.0026389431135185,
+      "integrated_ratio": 0.983044631829792,
+      "peak_over_integrated_ratio": 1.0149287166843308
     },
     {
       "image_id": 8998,
       "n": 8,
-      "ratio": 1.0063745177226542
+      "ratio": 1.0063745177226542,
+      "peak_ratio": 1.0063745177226542,
+      "integrated_ratio": 0.9958314880481094,
+      "peak_over_integrated_ratio": 1.005931765005299
     },
     {
       "image_id": 9049,
       "n": 8,
-      "ratio": 0.9915431173414373
+      "ratio": 0.9915431173414373,
+      "peak_ratio": 0.9915431173414373,
+      "integrated_ratio": 1.0001465756920327,
+      "peak_over_integrated_ratio": 0.9808955807471296
     },
     {
       "image_id": 9050,
       "n": 8,
-      "ratio": 1.0139427525083167
+      "ratio": 1.0139427525083167,
+      "peak_ratio": 1.0139427525083167,
+      "integrated_ratio": 1.003815046741666,
+      "peak_over_integrated_ratio": 1.0065045023313999
     },
     {
       "image_id": 9061,
       "n": 8,
-      "ratio": 1.0137576179754908
+      "ratio": 1.0137576179754908,
+      "peak_ratio": 1.0137576179754908,
+      "integrated_ratio": 1.0247362360755252,
+      "peak_over_integrated_ratio": 0.997382027323373
     },
     {
       "image_id": 9062,
       "n": 8,
-      "ratio": 0.9981485671421896
+      "ratio": 0.9981485671421896,
+      "peak_ratio": 0.9981485671421896,
+      "integrated_ratio": 0.9984634930664573,
+      "peak_over_integrated_ratio": 0.9959996557515278
     },
     {
       "image_id": 9070,
       "n": 10,
-      "ratio": 1.0005443283996314
+      "ratio": 1.0005443283996314,
+      "peak_ratio": 1.0005443283996314,
+      "integrated_ratio": 0.9992312534993617,
+      "peak_over_integrated_ratio": 1.0000763568743816
     },
     {
       "image_id": 9101,
       "n": 5,
-      "ratio": 0.9943028131359863
+      "ratio": 0.9943028131359863,
+      "peak_ratio": 0.9943028131359863,
+      "integrated_ratio": 1.0019176390605324,
+      "peak_over_integrated_ratio": 0.9943399830254405
     },
     {
       "image_id": 9104,
       "n": 7,
-      "ratio": 0.9923339477954977
+      "ratio": 0.9923339477954977,
+      "peak_ratio": 0.9923339477954977,
+      "integrated_ratio": 0.996410904776632,
+      "peak_over_integrated_ratio": 0.9967911749074657
     },
     {
       "image_id": 9109,
       "n": 8,
-      "ratio": 0.9852063754519611
+      "ratio": 0.9852063754519611,
+      "peak_ratio": 0.9852063754519611,
+      "integrated_ratio": 0.9875743768685342,
+      "peak_over_integrated_ratio": 0.9969212298556787
     },
     {
       "image_id": 9118,
       "n": 16,
-      "ratio": 1.014244018470628
+      "ratio": 1.014244018470628,
+      "peak_ratio": 1.014244018470628,
+      "integrated_ratio": 1.0179831133067199,
+      "peak_over_integrated_ratio": 1.0079683637192383
     },
     {
       "image_id": 9121,
       "n": 8,
-      "ratio": 0.997944114709207
+      "ratio": 0.997944114709207,
+      "peak_ratio": 0.997944114709207,
+      "integrated_ratio": 1.0175516199626993,
+      "peak_over_integrated_ratio": 0.9902261251951212
     },
     {
       "image_id": 9124,
       "n": 8,
-      "ratio": 0.9881944187328815
+      "ratio": 0.9881944187328815,
+      "peak_ratio": 0.9881944187328815,
+      "integrated_ratio": 0.9944603306044597,
+      "peak_over_integrated_ratio": 0.9917829225483221
     },
     {
       "image_id": 9125,
       "n": 7,
-      "ratio": 0.9900110670458994
+      "ratio": 0.9900110670458994,
+      "peak_ratio": 0.9900110670458994,
+      "integrated_ratio": 0.9787606337652468,
+      "peak_over_integrated_ratio": 0.9724667904296374
     },
     {
       "image_id": 9138,
       "n": 8,
-      "ratio": 1.0081849086974375
+      "ratio": 1.0081849086974375,
+      "peak_ratio": 1.0081849086974375,
+      "integrated_ratio": 1.0063919265566894,
+      "peak_over_integrated_ratio": 1.0117999900699872
     },
     {
       "image_id": 9149,
       "n": 8,
-      "ratio": 1.0185450434042713
+      "ratio": 1.0185450434042713,
+      "peak_ratio": 1.0185450434042713,
+      "integrated_ratio": 0.9856033265044812,
+      "peak_over_integrated_ratio": 1.0124499410892547
     },
     {
       "image_id": 9159,
       "n": 8,
-      "ratio": 0.9975866352665779
+      "ratio": 0.9975866352665779,
+      "peak_ratio": 0.9975866352665779,
+      "integrated_ratio": 1.0056071003141143,
+      "peak_over_integrated_ratio": 0.9920501003235964
     },
     {
       "image_id": 9162,
       "n": 12,
-      "ratio": 0.9785704627441945
+      "ratio": 0.9785704627441945,
+      "peak_ratio": 0.9785704627441945,
+      "integrated_ratio": 0.9979588126742376,
+      "peak_over_integrated_ratio": 1.0016953078335342
     },
     {
       "image_id": 9191,
       "n": 8,
-      "ratio": 0.9850376759826379
+      "ratio": 0.9850376759826379,
+      "peak_ratio": 0.9850376759826379,
+      "integrated_ratio": 0.9989356213188321,
+      "peak_over_integrated_ratio": 0.9938297669433914
     },
     {
       "image_id": 9194,
       "n": 8,
-      "ratio": 1.0109294575860748
+      "ratio": 1.0109294575860748,
+      "peak_ratio": 1.0109294575860748,
+      "integrated_ratio": 1.0090627793687634,
+      "peak_over_integrated_ratio": 0.9924291762465971
     },
     {
       "image_id": 9197,
       "n": 8,
-      "ratio": 0.9935480292752961
+      "ratio": 0.9935480292752961,
+      "peak_ratio": 0.9935480292752961,
+      "integrated_ratio": 1.008204044650716,
+      "peak_over_integrated_ratio": 0.9925128868308997
     },
     {
       "image_id": 9198,
       "n": 8,
-      "ratio": 0.9923788619381932
+      "ratio": 0.9923788619381932,
+      "peak_ratio": 0.9923788619381932,
+      "integrated_ratio": 0.998090573292196,
+      "peak_over_integrated_ratio": 1.001833541369177
     },
     {
       "image_id": 9203,
       "n": 14,
-      "ratio": 0.9815541584619465
+      "ratio": 0.9815541584619465,
+      "peak_ratio": 0.9815541584619465,
+      "integrated_ratio": 0.9979801635664232,
+      "peak_over_integrated_ratio": 0.9839278452243141
     },
     {
       "image_id": 9209,
       "n": 10,
-      "ratio": 1.0076839111892757
+      "ratio": 1.0076839111892757,
+      "peak_ratio": 1.0076839111892757,
+      "integrated_ratio": 1.0048492435935215,
+      "peak_over_integrated_ratio": 0.9987800195980385
     },
     {
       "image_id": 9215,
       "n": 11,
-      "ratio": 1.000811125962252
+      "ratio": 1.000811125962252,
+      "peak_ratio": 1.000811125962252,
+      "integrated_ratio": 1.002222537042631,
+      "peak_over_integrated_ratio": 0.9979886808168029
     },
     {
       "image_id": 9216,
       "n": 16,
-      "ratio": 0.9979833958599267
+      "ratio": 0.9979833958599267,
+      "peak_ratio": 0.9979833958599267,
+      "integrated_ratio": 1.0129631708600866,
+      "peak_over_integrated_ratio": 0.9890354711848752
     },
     {
       "image_id": 9251,
       "n": 8,
-      "ratio": 1.001212166936274
+      "ratio": 1.001212166936274,
+      "peak_ratio": 1.001212166936274,
+      "integrated_ratio": 1.005762246398459,
+      "peak_over_integrated_ratio": 0.9990150478625185
     },
     {
       "image_id": 9256,
       "n": 8,
-      "ratio": 0.9817206443309211
+      "ratio": 0.9817206443309211,
+      "peak_ratio": 0.9817206443309211,
+      "integrated_ratio": 0.9928809122624727,
+      "peak_over_integrated_ratio": 1.0049477972237697
     },
     {
       "image_id": 9264,
       "n": 16,
-      "ratio": 1.009343811543896
+      "ratio": 1.009343811543896,
+      "peak_ratio": 1.009343811543896,
+      "integrated_ratio": 1.0167410010628783,
+      "peak_over_integrated_ratio": 0.9993057041005358
     },
     {
       "image_id": 9293,
       "n": 8,
-      "ratio": 0.9976380029337747
+      "ratio": 0.9976380029337747,
+      "peak_ratio": 0.9976380029337747,
+      "integrated_ratio": 0.9986193500367164,
+      "peak_over_integrated_ratio": 1.0001485288753964
     },
     {
       "image_id": 9330,
       "n": 8,
-      "ratio": 1.0016911008974418
+      "ratio": 1.0016911008974418,
+      "peak_ratio": 1.0016911008974418,
+      "integrated_ratio": 0.9964702257981706,
+      "peak_over_integrated_ratio": 0.9983849964970126
     },
     {
       "image_id": 9347,
       "n": 8,
-      "ratio": 0.9869355713848129
+      "ratio": 0.9869355713848129,
+      "peak_ratio": 0.9869355713848129,
+      "integrated_ratio": 1.0034880379333802,
+      "peak_over_integrated_ratio": 0.9808791752570766
     },
     {
       "image_id": 9366,
       "n": 5,
-      "ratio": 0.9647031623209549
+      "ratio": 0.9647031623209549,
+      "peak_ratio": 0.9647031623209549,
+      "integrated_ratio": 0.9919078637743886,
+      "peak_over_integrated_ratio": 0.9778541110938822
     },
     {
       "image_id": 9369,
       "n": 7,
-      "ratio": 0.9987390195170494
+      "ratio": 0.9987390195170494,
+      "peak_ratio": 0.9987390195170494,
+      "integrated_ratio": 1.0034451699823088,
+      "peak_over_integrated_ratio": 0.9976624057026698
     },
     {
       "image_id": 9386,
       "n": 16,
-      "ratio": 0.9887691120081621
+      "ratio": 0.9887691120081621,
+      "peak_ratio": 0.9887691120081621,
+      "integrated_ratio": 0.9902977134201801,
+      "peak_over_integrated_ratio": 0.9879679230883511
     },
     {
       "image_id": 9391,
       "n": 8,
-      "ratio": 1.0194168062253506
+      "ratio": 1.0194168062253506,
+      "peak_ratio": 1.0194168062253506,
+      "integrated_ratio": 1.0258819356168694,
+      "peak_over_integrated_ratio": 1.013014827160612
     },
     {
       "image_id": 9398,
       "n": 8,
-      "ratio": 0.972971421645795
+      "ratio": 0.972971421645795,
+      "peak_ratio": 0.972971421645795,
+      "integrated_ratio": 0.9852840041779221,
+      "peak_over_integrated_ratio": 0.9837387233883281
     },
     {
       "image_id": 9404,
       "n": 7,
-      "ratio": 1.0006942563447552
+      "ratio": 1.0006942563447552,
+      "peak_ratio": 1.0006942563447552,
+      "integrated_ratio": 0.9983780606786503,
+      "peak_over_integrated_ratio": 0.9899752734820516
     },
     {
       "image_id": 9406,
       "n": 8,
-      "ratio": 0.9850637106367998
+      "ratio": 0.9850637106367998,
+      "peak_ratio": 0.9850637106367998,
+      "integrated_ratio": 0.9765644107339413,
+      "peak_over_integrated_ratio": 0.9999308418775981
     },
     {
       "image_id": 9419,
       "n": 8,
-      "ratio": 1.0047968954202242
+      "ratio": 1.0047968954202242,
+      "peak_ratio": 1.0047968954202242,
+      "integrated_ratio": 0.97805620984233,
+      "peak_over_integrated_ratio": 1.029146939461833
     },
     {
       "image_id": 9424,
       "n": 8,
-      "ratio": 0.9707888184574023
+      "ratio": 0.9707888184574023,
+      "peak_ratio": 0.9707888184574023,
+      "integrated_ratio": 0.9765251200136876,
+      "peak_over_integrated_ratio": 0.989981305595548
     },
     {
       "image_id": 9444,
       "n": 16,
-      "ratio": 0.993580663993411
+      "ratio": 0.993580663993411,
+      "peak_ratio": 0.993580663993411,
+      "integrated_ratio": 1.0047917537494917,
+      "peak_over_integrated_ratio": 0.9868156124658822
     },
     {
       "image_id": 9446,
       "n": 8,
-      "ratio": 0.9738842824595524
+      "ratio": 0.9738842824595524,
+      "peak_ratio": 0.9738842824595524,
+      "integrated_ratio": 0.9664907154215368,
+      "peak_over_integrated_ratio": 1.0001759248497906
     },
     {
       "image_id": 9459,
       "n": 8,
-      "ratio": 0.9830729980505413
+      "ratio": 0.9830729980505413,
+      "peak_ratio": 0.9830729980505413,
+      "integrated_ratio": 0.9851798516080301,
+      "peak_over_integrated_ratio": 0.9971246429432785
     },
     {
       "image_id": 9469,
       "n": 8,
-      "ratio": 0.9730447854468305
+      "ratio": 0.9730447854468305,
+      "peak_ratio": 0.9730447854468305,
+      "integrated_ratio": 0.9956353320284331,
+      "peak_over_integrated_ratio": 0.9966290509087307
     },
     {
       "image_id": 9472,
       "n": 12,
-      "ratio": 1.0006245775159375
+      "ratio": 1.0006245775159375,
+      "peak_ratio": 1.0006245775159375,
+      "integrated_ratio": 1.0104318433454265,
+      "peak_over_integrated_ratio": 0.9926740930916255
     },
     {
       "image_id": 9516,
       "n": 8,
-      "ratio": 0.9921951307733063
+      "ratio": 0.9921951307733063,
+      "peak_ratio": 0.9921951307733063,
+      "integrated_ratio": 0.990140971424522,
+      "peak_over_integrated_ratio": 0.9998433289328997
     },
     {
       "image_id": 9582,
       "n": 8,
-      "ratio": 0.9989230534815272
+      "ratio": 0.9989230534815272,
+      "peak_ratio": 0.9989230534815272,
+      "integrated_ratio": 0.9871473285177039,
+      "peak_over_integrated_ratio": 1.0246025664926373
     },
     {
       "image_id": 9584,
       "n": 8,
-      "ratio": 1.0163202526658233
+      "ratio": 1.0163202526658233,
+      "peak_ratio": 1.0163202526658233,
+      "integrated_ratio": 1.0099668257229477,
+      "peak_over_integrated_ratio": 1.0052941128216333
     },
     {
       "image_id": 9585,
       "n": 8,
-      "ratio": 0.9973223754562275
+      "ratio": 0.9973223754562275,
+      "peak_ratio": 0.9973223754562275,
+      "integrated_ratio": 1.006396215549816,
+      "peak_over_integrated_ratio": 0.9805846700184555
     },
     {
       "image_id": 9593,
       "n": 8,
-      "ratio": 1.0330828973885282
+      "ratio": 1.0330828973885282,
+      "peak_ratio": 1.0330828973885282,
+      "integrated_ratio": 1.0307929633894468,
+      "peak_over_integrated_ratio": 1.0169795504277963
     },
     {
       "image_id": 9598,
       "n": 8,
-      "ratio": 1.0141040945599453
+      "ratio": 1.0141040945599453,
+      "peak_ratio": 1.0141040945599453,
+      "integrated_ratio": 1.0007714554226046,
+      "peak_over_integrated_ratio": 1.02194821731987
     },
     {
       "image_id": 9599,
       "n": 8,
-      "ratio": 0.9939650212733024
+      "ratio": 0.9939650212733024,
+      "peak_ratio": 0.9939650212733024,
+      "integrated_ratio": 0.9987380949396626,
+      "peak_over_integrated_ratio": 0.9924174186485895
     },
     {
       "image_id": 9606,
       "n": 14,
-      "ratio": 0.9913643109937426
+      "ratio": 0.9913643109937426,
+      "peak_ratio": 0.9913643109937426,
+      "integrated_ratio": 1.0005126642506672,
+      "peak_over_integrated_ratio": 0.9957606559974179
     },
     {
       "image_id": 9613,
       "n": 10,
-      "ratio": 0.9990074201930699
+      "ratio": 0.9990074201930699,
+      "peak_ratio": 0.9990074201930699,
+      "integrated_ratio": 0.9988761812873148,
+      "peak_over_integrated_ratio": 1.0008007180100713
     },
     {
       "image_id": 9624,
       "n": 11,
-      "ratio": 1.0048826309891565
+      "ratio": 1.0048826309891565,
+      "peak_ratio": 1.0048826309891565,
+      "integrated_ratio": 1.0084655146896742,
+      "peak_over_integrated_ratio": 0.9955417296757174
     },
     {
       "image_id": 9625,
       "n": 16,
-      "ratio": 0.9936754366142894
+      "ratio": 0.9936754366142894,
+      "peak_ratio": 0.9936754366142894,
+      "integrated_ratio": 0.9787797089780935,
+      "peak_over_integrated_ratio": 1.0059739151539833
     },
     {
       "image_id": 9631,
       "n": 5,
-      "ratio": 0.9965456831975504
+      "ratio": 0.9965456831975504,
+      "peak_ratio": 0.9965456831975504,
+      "integrated_ratio": 0.9955246806416628,
+      "peak_over_integrated_ratio": 1.0038771990490636
     },
     {
       "image_id": 9636,
       "n": 7,
-      "ratio": 0.9924008340309816
+      "ratio": 0.9924008340309816,
+      "peak_ratio": 0.9924008340309816,
+      "integrated_ratio": 0.9919088277128566,
+      "peak_over_integrated_ratio": 0.9986010496355222
     },
     {
       "image_id": 9661,
       "n": 16,
-      "ratio": 0.9968245305772043
+      "ratio": 0.9968245305772043,
+      "peak_ratio": 0.9968245305772043,
+      "integrated_ratio": 0.9866170835992328,
+      "peak_over_integrated_ratio": 1.0050976646798127
     },
     {
       "image_id": 9666,
       "n": 8,
-      "ratio": 1.0373693573170573
+      "ratio": 1.0373693573170573,
+      "peak_ratio": 1.0373693573170573,
+      "integrated_ratio": 1.0345540260879798,
+      "peak_over_integrated_ratio": 1.0036419895529216
     },
     {
       "image_id": 9673,
       "n": 8,
-      "ratio": 1.0102769396661517
+      "ratio": 1.0102769396661517,
+      "peak_ratio": 1.0102769396661517,
+      "integrated_ratio": 0.9936701980423934,
+      "peak_over_integrated_ratio": 1.0142214496189106
     },
     {
       "image_id": 9679,
       "n": 7,
-      "ratio": 1.0499374006126319
+      "ratio": 1.0499374006126319,
+      "peak_ratio": 1.0499374006126319,
+      "integrated_ratio": 1.0123456682265815,
+      "peak_over_integrated_ratio": 1.0142351482709835
     },
     {
       "image_id": 9681,
       "n": 8,
-      "ratio": 1.019984558979479
+      "ratio": 1.019984558979479,
+      "peak_ratio": 1.019984558979479,
+      "integrated_ratio": 0.9942090129764768,
+      "peak_over_integrated_ratio": 1.032199676057226
     },
     {
       "image_id": 9694,
       "n": 8,
-      "ratio": 1.004325232841711
+      "ratio": 1.004325232841711,
+      "peak_ratio": 1.004325232841711,
+      "integrated_ratio": 1.001765888529699,
+      "peak_over_integrated_ratio": 1.0066332225999632
     },
     {
       "image_id": 9699,
       "n": 8,
-      "ratio": 0.9952864519542999
+      "ratio": 0.9952864519542999,
+      "peak_ratio": 0.9952864519542999,
+      "integrated_ratio": 0.9740739230662978,
+      "peak_over_integrated_ratio": 1.0228695148611393
     },
     {
       "image_id": 9719,
       "n": 16,
-      "ratio": 1.0065823536207241
+      "ratio": 1.0065823536207241,
+      "peak_ratio": 1.0065823536207241,
+      "integrated_ratio": 0.9854657808033263,
+      "peak_over_integrated_ratio": 1.0074792504613808
     },
     {
       "image_id": 9721,
       "n": 8,
-      "ratio": 0.995653092579107
+      "ratio": 0.995653092579107,
+      "peak_ratio": 0.995653092579107,
+      "integrated_ratio": 0.9845697695304436,
+      "peak_over_integrated_ratio": 1.012128331036762
     },
     {
       "image_id": 9734,
       "n": 8,
-      "ratio": 0.9927802936988321
+      "ratio": 0.9927802936988321,
+      "peak_ratio": 0.9927802936988321,
+      "integrated_ratio": 0.9616208511851152,
+      "peak_over_integrated_ratio": 1.0238922381531517
     },
     {
       "image_id": 9744,
       "n": 8,
-      "ratio": 0.9955104679103792
+      "ratio": 0.9955104679103792,
+      "peak_ratio": 0.9955104679103792,
+      "integrated_ratio": 0.9984145960924287,
+      "peak_over_integrated_ratio": 0.987214718139989
     },
     {
       "image_id": 9747,
       "n": 12,
-      "ratio": 1.007984518540737
+      "ratio": 1.007984518540737,
+      "peak_ratio": 1.007984518540737,
+      "integrated_ratio": 1.0065300280016847,
+      "peak_over_integrated_ratio": 0.9975802063305625
     },
     {
       "image_id": 9791,
       "n": 8,
-      "ratio": 1.0134816737821684
+      "ratio": 1.0134816737821684,
+      "peak_ratio": 1.0134816737821684,
+      "integrated_ratio": 1.0029591061320524,
+      "peak_over_integrated_ratio": 0.9991828690812965
     },
     {
       "image_id": 9857,
       "n": 8,
-      "ratio": 0.9943317246871393
+      "ratio": 0.9943317246871393,
+      "peak_ratio": 0.9943317246871393,
+      "integrated_ratio": 0.9855472093430868,
+      "peak_over_integrated_ratio": 1.0118239742383695
     },
     {
       "image_id": 9859,
       "n": 8,
-      "ratio": 1.01989952373125
+      "ratio": 1.01989952373125,
+      "peak_ratio": 1.01989952373125,
+      "integrated_ratio": 1.0205756343870636,
+      "peak_over_integrated_ratio": 0.9995836061931493
     },
     {
       "image_id": 9860,
       "n": 8,
-      "ratio": 0.993465061635673
+      "ratio": 0.993465061635673,
+      "peak_ratio": 0.993465061635673,
+      "integrated_ratio": 0.9597855675624809,
+      "peak_over_integrated_ratio": 1.0199642181285138
     },
     {
       "image_id": 9868,
       "n": 8,
-      "ratio": 1.0075156145783317
+      "ratio": 1.0075156145783317,
+      "peak_ratio": 1.0075156145783317,
+      "integrated_ratio": 0.9997360533369757,
+      "peak_over_integrated_ratio": 1.003434934513685
     },
     {
       "image_id": 9873,
       "n": 8,
-      "ratio": 1.0108962023971455
+      "ratio": 1.0108962023971455,
+      "peak_ratio": 1.0108962023971455,
+      "integrated_ratio": 0.9958219585894297,
+      "peak_over_integrated_ratio": 1.0112614234950537
     },
     {
       "image_id": 9874,
       "n": 8,
-      "ratio": 1.029999859624131
+      "ratio": 1.029999859624131,
+      "peak_ratio": 1.029999859624131,
+      "integrated_ratio": 1.00584255368722,
+      "peak_over_integrated_ratio": 1.027583102457021
     },
     {
       "image_id": 9881,
       "n": 14,
-      "ratio": 1.018252109171781
+      "ratio": 1.018252109171781,
+      "peak_ratio": 1.018252109171781,
+      "integrated_ratio": 1.0101305031228824,
+      "peak_over_integrated_ratio": 1.0044561827119214
     },
     {
       "image_id": 9888,
       "n": 10,
-      "ratio": 1.015267132314291
+      "ratio": 1.015267132314291,
+      "peak_ratio": 1.015267132314291,
+      "integrated_ratio": 0.9915201109613956,
+      "peak_over_integrated_ratio": 1.0320706524464978
     },
     {
       "image_id": 9899,
       "n": 11,
-      "ratio": 0.9983378465443168
+      "ratio": 0.9983378465443168,
+      "peak_ratio": 0.9983378465443168,
+      "integrated_ratio": 0.9830645386896436,
+      "peak_over_integrated_ratio": 1.004873897931785
     },
     {
       "image_id": 9900,
       "n": 16,
-      "ratio": 0.9957577363346191
+      "ratio": 0.9957577363346191,
+      "peak_ratio": 0.9957577363346191,
+      "integrated_ratio": 0.9702329631824145,
+      "peak_over_integrated_ratio": 1.0098012828117238
     },
     {
       "image_id": 9910,
       "n": 7,
-      "ratio": 1.0106983849689182
+      "ratio": 1.0106983849689182,
+      "peak_ratio": 1.0106983849689182,
+      "integrated_ratio": 1.007835847692278,
+      "peak_over_integrated_ratio": 1.0160768106503122
     },
     {
       "image_id": 9935,
       "n": 16,
-      "ratio": 1.0023147997173343
+      "ratio": 1.0023147997173343,
+      "peak_ratio": 1.0023147997173343,
+      "integrated_ratio": 0.9854000353358705,
+      "peak_over_integrated_ratio": 1.008600209643331
     },
     {
       "image_id": 9940,
       "n": 8,
-      "ratio": 1.0026708724291782
+      "ratio": 1.0026708724291782,
+      "peak_ratio": 1.0026708724291782,
+      "integrated_ratio": 1.0007481124348903,
+      "peak_over_integrated_ratio": 1.0098679596623186
     },
     {
       "image_id": 9947,
       "n": 8,
-      "ratio": 1.0094591342734907
+      "ratio": 1.0094591342734907,
+      "peak_ratio": 1.0094591342734907,
+      "integrated_ratio": 1.0087719806218955,
+      "peak_over_integrated_ratio": 1.0037447446758991
     },
     {
       "image_id": 9953,
       "n": 7,
-      "ratio": 0.9595512089694795
+      "ratio": 0.9595512089694795,
+      "peak_ratio": 0.9595512089694795,
+      "integrated_ratio": 0.9744474867442915,
+      "peak_over_integrated_ratio": 0.9911685694949351
     },
     {
       "image_id": 9955,
       "n": 8,
-      "ratio": 0.9983793580195077
+      "ratio": 0.9983793580195077,
+      "peak_ratio": 0.9983793580195077,
+      "integrated_ratio": 1.0010543705801505,
+      "peak_over_integrated_ratio": 1.0045359661809101
     },
     {
       "image_id": 9967,
       "n": 8,
-      "ratio": 1.0088248067167709
+      "ratio": 1.0088248067167709,
+      "peak_ratio": 1.0088248067167709,
+      "integrated_ratio": 0.9928080754071675,
+      "peak_over_integrated_ratio": 1.0068233847763732
     },
     {
       "image_id": 9972,
       "n": 8,
-      "ratio": 1.0182930760879212
+      "ratio": 1.0182930760879212,
+      "peak_ratio": 1.0182930760879212,
+      "integrated_ratio": 1.00930363764129,
+      "peak_over_integrated_ratio": 1.015751680772949
     },
     {
       "image_id": 9992,
       "n": 16,
-      "ratio": 0.9964424759947059
+      "ratio": 0.9964424759947059,
+      "peak_ratio": 0.9964424759947059,
+      "integrated_ratio": 0.9991141437009906,
+      "peak_over_integrated_ratio": 1.0043456194142495
     },
     {
       "image_id": 9994,
       "n": 8,
-      "ratio": 0.9948618522089484
+      "ratio": 0.9948618522089484,
+      "peak_ratio": 0.9948618522089484,
+      "integrated_ratio": 1.0277435747827188,
+      "peak_over_integrated_ratio": 0.9745403924886658
     },
     {
       "image_id": 10007,
       "n": 8,
-      "ratio": 1.0074085980240266
+      "ratio": 1.0074085980240266,
+      "peak_ratio": 1.0074085980240266,
+      "integrated_ratio": 0.9984788575078103,
+      "peak_over_integrated_ratio": 0.9969216403031174
     },
     {
       "image_id": 10017,
       "n": 8,
-      "ratio": 0.9606025597010871
+      "ratio": 0.9606025597010871,
+      "peak_ratio": 0.9606025597010871,
+      "integrated_ratio": 0.9662447867509389,
+      "peak_over_integrated_ratio": 0.9625478796738915
     },
     {
       "image_id": 10020,
       "n": 12,
-      "ratio": 1.0321554558773354
+      "ratio": 1.0321554558773354,
+      "peak_ratio": 1.0321554558773354,
+      "integrated_ratio": 1.0262283777575583,
+      "peak_over_integrated_ratio": 0.9916209957780711
     },
     {
       "image_id": 10064,
       "n": 8,
-      "ratio": 0.971372553371873
+      "ratio": 0.971372553371873,
+      "peak_ratio": 0.971372553371873,
+      "integrated_ratio": 1.0055476968758317,
+      "peak_over_integrated_ratio": 0.963526650380723
     },
     {
       "image_id": 10130,
       "n": 8,
-      "ratio": 1.0113206300809638
+      "ratio": 1.0113206300809638,
+      "peak_ratio": 1.0113206300809638,
+      "integrated_ratio": 1.0143465671032503,
+      "peak_over_integrated_ratio": 0.992590002880114
     },
     {
       "image_id": 10132,
       "n": 8,
-      "ratio": 1.003967806930261
+      "ratio": 1.003967806930261,
+      "peak_ratio": 1.003967806930261,
+      "integrated_ratio": 1.0070464586034316,
+      "peak_over_integrated_ratio": 1.0010982486788353
     },
     {
       "image_id": 10133,
       "n": 8,
-      "ratio": 1.0017306676526485
+      "ratio": 1.0017306676526485,
+      "peak_ratio": 1.0017306676526485,
+      "integrated_ratio": 1.0080213749590388,
+      "peak_over_integrated_ratio": 0.9891330056611716
     },
     {
       "image_id": 10141,
       "n": 8,
-      "ratio": 0.9677700220343004
+      "ratio": 0.9677700220343004,
+      "peak_ratio": 0.9677700220343004,
+      "integrated_ratio": 0.9746237961249575,
+      "peak_over_integrated_ratio": 1.0056124406954114
     },
     {
       "image_id": 10146,
       "n": 8,
-      "ratio": 1.0081008295834613
+      "ratio": 1.0081008295834613,
+      "peak_ratio": 1.0081008295834613,
+      "integrated_ratio": 0.9969364449822796,
+      "peak_over_integrated_ratio": 1.0015178768208532
     },
     {
       "image_id": 10147,
       "n": 8,
-      "ratio": 0.9967946102479259
+      "ratio": 0.9967946102479259,
+      "peak_ratio": 0.9967946102479259,
+      "integrated_ratio": 0.989040754899114,
+      "peak_over_integrated_ratio": 1.0075229828807983
     },
     {
       "image_id": 10154,
       "n": 14,
-      "ratio": 0.9979314866575129
+      "ratio": 0.9979314866575129,
+      "peak_ratio": 0.9979314866575129,
+      "integrated_ratio": 0.9999934006637416,
+      "peak_over_integrated_ratio": 1.0004249677364805
     },
     {
       "image_id": 10161,
       "n": 10,
-      "ratio": 0.9923360806896417
+      "ratio": 0.9923360806896417,
+      "peak_ratio": 0.9923360806896417,
+      "integrated_ratio": 1.0151042754094828,
+      "peak_over_integrated_ratio": 0.9861570511978375
     },
     {
       "image_id": 10172,
       "n": 11,
-      "ratio": 0.9798839136157579
+      "ratio": 0.9798839136157579,
+      "peak_ratio": 0.9798839136157579,
+      "integrated_ratio": 1.0031920724095156,
+      "peak_over_integrated_ratio": 0.9977322234337044
     },
     {
       "image_id": 10173,
       "n": 16,
-      "ratio": 1.001444358067908
+      "ratio": 1.001444358067908,
+      "peak_ratio": 1.001444358067908,
+      "integrated_ratio": 0.9976121540270911,
+      "peak_over_integrated_ratio": 0.9959336163252468
     },
     {
       "image_id": 10179,
       "n": 5,
-      "ratio": 1.0086557705322532
+      "ratio": 1.0086557705322532,
+      "peak_ratio": 1.0086557705322532,
+      "integrated_ratio": 1.015788969667264,
+      "peak_over_integrated_ratio": 1.0108815980424943
     },
     {
       "image_id": 10184,
       "n": 7,
-      "ratio": 0.9844968951160246
+      "ratio": 0.9844968951160246,
+      "peak_ratio": 0.9844968951160246,
+      "integrated_ratio": 0.9984100900070819,
+      "peak_over_integrated_ratio": 0.9975209814075618
     }
   ],
   "casda": {
