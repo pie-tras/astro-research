@@ -120,13 +120,57 @@ def catalogue(radio, root, r1a):
             match_counts={str(n):sum(len(x)==n for x in matches) for n in sorted(set(map(len,matches)))},
             r1a_fields=r1a_fields,candidates=out)
 
-def valid_tess(product, candidate):
-    if product.get("provenance_name") not in ("SPOC","TESS-SPOC"): return False
-    if not str(product.get("dataURL","")).startswith("mast:") or not str(product["dataURL"]).endswith("_lc.fits"):return False
-    # Compare archive coordinates with propagated star at product midpoint.
-    year=Time((product["t_min"]+product["t_max"])/2,format="mjd").jyear
-    ra,dec=propagate(candidate["ra_deg"],candidate["dec_deg"],MID_YEAR,candidate["pmra_masyr"],candidate["pmdec_masyr"],year)
-    return offset(product["s_ra"],product["s_dec"],ra,dec)<=MATCH_ARCSEC
+def position_at(candidate, year):
+    return propagate(candidate["ra_deg"],candidate["dec_deg"],MID_YEAR,
+                     candidate["pmra_masyr"],candidate["pmdec_masyr"],year)
+
+
+def mast_search_radius(candidate):
+    """Mid-epoch cone including the J2000-to-DR1 proper-motion track + 5 arcsec.
+
+    CAOM positions are not consistently at the observation date. The metadata
+    time filter is 2023–2025; include endpoint years bracketing that interval.
+    Return degrees; this wider cone retrieves candidates, not associations.
+    """
+    ra,dec=candidate["ra_deg"],candidate["dec_deg"]
+    radius=max(float(offset(*position_at(candidate,year),ra,dec))
+               for year in (2000.,2015.5,2016.,2023.,2026.))
+    return (radius+5.)/3600
+
+
+def canonical_tic(value):
+    """Reject non-TIC target names; normalize zero-padded TIC identifiers."""
+    m=re.fullmatch(r"(?:TIC\s*)?([0-9]+)",str(value).strip(),re.I)
+    return str(int(m.group(1))) if m and int(m.group(1))>0 else None
+
+
+def tess_association(product,candidate):
+    """Candidate match to documented plausible CAOM coordinate conventions.
+
+    Position evidence is not a Gaia-to-TIC cross-ID. Require a unique TIC
+    across matched products and confirm the same TICID in the FITS header.
+    Allow J2000 (TIC), Gaia J2015.5/J2016, and product observation midpoint;
+    do not match arbitrary positions along an inflated proper-motion cone.
+    """
+    if product.get("provenance_name") not in ("SPOC","TESS-SPOC"):return None
+    if not str(product.get("dataURL","")).startswith("mast:") or not str(product["dataURL"]).endswith("_lc.fits"):return None
+    tic=canonical_tic(product.get("target_name"))
+    if tic is None:return None
+    try:
+        ra,dec,tmin,tmax=map(float,(product["s_ra"],product["s_dec"],product["t_min"],product["t_max"]))
+        if not np.isfinite([ra,dec,tmin,tmax]).all() or not 0<=ra<360 or not -90<=dec<=90 or tmin>tmax:return None
+        year=float(Time((tmin+tmax)/2,format="mjd").jyear)
+        distances={label:float(offset(ra,dec,*position_at(candidate,epoch))) for label,epoch in
+                   (("J2000",2000.),("J2015.5",2015.5),("J2016",2016.),("observation_midpoint",year))}
+    except (ValueError,TypeError,KeyError):return None
+    nearest=min(distances,key=distances.get)
+    if distances[nearest]>MATCH_ARCSEC:return None
+    return dict(tic=tic,closest_epoch=nearest,separation_arcsec=distances[nearest],
+                epoch_separations_arcsec=distances)
+
+
+def valid_tess(product,candidate):
+    return tess_association(product,candidate) is not None
 
 def overlapping_products(meta,candidate):
     """One verified-position SPOC product per sector, by provenance/cadence.
@@ -134,8 +178,11 @@ def overlapping_products(meta,candidate):
     """
     if meta.get("status")!="COMPLETE": return [],"incomplete metadata"
     if meta.get("paging",{}).get("pagesFiltered",1)>1:return [],"truncated metadata"
-    products=[p for p in meta["data"] if valid_tess(p,candidate)]
-    if len({str(p["target_name"]) for p in products})>1:return [],"multiple TIC IDs"
+    products=[]
+    for p in meta["data"]:
+        match=tess_association(p,candidate)
+        if match is not None:products.append(dict(p,association=match))
+    if len({p["association"]["tic"] for p in products})>1:return [],"multiple TIC IDs"
     chosen=[]
     for sector in sorted(set(p["sequence_number"] for p in products)):
         g=[p for p in products if p["sequence_number"]==sector]
@@ -169,9 +216,10 @@ def intervals_state(time, flux, error, good, cadence, lo, hi, baseline, scatter)
     return dict(good_coverage=cover,classified_coverage=classified,g=g,state="on" if g>=.8 else "off" if g<=.2 else "mixed")
 
 def tess_screen(path, product, candidate):
+    if tess_association(product,candidate) is None:raise ValueError("No positional TIC association")
     with fits.open(path) as h:
         hdr=h[0].header; tab=h[1].data; th=h[1].header
-        if str(hdr.get("TICID",""))!=str(product["target_name"]):raise ValueError("TIC ID mismatch")
+        if canonical_tic(hdr.get("TICID")) is None or canonical_tic(hdr.get("TICID"))!=canonical_tic(product["target_name"]):raise ValueError("TIC ID mismatch")
         if str(th.get("TIMESYS","")).upper()!="TDB" or str(th.get("TIMEUNIT","")).lower() not in ("d","day"):
             raise ValueError("Unsupported time system")
         crowd=th.get("CROWDSAP",hdr.get("CROWDSAP"))
@@ -192,8 +240,16 @@ def tess_screen(path, product, candidate):
         epochs={}
         for e in candidate["epochs"]:
             if time[0]-cadence/2>e["bjd_end"] or time[-1]+cadence/2<e["bjd_start"]:continue
-            epochs[str(e["image_id"])]=intervals_state(time,flux,error,good,cadence,e["bjd_start"],e["bjd_end"],baseline,scatter)
-        return dict(tic=str(product["target_name"]),sector=int(product["sequence_number"]),obsid=int(product["obsid"]),
+            state=intervals_state(time,flux,error,good,cadence,e["bjd_start"],e["bjd_end"],baseline,scatter)
+            # Nominal cadence timestamps can overlap even when every cadence
+            # is flagged; record quality counts independently of good coverage.
+            nominal=(time+cadence/2>e["bjd_start"])&(time-cadence/2<e["bjd_end"])
+            flags,counts=np.unique(quality[nominal],return_counts=True)
+            state.update(n_nominal_cadences=int(nominal.sum()),
+                         n_quality_zero_cadences=int(np.sum(nominal&(quality==0))),
+                         nominal_quality_counts={str(int(q)):int(n) for q,n in zip(flags,counts)})
+            epochs[str(e["image_id"])]=state
+        return dict(tic=canonical_tic(product["target_name"]),association=tess_association(product,candidate),sector=int(product["sequence_number"]),obsid=int(product["obsid"]),
                     crowd=float(crowd),cadence_sec=cadence*86400,n_good=int(good.sum()),scatter_fraction=scatter,epochs=epochs)
 
 def ztf_screen(path,candidate):
@@ -225,3 +281,4 @@ if __name__=="__main__":
     p.add_argument("--r1a-results",required=True,type=Path);p.add_argument("--output",required=True,type=Path)
     a=p.parse_args()
     a.output.write_text(json.dumps(catalogue(a.radio_dir,a.optical_dir,a.r1a_results),indent=2,allow_nan=False)+"\n")
+
