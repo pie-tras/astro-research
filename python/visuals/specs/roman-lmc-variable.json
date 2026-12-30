@@ -13,11 +13,50 @@
   "kind": "diffphot",
   "run": "diffphot/runs/roman-lmc"
  },
+ "meaning": {
+  "probably": "Two stars that eclipse each other. This one is not a guess: OGLE, a survey that watched these stars for years, lists it as an eclipsing pair with an orbit of 3.8 days.",
+  "groups": [
+   {
+    "what": "What our images show",
+    "why": "The star is steady for most of the 21 hours and then loses almost half its light. That is one star moving in front of the other."
+   }
+  ],
+  "others": [
+   {
+    "what": "A planet passing in front",
+    "verdict": "Ruled out",
+    "why": "Even a planet like Jupiter blocks only about 1% of the light of a star like the Sun."
+   },
+   {
+    "what": "A pulsating star, or dust",
+    "verdict": "Ruled out",
+    "why": "OGLE saw the dips return on time, orbit after orbit. Dust does not keep such time, and a pulsating star does not stay steady between dips."
+   }
+  ],
+  "next": [
+   {
+    "what": "Nothing, to know what it is.",
+    "why": "We use it to test the search: a search that misses this star would be broken."
+   },
+   {
+    "what": "A full orbit in infrared light.",
+    "why": "Together with OGLE's visible light, it would show how hot each of the two stars is."
+   }
+  ],
+  "sources": [
+   {
+    "text": "OGLE's list of eclipsing pairs in this galaxy",
+    "url": "https://www.astrouw.edu.pl/ogle/ogle4/OCVS/"
+   }
+  ]
+ },
  "flow_title": "How this variable star was found",
  "flow": [
   {
    "step": "Download the calibrated images",
-   "methods": ["data"],
+   "methods": [
+    "data"
+   ],
    "text": "Repeated images of one crowded field with one detector and one filter.",
    "tool": "diffphot (fetch)",
    "from": [
@@ -30,7 +69,9 @@
   },
   {
    "step": "Subtract a reference",
-   "methods": ["difference"],
+   "methods": [
+    "difference"
+   ],
    "text": "Build a reference from the images and take it away from each, so that only change remains.",
    "tool": "diffphot (pipeline)",
    "count": {
@@ -40,7 +81,9 @@
   },
   {
    "step": "Find what changed",
-   "methods": ["light-curves"],
+   "methods": [
+    "light-curves"
+   ],
    "text": "Group changes at one place and measure the brightness there in every image.",
    "tool": "diffphot (events)",
    "count": {
@@ -55,7 +98,9 @@
   },
   {
    "step": "Take the strongest",
-   "methods": ["published"],
+   "methods": [
+    "published"
+   ],
    "text": "The event with the highest signal to noise. OGLE already lists it as an eclipsing pair of stars, OGLE-LMC-ECL-13722.",
    "count": 1,
    "unit": "star, on this page"

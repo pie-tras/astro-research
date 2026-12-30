@@ -122,6 +122,30 @@ Distance errors are formal.
 
 </details>
 
+## What this probably is
+
+Icy bodies of the Kuiper Belt, the ring of leftovers from the birth of the planets that lies beyond Neptune. We know how far away they are, but not their orbits, so the finer types below are guesses.
+
+* **9 at 39 to 58 au:** In the main Kuiper Belt or just outside it, where most known bodies of this kind are.
+* **RXL0226, at 69 au:** Farther out than the main belt. It is probably on a long, stretched orbit, like bodies that Neptune once threw outwards.
+* **RXL0224, at 27 au:** A little closer than Neptune. It may be passing through on a stretched orbit, as Pluto does at times.
+* **How big they are:** Most are probably some tens of kilometres across, the largest up to about 200. This is our own rough estimate from their brightness. A dark surface would mean a bigger body.
+
+| Other explanation | How likely | Why |
+| --- | --- | --- |
+| An asteroid between Mars and Jupiter | Ruled out | At 2 to 3 au it would shift against the stars in quite another way as Roman moves. The measured paths fit only distances of 27 au and more. |
+| An unknown planet | Ruled out | A body the size of the Earth at these distances would shine thousands of times brighter. |
+| Chance, or a fault in the images | Unlikely for 9, open for 2 | Shuffled data gave no false body, and nine also show in images that the search did not use. For RXL0158 and RXL0214 that test could not decide. |
+| A known body on a poor orbit | Possible | If somebody saw one of them years ago for a short time, its predicted place could be far off today. We compared with the known orbits, and nine of them also with short sightings that have no orbit yet. |
+
+**What would settle it**
+
+* **Seeing them again within months.** That is what turns a distance into an orbit. The longer we wait, the larger the area where each one could be. They are very faint, so it takes a large telescope, or Roman itself.
+* **Older images.** If one of them shows in an image taken years ago, its orbit is settled almost at once.
+* **Colours.** Bodies formed in different places have different surfaces. Comparing filters could tell which of them belong together.
+
+Sources: [The Kuiper Belt (NASA)](https://science.nasa.gov/solar-system/kuiper-belt/facts/), [Kinds of orbits beyond Neptune](https://en.wikipedia.org/wiki/Classical_Kuiper_belt_object).
+
 ## How the unlisted slow movers were found
 
 ![Data sources, steps and what was left after each](flow.webp)

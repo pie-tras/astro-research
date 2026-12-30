@@ -1,0 +1,317 @@
+{
+ "id": "roman-lmc-nineteen",
+ "title": "Nineteen faint stars that dim within hours",
+ "field": "These stars",
+ "lead": 161102902047015,
+ "summary": "Faint stars toward the Large Magellanic Cloud that fade and recover within hours. Most are probably pairs of stars that eclipse each other. We posted them on Skydex on 30 December 2026 as stars in no list we knew. Since then we found that a JWST survey had already listed three of them.",
+ "links": [
+  {
+   "text": "The 19 on Skydex",
+   "url": "https://skydex.org/roman-lmc-nineteen-variable-stars"
+  },
+  {
+   "text": "The JWST survey that listed three of them first",
+   "url": "https://arxiv.org/abs/2506.21971"
+  }
+ ],
+ "objects": [
+  {
+   "id": 161248662054610,
+   "name": "RLMC-161248662054610",
+   "note": "Pair, probably: dipped once in 21 hours, so its orbit is unknown"
+  },
+  {
+   "id": 161303882053074,
+   "name": "RLMC-161303882053074",
+   "note": "Pair, probably: dipped once in 21 hours, so its orbit is unknown"
+  },
+  {
+   "id": 161232762049467,
+   "name": "RLMC-161232762049467",
+   "note": "Pair or pulsating star: 11.9 hours between minima"
+  },
+  {
+   "id": 160684682048459,
+   "name": "RLMC-160684682048459",
+   "note": "Very close pair, probably: orbit 9.9 hours"
+  },
+  {
+   "id": 160841242048338,
+   "name": "RLMC-160841242048338",
+   "note": "Very close pair, probably: orbit 8.5 hours. JWST listed it first"
+  },
+  {
+   "id": 160983362052887,
+   "name": "RLMC-160983362052887",
+   "note": "Close pair, probably: orbit 8.3 hours. JWST listed it first, as a possible rotating star"
+  },
+  {
+   "id": 161058222045408,
+   "name": "RLMC-161058222045408",
+   "note": "Very close pair, probably: orbit 8.2 hours, if both dips are alike"
+  },
+  {
+   "id": 161252082044850,
+   "name": "RLMC-161252082044850",
+   "note": "Very close pair, probably: orbit 8.0 hours, if both dips are alike"
+  },
+  {
+   "id": 161157062054787,
+   "name": "RLMC-161157062054787",
+   "note": "Very close pair, probably: orbit 7.1 hours, if both dips are alike"
+  },
+  {
+   "id": 160668342046303,
+   "name": "RLMC-160668342046303",
+   "note": "Very close pair, probably: orbit 8.6 hours"
+  },
+  {
+   "id": 160622802046005,
+   "name": "RLMC-160622802046005",
+   "note": "Pair with some room, probably: orbit 18.8 hours"
+  },
+  {
+   "id": 160990862055694,
+   "name": "RLMC-160990862055694",
+   "note": "Pair with some room, probably: orbit 12.5 hours, if both dips are alike"
+  },
+  {
+   "id": 160985342050332,
+   "name": "RLMC-160985342050332",
+   "note": "Very close pair, probably: orbit 7.2 hours, if both dips are alike. JWST listed it first"
+  },
+  {
+   "id": 161113142045113,
+   "name": "RLMC-161113142045113",
+   "note": "Pair, probably: dipped once in 21 hours, so its orbit is unknown"
+  },
+  {
+   "id": 160686002050023,
+   "name": "RLMC-160686002050023",
+   "note": "Pair, probably: dipped once in 21 hours, so its orbit is unknown"
+  },
+  {
+   "id": 161004502054487,
+   "name": "RLMC-161004502054487",
+   "note": "Pair with some room, probably: orbit 13.9 hours"
+  },
+  {
+   "id": 161102902047015,
+   "name": "RLMC-161102902047015",
+   "note": "Pair with some room, probably: orbit 20.0 hours, if both dips are alike"
+  },
+  {
+   "id": 160901662049040,
+   "name": "RLMC-160901662049040",
+   "note": "Pair, probably: dipped once in 21 hours, so its orbit is unknown"
+  },
+  {
+   "id": 161044822054403,
+   "name": "RLMC-161044822054403",
+   "note": "Pair with some room, probably: orbit 23.8 hours"
+  }
+ ],
+ "source": {
+  "kind": "diffphot",
+  "run": "diffphot/runs/roman-lmc",
+  "frames": 26
+ },
+ "meaning": {
+  "probably": "Two stars that circle each other closely. The light drops each time one passes in front of the other, although neither star changes. We judge this from the shape and timing of the light curves alone, so these are candidates.",
+  "groups": [
+   {
+    "what": "8 very close pairs",
+    "why": "Their brightness changes almost all the time. If they are pairs, one orbit takes 7 to 10 hours, as is common for stars so close that they touch. For two of them the JWST survey says the same, with the same timing."
+   },
+   {
+    "what": "5 pairs with some room between them",
+    "why": "They show separate dips with steady light in between. One orbit would take 12 to 24 hours."
+   },
+   {
+    "what": "5 that dipped once",
+    "why": "Probably pairs with longer orbits. One dip in 21 hours can't prove that."
+   },
+   {
+    "what": "1 that changes smoothly",
+    "why": "A pair, or a pulsating star. RLMC-161232762049467 has the rhythm of an RR Lyrae star, a common kind of pulsating star, but is somewhat fainter than those in the same images."
+   }
+  ],
+  "others": [
+   {
+    "what": "A planet passing in front",
+    "verdict": "Very unlikely",
+    "why": "A planet like Jupiter blocks about 1% of the light of a star like the Sun. These stars lose about 15% to 70%."
+   },
+   {
+    "what": "A pulsating star",
+    "verdict": "Unlikely for most",
+    "why": "The JWST survey found 49 pulsating stars in part of this field, and none changes by more than about 25% in infrared light. 15 of our 19 change by more. It stays open for the smooth one."
+   },
+   {
+    "what": "Unsteady fusion",
+    "verdict": "Very unlikely",
+    "why": "Fusion deep inside a star does not change within hours. Stars that pulsate do so because a layer near the surface traps heat and lets it go again."
+   },
+   {
+    "what": "Dust around the star",
+    "verdict": "Unlikely for 14, open for 5",
+    "why": "Dust around young stars makes dips of about half a day to two days that change their shape each time. 14 of ours have shorter, regular minima. For the five that dipped once we can't tell."
+   },
+   {
+    "what": "Dark spots on a turning star",
+    "verdict": "Unlikely for most",
+    "why": "Spots change the light smoothly, once per turn, and rarely by this much. The JWST survey does file one of ours, RLMC-160983362052887, under rotating stars, but that is its group for everything without a clear type, and it gives a different rhythm."
+   },
+   {
+    "what": "A fault in the images",
+    "verdict": "Unlikely",
+    "why": "All 19 change in the same way in images that the search did not use. Those are from the same night, though, so other nights are the better test."
+   }
+  ],
+  "next": [
+   {
+    "what": "Other nights.",
+    "why": "If the dips return on time, the orbits are real. Roman also took images of this field on 9, 10 and 17 November. A second analysis of those, still in review, finds the same rhythm for 8 of the 19."
+   },
+   {
+    "what": "Several colours.",
+    "why": "A pulsating star changes colour as it heats and cools. Two similar stars that eclipse each other hardly do. Roman has already taken images of this field in eight filters."
+   },
+   {
+    "what": "A model of each pair.",
+    "why": "With a full orbit in two colours, the shape of the dips gives the relative sizes and temperatures of the two stars."
+   },
+   {
+    "what": "Spectra.",
+    "why": "They would show the two stars moving back and forth, which is proof. At this faintness, in such a crowded field, that is hard even for the largest telescopes."
+   }
+  ],
+  "sources": [
+   {
+    "text": "Periods of contact binaries (Rucinski 2007)",
+    "url": "https://arxiv.org/abs/0708.3020"
+   },
+   {
+    "text": "The JWST survey (Wang and colleagues 2025)",
+    "url": "https://arxiv.org/abs/2506.21971"
+   },
+   {
+    "text": "Dust dips of young stars (Ansdell and colleagues 2016)",
+    "url": "https://arxiv.org/abs/1510.08853"
+   },
+   {
+    "text": "Transit depths (University of Nebraska)",
+    "url": "https://astro.unl.edu/newRTs/Transits/background/Transit1.html"
+   },
+   {
+    "text": "Why stars pulsate",
+    "url": "https://en.wikipedia.org/wiki/Asteroseismology"
+   },
+   {
+    "text": "The analysis in review",
+    "url": "https://github.com/pie-tras/astro-research/pull/44"
+   }
+  ]
+ },
+ "flow_title": "How these stars were found",
+ "flow": [
+  {
+   "step": "Download the calibrated images",
+   "methods": [
+    "data"
+   ],
+   "text": "Repeated images of one crowded field with one detector and one filter.",
+   "tool": "diffphot (fetch)",
+   "from": [
+    "Public Roman images, program 1018, Large Magellanic Cloud"
+   ],
+   "count": {
+    "rows": "diffphot/runs/roman-lmc/images.parquet"
+   },
+   "unit": "images"
+  },
+  {
+   "step": "Subtract a reference",
+   "methods": [
+    "difference"
+   ],
+   "text": "Build a reference from the images and take it away from each, so that only change remains.",
+   "tool": "diffphot (pipeline)",
+   "count": {
+    "rows": "diffphot/runs/roman-lmc/sources.parquet"
+   },
+   "unit": "stars measured in the reference"
+  },
+  {
+   "step": "Find what changed",
+   "methods": [
+    "light-curves"
+   ],
+   "text": "Group changes at one place and measure the brightness there in every image.",
+   "tool": "diffphot (events)",
+   "count": {
+    "rows": "diffphot/runs/roman-lmc/events.parquet"
+   },
+   "unit": "events",
+   "out": [
+    {
+     "why": "Stars that stayed constant"
+    }
+   ]
+  },
+  {
+   "step": "Compare with what others published",
+   "methods": [
+    "published"
+   ],
+   "text": "Match against the catalogues of variable stars and every public list we knew for this field, by 30 December 2026.",
+   "tool": "findings/match_ogle.py, rank.py",
+   "from": [
+    "OGLE, Gaia, VMC, VSX, and lists on Skydex, Zenodo and Hugging Face"
+   ],
+   "count": 43,
+   "unit": "in none of them",
+   "out": [
+    {
+     "count": 257,
+     "why": "already listed somewhere"
+    }
+   ]
+  },
+  {
+   "step": "Test on images the search did not use",
+   "methods": [
+    "unused",
+    "candidates"
+   ],
+   "text": "Measure the same stars in 130 other images of that night, and keep the strongest that change in the same way.",
+   "tool": "findings/repeat_lmc.py",
+   "count": 19,
+   "unit": "pass, posted on Skydex",
+   "out": [
+    {
+     "count": 24,
+     "why": "with weaker evidence, or flagged by Gaia"
+    }
+   ]
+  },
+  {
+   "step": "Compare with one more list",
+   "methods": [
+    "published"
+   ],
+   "text": "After posting we found a survey with the James Webb Space Telescope that covers part of this field.",
+   "from": [
+    "Wang and colleagues 2025, 304 periodic stars"
+   ],
+   "count": 16,
+   "unit": "still in no list we know of",
+   "out": [
+    {
+     "count": 3,
+     "why": "listed there first"
+    }
+   ]
+  }
+ ]
+}

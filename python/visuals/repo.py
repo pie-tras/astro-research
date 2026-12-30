@@ -53,6 +53,11 @@ def readme(spec, scene, steps, media):
     for q in o:
         m = [f"![{q['name']}, {k}]({f})" for k, f in media[q["name"]].items() if f]
         lines += [f"<details{' open' if len(o) == 1 else ''}><summary>{q['name']}</summary>", "", "\n\n".join(m), "", "</details>", ""]
+    if m := spec.raw.get("meaning"):
+        lines += ["## What this probably is", "", m["probably"], ""] + [f"* **{x['what']}:** {x['why']}" for x in m.get("groups", [])] + [""]
+        lines += ["| Other explanation | How likely | Why |", "| --- | --- | --- |"] + [f"| {cell(x['what'])} | {cell(x['verdict'])} | {cell(x['why'])} |" for x in m["others"]]
+        lines += ["", "**What would settle it**", ""] + [f"* **{x['what']}** {x['why']}" for x in m["next"]]
+        lines += ["", "Sources: " + ", ".join(f"[{x['text']}]({x['url']})" for x in m.get("sources", [])) + ".", ""]
     if steps:
         lines += [f"## {spec.raw.get('flow_title', 'How this was found')}", "", "![Data sources, steps and what was left after each](flow.webp)", "",
                   "| Step | Tool | Left | How it works |", "| --- | --- | --- | --- |"]

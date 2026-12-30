@@ -23,6 +23,24 @@ The event with the highest signal to noise in 130 Roman images of one crowded fi
 
 </details>
 
+## What this probably is
+
+Two stars that eclipse each other. This one is not a guess: OGLE, a survey that watched these stars for years, lists it as an eclipsing pair with an orbit of 3.8 days.
+
+* **What our images show:** The star is steady for most of the 21 hours and then loses almost half its light. That is one star moving in front of the other.
+
+| Other explanation | How likely | Why |
+| --- | --- | --- |
+| A planet passing in front | Ruled out | Even a planet like Jupiter blocks only about 1% of the light of a star like the Sun. |
+| A pulsating star, or dust | Ruled out | OGLE saw the dips return on time, orbit after orbit. Dust does not keep such time, and a pulsating star does not stay steady between dips. |
+
+**What would settle it**
+
+* **Nothing, to know what it is.** We use it to test the search: a search that misses this star would be broken.
+* **A full orbit in infrared light.** Together with OGLE's visible light, it would show how hot each of the two stars is.
+
+Sources: [OGLE's list of eclipsing pairs in this galaxy](https://www.astrouw.edu.pl/ogle/ogle4/OCVS/).
+
 ## How this variable star was found
 
 ![Data sources, steps and what was left after each](flow.webp)

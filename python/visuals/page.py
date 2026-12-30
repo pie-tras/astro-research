@@ -14,7 +14,7 @@ def write(spec, out, to, media, shared=None):
     """The page in `to`, from the scene in `out`. Pages side by side can share their script and stars, in the folder above them."""
     data = {"title": spec.title, "summary": spec.raw.get("summary", ""), "links": spec.raw.get("links", []), "field": spec.raw.get("field", spec.title),
             "lead": spec.labels[spec.lead], "scene": json.loads((out / "scene.json").read_text()), "media": media,
-            "flow_title": spec.raw.get("flow_title", "How this was found"), "flow": flow.steps(spec) if spec.raw.get("flow") else [],
+            "flow_title": spec.raw.get("flow_title", "How this was found"), "meaning": spec.raw.get("meaning"), "flow": flow.steps(spec) if spec.raw.get("flow") else [],
             "methods": "../methods.html" if shared else SITE + "methods.html"}
 
     def script(name, value, path):

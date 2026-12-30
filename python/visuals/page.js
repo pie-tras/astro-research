@@ -111,7 +111,7 @@ canvas.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.
 canvas.onkeydown = e => { const k = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key]; if (k) { e.preventDefault(); turn(...k); } else if (e.key === '+' || e.key === '=') zoom(1.3); else if (e.key === '-') zoom(1 / 1.3); };
 
 const SAYS = {
-  blink: S.planets ? 'Three visits, first plain and then with circles at the predicted places. The stars stay put.' : 'Every image in time order. The ring on the light curve marks the one on show.',
+  blink: S.planets ? 'Three visits, first plain and then with circles at the predicted places. The stars stay put.' : 'Images in time order. The ring on the light curve marks the one on show.',
   track: 'All visits along the path. The close-up follows the object, and the median beside it builds up the light that moves with it.',
   curve: 'Brightness in every image.' };
 function choose(name) {
@@ -137,6 +137,19 @@ function choose(name) {
 }
 for (const o of S.objects) { const b = el('button', o.name); b.onclick = () => choose(o.name); $('names').append(b); }
 if (S.objects.length < 2) $('names').hidden = true;
+if (!F.meaning) $('meaning').remove();
+else {
+  const m = F.meaning, box = $('meaning');
+  const list = (title, rows) => {
+    if (!rows?.length) return;
+    const dl = el('dl');
+    for (const r of rows) { const dt = el('dt', r.what.replace(/\.$/, '')); if (r.verdict) dt.append(el('span', r.verdict)); dl.append(dt, el('dd', r.why)); }
+    if (title) box.append(el('h3', title)); box.append(dl);
+  };
+  box.append(el('p', m.probably, 'main')); list('', m.groups);
+  list('Other explanations', m.others); list('What would settle it', m.next);
+  if (m.sources?.length) { const p = el('p', 'Sources: ', 'from-where'); m.sources.forEach((s, i) => { const a = el('a', s.text); a.href = s.url; p.append(i ? ', ' : '', a); }); box.append(p); }
+}
 if (!F.flow.length) $('flow').remove();
 else for (const s of F.flow) {
   const li = el('li'), from = el('div'), step = el('div', '', 'step'), out = el('div');
