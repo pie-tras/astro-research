@@ -22,6 +22,10 @@ from Python `gaiaphot.microlens`.
 Each band has its own source flux and blended flux. The disc is a one-dimensional integral around its edge,
 not a table. Single points hundreds of errors from their neighbours are left out.
 
+The blended flux of a lens cannot be negative: the lensed star is at most as bright as all the light outside the
+event. Difference images have no such zero, so give `--difference-flux` for them (`difference_flux=True` in Python).
+A band that shows no light outside the event, less than 3 errors, is never limited.
+
 ## Verdicts
 
 | Verdict | Meaning |
@@ -66,7 +70,7 @@ This fits every star in a dataset's `measurements` and writes those called `lens
 | Disc magnification against direct integration, 1,500 cases | 3e-10, relative |
 | Limb-darkened disc against direct integration, 60 cases | 3e-10, relative |
 | Against VBMicrolensing 5.7, which reads a table | up to 2e-3, the coarseness of the table |
-| Chi-squared against scipy started from the truth, 200 simulated planets | at most 0.3 higher |
+| Chi-squared against scipy started from the truth, 200 simulated planets | at most 0.3 higher, 0.5 without negative blend |
 | Simulated planet of 0.3 Jupiter masses at 4 kpc, from the light curves of two telescopes 0.005 au apart to `correlate lenses` | mass, distance and parallax within 3 errors; mass error 5% |
 | Einstein times against MOA's published point-lens fits, 446 events | median difference 7e-6; 97% within 0.1% |
 
@@ -77,10 +81,13 @@ Einstein times are 0.02 to 2 days. Rows are how much the event improves chi-squa
 
 | Improvement | Planets called lens | Planets called unclear | Flares called flare | Flares called lens |
 | --- | --- | --- | --- | --- |
-| 100 to 300 | 0% | 100% | 75% | 0% |
-| 300 to 1,000 | 26% | 74% | 93% | 0% |
-| 1,000 to 10,000 | 87% | 13% | 94% | 0% |
+| 100 to 300 | 5% | 95% | 78% | 0% |
+| 300 to 1,000 | 35% | 64% | 93% | 0% |
+| 1,000 to 10,000 | 96% | 4% | 94% | 0% |
 | above 10,000 | 99% | 0% | 92% | 0% |
+
+The planets' stars have no blended light, the case in which ruling out negative light helps most. Allowing it, 26%
+and 87% are called lens in the middle rows.
 
 The flares were drawn from the same template that is fitted, so real flares are the harder test.
 
@@ -96,7 +103,7 @@ The flares were drawn from the same template that is fitted, so real flares are 
 Half of them are `neither` at 2 minutes because real flares have several peaks. At 12 minutes most have too
 little left to judge: fewer than 5 points, or too small an improvement.
 
-2,143 light curves of the MOA-II nine-year survey, sorted by eye by its authors. The meaning of the letters for
+2,143 light curves of the MOA-II nine-year survey, from difference images, sorted by eye by its authors. The meaning of the letters for
 rejected objects is not documented:
 
 | MOA's label | Stars | lens | flare | unclear | neither | nothing |
@@ -125,6 +132,9 @@ Both free-floating planet candidates in these fields, MOA-9y-5919 and MOA-9y-770
 * **Gaia.** Of 80 events from its microlensing table, 20 are `lens` in G and 29 are `nothing`, mostly because
   Gaia has too few points during the event. Adding BP and RP lowers the 20 to 9, since they have many
   bad points. Use G alone.
+* **Only one other shape is tried.** `lens` means better than a flare. A lopsided bump can fit as well: two stars called
+  lens in the first 21% of the full Gaia run, 4040337930836394112 and 6736356900405606784, were like that, also without
+  negative blended light. Long events with a large `rho` deserve doubt: that needs a very slow lens or a giant star.
 * **Motion of the Earth** during long events is not modelled. It does not matter for planets.
 
 ## Speed
@@ -145,7 +155,7 @@ many starts and finds the right one. On 4 cores it takes 19 ms per star.
 ## Repeat it
 
 ```sh
-pip install scipy VBMicrolensing MulensModel astropy
+./setup-python && . .venv/bin/activate       # once
 python python/lens_validate.py               # about a minute
 python python/lens_bench.py --slow
 python python/lens_known.py tess data/tess   # 60 MB

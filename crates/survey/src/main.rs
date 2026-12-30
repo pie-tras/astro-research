@@ -8,6 +8,7 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::Duration;
 use survey::config::{self, Config};
+use survey::export;
 use survey::machine::{self, Machine};
 use survey::manifest::{self, Section};
 use survey::progress::{Live, Plain};
@@ -48,6 +49,20 @@ enum Command {
         /// Run folder to add them to
         #[arg(long)]
         dir: Option<PathBuf>,
+    },
+    /// Pack the parts worth sharing into one file, also from an unfinished run
+    Export {
+        /// Lists of stars to include with their light curves and all their events: csv files with a column source_id
+        stars: Vec<PathBuf>,
+        /// Run folder; found by itself if there is only one
+        #[arg(long)]
+        dir: Option<PathBuf>,
+        /// Also include the light curves of this many stars with a passing event, picked evenly. About 5 kB each
+        #[arg(long, default_value_t = 2000)]
+        curves: usize,
+        /// File to write. By default beside the run folder, such as data/gaia-20pct.tar
+        #[arg(long, short)]
+        out: Option<PathBuf>,
     },
     /// For scripts: create a run folder without starting
     Init {
@@ -445,6 +460,45 @@ fn start(a: &Run) -> Result<ExitCode> {
     Ok(code(&end))
 }
 
+fn pack(lists: &[PathBuf], dir: &Path, curves: usize, out: Option<PathBuf>) -> Result<()> {
+    let (store, cfg) = open(dir)?;
+    let mut opt = export::Options { curves, ..Default::default() };
+    for l in lists {
+        opt.stars.extend(export::read_stars(l)?);
+        opt.notes.push((l.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), std::fs::read(l)?));
+    }
+    let (plan, entries, recipe) = (manifest::read_plan(&store)?, manifest::read(&store)?, cfg.recipe());
+    let mut done = Vec::new();
+    for s in &plan {
+        if let Some(e) = entries.get(&s.id) && manifest::todo(&store, s, Some(e), &recipe)? == manifest::Todo::Done {
+            done.push((s, e));
+        }
+    }
+    let percent = 100.0 * done.len() as f64 / plan.len() as f64;
+    let percent = if percent < 10.0 { format!("{percent:.1}") } else { format!("{:.0}", percent.floor()) };
+    let base = std::path::absolute(dir)?;
+    let name = format!("{}-{percent}pct", base.file_name().map_or("gaia".into(), |n| n.to_string_lossy()));
+    let out = out.unwrap_or_else(|| base.with_file_name(format!("{name}.tar")));
+    let steps = 2 * done.len();
+    let screen = std::io::stderr().is_terminal();
+    let tell = |n: usize| {
+        if screen && (n.is_multiple_of(50) || n == steps) {
+            eprint!("\rReading {} ... {}%{}", plural(done.len() as u64, "finished file"), 100 * n / steps, if n == steps { "\n" } else { "" });
+        }
+    };
+    // The file may end up in public, where the computer is nobody's business.
+    let about: String = status::report(&store, &cfg, share_of(&store)?)?.lines().filter(|l| !l.starts_with("  Computer")).map(|l| format!("{l}\n")).collect();
+    let x = export::export(&store, &done, &opt, &about, &name, &out, &tell)?;
+    println!("{}, {}", out.display(), amount(x.bytes as f64));
+    println!("  from {} ({percent}% of everything)", plural(x.files as u64, "finished file"));
+    println!("  {}: all that passed the filter, and all of the listed stars", plural(x.events as u64, "event"));
+    println!("  {}", plural(x.curves as u64, "light curve"));
+    if x.missing > 0 {
+        println!("  {} without a saved light curve", plural(x.missing as u64, "listed star"));
+    }
+    Ok(())
+}
+
 fn main() -> Result<ExitCode> {
     match Cli::parse().command {
         None => {
@@ -477,6 +531,7 @@ fn main() -> Result<ExitCode> {
                 println!("{}: {} added, {} here already, {} left out (other settings or version, failed or damaged)", f.display(), plural(c.added as u64, "file"), c.had, c.unfit);
             }
         }
+        Some(Command::Export { stars, dir, curves, out }) => pack(&stars, &folder(dir.as_deref())?, curves, out)?,
         Some(Command::Refresh { dir }) => {
             let (store, _) = open(&dir)?;
             let region = String::from_utf8(store.get("region.txt")?.unwrap_or_default())?;

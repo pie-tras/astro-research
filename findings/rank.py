@@ -10,8 +10,9 @@ import pandas as pd
 HERE = Path(__file__).parent
 REAL = ["confirmed", "strong", "good", "fair", "weak"]
 STATUS = ["unlisted", "posted by us", "not checked", "unvetted list", "published", "known"]
-# Our own Skydex entry, https://skydex.org/roman-xmm-lss-nine-distant, posted 2026-12-29
+# Our own Skydex entries: https://skydex.org/roman-xmm-lss-nine-distant and https://skydex.org/roman-lmc-nineteen-variable-stars
 POSTED = {f"RXL{i:04d}" for i in (181, 182, 200, 201, 204, 217, 224, 226, 230)}
+POSTED_LMC = set(pd.read_csv(HERE / "skydex/findings/code/roman-lmc-nineteen-variable-stars/objects.csv").id)
 
 
 def status(known, published, unvetted=""):
@@ -84,11 +85,14 @@ def fast_movers():
 
 def variables():
     rows = []
+    ogle = pd.read_csv(HERE / "input/ogle_matches.csv").set_index("event_id")
+    repeat = pd.read_csv(HERE / "input/lmc_repeat.csv").set_index("event_id")
     for x in pd.read_csv(HERE / "input/lmc_variables.csv", keep_default_na=False, na_values={
             c: [""] for c in ("time_coherence", "three_point_share", "straight_line_share")}).itertuples():
-        c = x.time_coherence
+        c, o = x.time_coherence, ogle.loc[x.event_id] if x.event_id in ogle.index else None
+        known = x.known or (f"OGLE:{o.ogle}" if o is not None and o.matched else "")
         steady = c >= 0.8 and x.three_point_share < 0.3 and x.straight_line_share < 0.7
-        if x.known or (x.published_as and c >= 0.5):
+        if known or (x.published_as and c >= 0.5):
             real = "strong"  # never "confirmed": we did not compare periods
         elif steady:
             real = "good"
@@ -96,11 +100,36 @@ def variables():
             real = "fair"
         else:
             real = "weak"
-        s = status(x.known, x.published_as, x.unvetted_in)
+        # images the search did not use, see repeat_lmc.py
+        again = repeat.loc[x.event_id]
+        if again.repeat_corr >= 0.8:
+            real = {"good": "strong", "fair": "good", "weak": "fair"}.get(real, real)
+        elif again.repeat_corr < 0.3:
+            real = "weak"
+        s = status(known, x.published_as, x.unvetted_in)
         why = f"coherence {c:.2f}; three brightest points hold {100 * x.three_point_share:.0f}% of the signal" if c == c else "too few good points to test"
+        if again.repeat_corr != again.repeat_corr:
+            why += "; could not be compared in unused images"
+        else:
+            why += (f"; {'repeats' if again.repeat_corr >= 0.8 else 'does not repeat' if again.repeat_corr < 0.3 else 'repeats in part'} "
+                    f"in {again.unused_images:.0f} unused images (correlation {again.repeat_corr:.2f})")
+        if again.period_hours == again.period_hours:
+            why += f"; period about {again.period_hours:.1f} hours, or half or twice that"
+        if o is not None and (not x.known or x.known.startswith("OGLE4:")):
+            why += f"; {o.ogle} is {o.separation_arcsec:.2f} arcsec away"
+            if not o.matched and o.ogle in x.known:
+                why += ", the same star because the periods agree (docs/roman-lmc-search.md)"
+            elif not o.matched:
+                why += ", too far to call it the same star"
+            elif o.fold_explains == o.fold_explains:
+                why += (f" and our curve {'follows' if o.other_periods_as_good < 0.05 else 'does not clearly follow'} "
+                        f"its period of {o.period_days:.3f} days")
         rows.append(dict(id=f"RLMC-{x.event_id}", kind=x.kind, field="Roman 1018 LMC", ra=x.ra, dec=x.dec, real=real, status=s,
-                         detections=x.n_detections, snr=x.snr, known_as=x.known,
+                         detections=x.n_detections, snr=x.snr, known_as=known,
                          published_as=x.published_as or x.unvetted_in, evidence=why))
+    for r in rows:
+        if r["id"] in POSTED_LMC and r["status"] == "unlisted":
+            r.update(status="posted by us", published_as="roman-lmc-nineteen-variable-stars (ours)")
     return rows
 
 

@@ -18,6 +18,7 @@ connection, chooses settings, says how long an even 1% of the sky will take, and
 | `./survey full` | Search the rest. Keeps what the test has done |
 | `./survey status` | Progress, findings, time left and problems, ready to paste to others |
 | `./survey combine FOLDER...` | Add the results that others computed |
+| `./survey export` | Pack the parts worth sharing into one file, also from an unfinished run |
 
 Press Ctrl-C whenever you like, and give the same command to continue. Results go to `data/gaia`, or to the one run folder that
 is already in `data`; `--dir` chooses another.
@@ -66,6 +67,29 @@ Nobody needs a server or an account. Everyone takes a share, and one person adds
 * `combine` takes a copy of the other run folder, from a disk or a shared drive. A tenth of everything is about 42 GB. It adds only undamaged
   files made with the same settings and version, and says how many it left out.
 * So everyone needs the same version of this repository and the same `run.toml`. The last line of `status` shows both. What must agree is the code after "settings".
+
+## Sharing results
+
+```sh
+scripts/share_gaia.sh
+```
+
+This searches the finished files for [single dips](rare-events.md) with the strict and the gentle limits, and packs the results into one file, such as
+`data/gaia-20pct.tar`. It works at any point of a run, only reads the run folder, and needs Python 3. Without the dip search it is `./survey export`.
+
+| In the archive | Contents |
+| --- | --- |
+| `store/events/` | Every event that passed the filter, and all events of the listed stars |
+| `store/measurements/` | G, BP and RP light curves of the listed stars, and of 2,000 other stars with a passing event, picked evenly |
+| `store/stars/` | Magnitudes, scatter and best period of every star with an event in the archive |
+| `verdicts.tsv` | How many events the filter passed, could not confirm or rejected, by reason |
+| `files.tsv` | Counts, self-check and code version of each finished file |
+| `lists/` | The lists of stars that were given |
+| `about.txt`, `run.toml` | The status, without the computer, and the settings |
+
+* A list is any csv file with a column `source_id`: `./survey export my-stars.csv`. `--curves` changes the 2,000.
+* Tools that read a run also read the unpacked archive, with `--store` pointing to its `store`. It is a selection, so `quiet_dips.py` finds less in it than in the whole run.
+* A fifth of the sky gives about 70 MB, and about 2.5 GB with the light curves of every star with a passing event (`--curves 9999999`). Scaled up from 60 files.
 
 ## When something goes wrong
 

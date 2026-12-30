@@ -4,6 +4,7 @@ import textwrap
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
+import methods
 from style import FAINT, FIND, GROUND, INK, KNOWN, SOFT, save
 
 STEP_W, SIDE_W, GAP, LINE = 5.4, 3.7, 0.62, 0.21
@@ -24,6 +25,7 @@ def steps(spec):
         if "count" in s:
             s["count"] = number(spec.count(s["count"]))
         s["out"] = [{**o, "count": number(spec.count(o["count"])) if "count" in o else ""} for o in s.get("out", [])]
+        s["methods"] = methods.named(s.get("methods", []))
         out.append(s)
     return out
 

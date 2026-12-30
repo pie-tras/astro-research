@@ -59,6 +59,11 @@ fn common(table: Table, rows: &RecordBatch, o: &Origin) -> Result<(String, Vec<u
     Ok((path(table.name(), &o.section), photdata::store::encode(table, o, rows)?))
 }
 
+/// A file of rows that were read from `stars` files.
+pub fn encode_stars(rows: &RecordBatch, o: &Origin) -> Result<Vec<u8>> {
+    own(STARS, rows, o)
+}
+
 fn own(table: &str, b: &RecordBatch, o: &Origin) -> Result<Vec<u8>> {
     let notes = [("table", table), ("dataset", &o.dataset), ("section", &o.section), ("software", &o.software)];
     let notes = notes.into_iter().chain(o.more.iter().map(|(k, v)| (k.as_str(), v.as_str())));

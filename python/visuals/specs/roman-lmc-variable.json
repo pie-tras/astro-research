@@ -17,6 +17,7 @@
  "flow": [
   {
    "step": "Download the calibrated images",
+   "methods": ["data"],
    "text": "Repeated images of one crowded field with one detector and one filter.",
    "tool": "diffphot (fetch)",
    "from": [
@@ -29,6 +30,7 @@
   },
   {
    "step": "Subtract a reference",
+   "methods": ["difference"],
    "text": "Build a reference from the images and take it away from each, so that only change remains.",
    "tool": "diffphot (pipeline)",
    "count": {
@@ -38,6 +40,7 @@
   },
   {
    "step": "Find what changed",
+   "methods": ["light-curves"],
    "text": "Group changes at one place and measure the brightness there in every image.",
    "tool": "diffphot (events)",
    "count": {
@@ -52,10 +55,11 @@
   },
   {
    "step": "Take the strongest",
-   "text": "The event with the highest signal to noise. It has not been compared with the variable star catalogues OGLE and VMC.",
+   "methods": ["published"],
+   "text": "The event with the highest signal to noise. OGLE already lists it as an eclipsing pair of stars, OGLE-LMC-ECL-13722.",
    "count": 1,
    "unit": "star, on this page"
   }
  ],
- "summary": "The event with the highest signal to noise in 130 Roman images of one crowded field. We rate it fair, and it is also in another person's list of candidates that its author did not vet. It has not been compared with the main variable star catalogues, OGLE and VMC."
+ "summary": "The event with the highest signal to noise in 130 Roman images of one crowded field. It is a known star, not a discovery: OGLE lists it as OGLE-LMC-ECL-13722, two stars that eclipse each other every 3.8 days. The images span 21 hours, so they show part of one orbit."
 }

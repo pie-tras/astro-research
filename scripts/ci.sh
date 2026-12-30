@@ -116,7 +116,7 @@ if [[ "$RUN_PYTHON" -eq 1 ]]; then
         cat >&2 <<'MSG'
     Python validation dependencies (numpy, scipy, astropy, astropy-healpix, photutils) are not installed.
     To enable offline Python parity checks locally:
-      python3 -m venv .venv && .venv/bin/pip install -r python/requirements-ci.txt
+      ./setup-python
 MSG
         if [[ "$REQUIRE_PYTHON" == "true" ]]; then
             exit 1

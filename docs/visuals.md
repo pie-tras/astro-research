@@ -4,7 +4,7 @@ One command makes every picture of a finding from one description of it: animati
 how it was found, and one page with all of that.
 
 ```sh
-pip install -r python/visuals/requirements.txt    # and ffmpeg, for the MP4 files
+./setup-python && . .venv/bin/activate    # once. Also ffmpeg, for the MP4 files
 python python/visuals python/visuals/specs/roman-xmm-lss-unlisted.json --data /mnt/project-files --out visuals-out
 ```
 
@@ -33,10 +33,22 @@ Each animation is also an MP4 when `ffmpeg` is there. Skydex takes neither GIF n
 `--repo findings/visuals` also writes `findings/visuals/<id>/`, beside the Skydex entries:
 
 * `README.md`, which GitHub shows with its moving pictures.
-* `index.html`, the page with maps to turn. GitHub shows only its code, so open it from a clone. It needs `page.js` and `sky.js` from the folder above.
+* `index.html`, the page with maps to turn. It needs `page.js` and `sky.js` from the folder above, and also opens from a clone.
+
+It then rewrites `findings/visuals/index.html`, which lists every finding that has a folder there, and `methods.html`, which explains the methods. GitHub Pages serves the `main` branch, so a merge puts them all at
+[pie-tras.github.io/astro-research/findings/visuals](https://pie-tras.github.io/astro-research/findings/visuals/) a minute or two later. Pages serves the whole repository, not only this folder.
 
 The animations there are WebP, about a tenth the size of the GIFs: 8 MB for 11 objects, 3 MB for four. Git keeps every version, so commit them when a finding changes and not after every run.
 The folder of the finding is replaced each time. Do not edit it by hand.
+
+## The methods page
+
+[How we search](https://pie-tras.github.io/astro-research/findings/visuals/methods.html) explains each method to people who know no astronomy. Its text is
+`python/visuals/methods.html`; edit it there and not in `findings/`. `methods.py` adds the menu, the drawings, the chart of distances (from `findings/input/`) and, under
+each section, the findings that used it.
+
+A step of a finding names the sections it used in `methods`, by their anchors, such as `["linking", "chance"]`. The page of the finding and its README then link there. A
+name without a section stops the run and fails the tests. For a new method, add a section first. The numbers in the text are typed by hand, so check them when a search is repeated.
 
 ## Describing a finding
 
@@ -49,7 +61,7 @@ A JSON file. Paths are looked up beside it first, then under `--data`.
 | `objects`, `lead` | `id`, `name` and an optional `note` of each object, and which one the page opens with |
 | `source.kind` | `movers`, from `roman_movers.py`: give `exposures`, `places`, `movers`, `sightings` and `skip_bands`. `diffphot`, for a star that changed: give `run`, a [run directory](diffphot-format.md) |
 | `orbits` | A CSV with `name, a, e, i, om, w, ma, epoch, a_error`, or null. Leave `a_error` empty for a rough orbit |
-| `flow_title`, `flow` | The steps, in order: `step`, `text`, `tool`, `from`, `count`, `unit`, and `out` for what was set aside |
+| `flow_title`, `flow` | The steps, in order: `step`, `text`, `tool`, `from`, `count`, `unit`, `out` for what was set aside, and `methods` for the [sections](#the-methods-page) that explain it |
 
 A `count` can be `{"rows": "movers.csv", "where": "known_as.isna()"}`. It is then counted from the table, so that the chart follows the data. A plain number is not checked by anything.
 

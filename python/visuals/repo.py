@@ -1,4 +1,5 @@
 """Our own pages for the repository: a README that GitHub shows, and the page with maps that turn. Small enough to commit."""
+import html
 import json
 import shutil
 from pathlib import Path
@@ -6,7 +7,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageSequence
 
+import methods
 import page
+from page import SITE
 from spec import slug
 
 HERE = Path(__file__).parent
@@ -34,7 +37,7 @@ def readme(spec, scene, steps, media):
     o = scene["objects"]
     lines = [f"# {spec.title}", "", spec.raw.get("summary", ""), ""]
     lines += [f"* [{x['text']}]({x['url']})" for x in spec.raw.get("links", [])]
-    lines += ["* `index.html` in this folder has maps that turn and zoom. GitHub shows only its code, so clone or download `findings/visuals/` and open it from disk.", ""]
+    lines += [f"* [The interactive page]({SITE}{slug(spec.id)}/), with maps that turn and zoom", f"* [All findings]({SITE}) and [how we search]({SITE}methods.html), explained without jargon", ""]
     if "all" in media:
         lines += ["## In the images", "", f"![Blinking images of every object]({media['all']})", "",
                   "Three visits of each object, first plain and then with a circle at the predicted place. The stars and galaxies stay put.", ""]
@@ -52,11 +55,28 @@ def readme(spec, scene, steps, media):
         lines += [f"<details{' open' if len(o) == 1 else ''}><summary>{q['name']}</summary>", "", "\n\n".join(m), "", "</details>", ""]
     if steps:
         lines += [f"## {spec.raw.get('flow_title', 'How this was found')}", "", "![Data sources, steps and what was left after each](flow.webp)", "",
-                  "| Step | Tool | Left |", "| --- | --- | --- |"]
-        lines += [f"| {cell(s['step'])} | {'`' + cell(s['tool']) + '`' if s.get('tool') else ''} | {(str(s['count']) + ' ' + cell(s['unit'])) if 'count' in s else ''} |" for s in steps]
+                  "| Step | Tool | Left | How it works |", "| --- | --- | --- | --- |"]
+        lines += [f"| {cell(s['step'])} | {'`' + cell(s['tool']) + '`' if s.get('tool') else ''} | {(str(s['count']) + ' ' + cell(s['unit'])) if 'count' in s else ''} | {', '.join(f"[{cell(m['title'])}]({SITE}methods.html#{m['id']})" for m in s['methods'])} |" for s in steps]
         lines += [""]
     lines += [f"Made by `python python/visuals {spec.path.as_posix()} --repo findings/visuals`, see [visuals.md](../../../docs/visuals.md). Do not edit by hand.", ""]
     return "\n".join(lines)
+
+
+def landing(repo):
+    """The list of every finding that has a folder here. Each folder's own data says what to show, so nothing is listed by hand."""
+    cards = []
+    for f in sorted(repo.glob("*/finding.js")):
+        d = json.loads(f.read_text().removeprefix("window.FINDING=").replace("<\\/", "</"))
+        text, here = html.escape, f.parent.name
+        picture = d["media"][d["lead"]].get("blink") or "where.webp"
+        more = "".join(f'<a href="{text(x["url"])}">{text(x["text"])}</a>' for x in d.get("links", []))
+        n = len(d["scene"]["objects"])
+        # The finding with the most objects first.
+        cards.append((-n, here, f'''<article><a href="{here}/index.html" tabindex="-1" aria-hidden="true"><img src="{here}/{text(picture)}" alt="" loading="lazy"></a>
+<div><h2><a href="{here}/index.html">{text(d["title"])}</a></h2><p>{text(d["summary"])}</p>
+<div class="links"><span>{n} object{"s" if n > 1 else ""}</span>{more}</div></div></article>'''))
+    (repo / "index.html").write_text((HERE / "index.html").read_text().replace("CARDS", "\n".join(c[-1] for c in sorted(cards))))
+    methods.write(repo)
 
 
 def run(spec, out, repo):
@@ -85,5 +105,6 @@ def run(spec, out, repo):
         if (out / "skydex" / f"{f}.webp").exists():
             shutil.copy(out / "skydex" / f"{f}.webp", to)
     (to / "README.md").write_text(readme(spec, scene, flow.steps(spec) if spec.raw.get("flow") else [], media))
+    landing(repo)
     size = sum(f.stat().st_size for f in to.iterdir())
     print(f"{to}: {size / 1e6:.1f} MB")

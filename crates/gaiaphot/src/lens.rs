@@ -240,11 +240,15 @@ pub struct Options {
     pub max_elsewhere: f64,
     /// Largest chi-squared per point during the event, relative to the rest of the light curve.
     pub max_misfit: f64,
+    /// Largest flux of the lensed star over all the light there is outside the event. Above 1 the rest
+    /// would be negative light. Infinity when the zero of the flux means nothing, as in difference images.
+    /// Bands that show no light outside the event are never limited.
+    pub max_source: f64,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { gamma: 0.0, min_improvement: 100.0, margin: 10.0, min_points: 5, max_elsewhere: 0.3, max_misfit: 3.0 }
+        Options { gamma: 0.0, min_improvement: 100.0, margin: 10.0, min_points: 5, max_elsewhere: 0.3, max_misfit: 3.0, max_source: 1.0 }
     }
 }
 
@@ -290,11 +294,13 @@ struct Data {
     f: Vec<f64>,
     w: Vec<f64>,
     bands: Vec<usize>,
+    /// Smallest blended flux of a lens, in each band, in units of its source flux.
+    least_blend: Vec<f64>,
 }
 
 impl Data {
-    fn new(bands: &[Band]) -> Data {
-        let mut d = Data { lost: 0.0, t: vec![], f: vec![], w: vec![], bands: vec![0] };
+    fn new(bands: &[Band], max_source: f64) -> Data {
+        let mut d = Data { lost: 0.0, t: vec![], f: vec![], w: vec![], bands: vec![0], least_blend: vec![] };
         for b in bands {
             assert!(b.time.len() == b.flux.len() && b.time.len() == b.err.len());
             let mut keep: Vec<usize> = (0..b.time.len())
@@ -306,6 +312,14 @@ impl Data {
             d.f.extend(keep.iter().map(|&i| b.flux[i]));
             d.w.extend(keep.iter().map(|&i| 1.0 / b.err[i]));
             d.bands.push(d.t.len());
+            let middle = |x: &[f64]| {
+                let mut v: Vec<f64> = keep.iter().map(|&i| x[i]).collect();
+                v.sort_by(f64::total_cmp);
+                v.get(v.len() / 2).copied().unwrap_or(0.0)
+            };
+            // Without light outside the event there is nothing to compare the source with.
+            let seen = max_source.is_finite() && middle(b.flux) > 3.0 * middle(b.err);
+            d.least_blend.push(if seen { 1.0 / max_source - 1.0 } else { f64::NEG_INFINITY });
         }
         d
     }
@@ -313,7 +327,7 @@ impl Data {
     /// Merge neighbours that are close together compared with their distance from an event at `t0`.
     /// Away from the event the shapes hardly change, so the search needs only a few points there.
     fn thin(&self, t0: f64, width: f64) -> Data {
-        let mut d = Data { lost: 0.0, t: vec![], f: vec![], w: vec![], bands: vec![0] };
+        let mut d = Data { lost: 0.0, t: vec![], f: vec![], w: vec![], bands: vec![0], least_blend: self.least_blend.clone() };
         for b in self.bands.windows(2) {
             let mut i = b[0];
             while i < b[1] {
@@ -446,11 +460,12 @@ struct Work {
     fluxes: Vec<[f64; 2]>,
 }
 
-/// Best fluxes of each band for given shape values. A brightening must have a positive source flux.
-fn solve(d: &Data, shape: &[f64], fluxes: &mut Vec<[f64; 2]>) -> f64 {
+/// Best fluxes of each band for given shape values. A brightening must have a positive source flux, and
+/// a `lens` at least the least blended flux.
+fn solve(d: &Data, shape: &[f64], lens: bool, fluxes: &mut Vec<[f64; 2]>) -> f64 {
     fluxes.clear();
     let mut chi2 = d.lost;
-    for b in d.bands.windows(2) {
+    for (b, &least) in d.bands.windows(2).zip(&d.least_blend) {
         let r = b[0]..b[1];
         let (mut s, mut sa, mut sf) = (0.0, 0.0, 0.0);
         for i in r.clone() {
@@ -466,10 +481,25 @@ fn solve(d: &Data, shape: &[f64], fluxes: &mut Vec<[f64; 2]>) -> f64 {
             saa += w * a * a;
             saf += w * a * (d.f[i] - mf);
         }
-        let fs = if saa > 1e-14 * s { (saf / saa).max(0.0) } else { 0.0 };
-        fluxes.push([fs, mf - fs * ma]);
+        let mut fs = if saa > 1e-14 * s { (saf / saa).max(0.0) } else { 0.0 };
+        let mut fb = mf - fs * ma;
+        // The fitted line passes through this point. Measured from it, large magnifications lose no digits.
+        let mut on = (ma, mf);
+        if lens && fs > 0.0 && fb < least * fs {
+            // The best allowed fluxes lie on the limit, where one number sets both.
+            let (mut saa, mut saf) = (0.0, 0.0);
+            for i in r.clone() {
+                let (w, a) = (d.w[i] * d.w[i], shape[i] + least);
+                saa += w * a * a;
+                saf += w * a * d.f[i];
+            }
+            fs = (saf / saa).max(0.0);
+            fb = least * fs;
+            on = (-least, 0.0);
+        }
+        fluxes.push([fs, fb]);
         for i in r {
-            chi2 += (d.w[i] * (d.f[i] - mf - fs * (shape[i] - ma))).powi(2);
+            chi2 += (d.w[i] * (d.f[i] - on.1 - fs * (shape[i] - on.0))).powi(2);
         }
     }
     chi2
@@ -478,7 +508,7 @@ fn solve(d: &Data, shape: &[f64], fluxes: &mut Vec<[f64; 2]>) -> f64 {
 fn chi2(d: &Data, shape: Shape, p: &Theta, w: &mut Work) -> f64 {
     w.shape.clear();
     w.shape.extend(d.t.iter().map(|&t| shape.eval(p, t, None)));
-    solve(d, &w.shape, &mut w.fluxes)
+    solve(d, &w.shape, shape != Shape::Flare, &mut w.fluxes)
 }
 
 /// Normal matrix and gradient of the shape parameters, with the fluxes projected out.
@@ -491,9 +521,10 @@ fn normal(d: &Data, shape: Shape, p: &Theta, w: &mut Work) -> (f64, [[f64; 4]; 4
         w.shape.push(shape.eval(p, t, Some(&mut s)));
         w.slopes.push(s);
     }
-    let chi2 = solve(d, &w.shape, &mut w.fluxes);
+    let lens = shape != Shape::Flare;
+    let chi2 = solve(d, &w.shape, lens, &mut w.fluxes);
     let (mut a, mut g) = ([[0.0; 4]; 4], [0.0; 4]);
-    for (b, &[fs, fb]) in d.bands.windows(2).zip(&w.fluxes) {
+    for ((b, &[fs, fb]), &least) in d.bands.windows(2).zip(&w.fluxes).zip(&d.least_blend) {
         let (mut s, mut m, mut mj) = (0.0, 0.0, [0.0; 4]);
         for i in b[0]..b[1] {
             let q = d.w[i] * d.w[i];
@@ -506,6 +537,10 @@ fn normal(d: &Data, shape: Shape, p: &Theta, w: &mut Work) -> (f64, [[f64; 4]; 4
         }
         m /= s;
         mj.iter_mut().for_each(|x| *x /= s);
+        if lens && fs > 0.0 && fb == least * fs {
+            // On the limit only the sum of shape and blend can be scaled.
+            (m, mj) = (-least, [0.0; 4]);
+        }
         let (mut saa, mut saj) = (0.0, [0.0; 4]);
         for i in b[0]..b[1] {
             let (q, c) = (d.w[i] * d.w[i], w.shape[i] - m);
@@ -708,7 +743,7 @@ fn finish(d: &Data, shape: Shape, p: Theta, w: &mut Work) -> Fit {
 
 /// Fit both lens models and a flare to one star, and compare them. None with fewer than 8 points.
 pub fn classify(bands: &[Band], opt: Options) -> Option<Report> {
-    let d = Data::new(bands);
+    let d = Data::new(bands, opt.max_source);
     let n = d.t.len();
     if n < 8 {
         return None;
@@ -719,7 +754,7 @@ pub fn classify(bands: &[Band], opt: Options) -> Option<Report> {
         return None;
     }
     let w = &mut Work::default();
-    let constant = solve(&d, &vec![0.0; n], &mut w.fluxes);
+    let constant = solve(&d, &vec![0.0; n], false, &mut w.fluxes);
     let seeds = seeds(&d, span);
 
     let around = |list: &dyn Fn(f64, f64) -> Vec<Theta>| -> Vec<Starts> {
@@ -921,6 +956,42 @@ mod tests {
         let d = r.best();
         assert_eq!((r.verdict, d.n), (Verdict::Lens, 2 * t.len() - 1));
         assert!((d.source_flux[1] / d.source_flux[0] - 3.0).abs() < 0.05, "{d:?}");
+    }
+
+    #[test]
+    fn the_rest_of_the_light_is_not_negative() {
+        // A bump whose best free lens needs a source brighter than all the light there is.
+        let (t, f, e) = curve(|t| 0.5 + (-0.5 * ((t - 8.3f64) / 0.6).powi(2)).exp());
+        let run = |f: &[f64], max_source| {
+            let r = classify(&[Band { time: &t, flux: f, err: &e }], Options { max_source, ..Options::default() }).unwrap();
+            (r.point.clone(), r.disc.clone().unwrap())
+        };
+        let (free, held) = (run(&f, f64::INFINITY), run(&f, 1.0));
+        assert!(free.0.blend_flux[0] < -10.0, "{free:?}");
+        for (a, b) in [(&free.0, &held.0), (&free.1, &held.1)] {
+            assert!(b.blend_flux[0] >= 0.0 && b.chi2 > a.chi2 - 1e-3 * a.chi2, "{a:?} {b:?}");
+        }
+        // Moving the zero, as difference images do, changes nothing when told so, or when no light is left.
+        let shifted: Vec<f64> = f.iter().map(|f| f - 1e3).collect();
+        for max_source in [f64::INFINITY, 1.0] {
+            assert!((run(&shifted, max_source).0.chi2 / free.0.chi2 - 1.0).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn slopes_on_the_limit_are_right() {
+        let (t, f, e) = curve(|t| 0.5 + (-0.5 * ((t - 8.3f64) / 0.6).powi(2)).exp());
+        let (d, w) = (Data::new(&[Band { time: &t, flux: &f, err: &e }], 1.0), &mut Work::default());
+        let p = [8.35, 0.8f64.ln(), 0.4, 0.5f64.ln()];
+        for shape in [Shape::Point, Shape::Disc(0.0)] {
+            let (_, _, g) = normal(&d, shape, &p, w);
+            assert_eq!(w.fluxes[0][1], 0.0);
+            for (i, g) in g.into_iter().enumerate().take(shape.count()) {
+                let at = |h: f64, w: &mut Work| chi2(&d, shape, &std::array::from_fn(|j| p[j] + if i == j { h } else { 0.0 }), w);
+                let slope = (at(1e-5, w) - at(-1e-5, w)) / 2e-5;
+                assert!((slope / (-2.0 * g) - 1.0).abs() < 1e-3, "{i}: {slope} {}", -2.0 * g);
+            }
+        }
     }
 
     #[test]

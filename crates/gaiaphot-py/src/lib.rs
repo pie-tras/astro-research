@@ -194,13 +194,14 @@ fn lens_magnification<'py>(py: Python<'py>, u: In, rho: f64, gamma: f64, paralle
 }
 
 /// Fit lensing and flare shapes. `bands` are point bounds of the light curves and `stars` are bounds
-/// in `bands`. Returns one dict per star, or None for a star with too few points.
+/// in `bands`. With `difference_flux`, the lensed star may be brighter than all the light there is, as the
+/// zero of difference images means nothing. Returns one dict per star, or None for one with too few points.
 #[pyfunction]
-#[pyo3(signature = (t, flux, err, bands, stars, gamma=0.0, parallel=true))]
+#[pyo3(signature = (t, flux, err, bands, stars, gamma=0.0, parallel=true, difference_flux=false))]
 #[allow(clippy::too_many_arguments)]
 fn microlens<'py>(
     py: Python<'py>, t: In, flux: In, err: In, bands: PyReadonlyArray1<i64>, stars: PyReadonlyArray1<i64>, gamma: f64,
-    parallel: bool,
+    parallel: bool, difference_flux: bool,
 ) -> PyResult<Vec<Option<Bound<'py, PyDict>>>> {
     let (t, f, e) = (t.as_slice()?, flux.as_slice()?, err.as_slice()?);
     same_len(&[t.len(), f.len(), e.len()])?;
@@ -212,7 +213,10 @@ fn microlens<'py>(
             bands[s[0]..=s[1]].windows(2).map(|b| lens::Band { time: &t[b[0]..b[1]], flux: &f[b[0]..b[1]], err: &e[b[0]..b[1]] }).collect()
         })
         .collect();
-    let opt = lens::Options { gamma, ..Default::default() };
+    let mut opt = lens::Options { gamma, ..Default::default() };
+    if difference_flux {
+        opt.max_source = f64::INFINITY;
+    }
     let run = || lens::classify_all(&curves, opt);
     let out = if parallel { run() } else { rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap().install(run) };
     let fit = |f: &lens::Fit| -> PyResult<Bound<'py, PyDict>> {

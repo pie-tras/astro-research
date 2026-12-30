@@ -29,6 +29,10 @@ In the crowded LMC bar (~0.5 Roman stars/arcsec²), a 1.5" cone pulls in ~3.5 un
 | `unlisted` (checked across all 18 lists, no match `<= 0.5"`) | 0 | 82 | **45** (18 `good`, 13 `fair`, 14 `weak`) |
 | `not checked` | 105 | 0 | **0** (closed) |
 
+These are the counts on 30 December 2026 before this work was merged with [findings/README.md](../findings/README.md). There, matches found only in the lists of `vishnu597` and `scope-ml` count as `unvetted list`,
+because nobody checked those stars one by one, seven more stars carry Gaia DR4's variability flag, and 16 unlisted stars were
+[posted on Skydex](https://skydex.org/roman-lmc-nineteen-variable-stars). The list now has **121** known, **101** published, **40** unvetted, **16** posted by us and **22** unlisted.
+
 Notable reclassifications among the legacy 300 leads:
 
 - The highest-S/N featured variable in [findings/visuals/roman-lmc-variable/README.md](../findings/visuals/roman-lmc-variable/README.md) (`LMC-160930382053599`, S/N 119.1) is **`OGLE-LMC-ECL-13722`** (`0.127"`).
@@ -115,6 +119,9 @@ Before drafting any external submission, we cross-matched all **84** two-visit v
 | Literature / arXiv | arXiv Dec 2026 Roman LMC search (`arXiv:2612.34368v1`, microlensing) | — | 0 | — |
 
 In total, **47 / 84** two-visit stars matched at least one prior Roman or JWST list within `0.5"` (overlapping counts across the five sources above) and are marked `listed_elsewhere` in [findings/roman_lmc_wfi01_two_visit.csv](../findings/roman_lmc_wfi01_two_visit.csv). The remaining **37 / 84** are **truly unlisted across all 18 sources** (`> 0.5"` everywhere, `36/37 > 1.0"`).
+
+The comparison with Skydex was made before our own entry [roman-lmc-nineteen-variable-stars](https://skydex.org/roman-lmc-nineteen-variable-stars) went live. Seven of the 37 are in that entry:
+`161058222045408`, `161252102044850`, `160668342046303`, `161004502054487` (these four are among the 23), `160990862055694`, `161102902047015` and `161044822054403`.
 
 **Why all seven prior Roman LMC searches missed these 37 systems:** Prior Roman LMC variable searches started from the official Roman L4 single-exposure source catalogues, whose completeness drops sharply near `F146 ~ 22.4–22.6` AB in the crowded LMC bar. Our unbounded 350,491-star co-added reference + direct image subtraction pushes ~1.5–2.0 mag deeper (`F146 = 22.1–24.2` AB), cleanly detecting solar-type and K/M-dwarf eclipsing binaries on the LMC bar lower main sequence.
 
