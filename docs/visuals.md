@@ -59,14 +59,14 @@ A JSON file. Paths are looked up beside it first, then under `--data`, then in t
 | `id`, `title`, `summary`, `field` | Name of the output folder, heading, opening lines, and the label on the sky map |
 | `links` | Optional list of `text` and `url`, such as the Skydex entry |
 | `objects`, `lead` | `id`, `name` and an optional `note` of each object, and which one the page opens with |
-| `source.kind` | `movers`, from `roman_movers.py`: give `exposures`, `places`, `movers`, `sightings` and `skip_bands`. `diffphot`, for a star that changed: give `run`, a [run directory](diffphot-format.md), and `frames`, the most images in each animation (60 by default). `periodic`, for stars that repeat over several nights: give `stars` (with `source_id, ra_deg, dec_deg, period_d`), `photometry` (with `source_id, visit, t_bary, rel_flux_pct`), `exposures` of one night, `frames`, and `visits` with the label of each night. It fetches 82 MB for each frame |
+| `source.kind` | `movers`, from `roman_movers.py`: give `exposures`, `places`, `movers`, `sightings` and `skip_bands`. `diffphot`, for a star that changed: give `run`, a [run directory](diffphot-format.md), and `frames`, the most images in each animation (60 by default). `periodic`, for stars that repeat over several nights: give `stars` (with `source_id, ra_deg, dec_deg, period_d`), `photometry` (with `source_id, visit, t_bary, rel_flux_pct`), `exposures` of one night, `frames`, and `visits` with the label of each night. If the stars lie on several detectors, `detector` names the column of `stars` that says which (`wfi13`). It fetches 82 MB for each frame and detector |
 | `orbits` | A CSV with `name, a, e, i, om, w, ma, epoch, a_error`, or null. Leave `a_error` empty for a rough orbit |
 | `meaning` | What the finding probably is, for people who know no astronomy. `probably` is the opening. `groups`, `others` and `next` are lists of `what` and `why`: the parts of the finding, the other explanations (each with a `verdict`, such as "Unlikely"), and what would settle it. `sources` has `text` and `url`. The tests require it for every finding |
 | `flow_title`, `flow` | The steps, in order: `step`, `text`, `tool`, `from`, `count`, `unit`, `out` for what was set aside, and `methods` for the [sections](#the-methods-page) that explain it |
 
 A `count` can be `{"rows": "movers.csv", "where": "known_as.isna()"}`. It is then counted from the table, so that the chart follows the data. A plain number is not checked by anything.
 
-Five descriptions are in `python/visuals/specs/`: the unlisted slow movers, the four known ones that the search found again (with orbits), the 19 and the 18 variable stars on Skydex, and one known variable star.
+Six descriptions are in `python/visuals/specs/`: the unlisted slow movers, the four known ones that the search found again (with orbits), the 19, the 18 and the 42 variable stars on Skydex, and one known variable star.
 
 ## Orbits
 
@@ -84,6 +84,8 @@ orbit the map shows the line of sight, the distance and its formal error.
 ## Traps
 
 * **Exposures of one visit are averaged only when the best one is too faint** (below 7 times the noise). Averaging on the object doubles the stars.
+* **Frames with a neighbour's glare on a repeating star are left out**, so its animation can be shorter. The rule is a change larger than the star's own light. It drops 8 of 20 frames of J052223.55-692257.7 and 4 of
+  J052230.62-692424.8, and none of the other 58 stars of the two pages.
 * **The circle is the predicted place**, not a measured one.
 * Clumps in the grey dots are where surveys have looked, not where more bodies are.
 * A moving event of a `diffphot` run is refused. It has to be described as a mover.

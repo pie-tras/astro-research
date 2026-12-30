@@ -1,4 +1,6 @@
 """The animation of a star that repeats, seen on several nights: the image, what changed, and every night laid over one cycle."""
+import re
+
 import matplotlib.pyplot as plt
 import numpy as np
 from PIL import Image
@@ -26,16 +28,18 @@ def run(spec, work, out, skydex, threads=8):
     stars, light, e = spec.table(src["stars"]).set_index("source_id"), spec.table(src["photometry"]), spec.table(src["exposures"])
     e = e.iloc[np.unique(np.linspace(0, len(e) - 1, src.get("frames", 60)).round().astype(int))]
     names = [n.removesuffix("_cal.asdf") for n in e.name]
+    # Every detector takes the same exposures, so one table does for stars on several of them.
+    on = lambda i: [re.sub(r"wfi\d\d", stars[src["detector"]][i], n) for n in names] if "detector" in src else names
     store = work / "cuts"
     store.mkdir(parents=True, exist_ok=True)
     files, todo = {}, {}
     for i in spec.ids:
         grid = cut.Still(stars.ra_deg[i], stars.dec_deg[i], WIDE, PIXELS)
-        files[i] = [store / f"{n}-{i}-{WIDE}-{PIXELS}.npy" for n in names]
-        for n, f in zip(names, files[i]):
+        files[i] = [store / f"{n}-{i}-{WIDE}-{PIXELS}.npy" for n in on(i)]
+        for n, f in zip(on(i), files[i]):
             if not f.exists():
                 todo.setdefault(n, []).append((grid, f))
-    print(f"{len(spec.ids)} stars in {len(names)} exposures, {len(todo)} to fetch", flush=True)
+    print(f"{len(spec.ids)} stars, {len(names)} frames each, {len(todo)} images to fetch", flush=True)
     cut.gather(todo, threads)
 
     for i in spec.ids:
@@ -45,9 +49,13 @@ def run(spec, work, out, skydex, threads=8):
         cube = np.stack([np.load(f) for f in files[i]])
         cube -= np.nanmedian(cube, axis=(1, 2), keepdims=True)
         cube = gaussian_filter(np.nan_to_num(cube), (0, 0.8, 0.8))
-        diff = cube - cube.mean(0)
         # The contrast suits the star itself, which its neighbours would hide.
-        core = slice(PIXELS // 2 - 5, PIXELS // 2 + 5)
+        core, middle = (slice(PIXELS // 2 - k, PIXELS // 2 + k) for k in (5, 2))
+        # A change larger than the whole star is not the star's: at some pointings a bright neighbour's glare lands on it.
+        usual = np.median(cube, 0)
+        good = abs(cube - usual)[:, core, core].max((1, 2)) < usual[middle, middle].max()
+        cube, seen = cube[good], e[good]
+        diff = cube - cube.mean(0)
         top, d = 1.6 * np.percentile(cube.max(0)[core, core], 98), 1.1 * np.percentile(abs(diff[:, core, core]), 99.5)
         see = lambda f: np.arcsinh(np.clip(f / top, 0, 1) * 4) / np.arcsinh(4)
 
@@ -83,11 +91,11 @@ def run(spec, work, out, skydex, threads=8):
         text = fig.text(0.03, 0.965, "", fontsize=12, weight="bold", va="center")
         frames = []
         # In the order of the cycle, so that the star fades and recovers once.
-        for k in np.argsort(phase(e.time.values)):
+        for k in np.argsort(phase(seen.time.values)):
             ia.set_data(see(cube[k]))
             ib.set_data(np.nan_to_num(diff[k]))
-            mark.set_xdata([phase(e.time.values[k]) * period * 24] * 2)
-            text.set_text(f"{name}   {when(e.mjd_utc.values[k])}")
+            mark.set_xdata([phase(seen.time.values[k]) * period * 24] * 2)
+            text.set_text(f"{name}   {when(seen.mjd_utc.values[k])}")
             fig.canvas.draw()
             frames.append(Image.fromarray(np.asarray(fig.canvas.buffer_rgba())[..., :3].copy()))
         plt.close(fig)
