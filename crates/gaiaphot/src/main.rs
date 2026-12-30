@@ -311,7 +311,7 @@ fn one_band(b: &RecordBatch, band: &str) -> Result<RecordBatch> {
 }
 
 /// What the event filter uses besides the light curve, where the file has it.
-const VET_COLUMNS: &[&str] = &["bp_flux", "bp_flux_error", "rp_flux", "rp_flux_error", "g_n_obs", "transit_acq_flags"];
+const VET_COLUMNS: &[&str] = &["bp_flux", "bp_flux_error", "rp_flux", "rp_flux_error", "g_n_obs", "transit_acq_flags", "transit_id"];
 
 /// Also returns the `extra` columns, empty for those that the file lacks.
 fn read_curves(input: &Path, band: &str, extra: &[&str]) -> Result<(Curves, Vec<Vec<f64>>)> {
@@ -369,6 +369,10 @@ fn events(a: &Events) -> Result<()> {
         "rp" => x[2..4].iter_mut().for_each(Vec::clear),
         _ => {}
     }
+    // The filter knows how bright a star is from its G flux in Gaia's unit.
+    if a.band != "g" || c.common {
+        x[6].clear();
+    }
     let (mut t, mut f, mut e) = (Vec::with_capacity(c.t.len()), Vec::with_capacity(c.t.len()), Vec::with_capacity(c.t.len()));
     let (mut groups, mut sources, mut offsets, mut orders) = (vec![0], vec![0], vec![0], Vec::with_capacity(c.t.len()));
     for w in c.offsets.windows(2) {
@@ -388,8 +392,11 @@ fn events(a: &Events) -> Result<()> {
     let int = |v: &[f64]| -> Vec<i32> { sorted(v).iter().map(|x| *x as i32).collect() };
     let [bp, bp_err, rp, rp_err] = [0, 1, 2, 3].map(|k| sorted(&x[k]));
     let (n_ccd, window) = (int(&x[4]), int(&x[5]));
+    // As a float the last bits of the pixel position are lost, which the filter does not use.
+    let transit: Vec<i64> = sorted(&x[6]).iter().map(|x| *x as i64).collect();
     let curves = vet::Curves {
         offsets: &offsets, time: &t, flux: &f, err: &e, bp: [&bp, &bp_err], rp: [&rp, &rp_err], n_ccd: &n_ccd, window: &window,
+        transit: &transit,
     };
     let limits = vet::Limits::default();
     let measures = vet::measure(&curves, &found, &limits);

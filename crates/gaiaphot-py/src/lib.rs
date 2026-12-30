@@ -263,7 +263,7 @@ fn microlens<'py>(
 #[allow(clippy::too_many_arguments)]
 fn vetted_events<'py>(
     py: Python<'py>, offsets: PyReadonlyArray1<i64>, time: In, flux: In, err: In, bp: In, bp_err: In, rp: In, rp_err: In,
-    n_ccd: PyReadonlyArray1<i32>, window: PyReadonlyArray1<i32>, gap: f64, max_width: usize, side: usize, threshold: f64,
+    n_ccd: PyReadonlyArray1<i32>, window: PyReadonlyArray1<i32>, transit: PyReadonlyArray1<i64>, gap: f64, max_width: usize, side: usize, threshold: f64,
 ) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
     let offsets: Vec<usize> = offsets.as_slice()?.iter().map(|&x| x as usize).collect();
     let (time, flux, err) = (time.as_slice()?, flux.as_slice()?, err.as_slice()?);
@@ -280,7 +280,7 @@ fn vetted_events<'py>(
     let curves = vet::Curves {
         offsets: &offsets, time, flux, err,
         bp: [bp.as_slice()?, bp_err.as_slice()?], rp: [rp.as_slice()?, rp_err.as_slice()?],
-        n_ccd: n_ccd.as_slice()?, window: window.as_slice()?,
+        n_ccd: n_ccd.as_slice()?, window: window.as_slice()?, transit: transit.as_slice()?,
     };
     let m = vet::measure(&curves, &found, &vet::Limits::default());
     let rows: Vec<(usize, &events::Event, &vet::Measures)> = found
@@ -289,13 +289,14 @@ fn vetted_events<'py>(
         .collect();
     let d = pyo3::types::PyDict::new(py);
     type Get = fn(&(usize, &events::Event, &vet::Measures)) -> f64;
-    let columns: [(&str, Get); 24] = [
+    let columns: [(&str, Get); 26] = [
         ("star", |r| r.0 as f64), ("start", |r| r.1.start as f64), ("width", |r| r.1.width as f64),
         ("level", |r| r.1.level), ("height", |r| r.1.height), ("snr", |r| r.1.snr), ("chi2", |r| r.1.outside_chi2),
         ("points", |r| r.2.points as f64), ("g", |r| r.2.g.height), ("g_err", |r| r.2.g.err),
         ("bp", |r| r.2.bp.height), ("bp_err", |r| r.2.bp.err), ("rp", |r| r.2.rp.height), ("rp_err", |r| r.2.rp.err),
         ("outside", |r| r.2.outside as f64), ("outliers", |r| r.2.outliers as f64), ("chance_colour", |r| r.2.chance_colour as f64), ("n_ccd", |r| r.2.n_ccd as f64),
         ("other_window", |r| f64::from(u8::from(r.2.other_window))), ("shared_2s", |r| r.2.shared[0]), ("shared_10s", |r| r.2.shared[1]),
+        ("beside_bright", |r| r.2.beside_bright as f64), ("row", |r| f64::from(r.2.row)),
         ("status", |r| f64::from(vet::judge(r.2, &vet::Limits::default()).status as u8)),
         ("reasons", |r| f64::from(vet::judge(r.2, &vet::Limits::default()).reasons)),
         ("version", |_| f64::from(vet::VERSION)),

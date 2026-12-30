@@ -170,7 +170,7 @@ print("event filter")
 rng = np.random.default_rng(4)
 bp, rp = (f * rng.uniform(0.4, 0.8) * (1 + rng.normal(0, 0.02, len(f))) for _ in range(2))
 none = np.zeros(0, np.int32)
-got = gaiaphot.vetted_events(off, t, f, e, bp, 0.02 * bp, rp, 0.02 * rp, none, none, 1e9, 3, 6, 5.0)
+got = gaiaphot.vetted_events(off, t, f, e, bp, 0.02 * bp, rp, 0.02 * rp, none, none, np.zeros(0, np.int64), 1e9, 3, 6, 5.0)
 want = []
 for star, start, width, points in zip(*(got[k].astype(int) for k in ("star", "start", "width", "points"))):
     i = np.arange(off[star], off[star + 1])

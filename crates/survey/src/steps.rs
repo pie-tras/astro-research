@@ -27,6 +27,8 @@ pub struct Curves {
     pub rp: [Vec<f64>; 2],
     pub n_ccd: Vec<i32>,
     pub window: Vec<i32>,
+    /// Where on the detectors and when on board each point was seen. Empty if not read.
+    pub transit: Vec<i64>,
     /// The rows as they came, with every column that was read.
     pub raw: Vec<RecordBatch>,
 }
@@ -35,7 +37,8 @@ const COLUMNS: [&str; 4] = ["source_id", "g_obs_time", "g_flux", "g_flux_error"]
 /// Read as well, to be saved with the stars that have an event.
 const SAVED: [&str; 3] = ["bp_obs_time", "rp_obs_time", "transit_proc_flags"];
 /// Used by the event filter. It skips the tests whose columns are missing.
-const FILTER: [&str; 6] = ["bp_flux", "bp_flux_error", "rp_flux", "rp_flux_error", "g_n_obs", "transit_acq_flags"];
+const FILTER: [&str; 7] = ["bp_flux", "bp_flux_error", "rp_flux", "rp_flux_error", "g_n_obs", "transit_acq_flags", TRANSIT];
+const TRANSIT: &str = "transit_id";
 
 /// Download the light curves of a section. Nothing is written to disk.
 pub fn read(s: &Section) -> Result<Curves> {
@@ -98,6 +101,14 @@ impl Curves {
         c.bp = [pick(FILTER[0])?, pick(FILTER[1])?];
         c.rp = [pick(FILTER[2])?, pick(FILTER[3])?];
         (c.n_ccd, c.window) = (whole(pick(FILTER[4])?), whole(pick(FILTER[5])?));
+        if batches.iter().all(|b| b.column_by_name(TRANSIT).is_some()) {
+            let mut all = Vec::with_capacity(id.len());
+            for b in &batches {
+                let ids = cast(b.column_by_name(TRANSIT).context("no transit_id")?, &DataType::Int64)?;
+                all.extend(ids.as_primitive::<Int64Type>().iter().map(|x| x.unwrap_or(0)));
+            }
+            c.transit = order.iter().map(|&i| all[i]).collect();
+        }
         c.raw = batches;
         Ok(c)
     }
@@ -125,12 +136,13 @@ pub struct Found {
 pub struct Results {
     pub summaries: Vec<Summary>,
     pub events: Vec<Found>,
+    /// `transit_id` of every measurement of the bright stars, which disturb others.
+    pub bright: Vec<i64>,
     pub counts: Counts,
 }
 
-/// Judge every event. All are kept and marked; none is removed.
-fn vet(c: &Curves, found: Vec<(events::Found, Vec<Event>)>) -> Vec<Found> {
-    let view = vet::Curves {
+fn view(c: &Curves) -> vet::Curves<'_> {
+    vet::Curves {
         offsets: &c.offsets,
         time: &c.time,
         flux: &c.flux,
@@ -139,9 +151,14 @@ fn vet(c: &Curves, found: Vec<(events::Found, Vec<Event>)>) -> Vec<Found> {
         rp: [&c.rp[0], &c.rp[1]],
         n_ccd: &c.n_ccd,
         window: &c.window,
-    };
+        transit: &c.transit,
+    }
+}
+
+/// Judge every event. All are kept and marked; none is removed.
+fn judged(c: &vet::Curves, found: Vec<(events::Found, Vec<Event>)>) -> Vec<Found> {
     let limits = vet::Limits::default();
-    let measures = vet::measure(&view, &found, &limits);
+    let measures = vet::measure(c, &found, &limits);
     let stars = found.into_iter().zip(measures).enumerate();
     stars.flat_map(|(star, (f, m))| f.1.into_iter().zip(m).map(move |(event, m)| Found { star, event, verdict: vet::judge(&m, &limits) })).collect()
 }
@@ -156,15 +173,16 @@ pub fn process_with_gpu(c: &Curves, cfg: &Config, gpu: Option<&gaiaphot::ls_gpu:
     let (summaries, found) = if gpu.is_some() && cfg.period.fmax > 0.0 {
         std::thread::scope(|scope| {
             let sum = scope.spawn(|| summarize_with_gpu(c, cfg, gpu));
-            let found = find(c, &cfg.events);
+            let found = find(c, &c.flux, &cfg.events);
             (sum.join().expect("summarize thread panicked"), found)
         })
     } else {
-        (summarize_with_gpu(c, cfg, gpu), find(c, &cfg.events))
+        (summarize_with_gpu(c, cfg, gpu), find(c, &c.flux, &cfg.events))
     };
     let summaries = summaries?;
+    let bright = vet::bright_transits(&view(c), &vet::Limits::default());
     let scales: Vec<f64> = found.iter().map(|f| f.0.error_scale).collect();
-    let events = vet(c, found);
+    let events = judged(&view(c), found);
     let count = |s| events.iter().filter(|e| e.verdict.status == s).count() as u64;
     let mut counts = Counts {
         stars: c.sources.len() as u64,
@@ -175,7 +193,7 @@ pub fn process_with_gpu(c: &Curves, cfg: &Config, gpu: Option<&gaiaphot::ls_gpu:
         ..Default::default()
     };
     fakes_with_gpu(c, &scales, cfg, gpu, &mut counts)?;
-    Ok(Results { summaries, events, counts })
+    Ok(Results { summaries, events, bright, counts })
 }
 
 fn summarize_with_gpu(c: &Curves, cfg: &Config, gpu: Option<&gaiaphot::ls_gpu::GpuLs>) -> Result<Vec<Summary>> {
@@ -184,15 +202,15 @@ fn summarize_with_gpu(c: &Curves, cfg: &Config, gpu: Option<&gaiaphot::ls_gpu::G
     lightcurve::try_summarize_with_gpu(&c.time, &c.flux, &c.err, &c.offsets, opt, gpu)
 }
 
-/// The events of each star.
-fn find(c: &Curves, e: &Events) -> Vec<(events::Found, Vec<Event>)> {
+/// The events of each star, in its own fluxes or in changed ones.
+fn find(c: &Curves, flux: &[f64], e: &Events) -> Vec<(events::Found, Vec<Event>)> {
     let (mut groups, mut stars) = (vec![0], vec![0]);
     for w in c.offsets.windows(2) {
         groups.extend(events::split_at_gaps(&c.time[w[0]..w[1]], e.gap).iter().skip(1).map(|g| w[0] + g));
         stars.push(groups.len() - 1);
     }
     let opt = events::Options { max_width: e.max_width, side: e.side, min_outside: e.min_outside, threshold: e.threshold, scale_errors: true };
-    events::find(&c.flux, &c.err, &groups, &stars, opt)
+    events::find(flux, &c.err, &groups, &stars, opt)
 }
 
 /// Uniform in [0, 1), fixed by the star and `salt`, so that a repeated section gives the same result.
@@ -209,14 +227,17 @@ const FAKE_MIN_POINTS: usize = 25;
 const FAKE_DIP: f64 = 11.0;
 const FAKE_SINE: f64 = 4.0;
 
-/// Copy a few stars, add a clear signal, and count how often the searches find it. The copies are
-/// never saved. This tells a run that works from one that silently finds nothing.
+/// Put a clear signal into copies of a few stars, and count how often the searches find it and what the filter
+/// says of the dips. The copies are never saved. This tells a run that works from one that silently finds nothing.
 fn fakes_with_gpu(c: &Curves, scales: &[f64], cfg: &Config, gpu: Option<&gaiaphot::ls_gpu::GpuLs>, counts: &mut Counts) -> Result<()> {
     if cfg.checks.fake_one_in == 0 {
         return Ok(());
     }
     let share = 1.0 / cfg.checks.fake_one_in as f64;
-    let (mut dips, mut dip_at) = (Curves::default(), Vec::new());
+    // Dips are put into the whole section, because the filter compares stars. They are alike in all bands.
+    let mut dips = Curves { bp: c.bp.clone(), rp: c.rp.clone(), ..Default::default() };
+    dips.flux = c.flux.clone();
+    let mut dip_at = Vec::new();
     let (mut sines, mut frequency) = (Curves::default(), Vec::new());
     for (i, &id) in c.sources.iter().enumerate() {
         if random(id, 0) >= share {
@@ -234,12 +255,16 @@ fn fakes_with_gpu(c: &Curves, scales: &[f64], cfg: &Config, gpu: Option<&gaiapho
         let scale = scales[i].max(1.0);
         let k = (random(id, 1) * good.len() as f64) as usize;
         let original = flux[k];
-        flux[k] -= FAKE_DIP * scale * err[k];
-        dips.push(id, &time, &flux, &err);
-        dip_at.push(dips.offsets[dips.offsets.len() - 2] + k);
+        let depth = FAKE_DIP * scale * err[k];
+        dips.flux[good[k]] -= depth;
+        for band in [&mut dips.bp[0], &mut dips.rp[0]] {
+            if let Some(f) = band.get_mut(good[k]) {
+                *f *= 1.0 - depth / original;
+            }
+        }
+        dip_at.push((i, good[k]));
 
         if cfg.period.fmax > 0.0 {
-            flux[k] = original;
             let f = cfg.period.fmax * (0.05 + 0.9 * random(id, 2));
             let phase = random(id, 3);
             for ((x, t), e) in flux.iter_mut().zip(&time).zip(&err) {
@@ -249,10 +274,21 @@ fn fakes_with_gpu(c: &Curves, scales: &[f64], cfg: &Config, gpu: Option<&gaiapho
             frequency.push(f);
         }
     }
-    let found = find(&dips, &cfg.events);
-    let seen = |(f, at): &(&(events::Found, Vec<Event>), &usize)| f.1.iter().any(|e| e.snr < 0.0 && (e.start..e.start + e.width).contains(at));
     counts.fake_dips = dip_at.len() as u64;
-    counts.fake_dips_found = found.iter().zip(&dip_at).filter(seen).count() as u64;
+    if !dip_at.is_empty() {
+        let changed = vet::Curves { flux: &dips.flux, bp: [&dips.bp[0], &dips.bp[1]], rp: [&dips.rp[0], &dips.rp[1]], ..view(c) };
+        let events = judged(&changed, find(c, &dips.flux, &cfg.events));
+        for &(star, at) in &dip_at {
+            let from = events.partition_point(|e| e.star < star);
+            let own = events[from..].iter().take_while(|e| e.star == star);
+            let hit = own.filter(|e| e.event.snr < 0.0 && (e.event.start..e.event.start + e.event.width).contains(&at));
+            if let Some(status) = hit.map(|e| e.verdict.status).min_by_key(|s| *s as u8) {
+                counts.fake_dips_found += 1;
+                counts.fake_dips_passed += u64::from(status == vet::Status::Pass);
+                counts.fake_dips_rejected += u64::from(status == vet::Status::Reject);
+            }
+        }
+    }
     if !frequency.is_empty() {
         let found = summarize_with_gpu(&sines, cfg, gpu)?;
         counts.fake_periods = found.len() as u64;

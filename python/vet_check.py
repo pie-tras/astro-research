@@ -22,7 +22,7 @@ STATUS = ("pass", "unconfirmed", "reject")
 
 def load(path):
     """Light curves sorted by star and time, and the bounds of each star."""
-    t = pq.read_table(path, columns=["source_id", "g_obs_time", "g_n_obs", "transit_acq_flags", *FLUXES])
+    t = pq.read_table(path, columns=["source_id", "g_obs_time", "g_n_obs", "transit_acq_flags", "transit_id", *FLUXES])
     d = {c: t[c].to_numpy(zero_copy_only=False) for c in t.column_names}
     ok = np.isfinite(d["g_obs_time"])
     order = np.flatnonzero(ok)[np.lexsort((d["g_obs_time"][ok], d["source_id"][ok]))]
@@ -34,7 +34,7 @@ def load(path):
 
 
 def vetted(d, off):
-    return gaiaphot.vetted_events(off, d["g_obs_time"], *(d[c] for c in FLUXES), d["g_n_obs"], d["transit_acq_flags"], **SEARCH)
+    return gaiaphot.vetted_events(off, d["g_obs_time"], *(d[c] for c in FLUXES), d["g_n_obs"], d["transit_acq_flags"], d["transit_id"], **SEARCH)
 
 
 def shuffled(d, off, rng):
@@ -66,7 +66,7 @@ def flare(height):
 
 
 FAKES = {
-    "dip 5%, 7 h": box(-0.05, 0.3), "dip 20%, 7 h": box(-0.2, 0.3), "dip 50%, 7 h": box(-0.5, 0.3),
+    "dip 3.5%, 7 h": box(-0.035, 0.3), "dip 5%, 7 h": box(-0.05, 0.3), "dip 20%, 7 h": box(-0.2, 0.3), "dip 50%, 7 h": box(-0.5, 0.3),
     "dip 50%, 30 d": box(-0.5, 30), "flare 50%": flare(0.5), "flare 200%": flare(2.0),
     "lens x2.2, 1 d": lens(0.5, 1), "lens x2.2, 10 d": lens(0.5, 10), "lens x2.2, 40 d": lens(0.5, 40),
     "lens x5, 10 d": lens(0.2, 10),

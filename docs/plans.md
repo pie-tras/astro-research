@@ -20,7 +20,7 @@ scaled from that.
 | Output, one row per star | About 0.4 TB | Measured on 2 files |
 
 These are early figures for the G band alone. The run manager also reads BP and RP and saves more, so its
-[measured needs](run-manager.md#what-it-needs) replace them for planning: 3.9 TB to download and about 420 GB of results.
+[measured needs](run-manager.md#what-it-needs) replace them for planning: 4.7 TB to download and about 630 GB of results.
 
 So the period search fits in about 32 hours on 64 cores. At a listed
 [$0.18 per hour for 4 virtual cores](https://aws-pricing.com/us-east-1.html), renting that is
@@ -82,7 +82,7 @@ regions, then everything. Decide the thresholds on the 1% and do not change them
 **Decided:** long runs start on Alex's own computer, and may move to cloud machines later. What follows from that:
 
 * **Gaia comes first.** It is the full dataset that fits a home machine. Roman stays at test fields until the cloud step.
-* **Stream, do not store.** The columns used are about 3.9 TB to download, but only the sections in progress
+* **Stream, do not store.** The columns used are about 4.7 TB to download, but only the sections in progress
   need disk space. Results take about 0.4 TB at one row per star, or far less if quiet stars are only counted.
 * **The computer is strong enough.** 12 cores (Ryzen 9 5900X), 64 GB of memory and 1.6 TB of free disk. Scaled by cores from
   the measured 24 days on 4, the full run with periods takes roughly 8 days. The 1% sample will replace this estimate. Its RTX 3080 is not used yet.
@@ -119,7 +119,7 @@ Each step is useful by itself.
 
 ## Open questions
 
-* **How fast is the home connection?** The full Gaia run needs about 6 MB/s on average to finish in 8 days, and 3.9 TB may exceed a data cap.
+* **How fast is the home connection?** The full Gaia run needs about 6 MB/s on average to finish in 8 days, and 4.7 TB may exceed a data cap.
 * **Which target leads?** Gaia first favours variable stars and a proof of scale. Free-floating planets
   and TNOs need Roman, so they favour moving steps 6 and 7, and the cloud, up.
 * **Is there Rubin data-rights access?** Without it, only alerts and published orbits are usable.

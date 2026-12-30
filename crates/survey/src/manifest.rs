@@ -79,6 +79,11 @@ pub struct Counts {
     pub events_unconfirmed: u64,
     pub fake_dips: u64,
     pub fake_dips_found: u64,
+    /// What the filter said of those found. The rest could not be confirmed.
+    #[serde(default)]
+    pub fake_dips_passed: u64,
+    #[serde(default)]
+    pub fake_dips_rejected: u64,
     pub fake_periods: u64,
     pub fake_periods_found: u64,
 }
@@ -92,6 +97,8 @@ impl std::ops::AddAssign for Counts {
         self.events_unconfirmed += o.events_unconfirmed;
         self.fake_dips += o.fake_dips;
         self.fake_dips_found += o.fake_dips_found;
+        self.fake_dips_passed += o.fake_dips_passed;
+        self.fake_dips_rejected += o.fake_dips_rejected;
         self.fake_periods += o.fake_periods;
         self.fake_periods_found += o.fake_periods_found;
     }
