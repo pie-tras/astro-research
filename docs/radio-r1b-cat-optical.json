@@ -1,0 +1,4034 @@
+{
+  "n_candidates": 29,
+  "n_r1a_seen": 6,
+  "n_with_valid_ztf": 18,
+  "n_ztf_nonempty": 7,
+  "n_mast_complete": 28,
+  "n_mast_nonempty": 16,
+  "n_mast_any_overlap": 5,
+  "n_mast_at_least_four_overlap": 0,
+  "n_with_valid_tess": 2,
+  "n_good_radio_epoch": 2,
+  "n_classified": 2,
+  "n_timing_eligible": 0,
+  "n_heldout_timing_eligible": 0,
+  "n_prospective_quiet": 0,
+  "n_field_groups": 27,
+  "n_provisional_heldout": 11,
+  "independent_verified_radio_positives": 0,
+  "independent_radio_null_labels": 0,
+  "exact_mcnemar_power_verified": 0.0,
+  "optimistic_max_power_if_all_heldout_eligible_verified": 0.0,
+  "decision": "STOP: timing/independent-label gate not met",
+  "rows": [
+    {
+      "source": 15350905,
+      "srsc": "SRSC 00006",
+      "r1a_seen": false,
+      "distance_pc": 53.191489361702125,
+      "n_radio": 11,
+      "group": "VAST_1141-50",
+      "partition": "development",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf_error": "outside prespecified northern coverage screen",
+      "mast_file": {
+        "bytes": 619,
+        "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
+      },
+      "mast_rows": 0,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7363,
+          "mjd_start": 60118.46626388887,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7598,
+          "mjd_start": 60129.43129861122,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7873,
+          "mjd_start": 60186.16037962958,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8149,
+          "mjd_start": 60243.99531828705,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8397,
+          "mjd_start": 60417.60535995383,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8654,
+          "mjd_start": 60474.4031064813,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8994,
+          "mjd_start": 60538.281369213015,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9174,
+          "mjd_start": 60600.096347222105,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9512,
+          "mjd_start": 60663.89080208354,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9787,
+          "mjd_start": 60722.733780093025,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 10060,
+          "mjd_start": 60778.532809027936,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 13399649,
+      "srsc": "SRSC 00013",
+      "r1a_seen": true,
+      "distance_pc": 13.62583458236817,
+      "n_radio": 10,
+      "group": "VAST_2004+06",
+      "partition": "development",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf": {
+        "rows": 0,
+        "matched_good": 0,
+        "n_within_hour": 0,
+        "n_within_day": 0,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 162,
+        "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
+      },
+      "mast_file": {
+        "bytes": 3229,
+        "sha256": "5e02c2a3c0335bc78645a891e48dc9ad9e6bb4007b7bc099425a379f39655a64"
+      },
+      "mast_rows": 6,
+      "mast_standard_spoc_any": true,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7330,
+          "mjd_start": 60117.801219908055,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7672,
+          "mjd_start": 60129.76134722214,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7947,
+          "mjd_start": 60186.52525115758,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8219,
+          "mjd_start": 60244.36096296273,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8447,
+          "mjd_start": 60421.86625694437,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8699,
+          "mjd_start": 60479.781025462784,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9049,
+          "mjd_start": 60538.60410185205,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9584,
+          "mjd_start": 60668.192061342765,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9859,
+          "mjd_start": 60729.131792823784,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 10132,
+          "mjd_start": 60790.90568518499,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 13855961,
+      "srsc": "SRSC 00031",
+      "r1a_seen": false,
+      "distance_pc": 71.3775874375446,
+      "n_radio": 11,
+      "group": "VAST_0012-06",
+      "partition": "development",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf": {
+        "rows": 91,
+        "matched_good": 91,
+        "oids": 1,
+        "n_within_hour": 0,
+        "n_within_day": 2,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 23883,
+        "sha256": "f32b32169656f4ea34037cabd55d68f7fb7d034a9fe660295098a4e8bc30faf1"
+      },
+      "mast_file": {
+        "bytes": 1958,
+        "sha256": "ca8e2236114c829f23fe05ef3e091ef8b2d17bfa4fa55c4791a36f467389a2c9"
+      },
+      "mast_rows": 3,
+      "mast_standard_spoc_any": true,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7397,
+          "mjd_start": 60128.95920949057,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7465,
+          "mjd_start": 60131.94716319442,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7741,
+          "mjd_start": 60187.6977685187,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8018,
+          "mjd_start": 60247.54633217584,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8497,
+          "mjd_start": 60438.04046296282,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8814,
+          "mjd_start": 60497.88561226847,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9078,
+          "mjd_start": 60555.685775463004,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9345,
+          "mjd_start": 60619.58890046319,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9378,
+          "mjd_start": 60677.33313078713,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9653,
+          "mjd_start": 60734.192842592485,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9927,
+          "mjd_start": 60791.078945601825,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 13310351,
+      "srsc": "SRSC 00032",
+      "r1a_seen": false,
+      "distance_pc": 62.26650062266501,
+      "n_radio": 11,
+      "group": "VAST_0126+00",
+      "partition": "heldout",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf": {
+        "rows": 0,
+        "matched_good": 0,
+        "n_within_hour": 0,
+        "n_within_day": 0,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 162,
+        "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
+      },
+      "mast_file": {
+        "bytes": 2832,
+        "sha256": "75bc1403c6f133945dcd313d194a4bde8e3b6e8780df758f7943863627b794f6"
+      },
+      "mast_rows": 5,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7251,
+          "mjd_start": 60109.06678356463,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7483,
+          "mjd_start": 60130.004765046295,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7759,
+          "mjd_start": 60185.815701388754,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8036,
+          "mjd_start": 60246.57623379631,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8298,
+          "mjd_start": 60421.15955324052,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8572,
+          "mjd_start": 60477.02584490739,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8845,
+          "mjd_start": 60534.862490740605,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9123,
+          "mjd_start": 60590.72894212976,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9397,
+          "mjd_start": 60663.5415162039,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9672,
+          "mjd_start": 60727.25212037051,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9946,
+          "mjd_start": 60785.19527083356,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 13497959,
+      "srsc": "SRSC 00054",
+      "r1a_seen": true,
+      "distance_pc": 5.208062080099995,
+      "n_radio": 11,
+      "group": "VAST_0600+00",
+      "partition": "development",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf": {
+        "rows": 0,
+        "matched_good": 0,
+        "n_within_hour": 0,
+        "n_within_day": 0,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 162,
+        "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
+      },
+      "mast_file": {
+        "bytes": 1899,
+        "sha256": "824bb4313863c22f13bca0718620d034fbe92efc82a4bf0eb84ee149661dbd2a"
+      },
+      "mast_rows": 3,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 1,
+      "epochs": [
+        {
+          "image_id": 7415,
+          "mjd_start": 60127.19849074073,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7555,
+          "mjd_start": 60131.1972835646,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7831,
+          "mjd_start": 60186.92626273213,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8108,
+          "mjd_start": 60243.8929050928,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8356,
+          "mjd_start": 60421.281895833556,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8613,
+          "mjd_start": 60478.17504513869,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8854,
+          "mjd_start": 60536.97800115729,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9159,
+          "mjd_start": 60597.80073726829,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9469,
+          "mjd_start": 60663.71062962897,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9744,
+          "mjd_start": 60722.54346875008,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 10017,
+          "mjd_start": 60778.33706018515,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 14164377,
+      "srsc": "SRSC 00085",
+      "r1a_seen": false,
+      "distance_pc": 5.98874116660678,
+      "n_radio": 10,
+      "group": "VAST_0739+06",
+      "partition": "development",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf": {
+        "rows": 0,
+        "matched_good": 0,
+        "n_within_hour": 0,
+        "n_within_day": 0,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 162,
+        "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
+      },
+      "mast_file": {
+        "bytes": 1053,
+        "sha256": "d5ebe6e0e100639028d00b0dfbbc9c07b7b7fa46b3e0e6b773c19ff1c10e2703"
+      },
+      "mast_rows": 1,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7337,
+          "mjd_start": 60120.25372569449,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7561,
+          "mjd_start": 60130.23965740809,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7837,
+          "mjd_start": 60186.00612615701,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8114,
+          "mjd_start": 60249.81765509257,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8362,
+          "mjd_start": 60425.370791666675,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8619,
+          "mjd_start": 60482.216730324086,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8963,
+          "mjd_start": 60544.07267245371,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9475,
+          "mjd_start": 60663.75797685189,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9750,
+          "mjd_start": 60722.58148495387,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 10023,
+          "mjd_start": 60778.3777685184,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 13873418,
+      "srsc": "SRSC 00093",
+      "r1a_seen": false,
+      "distance_pc": 10.793308148947652,
+      "n_radio": 11,
+      "group": "VAST_2004+00",
+      "partition": "development",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf": {
+        "rows": 13,
+        "matched_good": 13,
+        "oids": 2,
+        "n_within_hour": 0,
+        "n_within_day": 1,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 3511,
+        "sha256": "b851f40e6374d7172b71bc0c33db5a6573bd28459dad50506e86899a9154535a"
+      },
+      "mast_file": {
+        "bytes": 1055,
+        "sha256": "f4b2ac1af0cc43e197be485e46f12ec7f9f3ea75709b0a6851c8c0eb4d128e52"
+      },
+      "mast_rows": 1,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7329,
+          "mjd_start": 60117.79223495303,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7671,
+          "mjd_start": 60129.75167013891,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7946,
+          "mjd_start": 60186.53435185179,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8218,
+          "mjd_start": 60244.37006365741,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8446,
+          "mjd_start": 60421.87570370408,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8698,
+          "mjd_start": 60479.79093287047,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9048,
+          "mjd_start": 60538.65725810174,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9192,
+          "mjd_start": 60601.48067939794,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9583,
+          "mjd_start": 60665.21701041702,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9858,
+          "mjd_start": 60728.06393402815,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 10131,
+          "mjd_start": 60787.97393865697,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 14961585,
+      "srsc": "SRSC 00101",
+      "r1a_seen": false,
+      "distance_pc": 95.51098376313276,
+      "n_radio": 8,
+      "group": "VAST_0054-25",
+      "partition": "heldout",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf": {
+        "rows": 0,
+        "matched_good": 0,
+        "n_within_hour": 0,
+        "n_within_day": 0,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 162,
+        "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
+      },
+      "mast_file": {
+        "bytes": 619,
+        "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
+      },
+      "mast_rows": 0,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 8012,
+          "mjd_start": 60233.58066898165,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8287,
+          "mjd_start": 60406.10694560176,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8560,
+          "mjd_start": 60463.96200231463,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8841,
+          "mjd_start": 60525.80719791679,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9108,
+          "mjd_start": 60582.62038078718,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9387,
+          "mjd_start": 60664.40848032385,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9662,
+          "mjd_start": 60728.319497685414,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9936,
+          "mjd_start": 60786.17978009302,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 15219346,
+      "srsc": "SRSC 00102",
+      "r1a_seen": false,
+      "distance_pc": 49.67709885742673,
+      "n_radio": 33,
+      "group": "VAST_1117-31|VAST_1144-37|VAST_1145-31",
+      "partition": "heldout",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf_error": "outside prespecified northern coverage screen",
+      "mast_file": {
+        "bytes": 1895,
+        "sha256": "f9eba61e06abb3c68481843da00085ccebd2de21a8134e611f0716de728bca18"
+      },
+      "mast_rows": 3,
+      "mast_standard_spoc_any": true,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7362,
+          "mjd_start": 60120.42583449092,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7366,
+          "mjd_start": 60120.44449652778,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7365,
+          "mjd_start": 60120.453482639045,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7594,
+          "mjd_start": 60131.367981481366,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7600,
+          "mjd_start": 60131.37788888905,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7601,
+          "mjd_start": 60131.38791088015,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7869,
+          "mjd_start": 60187.198594907764,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7876,
+          "mjd_start": 60187.219446759205,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7875,
+          "mjd_start": 60187.2310925927,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8145,
+          "mjd_start": 60244.089321759064,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8152,
+          "mjd_start": 60244.10821412038,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8151,
+          "mjd_start": 60244.11720023211,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8393,
+          "mjd_start": 60417.51880208403,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8399,
+          "mjd_start": 60421.533128472045,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8400,
+          "mjd_start": 60421.54541435186,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8650,
+          "mjd_start": 60474.412553240545,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8656,
+          "mjd_start": 60477.40082060173,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8657,
+          "mjd_start": 60477.41971412022,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8857,
+          "mjd_start": 60536.26318287058,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8997,
+          "mjd_start": 60540.30234490754,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8996,
+          "mjd_start": 60540.31466782419,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9173,
+          "mjd_start": 60600.01363425981,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9175,
+          "mjd_start": 60600.14956944436,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9292,
+          "mjd_start": 60606.01737268502,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9508,
+          "mjd_start": 60663.83343287045,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9515,
+          "mjd_start": 60663.86315393541,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9514,
+          "mjd_start": 60666.939416666515,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9783,
+          "mjd_start": 60722.67790740775,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9790,
+          "mjd_start": 60722.68700810196,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9789,
+          "mjd_start": 60727.683777777944,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 10056,
+          "mjd_start": 60778.52280671289,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 10063,
+          "mjd_start": 60778.54280902818,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 10062,
+          "mjd_start": 60786.63326157397,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 14782128,
+      "srsc": "SRSC 00119",
+      "r1a_seen": false,
+      "distance_pc": 14.082523588227009,
+      "n_radio": 10,
+      "group": "VAST_0317-31",
+      "partition": "heldout",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf_error": "outside prespecified northern coverage screen",
+      "mast_file": {
+        "bytes": 619,
+        "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
+      },
+      "mast_rows": 0,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7514,
+          "mjd_start": 60132.079413194675,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7790,
+          "mjd_start": 60187.81838194467,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8067,
+          "mjd_start": 60246.75525462907,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8315,
+          "mjd_start": 60426.15174652822,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8579,
+          "mjd_start": 60483.006252314895,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8926,
+          "mjd_start": 60543.90571412025,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9129,
+          "mjd_start": 60599.789644675795,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9428,
+          "mjd_start": 60664.521215277724,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9703,
+          "mjd_start": 60727.4103298611,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9976,
+          "mjd_start": 60785.22476157406,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 13983636,
+      "srsc": "SRSC 00146",
+      "r1a_seen": false,
+      "distance_pc": 75.75757575757576,
+      "n_radio": 11,
+      "group": "VAST_1416+00",
+      "partition": "heldout",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf": {
+        "rows": 0,
+        "matched_good": 0,
+        "n_within_hour": 0,
+        "n_within_day": 0,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 162,
+        "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
+      },
+      "mast_file": {
+        "bytes": 619,
+        "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
+      },
+      "mast_rows": 0,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7286,
+          "mjd_start": 60108.59757407429,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7636,
+          "mjd_start": 60131.54564467585,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7911,
+          "mjd_start": 60188.25648842612,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8185,
+          "mjd_start": 60249.10851504607,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8531,
+          "mjd_start": 60432.6508888891,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8797,
+          "mjd_start": 60489.444648148026,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9025,
+          "mjd_start": 60547.28132986091,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9312,
+          "mjd_start": 60611.09851620393,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9548,
+          "mjd_start": 60670.94011458382,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9823,
+          "mjd_start": 60727.89114236133,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 10096,
+          "mjd_start": 60787.63709259266,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 15304967,
+      "srsc": "SRSC 00163",
+      "r1a_seen": false,
+      "distance_pc": 9.115770282588878,
+      "n_radio": 11,
+      "group": "VAST_1357-43",
+      "partition": "heldout",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf_error": "outside prespecified northern coverage screen",
+      "mast_file": {
+        "bytes": 619,
+        "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
+      },
+      "mast_rows": 0,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7380,
+          "mjd_start": 60118.558768518735,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7635,
+          "mjd_start": 60132.46084027784,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7910,
+          "mjd_start": 60190.31772337947,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8184,
+          "mjd_start": 60250.07340277778,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8530,
+          "mjd_start": 60433.578309027944,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8796,
+          "mjd_start": 60490.41956944438,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9024,
+          "mjd_start": 60547.271358796395,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9311,
+          "mjd_start": 60611.08860879578,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9547,
+          "mjd_start": 60670.93009143509,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9822,
+          "mjd_start": 60727.880185185,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 10095,
+          "mjd_start": 60797.57789467601,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 15084648,
+      "srsc": "SRSC 00190",
+      "r1a_seen": false,
+      "distance_pc": 48.07692307692307,
+      "n_radio": 10,
+      "group": "VAST_0233-37",
+      "partition": "heldout",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf_error": "outside prespecified northern coverage screen",
+      "mast_file": {
+        "bytes": 619,
+        "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
+      },
+      "mast_rows": 0,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7502,
+          "mjd_start": 60132.948711805046,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7778,
+          "mjd_start": 60190.800173610914,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8055,
+          "mjd_start": 60248.60739467619,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8516,
+          "mjd_start": 60436.090719907545,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8770,
+          "mjd_start": 60491.96613425948,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8914,
+          "mjd_start": 60547.826267361175,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9248,
+          "mjd_start": 60607.72692824062,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9416,
+          "mjd_start": 60669.537523148116,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9691,
+          "mjd_start": 60729.41429745359,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9964,
+          "mjd_start": 60788.207103009336,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 13629007,
+      "srsc": "SRSC 00192",
+      "r1a_seen": true,
+      "distance_pc": 50.505050505050505,
+      "n_radio": 11,
+      "group": "VAST_0151+00",
+      "partition": "development",
+      "tess_products": [],
+      "tess_errors": [
+        "multiple TIC IDs"
+      ],
+      "ztf": {
+        "rows": 0,
+        "matched_good": 0,
+        "n_within_hour": 0,
+        "n_within_day": 0,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 162,
+        "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
+      },
+      "mast_file": {
+        "bytes": 3253,
+        "sha256": "5832cdbc8d14fa105f42f9155aaa5eca4432599b6d5e4bf66fd4cccfab6f1f2f"
+      },
+      "mast_rows": 6,
+      "mast_standard_spoc_any": true,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7253,
+          "mjd_start": 60109.07634490775,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7490,
+          "mjd_start": 60130.0228506946,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7766,
+          "mjd_start": 60185.83390277764,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8043,
+          "mjd_start": 60246.594319444615,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8302,
+          "mjd_start": 60427.10234259302,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8574,
+          "mjd_start": 60482.94108333299,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8904,
+          "mjd_start": 60540.88174421294,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9125,
+          "mjd_start": 60597.653396990616,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9404,
+          "mjd_start": 60664.50209143525,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9679,
+          "mjd_start": 60727.35927546304,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9953,
+          "mjd_start": 60785.2036805558,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 13731561,
+      "srsc": "SRSC 00196",
+      "r1a_seen": true,
+      "distance_pc": 30.12048192771084,
+      "n_radio": 10,
+      "group": "VAST_0241-06",
+      "partition": "development",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf": {
+        "rows": 157,
+        "matched_good": 157,
+        "oids": 4,
+        "n_within_hour": 0,
+        "n_within_day": 4,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 40871,
+        "sha256": "0023d976a4878c73f5ac3ded738ae810d7da6d6cd49d6f768a7b3eff78556de0"
+      },
+      "mast_file": {
+        "bytes": 619,
+        "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
+      },
+      "mast_rows": 0,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7505,
+          "mjd_start": 60132.96714467602,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7781,
+          "mjd_start": 60188.85071875015,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8058,
+          "mjd_start": 60247.68503356492,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8309,
+          "mjd_start": 60428.124120370485,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8772,
+          "mjd_start": 60489.08405208355,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8917,
+          "mjd_start": 60545.80111574102,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9251,
+          "mjd_start": 60605.74291088013,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9419,
+          "mjd_start": 60665.57326967595,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9694,
+          "mjd_start": 60728.4012407409,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9967,
+          "mjd_start": 60786.20996296313,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 13504521,
+      "srsc": "SRSC 00228",
+      "r1a_seen": false,
+      "distance_pc": 91.6590284142988,
+      "n_radio": 11,
+      "group": "VAST_2028+00",
+      "partition": "heldout",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf": {
+        "rows": 0,
+        "matched_good": 0,
+        "n_within_hour": 0,
+        "n_within_day": 0,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 162,
+        "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
+      },
+      "mast_file": {
+        "bytes": 2802,
+        "sha256": "4a5d0d745f6325f870569ee5f1a90e852234f202fd77a837f81cc9bfb2564c1d"
+      },
+      "mast_rows": 5,
+      "mast_standard_spoc_any": true,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7418,
+          "mjd_start": 60127.69819328701,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7679,
+          "mjd_start": 60129.78000925947,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7954,
+          "mjd_start": 60186.552438657265,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8226,
+          "mjd_start": 60244.38907175977,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8454,
+          "mjd_start": 60421.89448148105,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8706,
+          "mjd_start": 60479.81379861105,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9056,
+          "mjd_start": 60538.677206018474,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9193,
+          "mjd_start": 60601.492429398,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9591,
+          "mjd_start": 60668.20116319461,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9866,
+          "mjd_start": 60733.02467592573,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 10139,
+          "mjd_start": 60797.903334490955,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 14830692,
+      "srsc": "SRSC 00251",
+      "r1a_seen": false,
+      "distance_pc": 50.0,
+      "n_radio": 10,
+      "group": "VAST_0036-50",
+      "partition": "development",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf_error": "outside prespecified northern coverage screen",
+      "mast_file": {
+        "bytes": 3243,
+        "sha256": "4074dde55ad8a94a6f97cc03aa18de3d0e9d6b4f159db7359a591e758fe6e49e"
+      },
+      "mast_rows": 6,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 1,
+      "epochs": [
+        {
+          "image_id": 7470,
+          "mjd_start": 60132.86461574072,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7746,
+          "mjd_start": 60188.809646990616,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8023,
+          "mjd_start": 60248.525256944355,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8501,
+          "mjd_start": 60436.02886805544,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8750,
+          "mjd_start": 60491.91342708375,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8892,
+          "mjd_start": 60547.74328356469,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9230,
+          "mjd_start": 60605.575871528126,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9383,
+          "mjd_start": 60665.50036226865,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9658,
+          "mjd_start": 60729.24383680569,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9932,
+          "mjd_start": 60788.15975578688,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 15007421,
+      "srsc": "SRSC 00254",
+      "r1a_seen": false,
+      "distance_pc": 93.89671361502347,
+      "n_radio": 10,
+      "group": "VAST_0501-43",
+      "partition": "heldout",
+      "tess_products": [],
+      "tess_errors": [
+        "missing metadata"
+      ],
+      "ztf_error": "outside prespecified northern coverage screen",
+      "epochs": [
+        {
+          "image_id": 7541,
+          "mjd_start": 60133.06241435185,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7817,
+          "mjd_start": 60190.86721990723,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8094,
+          "mjd_start": 60247.825807870366,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8342,
+          "mjd_start": 60426.22746412037,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8599,
+          "mjd_start": 60483.131797453854,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8945,
+          "mjd_start": 60544.90613773139,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9145,
+          "mjd_start": 60600.828099537175,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9455,
+          "mjd_start": 60664.65711458353,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9730,
+          "mjd_start": 60727.50159374997,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 10003,
+          "mjd_start": 60785.34026620351,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 15395252,
+      "srsc": "SRSC 00272",
+      "r1a_seen": false,
+      "distance_pc": 21.41327623126338,
+      "n_radio": 10,
+      "group": "VAST_0151-06",
+      "partition": "development",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf": {
+        "rows": 110,
+        "matched_good": 110,
+        "oids": 3,
+        "n_within_hour": 0,
+        "n_within_day": 3,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 28633,
+        "sha256": "79ab3329602f14f7df0bcc19fcd9f9fe49ec745e9402ad877336668a1101320b"
+      },
+      "mast_file": {
+        "bytes": 619,
+        "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
+      },
+      "mast_rows": 0,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7492,
+          "mjd_start": 60132.920833333395,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7768,
+          "mjd_start": 60188.83251736127,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8045,
+          "mjd_start": 60247.66683217604,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8304,
+          "mjd_start": 60428.10440740781,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8761,
+          "mjd_start": 60485.9915983798,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9109,
+          "mjd_start": 60565.767511574086,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9347,
+          "mjd_start": 60623.60808912059,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9406,
+          "mjd_start": 60679.39783449052,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9681,
+          "mjd_start": 60741.2888229168,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9955,
+          "mjd_start": 60808.07401273213,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 15141969,
+      "srsc": "SRSC 00286",
+      "r1a_seen": false,
+      "distance_pc": 45.228403437358665,
+      "n_radio": 11,
+      "group": "VAST_2049-56",
+      "partition": "development",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf_error": "outside prespecified northern coverage screen",
+      "mast_file": {
+        "bytes": 1963,
+        "sha256": "0adbd1e1c03e5d8fcc36ec7be0cffc3343acb66e875f131ec2e5c8e8d37cd2af"
+      },
+      "mast_rows": 3,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 1,
+      "epochs": [
+        {
+          "image_id": 7307,
+          "mjd_start": 60110.870320601854,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7684,
+          "mjd_start": 60130.74077777797,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7959,
+          "mjd_start": 60187.533837962896,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8231,
+          "mjd_start": 60246.3714074078,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8459,
+          "mjd_start": 60422.88889236096,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8711,
+          "mjd_start": 60480.81396875018,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9060,
+          "mjd_start": 60540.61773842573,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9338,
+          "mjd_start": 60606.478378472384,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9596,
+          "mjd_start": 60671.29328356497,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9871,
+          "mjd_start": 60733.16014120402,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 10144,
+          "mjd_start": 60797.97913657408,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 13305108,
+      "srsc": "SRSC 00287",
+      "r1a_seen": true,
+      "distance_pc": 45.49590536851683,
+      "n_radio": 11,
+      "group": "VAST_0126+06",
+      "partition": "development",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf": {
+        "rows": 0,
+        "matched_good": 0,
+        "n_within_hour": 0,
+        "n_within_day": 0,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 162,
+        "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
+      },
+      "mast_file": {
+        "bytes": 2370,
+        "sha256": "411d3bdc615bee5bc1a535c766185e38cd3bfab0888a8af27521e88aa0f8a52c"
+      },
+      "mast_rows": 4,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7252,
+          "mjd_start": 60109.05756712984,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7484,
+          "mjd_start": 60129.995664352085,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7760,
+          "mjd_start": 60185.80636921292,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8037,
+          "mjd_start": 60246.56655671308,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8299,
+          "mjd_start": 60422.08698032377,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8573,
+          "mjd_start": 60477.9508449072,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8846,
+          "mjd_start": 60534.895292824134,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9124,
+          "mjd_start": 60590.71742245369,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9398,
+          "mjd_start": 60663.53218518477,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9673,
+          "mjd_start": 60727.270784722175,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9947,
+          "mjd_start": 60788.08406944433,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 13542541,
+      "srsc": "SRSC 00338",
+      "r1a_seen": false,
+      "distance_pc": 35.97122302158273,
+      "n_radio": 11,
+      "group": "VAST_2143+00",
+      "partition": "heldout",
+      "tess_products": [
+        {
+          "tic": "353053003",
+          "sector": 82,
+          "obsid": 381130213,
+          "crowd": 0.98649424,
+          "cadence_sec": 199.99999999999872,
+          "n_good": 10292,
+          "scatter_fraction": 0.01637895040041443,
+          "epochs": {
+            "8873": {
+              "good_coverage": 0.9999893131820183,
+              "classified_coverage": 0.9999893131820183,
+              "g": 0.0,
+              "state": "off"
+            }
+          },
+          "file": {
+            "bytes": 1146240,
+            "sha256": "220db5e4c65473c38891dcb6f8c505f61f9c3d80eed83bafbc7dc8ccdc2bc25b"
+          }
+        }
+      ],
+      "tess_errors": [],
+      "ztf": {
+        "rows": 135,
+        "matched_good": 135,
+        "oids": 3,
+        "n_within_hour": 0,
+        "n_within_day": 7,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 34666,
+        "sha256": "7e98d848116a639371629283b3af97de59856d723996ade6bcfb5f3fe0a9bee4"
+      },
+      "mast_file": {
+        "bytes": 1968,
+        "sha256": "7f2f275e7fef0b944edab51ec2c69383679c3659c1e179bff330b22616ec1723"
+      },
+      "mast_rows": 3,
+      "mast_standard_spoc_any": true,
+      "mast_any_overlap_images": 1,
+      "epochs": [
+        {
+          "image_id": 7433,
+          "mjd_start": 60127.78401736077,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7699,
+          "mjd_start": 60129.85442824103,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7974,
+          "mjd_start": 60185.692206018604,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8246,
+          "mjd_start": 60243.43129050918,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8474,
+          "mjd_start": 60417.95164699061,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8726,
+          "mjd_start": 60476.886107638944,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8873,
+          "mjd_start": 60535.73539236095,
+          "good_coverage": 0.9999893131820183,
+          "classified_coverage": 0.9999893131820183,
+          "g": 0.0,
+          "state": "off"
+        },
+        {
+          "image_id": 9207,
+          "mjd_start": 60597.5667534722,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9611,
+          "mjd_start": 60664.26822569454,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9886,
+          "mjd_start": 60727.16496180557,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 10159,
+          "mjd_start": 60787.96391550917,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 1,
+      "n_classified": 1,
+      "independent_on": 0,
+      "independent_off": 1,
+      "timing_eligible": false
+    },
+    {
+      "source": 13308362,
+      "srsc": "SRSC 00340",
+      "r1a_seen": false,
+      "distance_pc": 74.8502994011976,
+      "n_radio": 11,
+      "group": "VAST_0126+00",
+      "partition": "heldout",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf": {
+        "rows": 0,
+        "matched_good": 0,
+        "n_within_hour": 0,
+        "n_within_day": 0,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 162,
+        "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
+      },
+      "mast_file": {
+        "bytes": 2375,
+        "sha256": "2f928070eff98df4872e2bdf8559d54d21acd718b151ce0d61b6433411e88a0f"
+      },
+      "mast_rows": 4,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7251,
+          "mjd_start": 60109.06678356463,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7483,
+          "mjd_start": 60130.004765046295,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7759,
+          "mjd_start": 60185.815701388754,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8036,
+          "mjd_start": 60246.57623379631,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8298,
+          "mjd_start": 60421.15955324052,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8572,
+          "mjd_start": 60477.02584490739,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8845,
+          "mjd_start": 60534.862490740605,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9123,
+          "mjd_start": 60590.72894212976,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9397,
+          "mjd_start": 60663.5415162039,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9672,
+          "mjd_start": 60727.25212037051,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9946,
+          "mjd_start": 60785.19527083356,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 14888823,
+      "srsc": "SRSC 00352",
+      "r1a_seen": false,
+      "distance_pc": 51.0204081632653,
+      "n_radio": 11,
+      "group": "VAST_2056-37",
+      "partition": "development",
+      "tess_products": [
+        {
+          "tic": "389423271",
+          "sector": 67,
+          "obsid": 171672699,
+          "crowd": 0.99827027,
+          "cadence_sec": 120.0,
+          "n_good": 13862,
+          "scatter_fraction": 0.018417189938135306,
+          "epochs": {
+            "7689": {
+              "good_coverage": 0.9999696014551435,
+              "classified_coverage": 0.9999696014551435,
+              "g": 0.0,
+              "state": "off"
+            }
+          },
+          "file": {
+            "bytes": 2027520,
+            "sha256": "1fbb7f287c440a8b8dc42f952d41289ce01fc64594f424e36c3dc6a9b8a0a76c"
+          }
+        }
+      ],
+      "tess_errors": [],
+      "ztf_error": "outside prespecified northern coverage screen",
+      "mast_file": {
+        "bytes": 2376,
+        "sha256": "46d885c1f659b4428aedcbd090cd33be5005734056475a0d365413b1577c79df"
+      },
+      "mast_rows": 4,
+      "mast_standard_spoc_any": true,
+      "mast_any_overlap_images": 1,
+      "epochs": [
+        {
+          "image_id": 7308,
+          "mjd_start": 60108.875896990765,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7689,
+          "mjd_start": 60130.76231944421,
+          "good_coverage": 0.9999696014551435,
+          "classified_coverage": 0.9999696014551435,
+          "g": 0.0,
+          "state": "off"
+        },
+        {
+          "image_id": 7964,
+          "mjd_start": 60186.65703935223,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8236,
+          "mjd_start": 60245.388991897926,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8464,
+          "mjd_start": 60421.99389814818,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8716,
+          "mjd_start": 60480.749703703914,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9064,
+          "mjd_start": 60539.6904374999,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9340,
+          "mjd_start": 60605.47334259236,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9601,
+          "mjd_start": 60671.24512962904,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9876,
+          "mjd_start": 60733.13995138882,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 10149,
+          "mjd_start": 60797.95114236092,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 1,
+      "n_classified": 1,
+      "independent_on": 0,
+      "independent_off": 1,
+      "timing_eligible": false
+    },
+    {
+      "source": 13572974,
+      "srsc": "SRSC 00354",
+      "r1a_seen": true,
+      "distance_pc": 93.45794392523365,
+      "n_radio": 11,
+      "group": "VAST_2322+00",
+      "partition": "development",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf": {
+        "rows": 0,
+        "matched_good": 0,
+        "n_within_hour": 0,
+        "n_within_day": 0,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 162,
+        "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
+      },
+      "mast_file": {
+        "bytes": 2823,
+        "sha256": "a62acf18d3746e3adb59f9e76332b820d11267184d1fde5a9b368d73cae65854"
+      },
+      "mast_rows": 5,
+      "mast_standard_spoc_any": true,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7454,
+          "mjd_start": 60128.9221145832,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7724,
+          "mjd_start": 60131.88956365734,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7999,
+          "mjd_start": 60190.70363541646,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8271,
+          "mjd_start": 60248.47007638868,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8558,
+          "mjd_start": 60448.929071759805,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8830,
+          "mjd_start": 60506.77455092594,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9104,
+          "mjd_start": 60563.66119907424,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9369,
+          "mjd_start": 60620.555890046526,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9636,
+          "mjd_start": 60677.35144791659,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9910,
+          "mjd_start": 60734.18362615723,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 10184,
+          "mjd_start": 60791.068693287205,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 14913483,
+      "srsc": "SRSC 00437",
+      "r1a_seen": false,
+      "distance_pc": 11.546010853250202,
+      "n_radio": 10,
+      "group": "VAST_0247-43",
+      "partition": "development",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf_error": "outside prespecified northern coverage screen",
+      "mast_file": {
+        "bytes": 619,
+        "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
+      },
+      "mast_rows": 0,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7506,
+          "mjd_start": 60132.05176504608,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7782,
+          "mjd_start": 60187.79004282411,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8059,
+          "mjd_start": 60247.64770833356,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8518,
+          "mjd_start": 60429.23722106498,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8773,
+          "mjd_start": 60489.998368056025,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8918,
+          "mjd_start": 60545.884994213004,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9252,
+          "mjd_start": 60607.67854398163,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9420,
+          "mjd_start": 60669.559296296444,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9695,
+          "mjd_start": 60732.29306365736,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9968,
+          "mjd_start": 60788.2556018522,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 14966161,
+      "srsc": "SRSC 00568",
+      "r1a_seen": false,
+      "distance_pc": 9.714396735962698,
+      "n_radio": 11,
+      "group": "VAST_2042-31",
+      "partition": "development",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf_error": "outside prespecified northern coverage screen",
+      "mast_file": {
+        "bytes": 619,
+        "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
+      },
+      "mast_rows": 0,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7306,
+          "mjd_start": 60108.8669108795,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7683,
+          "mjd_start": 60130.772917823866,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7958,
+          "mjd_start": 60186.617987268604,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8230,
+          "mjd_start": 60245.3686018521,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8458,
+          "mjd_start": 60421.98376157414,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8710,
+          "mjd_start": 60478.84687615698,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9059,
+          "mjd_start": 60538.57327314792,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9195,
+          "mjd_start": 60601.51454745373,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9595,
+          "mjd_start": 60668.30759259267,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9870,
+          "mjd_start": 60729.15207870351,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 10143,
+          "mjd_start": 60788.89164351858,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 13764594,
+      "srsc": "SRSC 00593",
+      "r1a_seen": false,
+      "distance_pc": 23.980815347721823,
+      "n_radio": 11,
+      "group": "VAST_0126-06",
+      "partition": "development",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf": {
+        "rows": 46,
+        "matched_good": 46,
+        "oids": 3,
+        "n_within_hour": 0,
+        "n_within_day": 2,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 12082,
+        "sha256": "4ce42e02e4e7e8ab0d608f3bb994a4f450b1b4d59b530e659edef3812a5a39db"
+      },
+      "mast_file": {
+        "bytes": 619,
+        "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
+      },
+      "mast_rows": 0,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7405,
+          "mjd_start": 60127.00621527759,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7485,
+          "mjd_start": 60130.99234259268,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7761,
+          "mjd_start": 60186.7693599537,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8038,
+          "mjd_start": 60246.66009953711,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8300,
+          "mjd_start": 60428.09452546295,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8756,
+          "mjd_start": 60485.98065393511,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8899,
+          "mjd_start": 60544.85441319458,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9235,
+          "mjd_start": 60605.59683796298,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9399,
+          "mjd_start": 60665.53717824072,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9674,
+          "mjd_start": 60728.3604780091,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9948,
+          "mjd_start": 60788.093400462996,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    },
+    {
+      "source": 13851972,
+      "srsc": "SRSC 00833",
+      "r1a_seen": false,
+      "distance_pc": 37.28560775540641,
+      "n_radio": 11,
+      "group": "VAST_0126-06",
+      "partition": "development",
+      "tess_products": [],
+      "tess_errors": [],
+      "ztf": {
+        "rows": 188,
+        "matched_good": 188,
+        "oids": 2,
+        "n_within_hour": 0,
+        "n_within_day": 4,
+        "n_images_overlap": 0
+      },
+      "ztf_file": {
+        "bytes": 48893,
+        "sha256": "4f88bb6ee404004af62d1089eec4aa240856acd231e5348b99b6ef0591dbd4fe"
+      },
+      "mast_file": {
+        "bytes": 619,
+        "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
+      },
+      "mast_rows": 0,
+      "mast_standard_spoc_any": false,
+      "mast_any_overlap_images": 0,
+      "epochs": [
+        {
+          "image_id": 7405,
+          "mjd_start": 60127.00621527759,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7485,
+          "mjd_start": 60130.99234259268,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 7761,
+          "mjd_start": 60186.7693599537,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8038,
+          "mjd_start": 60246.66009953711,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8300,
+          "mjd_start": 60428.09452546295,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8756,
+          "mjd_start": 60485.98065393511,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 8899,
+          "mjd_start": 60544.85441319458,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9235,
+          "mjd_start": 60605.59683796298,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9399,
+          "mjd_start": 60665.53717824072,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9674,
+          "mjd_start": 60728.3604780091,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        },
+        {
+          "image_id": 9948,
+          "mjd_start": 60788.093400462996,
+          "good_coverage": 0.0,
+          "classified_coverage": 0.0,
+          "g": null,
+          "state": "unknown"
+        }
+      ],
+      "n_good_80": 0,
+      "n_classified": 0,
+      "independent_on": 0,
+      "independent_off": 0,
+      "timing_eligible": false
+    }
+  ],
+  "requests": [
+    {
+      "label": "MAST 15350905",
+      "file": "mast-15350905.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 619",
+      "error": null,
+      "saved_bytes": 619
+    },
+    {
+      "label": "MAST 13399649",
+      "file": "mast-13399649.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 3229",
+      "error": null,
+      "saved_bytes": 3229
+    },
+    {
+      "label": "ZTF 13399649",
+      "file": "ztf-13399649.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "MAST 13855961",
+      "file": "mast-13855961.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 1958",
+      "error": null,
+      "saved_bytes": 1958
+    },
+    {
+      "label": "ZTF 13855961",
+      "file": "ztf-13855961.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 23883",
+      "error": null,
+      "saved_bytes": 23883
+    },
+    {
+      "label": "MAST 13310351",
+      "file": "mast-13310351.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 2832",
+      "error": null,
+      "saved_bytes": 2832
+    },
+    {
+      "label": "ZTF 13310351",
+      "file": "ztf-13310351.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "MAST 13497959",
+      "file": "mast-13497959.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 1899",
+      "error": null,
+      "saved_bytes": 1899
+    },
+    {
+      "label": "ZTF 13497959",
+      "file": "ztf-13497959.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "MAST 14164377",
+      "file": "mast-14164377.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 1053",
+      "error": null,
+      "saved_bytes": 1053
+    },
+    {
+      "label": "ZTF 14164377",
+      "file": "ztf-14164377.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "MAST 13873418",
+      "file": "mast-13873418.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 1055",
+      "error": null,
+      "saved_bytes": 1055
+    },
+    {
+      "label": "ZTF 13873418",
+      "file": "ztf-13873418.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 3511",
+      "error": null,
+      "saved_bytes": 3511
+    },
+    {
+      "label": "MAST 14961585",
+      "file": "mast-14961585.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 619",
+      "error": null,
+      "saved_bytes": 619
+    },
+    {
+      "label": "ZTF 14961585",
+      "file": "ztf-14961585.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "MAST 15219346",
+      "file": "mast-15219346.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 1895",
+      "error": null,
+      "saved_bytes": 1895
+    },
+    {
+      "label": "MAST 14782128",
+      "file": "mast-14782128.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 619",
+      "error": null,
+      "saved_bytes": 619
+    },
+    {
+      "label": "MAST 13983636",
+      "file": "mast-13983636.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 619",
+      "error": null,
+      "saved_bytes": 619
+    },
+    {
+      "label": "ZTF 13983636",
+      "file": "ztf-13983636.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "MAST 15304967",
+      "file": "mast-15304967.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 619",
+      "error": null,
+      "saved_bytes": 619
+    },
+    {
+      "label": "MAST 15084648",
+      "file": "mast-15084648.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 619",
+      "error": null,
+      "saved_bytes": 619
+    },
+    {
+      "label": "MAST 13629007",
+      "file": "mast-13629007.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 3253",
+      "error": null,
+      "saved_bytes": 3253
+    },
+    {
+      "label": "ZTF 13629007",
+      "file": "ztf-13629007.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "MAST 13731561",
+      "file": "mast-13731561.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 619",
+      "error": null,
+      "saved_bytes": 619
+    },
+    {
+      "label": "ZTF 13731561",
+      "file": "ztf-13731561.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 40871",
+      "error": null,
+      "saved_bytes": 40871
+    },
+    {
+      "label": "MAST 13504521",
+      "file": "mast-13504521.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 2802",
+      "error": null,
+      "saved_bytes": 2802
+    },
+    {
+      "label": "ZTF 13504521",
+      "file": "ztf-13504521.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "MAST 14830692",
+      "file": "mast-14830692.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 3243",
+      "error": null,
+      "saved_bytes": 3243
+    },
+    {
+      "label": "MAST 15007421",
+      "file": "mast-15007421.json",
+      "curl_exit": 28,
+      "http_and_bytes": "000 0",
+      "error": "curl: (28) Operation timed out after 45002 milliseconds with 0 bytes received",
+      "saved_bytes": 0
+    },
+    {
+      "label": "MAST 15395252",
+      "file": "mast-15395252.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 619",
+      "error": null,
+      "saved_bytes": 619
+    },
+    {
+      "label": "ZTF 15395252",
+      "file": "ztf-15395252.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 28633",
+      "error": null,
+      "saved_bytes": 28633
+    },
+    {
+      "label": "MAST 15141969",
+      "file": "mast-15141969.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 1963",
+      "error": null,
+      "saved_bytes": 1963
+    },
+    {
+      "label": "MAST 13305108",
+      "file": "mast-13305108.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 2370",
+      "error": null,
+      "saved_bytes": 2370
+    },
+    {
+      "label": "ZTF 13305108",
+      "file": "ztf-13305108.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "MAST 13542541",
+      "file": "mast-13542541.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 1968",
+      "error": null,
+      "saved_bytes": 1968
+    },
+    {
+      "label": "ZTF 13542541",
+      "file": "ztf-13542541.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 34666",
+      "error": null,
+      "saved_bytes": 34666
+    },
+    {
+      "label": "MAST 13308362",
+      "file": "mast-13308362.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 2375",
+      "error": null,
+      "saved_bytes": 2375
+    },
+    {
+      "label": "ZTF 13308362",
+      "file": "ztf-13308362.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "MAST 14888823",
+      "file": "mast-14888823.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 2376",
+      "error": null,
+      "saved_bytes": 2376
+    },
+    {
+      "label": "MAST 13572974",
+      "file": "mast-13572974.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 2823",
+      "error": null,
+      "saved_bytes": 2823
+    },
+    {
+      "label": "ZTF 13572974",
+      "file": "ztf-13572974.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "MAST 14913483",
+      "file": "mast-14913483.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 619",
+      "error": null,
+      "saved_bytes": 619
+    },
+    {
+      "label": "MAST 14966161",
+      "file": "mast-14966161.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 619",
+      "error": null,
+      "saved_bytes": 619
+    },
+    {
+      "label": "MAST 13764594",
+      "file": "mast-13764594.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 619",
+      "error": null,
+      "saved_bytes": 619
+    },
+    {
+      "label": "ZTF 13764594",
+      "file": "ztf-13764594.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 12082",
+      "error": null,
+      "saved_bytes": 12082
+    },
+    {
+      "label": "MAST 13851972",
+      "file": "mast-13851972.json",
+      "curl_exit": 0,
+      "http_and_bytes": "200 619",
+      "error": null,
+      "saved_bytes": 619
+    },
+    {
+      "label": "ZTF 13851972",
+      "file": "ztf-13851972.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 48893",
+      "error": null,
+      "saved_bytes": 48893
+    },
+    {
+      "label": "TESS 13542541 sector 82",
+      "file": "tess-13542541-381130213.fits",
+      "curl_exit": 0,
+      "http_and_bytes": "200 1146240",
+      "error": null,
+      "saved_bytes": 1146240
+    },
+    {
+      "label": "TESS 14888823 sector 67",
+      "file": "tess-14888823-171672699.fits",
+      "curl_exit": 0,
+      "http_and_bytes": "200 2027520",
+      "error": null,
+      "saved_bytes": 2027520
+    }
+  ],
+  "downloaded_bytes": 3412603
+}
