@@ -1,10 +1,14 @@
 """Offline R1b-cat code and selection guard checks."""
 import unittest
+import tempfile
+from pathlib import Path
+from astropy.io import fits
+from astropy.time import Time
 
 import numpy as np
 
-from research_vast_r1b_synthetic import gls,reference,conditioned,support,mcnemar_power,threshold
-from research_vast_r1b_preflight import intervals_state,propagate,offset,bjd
+from research_vast_r1b_synthetic import gls,reference,conditioned,support,mcnemar_power,threshold,calibration,flag_report,loo_gls
+from research_vast_r1b_preflight import intervals_state,propagate,offset,bjd,position_at,mast_search_radius,tess_association,canonical_tic,overlapping_products,tess_screen
 from research_vast_r1b_screen import field_split,independent_visits
 
 
@@ -34,6 +38,70 @@ class TestR1b(unittest.TestCase):
         self.assertTrue(support(g))
         # Removal of lone event makes robust score approximately zero.
         self.assertLess(conditioned(y,g,np.eye(len(y)))["score"],1e-8)
+
+    def test_mast_high_pm_epoch_cone_and_match(self):
+        c=dict(ra_deg=359.9995,dec_deg=60.,pmra_masyr=565.,pmdec_masyr=-125.,
+               epochs=[dict(mjd_start=60600.,mjd_end=60600.01)])
+        tmin=60590.;tmax=60615.
+        pos=dict(provenance_name="SPOC",dataURL="mast:TESS/product/example_lc.fits",
+                 target_name="00012345",t_min=tmin,t_max=tmax,t_exptime=120.,
+                 obsid=1,sequence_number=88)
+        j2000=position_at(c,2000.)
+        self.assertGreater(offset(*j2000,c["ra_deg"],c["dec_deg"]),5.)
+        self.assertLess(offset(*j2000,c["ra_deg"],c["dec_deg"])+4.999,
+                        mast_search_radius(c)*3600)
+        for label,year in [("J2000",2000.),("J2015.5",2015.5),("J2016",2016.),
+                           ("observation_midpoint",Time((tmin+tmax)/2,format="mjd").jyear)]:
+            ra,dec=position_at(c,year)
+            m=tess_association(dict(pos,s_ra=ra,s_dec=dec),c)
+            self.assertEqual(m["closest_epoch"],label)
+            self.assertEqual(m["tic"],"12345")
+            self.assertAlmostEqual(m["separation_arcsec"],0.,places=6)
+        # Padding is retrieval-only: a position far from all plausible epochs
+        # inside the expanded cone is still rejected.
+        self.assertIsNone(tess_association(dict(pos,s_ra=c["ra_deg"],s_dec=c["dec_deg"]+8/3600),c))
+        self.assertIsNone(tess_association(dict(pos,s_ra=j2000[0],s_dec=j2000[1],target_name="not a TIC"),c))
+
+    def test_mast_unique_tic_and_header_guard(self):
+        c=dict(ra_deg=10.,dec_deg=-20.,pmra_masyr=200.,pmdec_masyr=-300.,
+               epochs=[dict(mjd_start=60600.,mjd_end=60600.01)])
+        ra,dec=position_at(c,2000.)
+        p=dict(provenance_name="SPOC",dataURL="mast:TESS/product/example_lc.fits",
+               target_name="00012345",t_min=60590.,t_max=60615.,t_exptime=120.,
+               s_ra=ra,s_dec=dec,obsid=1,sequence_number=88)
+        products,err=overlapping_products(dict(status="COMPLETE",data=[p,dict(p,target_name="TIC 12345",obsid=2)]),c)
+        self.assertIsNone(err);self.assertEqual(len(products),1)
+        self.assertEqual(canonical_tic("TIC 00012345"),"12345")
+        self.assertEqual(overlapping_products(dict(status="COMPLETE",data=[p,dict(p,target_name="999",obsid=2)]),c),
+                         ([],"multiple TIC IDs"))
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/"bad.fits"
+            fits.HDUList([fits.PrimaryHDU(header=fits.Header({"TICID":999})),fits.BinTableHDU()]).writeto(path)
+            with self.assertRaisesRegex(ValueError,"TIC ID mismatch"):tess_screen(path,p,c)
+
+    def test_conditional_control_denominator(self):
+        rows=[dict(score=float(i)) for i in range(150)]+[dict(score=None) for _ in range(100)]
+        cal=calibration(rows,"score")
+        self.assertEqual(cal["n_evaluated"],150)
+        self.assertEqual(cal["target_flag_count"],7)
+        r=flag_report(rows,"score",cal["threshold"])
+        self.assertEqual(r["flagged"],7)
+        self.assertAlmostEqual(r["rate_overall"],7/250)
+        self.assertAlmostEqual(r["rate_evaluated"],7/150)
+        self.assertIsNone(calibration([dict(score=None)],"score")["threshold"])
+
+    def test_batched_loo_parity(self):
+        rng=np.random.default_rng(88)
+        n=11;g=np.array([0,1,0,1,0,1,0,1,0,0,0.])
+        nuisance=np.linspace(0,1,n)
+        x=rng.normal(size=(n,n));C=x@x.T+np.eye(n)*.1
+        y=3+.9*g+.2*nuisance+rng.multivariate_normal(np.zeros(n),C)
+        actual=loo_gls(y,g,C,nuisance)
+        expected=[]
+        for j in range(n):
+            k=np.arange(n)!=j
+            expected.append(gls(y[k],g[k],C[np.ix_(k,k)],nuisance[k]))
+        np.testing.assert_allclose(actual,expected,rtol=1e-9,atol=1e-9)
 
     def test_exposure_dilution_unknown(self):
         t=np.arange(.05,1,.1)
@@ -78,3 +146,4 @@ class TestR1b(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
