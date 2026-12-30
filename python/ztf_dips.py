@@ -3,8 +3,8 @@
     python ztf_dips.py dips.csv --store data/store --curves gaia.parquet --plot dips.png
 
 dips.csv is from quiet_dips.py: source_id, first_low and last_low, the first and last time Gaia saw the star faint. The store holds
-ZTF light curves (`photdata import-ztf`) and their matches with Gaia (`photdata match`). The period is found from ZTF alone.
-Then Gaia's two times are the test: in an eclipsing pair both must fall into an eclipse, which happens by chance to fewer than 1 in 100.
+ZTF light curves (`photdata import-ztf`) and their matches with Gaia (`photdata match`, or --matches from ztf_stars.py). The period is found from ZTF alone.
+Then Gaia's two times are the test: in an eclipsing pair both must fall where the folded ZTF light curve is faint. The column "by chance" says how often random times would.
 --curves is a file of the common measurements with Gaia's points of these stars, for the picture.
 """
 import argparse
@@ -25,6 +25,7 @@ SPAN = 2800  # days
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 p.add_argument("dips")
 p.add_argument("--store", default="data/store")
+p.add_argument("--matches", help="matches.csv from ztf_stars.py, instead of the matches in the store")
 p.add_argument("--curves")
 p.add_argument("--plot")
 p.add_argument("--longest", type=float, default=100, help="longest period tried, days")
@@ -36,13 +37,16 @@ def read(table, columns, **kw):
     return pa.concat_tables([pq.read_table(f, columns=columns, **kw) for f in files])
 
 
-objects = read("objects", ["object_id", "dataset", "source_id", "relation"])
-pick = lambda name, relation: objects.filter(pc.and_(pc.starts_with(objects["dataset"], name), pc.equal(objects["relation"], relation)))
 want = {int(r["source_id"]): r for r in csv.DictReader(open(a.dips))}
-anchor = pick("gaia", "anchor")
-stars = {o: s for o, s in zip(anchor["object_id"].to_pylist(), anchor["source_id"].to_pylist()) if s in want}
-match = pick("ztf", "match")
-match = {s: stars[o] for o, s in zip(match["object_id"].to_pylist(), match["source_id"].to_pylist()) if o in stars}
+if a.matches:
+    match = {int(r["ztf_id"]): int(r["source_id"]) for r in csv.DictReader(open(a.matches)) if int(r["source_id"]) in want}
+else:
+    objects = read("objects", ["object_id", "dataset", "source_id", "relation"])
+    pick = lambda name, relation: objects.filter(pc.and_(pc.starts_with(objects["dataset"], name), pc.equal(objects["relation"], relation)))
+    anchor = pick("gaia", "anchor")
+    stars = {o: s for o, s in zip(anchor["object_id"].to_pylist(), anchor["source_id"].to_pylist()) if s in want}
+    match = pick("ztf", "match")
+    match = {s: stars[o] for o, s in zip(match["object_id"].to_pylist(), match["source_id"].to_pylist()) if o in stars}
 ids = list(match)
 
 curves = {}
@@ -82,7 +86,7 @@ def score(visits, low, normal, f):
 def period(curve):
     """Visits when faint, and the period that puts most of them into one or two eclipses that hold no normal points."""
     t = np.concatenate([c[1] for c in curve])
-    z = np.concatenate([(c[2] - 1) / (1.4826 * np.median(np.abs(c[2] - 1))) for c in curve])
+    z = np.concatenate([(c[2] - 1) / max(1e-4, 1.4826 * np.median(np.abs(c[2] - 1))) for c in curve])
     low, normal = np.sort(t[z < LOW]), t[z > NORMAL]
     # A night with a hundred images counts once.
     visits = np.array([np.median(v) for v in np.split(low, np.flatnonzero(np.diff(low) > 0.3) + 1)]) if len(low) else low
@@ -98,8 +102,20 @@ def period(curve):
     return visits, max((b for b in whole + [first] if b[0] > best[0] - 1), key=lambda b: (round(b[1] / best[1], 1), b[0]))
 
 
-rows = []
-print("source_id            faint visits  period (d)  in eclipse 1, 2  normal inside  Gaia's times, phase from eclipse  verdict")
+def folded(curve, f):
+    """Brightness at 500 phases of one orbit: the median of ZTF's points within 0.006, null where there are fewer than 3."""
+    q = np.concatenate([c[1] for c in curve]) * f % 1
+    y = np.concatenate([c[2] for c in curve])
+    out = np.full(500, np.nan)
+    for i in range(500):
+        k = np.abs((q - i / 500 + 0.5) % 1 - 0.5) < 0.006
+        if k.sum() >= 3:
+            out[i] = np.median(y[k])
+    return out
+
+
+rows, by_chance = [], 0.0
+print("source_id            faint visits  explained  period (d)  Gaia's depth  ZTF at Gaia's two times  by chance  verdict")
 with ProcessPoolExecutor() as pool:
     found = list(pool.map(period, curves.values()))
 for (s, curve), (visits, b) in zip(curves.items(), found):
@@ -107,12 +123,18 @@ for (s, curve), (visits, b) in zip(curves.items(), found):
         print(f"{s:<20} {len(visits):>12}  {'too few faint visits' if b is None else 'no period explains them'}")
         continue
     _, f, c, d, n, m, inside = b
-    off = [min((distance(float(want[s][k]), f, e) for e in (c, d) if e is not None), key=abs) for k in ("first_low", "last_low")]
-    sure = max(map(abs, off)) < HALF
-    print(f"{s:<20} {len(visits):>12}  {1 / f:>10.5f}  {n:>12}, {m}  {inside:>13}  {off[0]:>+18.3f} {off[1]:>+.3f}  {'eclipsing pair' if sure else 'period not confirmed by Gaia'}")
+    depth = float(want[s]["depth"])
+    shape = folded(curve, f)
+    # Faint enough: a third of Gaia's depth, since a time may fall on the side of an eclipse.
+    faint = shape < 1 - depth / 3
+    at = [shape[round(float(want[s][k]) * f % 1 * 500) % 500] for k in ("first_low", "last_low")]
+    chance = faint[np.isfinite(shape)].mean() ** 2
+    sure = all(v < 1 - depth / 3 for v in at) and chance < 0.02
+    by_chance += min(chance, 1)
+    print(f"{s:<20} {len(visits):>12}  {n + m:>9}  {1 / f:>10.5f}  {depth:>12.2f}  {at[0]:>16.2f} {at[1]:>6.2f}  {chance:>9.4f}  {'eclipsing pair' if sure else 'not confirmed by Gaia'}")
     if sure:
         rows.append((s, curve, f, c))
-print(f"\n{len(rows)} of {len(curves)} stars with ZTF light curves are eclipsing pairs")
+print(f"\n{len(rows)} of {len(curves)} stars with ZTF light curves are eclipsing pairs; {by_chance:.2f} expected by chance if Gaia's times were random")
 
 if a.plot and rows:
     import matplotlib
