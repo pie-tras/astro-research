@@ -1,0 +1,391 @@
+{
+  "seed": 6101,
+  "n": 800,
+  "fields": 10,
+  "dev_fields": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "heldout_fields": [
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "independent_gls_max_abs_difference": 3.197442310920451e-14,
+  "summary": {
+    "conditioned": {
+      "threshold": 1.197496536048121,
+      "development_controls": {
+        "n": 250,
+        "flagged": 12,
+        "abstained": 100
+      },
+      "heldout_controls": {
+        "n": 250,
+        "flagged": 18,
+        "abstained": 100
+      },
+      "heldout_positives": {
+        "n": 150,
+        "flagged": 82,
+        "abstained": 3
+      },
+      "heldout_by_kind": {
+        "null": {
+          "n": 50,
+          "flagged": 5,
+          "abstained": 0
+        },
+        "unrelated_flare": {
+          "n": 50,
+          "flagged": 6,
+          "abstained": 0
+        },
+        "coupled": {
+          "n": 50,
+          "flagged": 45,
+          "abstained": 0
+        },
+        "phase_error": {
+          "n": 50,
+          "flagged": 10,
+          "abstained": 0
+        },
+        "dilution": {
+          "n": 50,
+          "flagged": 27,
+          "abstained": 3
+        },
+        "outlier": {
+          "n": 50,
+          "flagged": 7,
+          "abstained": 0
+        },
+        "flat": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 50
+        },
+        "collinear": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 50
+        }
+      }
+    },
+    "eta": {
+      "threshold": 7.139782631030732,
+      "development_controls": {
+        "n": 250,
+        "flagged": 12,
+        "abstained": 0
+      },
+      "heldout_controls": {
+        "n": 250,
+        "flagged": 12,
+        "abstained": 0
+      },
+      "heldout_positives": {
+        "n": 150,
+        "flagged": 4,
+        "abstained": 0
+      },
+      "heldout_by_kind": {
+        "null": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        },
+        "unrelated_flare": {
+          "n": 50,
+          "flagged": 7,
+          "abstained": 0
+        },
+        "coupled": {
+          "n": 50,
+          "flagged": 2,
+          "abstained": 0
+        },
+        "phase_error": {
+          "n": 50,
+          "flagged": 2,
+          "abstained": 0
+        },
+        "dilution": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        },
+        "outlier": {
+          "n": 50,
+          "flagged": 5,
+          "abstained": 0
+        },
+        "flat": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        },
+        "collinear": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        }
+      },
+      "paired_conditioned_wins": 80,
+      "paired_conditioned_losses": 2
+    },
+    "v": {
+      "threshold": 0.14238685180516403,
+      "development_controls": {
+        "n": 250,
+        "flagged": 12,
+        "abstained": 0
+      },
+      "heldout_controls": {
+        "n": 250,
+        "flagged": 27,
+        "abstained": 0
+      },
+      "heldout_positives": {
+        "n": 150,
+        "flagged": 9,
+        "abstained": 0
+      },
+      "heldout_by_kind": {
+        "null": {
+          "n": 50,
+          "flagged": 2,
+          "abstained": 0
+        },
+        "unrelated_flare": {
+          "n": 50,
+          "flagged": 12,
+          "abstained": 0
+        },
+        "coupled": {
+          "n": 50,
+          "flagged": 5,
+          "abstained": 0
+        },
+        "phase_error": {
+          "n": 50,
+          "flagged": 4,
+          "abstained": 0
+        },
+        "dilution": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        },
+        "outlier": {
+          "n": 50,
+          "flagged": 13,
+          "abstained": 0
+        },
+        "flat": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        },
+        "collinear": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        }
+      },
+      "paired_conditioned_wins": 77,
+      "paired_conditioned_losses": 4
+    },
+    "flare": {
+      "threshold": 7.658278252811778,
+      "development_controls": {
+        "n": 250,
+        "flagged": 12,
+        "abstained": 0
+      },
+      "heldout_controls": {
+        "n": 250,
+        "flagged": 14,
+        "abstained": 0
+      },
+      "heldout_positives": {
+        "n": 150,
+        "flagged": 0,
+        "abstained": 0
+      },
+      "heldout_by_kind": {
+        "null": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        },
+        "unrelated_flare": {
+          "n": 50,
+          "flagged": 8,
+          "abstained": 0
+        },
+        "coupled": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        },
+        "phase_error": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        },
+        "dilution": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        },
+        "outlier": {
+          "n": 50,
+          "flagged": 6,
+          "abstained": 0
+        },
+        "flat": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        },
+        "collinear": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        }
+      },
+      "paired_conditioned_wins": 82,
+      "paired_conditioned_losses": 0
+    },
+    "optical_only": {
+      "threshold": 0.504524979109513,
+      "development_controls": {
+        "n": 250,
+        "flagged": 0,
+        "abstained": 0
+      },
+      "heldout_controls": {
+        "n": 250,
+        "flagged": 0,
+        "abstained": 0
+      },
+      "heldout_positives": {
+        "n": 150,
+        "flagged": 0,
+        "abstained": 0
+      },
+      "heldout_by_kind": {
+        "null": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        },
+        "unrelated_flare": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        },
+        "coupled": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        },
+        "phase_error": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        },
+        "dilution": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        },
+        "outlier": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        },
+        "flat": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        },
+        "collinear": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0
+        }
+      },
+      "paired_conditioned_wins": 82,
+      "paired_conditioned_losses": 0
+    }
+  },
+  "amplitude_error_check": [
+    {
+      "kind": "coupled",
+      "n": 50,
+      "mean_normalized_bias": -0.06969577956317735,
+      "rms_normalized_error": 1.1591235330140408,
+      "within_1se": 34,
+      "within_196se": 43
+    },
+    {
+      "kind": "dilution",
+      "n": 47,
+      "mean_normalized_bias": -0.03897657736554729,
+      "rms_normalized_error": 1.1088028809609138,
+      "within_1se": 30,
+      "within_196se": 40
+    },
+    {
+      "kind": "phase_error",
+      "n": 50,
+      "mean_normalized_bias": -0.19251714106242956,
+      "rms_normalized_error": 5.477912469093873,
+      "within_1se": 3,
+      "within_196se": 7
+    }
+  ],
+  "synthetic_beam_check": {
+    "n_stamps": 11,
+    "n_blank_realizations": 100,
+    "estimated_peak_error_mjy": 0.1644235004111888,
+    "max_flux_fit_difference_mjy": 6.661338147750939e-16,
+    "injected_amplitude_mjy": 0.2,
+    "recovered_amplitude_mjy": 0.2955795179444803,
+    "estimated_amplitude_error_mjy": 0.10305788289703827
+  },
+  "power_upper_bounds": [
+    {
+      "n": 0,
+      "max_power_at_q_030": 0.0
+    },
+    {
+      "n": 10,
+      "max_power_at_q_030": 0.04734898739999994
+    },
+    {
+      "n": 23,
+      "max_power_at_q_030": 0.7312464243912276
+    },
+    {
+      "n": 25,
+      "max_power_at_q_030": 0.8065115579119351
+    },
+    {
+      "n": 29,
+      "max_power_at_q_030": 0.9068196019547837
+    },
+    {
+      "n": 50,
+      "max_power_at_q_030": 0.9992771382788368
+    }
+  ]
+}
