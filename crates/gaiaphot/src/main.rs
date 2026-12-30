@@ -157,6 +157,10 @@ struct Microlens {
     /// Smallest drop in chi-squared, from a constant star, worth a verdict
     #[arg(long, default_value_t = 100.0)]
     min_improvement: f64,
+    /// The fluxes are from difference images, where zero is not darkness. Otherwise the lensed star may
+    /// not be brighter than all the light outside the event
+    #[arg(long)]
+    difference_flux: bool,
     /// Leave out the stars with no such drop
     #[arg(long)]
     only_events: bool,
@@ -183,6 +187,10 @@ struct LensEvents {
     /// Smallest drop in chi-squared, from a constant star, worth a verdict
     #[arg(long, default_value_t = 100.0)]
     min_improvement: f64,
+    /// The fluxes are from difference images, where zero is not darkness. Otherwise the lensed star may
+    /// not be brighter than all the light outside the event
+    #[arg(long)]
+    difference_flux: bool,
 }
 
 #[derive(Args)]
@@ -410,6 +418,10 @@ fn events(a: &Events) -> Result<()> {
     Ok(())
 }
 
+fn max_source(difference_flux: bool) -> f64 {
+    if difference_flux { f64::INFINITY } else { lens::Options::default().max_source }
+}
+
 fn microlens(a: &Microlens) -> Result<()> {
     let start = Instant::now();
     ensure!((0.0..=1.0).contains(&a.limb_darkening), "limb-darkening must be between 0 and 1");
@@ -433,7 +445,7 @@ fn microlens(a: &Microlens) -> Result<()> {
                 .collect()
         })
         .collect();
-    let opt = lens::Options { gamma: a.limb_darkening, min_improvement: a.min_improvement, ..Default::default() };
+    let opt = lens::Options { gamma: a.limb_darkening, min_improvement: a.min_improvement, max_source: max_source(a.difference_flux), ..Default::default() };
     let found = lens::classify_all(&stars, opt);
     let rows: Vec<(i64, &lens::Report)> = ids
         .iter()
@@ -490,7 +502,7 @@ fn microlens(a: &Microlens) -> Result<()> {
 fn lens_events_of(a: &LensEvents) -> Result<()> {
     let start = Instant::now();
     ensure!((0.0..=1.0).contains(&a.limb_darkening), "limb-darkening must be between 0 and 1");
-    let opt = lens::Options { gamma: a.limb_darkening, min_improvement: a.min_improvement, ..Default::default() };
+    let opt = lens::Options { gamma: a.limb_darkening, min_improvement: a.min_improvement, max_source: max_source(a.difference_flux), ..Default::default() };
     let store = photdata::store::Store::new(&a.store);
     for d in lens_events::save(&store, &a.dataset, a.section.as_deref(), &a.bands, opt)? {
         eprintln!("{}: {} like lensing in {} stars", d.section, d.lenses, d.stars);
