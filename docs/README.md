@@ -16,6 +16,7 @@
 | [dataset-opportunities.md](dataset-opportunities.md) | Which other archives are worth using, how do we reach them, and in what order? |
 | [radio-telescope-opportunities.md](radio-telescope-opportunities.md) | Which public radio datasets are useful for our searches, and what small experiments should we test? |
 | [radio-r0a-r1a-pilots.md](radio-r0a-r1a-pilots.md) | Live radio archive proof, VAST variability and forced-flux reproduction; remaining access/science gates. |
+| [radio-r1b-cat-feasibility.md](radio-r1b-cat-feasibility.md) | Frozen radio-star cohort, direct optical timing coverage, synthetic GLS validation and R1b-cat stop decision. |
 | [plans.md](plans.md) | How large are the full datasets, what would running them take, and in what order do we build? |
 | [science.md](science.md) | What does each method compute, how was it checked, and where does it stop being valid? |
 | [discovery-techniques.md](discovery-techniques.md) | Which additional discovery methods are worth testing, in what order, and how will we validate them? |
