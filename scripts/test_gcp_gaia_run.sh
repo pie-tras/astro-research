@@ -412,6 +412,89 @@ PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_VM_EXISTS=0 GAIA_STATE_DIR="$
     "$SCRIPT" delete --delete-disk --name test-vm --zone europe-north1-a >/dev/null
 assert_contains "$(cat "$sb/calls.log")" "compute disks delete test-vm-data" "verified export receipt allows delete --delete-disk without --force even when VM already deleted"
 
+echo "=== 13. Progress page: reports of the runner, setup and commands ==="
+sb="$(make_sandbox progress_runner)"
+# Stands in for the reporter: notes which state the page would show.
+cat >"$sb/bin/progress" <<'STUB'
+#!/usr/bin/env bash
+halt=no
+[[ -f "$GAIA_MOUNT_DIR/.runner-halt" ]] && halt=yes
+echo "progress $(grep '^STATE=' "$GAIA_MOUNT_DIR/.runner-state") halt=$halt" >>"$STUB_LOG"
+exit "${STUB_PROGRESS_RC:-0}"
+STUB
+chmod +x "$sb/bin/progress"
+"$SCRIPT" render-runner "$sb/runner.sh" --mode full
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_PROGRESS_RC=1 GAIA_PROGRESS_CMD="$sb/bin/progress" \
+    GAIA_MOUNT_DIR="$sb/mnt" GAIA_RETRY_SLEEP=0 "$sb/runner.sh" >/dev/null
+log="$(cat "$sb/calls.log")"
+assert_contains "$log" "progress STATE=completed halt=yes" "the end is reported"
+assert_eq "$(tail -n 1 <<<"$log")" "systemctl poweroff" "the end is reported before power-off, and a failed report changes nothing"
+
+: >"$sb/calls.log"
+rm -f "$sb/mnt/.runner-halt"
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_SURVEY_CATCH_INT=1 GAIA_PROGRESS_CMD="$sb/bin/progress" \
+    GAIA_MOUNT_DIR="$sb/mnt" GAIA_RETRY_SLEEP=0 "$sb/runner.sh" >/dev/null &
+rpid=$!
+sleep 1
+kill -TERM "$rpid"
+wait "$rpid"
+log="$(cat "$sb/calls.log")"
+assert_contains "$log" "progress STATE=running halt=no" "the start is reported"
+assert_contains "$log" "progress STATE=interrupted halt=no" "a stop by Google is reported"
+
+"$SCRIPT" render-startup "$sb/startup.sh" --mode full --progress --project example-project-id
+bash -n "$sb/startup.sh" && pass "startup with --progress passes bash -n" || fail "startup with --progress bash -n"
+startup_txt="$(cat "$sb/startup.sh")"
+assert_contains "$startup_txt" "gaia-progress.timer" "startup installs the progress timer"
+assert_not_contains "$startup_txt" "example-project-id" "the project's name is not in the bucket name or on the page"
+sed -n "/^cat >.usr.local.lib.gaia-progress.py/,/^GAIA_PROGRESS_EOF/p" "$sb/startup.sh" | sed '1d;$d' >"$sb/reporter.py"
+cmp -s "$sb/reporter.py" "$ROOT/scripts/gcp_progress.py" && pass "startup carries the reporter unchanged" || fail "startup carries the reporter unchanged"
+assert_not_contains "$(cat "$TMP_ROOT/startup-syntax.sh")" "gaia-progress.timer" "no progress page without --progress"
+
+dry_progress="$("$SCRIPT" create --mode full --progress --dry-run 2>&1)"
+assert_contains "$dry_progress" "--public-access-prevention" "the page's bucket cannot be made public"
+assert_not_contains "$dry_progress" "allUsers" "nobody else is let in"
+assert_contains "$dry_progress" "--metadata=gaia-deadline=" "the time limit reaches the page"
+set +e
+"$SCRIPT" create --mode changes --progress --dry-run >/dev/null 2>&1
+changes_rc=$?
+set -e
+assert_eq "$changes_rc" "2" "--progress is refused with --mode changes"
+
+echo "=== 14. Progress page: what it counts ==="
+python3 -I - "$ROOT/scripts/gcp_progress.py" "$sb/page" <<'PY' && pass "the reporter counts files, settings, shares and failures" || fail "the reporter counts files, settings, shares and failures"
+import json, pathlib, re, subprocess, sys
+script, mount = sys.argv[1], pathlib.Path(sys.argv[2])
+folder = mount / "run/manifest"
+folder.mkdir(parents=True)
+(mount / "run/plan.tsv").write_text("".join(f"s{i}\t5\thttp://x/{i}\n" for i in range(200)))
+def entry(i, state="done", recipe="new", error=None):
+    n = 10 if state == "done" else 0
+    (folder / f"s{i}.json").write_text(json.dumps({"section": f"s{i}", "state": state, "recipe": recipe, "finished": 1000 + 30 * i,
+        "outputs": [["a", n], ["b", n]], "counts": {"stars": n, "points": n, "events": n, "events_passed": 1}, "error": error}))
+def page(mode="full"):
+    subprocess.run([sys.executable, "-I", script, "--mount", mount, "--mode", mode, "--out", mount / "p.html"], check=True)
+    return json.loads(re.search(r'id="data">(.*?)</script>', (mount / "p.html").read_text(), re.S)[1])
+d = page()
+assert (d["state"], d["goal"], d["done"], d["per"]) == ("setup", 200, 0, None), d
+entry(0, recipe="old")
+for i in range(1, 6):
+    entry(i)
+entry(6, "failed", error="</script><b>x")
+(folder / ".s7.json.1.part").write_text("{")
+(folder / "s8.json").write_text("{")
+d = page()
+assert (d["done"], d["outdated"], d["failed"], d["per"], d["output"]) == (5, 1, 1, 30, 100), d
+assert d["left_s"] == 195 * 30 and d["errors"] == ["s6: </script><b>x"] and d["counts"]["stars"] == 50, d
+entry(6)  # A failed file that later worked must not stay in the cache as failed.
+d = page()
+assert (d["done"], d["failed"]) == (6, 0), d
+assert page("test")["goal"] == 2
+(mount / "run/share.txt").write_text("1-2/4")
+d = page()
+assert (d["goal"], d["done"]) == (100, 3), d
+PY
+
 echo ""
 printf 'Summary: %d passed, %d failed\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]]
