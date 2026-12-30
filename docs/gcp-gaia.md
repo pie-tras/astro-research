@@ -26,7 +26,10 @@ All rates are indicative December 2026 GCP Spot/Standard rates; verify current r
 
 1. **Merge PR #53 first** before running even the 1% test.
 2. **Claim your Google AI Ultra GCP credits:** Sign in to Google AI Studio (or Google Developer Program *My Benefits*) with your AI Ultra account, link your Cloud Billing account, and check **"Auto-apply future Google Developer Program credits"**. Each monthly grant lasts 12 months.
-3. **Prepay cash floor gotcha:** If your Cloud Billing account uses Google's Prepay plan, keep a small paid deposit (typically **$5**) above $0. Google spends promotional credits first, but pauses resources if the prepaid cash balance reaches $0.
+3. **On the Free Trial, use 8 vCPUs:** a trial account can run 8 vCPUs at once, has no GPUs and cannot ask for more. Use `--machine e2-highcpu-8 --threads 8`, and raise the
+   time limits, because the defaults are for 16 vCPUs: `--max-hours 8` for the 1% test (about 3 hours with setup) and `--max-hours 360` for the full run (about 11 to 14 days, $32-$37 with
+   the disk). Estimated from 6 files on another machine, 224 thread-seconds each; the test shows the real speed. The trial's $300 credit lasts 90 days. Copy the export home before
+   it ends, because Google deletes a trial's resources 30 days later unless you upgrade.
 4. **Set a billing budget alert** (e.g., at $25 / $40 / $80) in Cloud Billing before starting.
 5. **Avoid downloading the raw 630 GB `store/` over internet egress:** Standard Tier gives 200 GiB/mo free; pulling all 630 GB over the internet would cost **~$33** (vs. ~$16-$20 for the earlier 420 GB store). Always run [scripts/share_gaia.sh](../scripts/share_gaia.sh), `python/bright_stars.py`, [quiet_dips.py](../python/quiet_dips.py), or `changes` **on the VM**, and copy home only the compact exported `.tar` and `bright-stars.csv` (**$0.00** inside the 200 GiB free tier).
 
@@ -59,6 +62,12 @@ scripts/gcp_gaia_run.sh create --mode test --disk-gb 60 --dry-run
 
 # Launch 1% test on an 800 GB disk you will reuse for the full run
 scripts/gcp_gaia_run.sh create --mode test --zone europe-north1-a --machine e2-highcpu-16 --disk-gb 800
+```
+
+On the Free Trial:
+
+```sh
+scripts/gcp_gaia_run.sh create --mode test --zone europe-north1-a --machine e2-highcpu-8 --threads 8 --max-hours 8 --disk-gb 800
 ```
 
 Monitor progress at any time (shows VM state, `--termination-time`, active git commit, upload/export state, disk space, and `./survey status`):
