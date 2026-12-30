@@ -7,6 +7,7 @@ Safe to stop and run again: what is already copied is skipped.
 
   python3 decam_relay.py --list      only count images, creates nothing
   python3 decam_relay.py             copy them, 8 GB at most
+  python3 decam_relay.py --older     the same for RXL0182 in images from 2012 to May 2024
 """
 import argparse, bisect, collections, concurrent.futures as cf, csv, datetime as dt, gzip, io, json, os, pathlib, re, secrets, subprocess, sys, tempfile, threading, time
 import urllib.request
@@ -15,6 +16,7 @@ ARCHIVE = os.environ.get("DECAM_ARCHIVE", "https://astroarchive.noirlab.edu")
 PATHS = "https://raw.githubusercontent.com/pie-tras/astro-research/refs/heads/claude/project-thread-vc07wg/python/decam_paths.json.gz"
 SEASONS = [("2024-06-01", "2024-08-31"), ("2024-09-01", "2024-10-31"), ("2024-11-01", "2025-03-31"),
            ("2025-06-01", "2025-08-31"), ("2025-09-01", "2025-10-31"), ("2025-11-01", "2026-03-31"), ("2026-06-01", "2026-12-30")]
+OLDER = [(f"{y}-{a}", f"{y + (b < a)}-{b}") for y in range(2012, 2024) for a, b in (("06-01", "08-31"), ("09-01", "10-31"), ("11-01", "03-31"))]
 FIELDS = ["md5sum", "dateobs_center", "caldat", "ifilter", "exposure", "proposal", "archive_filename", "release_date", "depth", "seeing",
           "hdu:hdu_idx", "hdu:ra_min", "hdu:ra_max", "hdu:dec_min", "hdu:dec_max"]
 MARGIN = 0.004  # degrees
@@ -105,11 +107,12 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--list", action="store_true", help="only count the images")
     p.add_argument("--max-gb", type=float, default=8, help="stop after this much (default 8)")
-    p.add_argument("--paths", help="a local copy of decam_paths.json.gz")
+    p.add_argument("--older", action="store_true", help="RXL0182 from 2012 to May 2024")
+    p.add_argument("--paths", help="a local copy of the orbit file")
     a = p.parse_args()
-    d = json.loads(gzip.decompress(pathlib.Path(a.paths).read_bytes() if a.paths else http(PATHS)))
+    d = json.loads(gzip.decompress(pathlib.Path(a.paths).read_bytes() if a.paths else http(PATHS.replace(".json", "_older.json") if a.older else PATHS)))
     print("Asking the DECam archive which images cover the possible paths ...", flush=True)
-    jobs = [(n, d["mjd"], q, s) for n, q in d["paths"].items() for s in SEASONS]
+    jobs = [(n, d["mjd"], q, s) for n, q in d["paths"].items() for s in (OLDER if a.older else SEASONS)]
     with cf.ThreadPoolExecutor(3) as ex:
         rows = [r for f in [ex.submit(listing, *j) for j in jobs] for r in f.result()]
     rows.sort(key=lambda r: (r["object"], r["mjd"]))
@@ -126,12 +129,12 @@ def main():
     print(f"{len(files) - len(todo)} already copied, {len(todo)} to go", flush=True)
     size, done, lost, lock = 0, 0, [], threading.Lock()
     with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
-        table = pathlib.Path(tmp, "images.csv")
+        table = pathlib.Path(tmp, "images_older.csv" if a.older else "images.csv")
         with table.open("w", newline="") as f:
             w = csv.DictWriter(f, rows[0].keys())
             w.writeheader()
             w.writerows(rows)
-        gcloud("storage", "cp", str(table), f"{to}/images.csv")
+        gcloud("storage", "cp", str(table), f"{to}/{table.name}")
 
         def fetch(r):
             nonlocal size
