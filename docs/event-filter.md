@@ -107,7 +107,7 @@ change less, will do worse.
 
 * Microlensing: of 78 found by the search, 50 pass, 18 are unconfirmed and 10 are rejected, 9 of them as `busy_star`.
 * Flares: of 83 found, 25 pass, 11 are unconfirmed and 47 are rejected, all as `busy_star`. Flaring stars flare again.
-  A flare search should accept that reason.
+  A flare search should accept that reason. `survey` saves the light curves of stars rejected for it alone.
 
 In the second set, 15% of passing dips are stars that Gaia classes as eclipsing binaries, against 1% of unconfirmed and 3% of rejected ones.
 

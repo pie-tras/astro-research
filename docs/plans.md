@@ -20,7 +20,7 @@ scaled from that.
 | Output, one row per star | About 0.4 TB | Measured on 2 files |
 
 These are early figures for the G band alone. The run manager also reads BP and RP and saves more, so its
-[measured needs](run-manager.md#what-it-needs) replace them for planning: 4.7 TB to download and about 450 GB of results.
+[measured needs](run-manager.md#what-it-needs) replace them for planning: 4.7 TB to download and about 630 GB of results.
 
 So the period search fits in about 32 hours on 64 cores. At a listed
 [$0.18 per hour for 4 virtual cores](https://aws-pricing.com/us-east-1.html), renting that is

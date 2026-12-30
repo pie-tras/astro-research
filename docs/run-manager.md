@@ -31,11 +31,12 @@ Look at the settings in `run.toml` and the results of the test before the full r
 | --- | --- | --- |
 | Computing, 4 threads of a cloud machine | 5 to 7 hours | about 24 days |
 | Download | 47 GB | 4.7 TB |
-| Disk | 5 GB | about 450 GB |
+| Disk | 7 GB | about 630 GB |
 
 With `fmax = 0` in `run.toml` there is no period search. Computing then takes a few hours for everything, the download sets the pace, and the
-results take about 350 GB. Measured on 29 December 2026 over a few files with the period search and 40 without, and scaled up. What
-version 3 of the filter added, a fifth of the download and 30 GB of results, was measured on 33 files. No downloaded
+results take about 530 GB. Measured on 29 December 2026 over a few files with the period search and 40 without, and scaled up. The
+download and the disk space include what was added on 30 December, measured on 30 files without the period search: bright stars, and the
+light curves of stars that vary often, about 210 GB. No downloaded
 file is kept on disk.
 
 ## Options
@@ -65,7 +66,7 @@ Nobody needs a server or an account. Everyone takes a share, and one person adds
 ```
 
 * The share is remembered in the folder. The shares of one group must have the same number after the slash, and not overlap.
-* `combine` takes a copy of the other run folder, from a disk or a shared drive. A tenth of everything is about 45 GB. It adds only undamaged
+* `combine` takes a copy of the other run folder, from a disk or a shared drive. A tenth of everything is about 63 GB. It adds only undamaged
   files made with the same settings and version, and says how many it left out.
 * So everyone needs the same version of this repository and the same `run.toml`. The last line of `status` shows both. What must agree is the code after "settings".
 
@@ -124,7 +125,7 @@ In the measured files it found 98.7% of fake dips (11 times the star's scatter d
 faint a signal can be found.
 
 The fake dips are equally deep in G, BP and RP and go through the event filter as well. `status` says how many of those found the filter
-wrongly rejected: 8% in 29 files of one region and 15% in 4 others. In faint stars many more cannot be confirmed.
+wrongly rejected: 15% in the first 30 files of the plan. In faint stars many more cannot be confirmed.
 
 ## Files
 
@@ -133,7 +134,7 @@ wrongly rejected: 8% in 29 files of one region and 15% in 4 others. In faint sta
     plan.tsv                                 sections in working order
     manifest/<section>.json                  state, input, code version, counts, times, error
     store/events/gaia_dr4/<section>.parquet        every event, with the verdict of the filter and its reasons
-    store/measurements/gaia_dr4/<section>.parquet  G, BP and RP light curves of stars with an event that was not rejected
+    store/measurements/gaia_dr4/<section>.parquet  G, BP and RP light curves of stars with an event that was not rejected, or only as `busy_star`
     store/bright/gaia_dr4/<section>.parquet        when and in which detector row each star brighter than G = 12.4 was read out
     store/exposures/gaia_dr4/<section>.parquet     when each piece of sky was scanned
     store/bands/gaia_dr4/all.parquet               conversion factors
@@ -144,8 +145,8 @@ wrongly rejected: 8% in 29 files of one region and 15% in 4 others. In faint sta
 * `events.transit_ids` and, for G, `measurements.transit_id` tell where on the detectors and when on board Gaia saw the star.
 * After the run, `python python/bright_stars.py data/gaia -o bright-stars.csv` finishes one test of the filter, for which it needs the bright stars of
   [all sections](event-filter.md#bright-stars-read-out-at-the-same-moment).
-* The filter is described in [event-filter.md](event-filter.md). It was tested with the event settings in the default `run.toml` only. Over 33
-  sections, 0.7% of events passed, 14.3% could not be confirmed and the rest were rejected. At 10 per million measurements that would be about
+* The filter is described in [event-filter.md](event-filter.md). It was tested with the event settings in the default `run.toml` only. Over 30
+  sections, 0.3% of events passed, 11.1% could not be confirmed and the rest were rejected. At 10 per million measurements that would be about
   1.2 million passing events in all of Gaia, far too many to look at one by one.
 * Stars whose G measurements all lack a time are left out. They were 0.1% of the one file checked.
 * The order of sections jumps around the sky, so any first part of a run is a fair sample of all of it.

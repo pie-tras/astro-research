@@ -14,7 +14,7 @@ threshold = 7.0           # smallest signal-to-noise
 
 [save]
 stars = true              # one row per star
-curves = true             # G, BP and RP light curves of the stars with an event that was not rejected
+curves = true             # G, BP and RP light curves of the stars with an event that was not rejected, or only as busy_star
 
 [checks]                  # the run stops by itself when the last `window` sections leave these limits
 fake_one_in = 200         # one star in this many is copied, given a fake signal and searched. 0 for none

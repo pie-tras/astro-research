@@ -120,11 +120,11 @@ fn events(c: &Curves, e: &[Found]) -> Result<RecordBatch> {
         .collect::<Result<_>>()?;
     let places: Vec<(f64, f64)> = e.iter().map(|e| gaia::cell_position(source(e))).collect();
     let amplitude = |e: &Found| e.event.height * e.event.level * band.ujy;
-    // Rejected events are 90% of all, and nobody asks where they were seen.
+    // Most events are rejected, and nobody asks where they were seen.
     let mut transits = ListBuilder::new(Int64Builder::new());
     for e in e {
         match c.transit.get(e.event.start..e.event.start + e.event.width) {
-            Some(t) if e.verdict.status != Status::Reject => transits.append_value(t.iter().map(|&t| Some(t))),
+            Some(t) if worth_a_look(e) => transits.append_value(t.iter().map(|&t| Some(t))),
             _ => transits.append_null(),
         }
     }
@@ -159,9 +159,14 @@ fn events(c: &Curves, e: &[Found]) -> Result<RecordBatch> {
     ])
 }
 
-/// Light curves in all bands of the stars that have an event nobody rejected.
+/// Not rejected, or only because the star varies often, as flare stars do.
+fn worth_a_look(e: &Found) -> bool {
+    e.verdict.status != Status::Reject || e.verdict.reasons == vet::BUSY_STAR
+}
+
+/// Light curves in all bands of the stars that have an event [`worth_a_look`].
 fn measurements(c: &Curves, e: &[Found]) -> Result<RecordBatch> {
-    let mut ids: Vec<i64> = e.iter().filter(|e| e.verdict.status != Status::Reject).map(|e| c.sources[e.star]).collect();
+    let mut ids: Vec<i64> = e.iter().filter(|e| worth_a_look(e)).map(|e| c.sources[e.star]).collect();
     ids.dedup();
     let mut kept = Vec::new();
     for b in &c.raw {

@@ -16,7 +16,7 @@ pub fn test_size(plan: &[Section]) -> usize {
 }
 
 /// Bytes of results per section, before any was measured.
-const OUTPUT: f64 = 13e6;
+const OUTPUT: f64 = 19e6;
 
 /// Mean bytes of results per finished section.
 pub fn output_per_section(done: &[&Entry]) -> f64 {
