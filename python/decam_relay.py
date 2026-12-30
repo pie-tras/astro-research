@@ -49,6 +49,8 @@ def places(grid, path, m):
 def listing(name, grid, path, season):
     lo, hi = season
     k = [i for i, g in enumerate(grid) if mjd(lo) - 5 <= g <= mjd(hi) + 5]
+    if not k:
+        return []
     ra, dec = ([v for i in k for v in path[c][i]] for c in ("ra", "dec"))
     ask = {"outfields": FIELDS, "search": [
         ["instrument", "decam"], ["proc_type", "instcal"], ["prod_type", "image"], ["caldat", lo, hi],
