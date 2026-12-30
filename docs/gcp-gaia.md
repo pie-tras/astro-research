@@ -50,6 +50,24 @@ All rates are indicative December 2026 GCP Spot/Standard rates; verify current r
    * Every GCS upload retries up to 3 times with verification recorded in `/mnt/gaia/.runner-state` (`UPLOAD_STATUS=ok|failed`) and displayed by `status`.
    * `scripts/gcp_gaia_run.sh delete --delete-disk` **refuses** to delete the persistent data disk unless a verified GCS upload or local export is confirmed (pass `--force` to override).
 
+## Progress page
+
+Add `--progress` to `create`, and the machine keeps a private web page up to date: files done, time left, events, self-check, disk space, pace, and
+what to do when something is wrong. `create` prints its address, and `scripts/gcp_gaia_run.sh progress` prints it again, says whether the
+machine runs, and saves a copy of the page in `data/`, in case the address does not open.
+
+* **It works while the machine is off.** The page is one file in a Cloud Storage bucket. The machine replaces it every 5 minutes, and once more when Google
+  takes the machine back. If no report comes for 20 minutes, the page says so by itself and shows the command that starts the machine again. It cannot start the machine or send a message.
+* **Only you can open it**, on any device where you are signed in to Google with the account that ran `create`. The bucket is set so that it cannot be made public. Its name holds a
+  hash instead of the project's name, and no port is opened on the machine.
+* **It costs almost nothing:** about 300 small uploads a day, a few cents for the whole run. Each report takes under a second of one thread, at the lowest priority, and about 90 MB of memory for a
+  moment (measured with 33,500 finished files). If a report fails, the search goes on.
+* It is set up only by `create`, so a machine that already runs cannot get one. It does not change the results or the settings, and also works on a data disk with an older copy of the repository.
+* If you sign in with several Google accounts, the browser may pick another one and refuse. Switch to the right one, or use the copy.
+* `delete` keeps the page. Remove it with `gcloud storage rm -r gs://gaia-progress-...`, with the name from the address.
+
+To see the page of any run folder: `python3 scripts/gcp_progress.py --mount FOLDER --out page.html`, where `FOLDER/run` is the run folder.
+
 ## Step-by-step workflow
 
 ### 1. Dry-run and 1% test (`~1-2 hours`, `< $1`)
@@ -95,6 +113,13 @@ scripts/gcp_gaia_run.sh create --mode full \
 * **If Spot preempts the VM:** GCP stops the instance (`--instance-termination-action=STOP`) and leaves the 800 GB data disk intact. A standalone Spot VM does **not** restart itself automatically after preemption — run `scripts/gcp_gaia_run.sh start` to boot it back up, after which `gaia-survey.service` automatically resumes on boot from the last completed section.
 * **Parallelizing across multiple Spot VMs:** Pass `--name gaia-1 --share 1/2` and `--name gaia-2 --share 2/2` to cut wall time in half (about 3 days on two `e2-highcpu-16` VMs for the same total compute cost). See the bright-star note below for combining multi-VM shares.
 * **Soft time caps:** Passing `--hours H` tells `survey` to stop cleanly after `H` hours (exit `3`), sync to GCS, write `.runner-halt`, and power off.
+
+On the Free Trial, with a [progress page](#progress-page):
+
+```sh
+scripts/gcp_gaia_run.sh delete
+scripts/gcp_gaia_run.sh create --mode full --progress --zone europe-north1-a --machine e2-highcpu-8 --threads 8 --max-hours 360 --disk-gb 800
+```
 
 ### 3. Bright-star cross-section check (`python/bright_stars.py`)
 

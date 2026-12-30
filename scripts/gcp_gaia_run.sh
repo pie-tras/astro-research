@@ -25,11 +25,13 @@
 #   scripts/gcp_gaia_run.sh create [--mode test|full|changes] [options]
 #   scripts/gcp_gaia_run.sh status [options]
 #   scripts/gcp_gaia_run.sh logs [options]
+#   scripts/gcp_gaia_run.sh progress [options]
 #   scripts/gcp_gaia_run.sh export [--out DIR] [options]
 #   scripts/gcp_gaia_run.sh upload-gcs gs://BUCKET/PREFIX [options]
 #   scripts/gcp_gaia_run.sh stop|start|resume|delete [options]
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VM_NAME="gaia-dr4-runner"
 DISK_NAME=""
 ZONE="europe-north1-a"
@@ -50,6 +52,7 @@ ALLOW_CROSS_REGION=0
 REPO_URL="https://github.com/pie-tras/astro-research.git"
 REPO_REF="main"
 UPDATE_REPO=0
+PROGRESS=0
 PROJECT=""
 STOP_ON_DONE=1
 DRY_RUN=0
@@ -65,6 +68,7 @@ Commands:
   create                 Create data disk + Spot VM with systemd service & cost guards
   status                 Show VM status, runner/upload state, disk usage, and survey status
   logs                   Tail the runner service log on the VM
+  progress               Show where the progress page is, whether the VM runs, and save a copy of the page
   export                 Run bright_stars.py (when complete) + share_gaia.sh and copy locally
   upload-gcs <gs://...>  Verify same-region bucket and upload results with retries
   stop                   Stop the VM (keeps the data disk)
@@ -91,13 +95,14 @@ Options:
   --extend-hours H       With `start`, push --termination-time to now + H hours before booting
   --gcs-bucket gs://...  Same-region GCS destination for periodic backups and final sync
   --sync-hours H         Periodic GCS backup interval in hours when --gcs-bucket is set (default: 3; 0 disables)
+  --progress             With `create`, keep a private progress page that also works while the VM is off
   --allow-cross-region   Allow GCS bucket in a different region than the VM (incurs egress fees)
   --repo URL             Git repository URL (default: https://github.com/pie-tras/astro-research.git)
   --ref REF              Git branch, tag, or commit SHA to check out (default: main)
   --update-repo          On an existing run disk, allow switching repo commit to --ref
   --project ID           GCP project ID (default: gcloud active project)
   --no-stop-on-done      Leave VM running on terminal exit or setup error instead of powering off
-  --out DIR              Local directory for `export` (default: data)
+  --out DIR              Local directory for `export` and `progress` (default: data)
   --delete-disk          With `delete`, also delete the persistent data disk
   --force                With `delete --delete-disk`, bypass verified upload/export check
   --dry-run              Print commands without running gcloud
@@ -141,6 +146,7 @@ while [[ $# -gt 0 ]]; do
         --ref) REPO_REF="$2"; shift 2 ;;
         --update-repo) UPDATE_REPO=1; shift ;;
         --project) PROJECT="$2"; shift 2 ;;
+        --progress) PROGRESS=1; shift ;;
         --no-stop-on-done) STOP_ON_DONE=0; shift ;;
         --out) OUT_DIR="$2"; shift 2 ;;
         --delete-disk) DELETE_DISK=1; shift ;;
@@ -162,6 +168,11 @@ esac
 
 if [[ -n "$SHARE" && "$MODE" != "full" ]]; then
     echo "--share is only valid with --mode full (got --mode $MODE)." >&2
+    exit 2
+fi
+
+if [[ "$PROGRESS" -eq 1 && "$MODE" == "changes" ]]; then
+    echo "--progress is only available with --mode test or full." >&2
     exit 2
 fi
 
@@ -305,6 +316,53 @@ validate_gcs_bucket_region() {
     fi
 }
 
+# Bucket names are visible to everyone, so this one holds a hash and not the project's name.
+PROGRESS_BUCKET=""
+PROGRESS_PROJECT=""
+find_progress_bucket() {
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+        PROGRESS_PROJECT="${PROJECT:-ACTIVE-PROJECT}"
+    else
+        PROGRESS_PROJECT="${PROJECT:-$(gcloud config get-value project 2>/dev/null || true)}"
+    fi
+    if [[ -z "$PROGRESS_PROJECT" || "$PROGRESS_PROJECT" == "(unset)" ]]; then
+        echo "No active Google Cloud project. Pass --project, or run 'gcloud config set project ID'." >&2
+        exit 1
+    fi
+    PROGRESS_BUCKET="gaia-progress-$(printf '%s' "$PROGRESS_PROJECT" | git hash-object --stdin | cut -c1-16)"
+}
+
+progress_url() {
+    printf 'https://storage.cloud.google.com/%s/%s.html' "$PROGRESS_BUCKET" "$VM_NAME"
+}
+
+# A bucket that can never be made public. Only this project, the signed-in account and the VM get in.
+setup_progress_bucket() {
+    local gs account number
+    find_progress_bucket
+    gs="gs://$PROGRESS_BUCKET"
+    if [[ "$DRY_RUN" -eq 0 ]] && "${GCLOUD_BASE[@]}" storage buckets describe "$gs" >/dev/null 2>&1; then
+        run_cmd "${GCLOUD_BASE[@]}" storage buckets update "$gs" --public-access-prevention
+    else
+        run_cmd "${GCLOUD_BASE[@]}" storage buckets create "$gs" --location="${ZONE%-*}" \
+            --uniform-bucket-level-access --public-access-prevention --soft-delete-duration=0
+    fi
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+        account="YOU"
+        number="PROJECT-NUMBER"
+    else
+        account="$(gcloud config get-value account 2>/dev/null)"
+        number="$("${GCLOUD_BASE[@]}" projects describe "$PROGRESS_PROJECT" --format="value(projectNumber)")"
+    fi
+    # The VM runs as the project's default Compute Engine account.
+    run_cmd "${GCLOUD_BASE[@]}" storage buckets add-iam-policy-binding "$gs" --format=none \
+        --member="serviceAccount:${number}-compute@developer.gserviceaccount.com" --role=roles/storage.objectUser
+    if [[ -n "$account" && "$account" != *.gserviceaccount.com ]]; then
+        run_cmd "${GCLOUD_BASE[@]}" storage buckets add-iam-policy-binding "$gs" --format=none \
+            --member="user:${account}" --role=roles/storage.objectViewer
+    fi
+}
+
 write_runner_script() {
     local out_file="$1"
     {
@@ -331,6 +389,7 @@ FAIL_FILE="$MOUNT_DIR/.runner-failures"
 LOCK_FILE="$MOUNT_DIR/.gcs-sync.lock"
 RETRY_SLEEP="${GAIA_RETRY_SLEEP:-15}"
 MAX_RETRIES="${GAIA_MAX_RETRIES:-5}"
+PROGRESS_CMD="${GAIA_PROGRESS_CMD:-/usr/local/bin/gaia-progress}"
 
 # Keep existing PATH entries ahead so stubs or system tools work, while ensuring
 # built release binaries and cargo are always reachable on the VM.
@@ -351,6 +410,13 @@ set_state_kv() {
     fi
     printf '%s=%s\n' "$k" "$v" >>"$tmp"
     mv -f "$tmp" "$STATE_FILE"
+}
+
+# Bring the progress page up to date, if there is one. Must never hold up or fail the run.
+report_progress() {
+    if [[ -x "$PROGRESS_CMD" ]]; then
+        timeout 20 "$PROGRESS_CMD" || true
+    fi
 }
 
 write_halt_marker() {
@@ -518,6 +584,7 @@ set_state_kv MODE "$MODE"
 set_state_kv COMMIT "$COMMIT"
 set_state_kv STATE "running"
 set_state_kv UPDATED_AT_UTC "$(now_utc)"
+report_progress &
 echo "Starting Gaia runner (mode=$MODE, commit=$COMMIT, mount=$MOUNT_DIR) at $(now_utc)"
 
 RUN_CMD=()
@@ -552,6 +619,9 @@ on_signal() {
     if [[ -n "$CHILD_PID" ]] && kill -0 "$CHILD_PID" 2>/dev/null; then
         kill -INT "$CHILD_PID" 2>/dev/null || true
     fi
+    # Google gives a Spot VM about 30 seconds, and the current file may take longer. So report now.
+    set_state_kv STATE "stopping"
+    report_progress &
 }
 trap on_signal INT TERM
 
@@ -582,6 +652,7 @@ set_state_kv UPDATED_AT_UTC "$(now_utc)"
 # Spot preemption or `systemctl stop`: leave run resumable on next boot (no halt, no poweroff).
 if [[ "$INTERRUPTED" -eq 1 || "$rc" -eq 130 || "$rc" -eq 143 ]]; then
     set_state_kv STATE "interrupted"
+    report_progress
     echo "Interrupted by signal; leaving run resumable on next boot."
     exit 0
 fi
@@ -637,6 +708,7 @@ case "$rc" in
 
         write_halt_marker "$state_label" "$rc"
         set_state_kv UPDATED_AT_UTC "$(now_utc)"
+        report_progress
 
         if [[ "$STOP_ON_DONE" -eq 1 ]]; then
             echo "Terminal state ($state_label, exit $rc); powering off VM to stop compute billing."
@@ -669,6 +741,7 @@ case "$rc" in
         fi
         write_halt_marker "failed_max_retries" "$rc"
         set_state_kv UPDATED_AT_UTC "$(now_utc)"
+        report_progress
         if [[ "$STOP_ON_DONE" -eq 1 ]]; then
             echo "Powering off VM after max retries."
             systemctl poweroff
@@ -679,6 +752,54 @@ esac
 RUNNER_BODY_EOF
     } >"$out_file"
     chmod +x "$out_file"
+}
+
+# The part of the startup script that sets up the progress page. It carries its own copy of the reporter, because
+# the repository on an existing data disk may be older than this script.
+write_progress_setup() {
+    cat <<'PROGRESS_SETUP_EOF'
+# Progress page: a report every 5 minutes, at the lowest priority. Problems here must not stop the search.
+touch "$MOUNT_DIR/.runner-state"
+sed -i '/^STATE=/d' "$MOUNT_DIR/.runner-state"
+echo "STATE=setup" >>"$MOUNT_DIR/.runner-state"
+cat >/usr/local/lib/gaia-progress.py <<'GAIA_PROGRESS_EOF'
+PROGRESS_SETUP_EOF
+    cat "$SCRIPT_DIR/gcp_progress.py"
+    printf 'GAIA_PROGRESS_EOF\ncat >/usr/local/bin/gaia-progress <<%s\n' "'WRAPPER_EOF'"
+    printf '#!/usr/bin/env bash\nexec nice -n 19 ionice -c 3 python3 -I /usr/local/lib/gaia-progress.py --bucket %q --name %q --zone %q --mode %q\n' \
+        "$PROGRESS_BUCKET" "$VM_NAME" "$ZONE" "$MODE"
+    cat <<'PROGRESS_SETUP_EOF'
+WRAPPER_EOF
+chmod +x /usr/local/bin/gaia-progress
+cat >/etc/systemd/system/gaia-progress.service <<'PROGSVC'
+[Unit]
+Description=Progress page of the Gaia DR4 runner
+After=network-online.target
+RequiresMountsFor=/mnt/gaia
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/gaia-progress
+TimeoutStartSec=120
+MemoryMax=400M
+PROGSVC
+cat >/etc/systemd/system/gaia-progress.timer <<'PROGTMR'
+[Unit]
+Description=Update the Gaia DR4 progress page every 5 minutes
+
+[Timer]
+OnActiveSec=10
+OnBootSec=1min
+OnUnitActiveSec=5min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target
+PROGTMR
+systemctl daemon-reload || true
+systemctl enable --now gaia-progress.timer || true
+
+PROGRESS_SETUP_EOF
 }
 
 write_startup_script() {
@@ -721,6 +842,9 @@ on_setup_error() {
     else
         mkdir -p /var/lib
         printf 'STATE=setup_failed\nFAILED_LINE=%s\nHALTED_AT_UTC=%s\n' "$line" "$ts" >/var/lib/gaia-setup-failed
+    fi
+    if [[ -x /usr/local/bin/gaia-progress ]]; then
+        timeout 20 /usr/local/bin/gaia-progress || true
     fi
     if [[ "$STOP_ON_DONE" -eq 1 ]]; then
         echo "Powering off VM after setup failure to stop compute billing."
@@ -771,6 +895,11 @@ else
     printf '%s\n' "$LAUNCH_ID" >"$MOUNT_DIR/.runner-launch-id"
 fi
 
+STARTUP_BODY_EOF
+        if [[ "$PROGRESS" -eq 1 ]]; then
+            write_progress_setup
+        fi
+        cat <<'STARTUP_BODY_EOF'
 # 2. Install OS packages and Rust toolchain once (wait up to 10m for unattended-upgrades lock)
 if ! command -v cargo >/dev/null 2>&1 && [[ ! -x /root/.cargo/bin/cargo ]]; then
     apt-get -o DPkg::Lock::Timeout=600 update -qq
@@ -898,6 +1027,9 @@ if [[ "$CMD" == "render-runner" ]]; then
 fi
 
 if [[ "$CMD" == "render-startup" ]]; then
+    if [[ "$PROGRESS" -eq 1 ]]; then
+        find_progress_bucket
+    fi
     if [[ -z "$POSITIONAL_ARG" ]]; then
         echo "Usage: scripts/gcp_gaia_run.sh render-startup <OUT_FILE> [options]" >&2
         exit 2
@@ -922,6 +1054,15 @@ case "$CMD" in
             termination_args+=(--termination-time="$deadline_utc")
         else
             echo "WARNING: --max-hours 0 disables the VM-level --termination-time safety deadline." >&2
+        fi
+
+        # First, so that a problem with it shows up before anything that costs money exists.
+        metadata_args=()
+        if [[ "$PROGRESS" -eq 1 ]]; then
+            setup_progress_bucket
+            if [[ -n "$deadline_utc" ]]; then
+                metadata_args+=(--metadata="gaia-deadline=$deadline_utc")
+            fi
         fi
 
         tmp_startup="$(mktemp)"
@@ -956,6 +1097,7 @@ case "$CMD" in
             --image-project=ubuntu-os-cloud \
             --disk="name=${DISK_NAME},device-name=gaia-data,mode=rw,boot=no,auto-delete=no" \
             --scopes="$scopes" \
+            ${metadata_args[@]+"${metadata_args[@]}"} \
             --metadata-from-file="startup-script=${tmp_startup}"
 
         echo "Created Spot VM '$VM_NAME' ($MACHINE, $ZONE, disk=${DISK_GB}GB ${DISK_TYPE}, mode=$MODE, Standard Tier)."
@@ -963,6 +1105,9 @@ case "$CMD" in
             echo "Hard non-resetting VM deadline (--termination-time): $deadline_utc (${MAX_HOURS}h from launch)"
         fi
         echo "Note: If Spot preempts the VM, GCP leaves it STOPPED; run 'scripts/gcp_gaia_run.sh start --name $VM_NAME --zone $ZONE' to resume."
+        if [[ "$PROGRESS" -eq 1 ]]; then
+            echo "Progress page, in a few minutes: $(progress_url)"
+        fi
         echo "Monitor with: scripts/gcp_gaia_run.sh status --name $VM_NAME --zone $ZONE"
         ;;
     status)
@@ -1024,6 +1169,21 @@ fi
         elif grep -q '^RUNNER_EXPORTED=1$' <<<"$remote_out"; then
             record_safe_receipt "export_verified_via_status"
         fi
+        ;;
+    progress)
+        find_progress_bucket
+        page="$OUT_DIR/progress-$VM_NAME.html"
+        mkdir -p "$OUT_DIR"
+        echo "Progress page: $(progress_url)"
+        if [[ "$DRY_RUN" -eq 0 ]]; then
+            vm_status="$("${GCLOUD_BASE[@]}" compute instances describe "$VM_NAME" --zone "$ZONE" --format="value(status)" 2>/dev/null || true)"
+            echo "VM '$VM_NAME' ($ZONE): status=${vm_status:-NOT_FOUND}"
+        fi
+        if ! run_cmd "${GCLOUD_BASE[@]}" storage cp "gs://$PROGRESS_BUCKET/$VM_NAME.html" "$page"; then
+            echo "No page yet. It exists only for VMs created with --progress, a few minutes after they start." >&2
+            exit 1
+        fi
+        echo "Copy to open in a browser: $page"
         ;;
     logs)
         run_cmd "${GCLOUD_BASE[@]}" compute ssh "$VM_NAME" --zone "$ZONE" --command \
@@ -1112,6 +1272,9 @@ fi
             run_cmd "${GCLOUD_BASE[@]}" compute instances set-scheduling "$VM_NAME" \
                 --zone "$ZONE" \
                 --termination-time="$new_deadline"
+            # Only the progress page reads this.
+            run_cmd "${GCLOUD_BASE[@]}" compute instances add-metadata "$VM_NAME" \
+                --zone "$ZONE" --metadata="gaia-deadline=$new_deadline" || true
         fi
         if ! run_cmd "${GCLOUD_BASE[@]}" compute instances start "$VM_NAME" --zone "$ZONE"; then
             echo "Failed to start '$VM_NAME'. If its --termination-time deadline has passed, retry with --extend-hours 4." >&2
