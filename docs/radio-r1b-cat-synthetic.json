@@ -19,312 +19,1079 @@
   "independent_gls_max_abs_difference": 3.197442310920451e-14,
   "summary": {
     "conditioned": {
-      "threshold": 1.197496536048121,
+      "threshold": 1.394345584609273,
+      "n_evaluated": 150,
+      "target_flag_count": 7,
       "development_controls": {
         "n": 250,
-        "flagged": 12,
-        "abstained": 100
-      },
-      "heldout_controls": {
-        "n": 250,
-        "flagged": 18,
-        "abstained": 100
-      },
-      "heldout_positives": {
-        "n": 150,
-        "flagged": 82,
-        "abstained": 3
-      },
-      "heldout_by_kind": {
-        "null": {
-          "n": 50,
-          "flagged": 5,
-          "abstained": 0
-        },
-        "unrelated_flare": {
-          "n": 50,
-          "flagged": 6,
-          "abstained": 0
-        },
-        "coupled": {
-          "n": 50,
-          "flagged": 45,
-          "abstained": 0
-        },
-        "phase_error": {
-          "n": 50,
-          "flagged": 10,
-          "abstained": 0
-        },
-        "dilution": {
-          "n": 50,
-          "flagged": 27,
-          "abstained": 3
-        },
-        "outlier": {
-          "n": 50,
-          "flagged": 7,
-          "abstained": 0
-        },
-        "flat": {
-          "n": 50,
-          "flagged": 0,
-          "abstained": 50
-        },
-        "collinear": {
-          "n": 50,
-          "flagged": 0,
-          "abstained": 50
-        }
-      }
-    },
-    "eta": {
-      "threshold": 7.139782631030732,
-      "development_controls": {
-        "n": 250,
-        "flagged": 12,
-        "abstained": 0
-      },
-      "heldout_controls": {
-        "n": 250,
-        "flagged": 12,
-        "abstained": 0
-      },
-      "heldout_positives": {
-        "n": 150,
-        "flagged": 4,
-        "abstained": 0
-      },
-      "heldout_by_kind": {
-        "null": {
-          "n": 50,
-          "flagged": 0,
-          "abstained": 0
-        },
-        "unrelated_flare": {
-          "n": 50,
-          "flagged": 7,
-          "abstained": 0
-        },
-        "coupled": {
-          "n": 50,
-          "flagged": 2,
-          "abstained": 0
-        },
-        "phase_error": {
-          "n": 50,
-          "flagged": 2,
-          "abstained": 0
-        },
-        "dilution": {
-          "n": 50,
-          "flagged": 0,
-          "abstained": 0
-        },
-        "outlier": {
-          "n": 50,
-          "flagged": 5,
-          "abstained": 0
-        },
-        "flat": {
-          "n": 50,
-          "flagged": 0,
-          "abstained": 0
-        },
-        "collinear": {
-          "n": 50,
-          "flagged": 0,
-          "abstained": 0
-        }
-      },
-      "paired_conditioned_wins": 80,
-      "paired_conditioned_losses": 2
-    },
-    "v": {
-      "threshold": 0.14238685180516403,
-      "development_controls": {
-        "n": 250,
-        "flagged": 12,
-        "abstained": 0
-      },
-      "heldout_controls": {
-        "n": 250,
-        "flagged": 27,
-        "abstained": 0
-      },
-      "heldout_positives": {
-        "n": 150,
-        "flagged": 9,
-        "abstained": 0
-      },
-      "heldout_by_kind": {
-        "null": {
-          "n": 50,
-          "flagged": 2,
-          "abstained": 0
-        },
-        "unrelated_flare": {
-          "n": 50,
-          "flagged": 12,
-          "abstained": 0
-        },
-        "coupled": {
-          "n": 50,
-          "flagged": 5,
-          "abstained": 0
-        },
-        "phase_error": {
-          "n": 50,
-          "flagged": 4,
-          "abstained": 0
-        },
-        "dilution": {
-          "n": 50,
-          "flagged": 0,
-          "abstained": 0
-        },
-        "outlier": {
-          "n": 50,
-          "flagged": 13,
-          "abstained": 0
-        },
-        "flat": {
-          "n": 50,
-          "flagged": 0,
-          "abstained": 0
-        },
-        "collinear": {
-          "n": 50,
-          "flagged": 0,
-          "abstained": 0
-        }
-      },
-      "paired_conditioned_wins": 77,
-      "paired_conditioned_losses": 4
-    },
-    "flare": {
-      "threshold": 7.658278252811778,
-      "development_controls": {
-        "n": 250,
-        "flagged": 12,
-        "abstained": 0
+        "flagged": 7,
+        "abstained": 100,
+        "evaluated": 150,
+        "rate_overall": 0.028,
+        "rate_evaluated": 0.04666666666666667
       },
       "heldout_controls": {
         "n": 250,
         "flagged": 14,
-        "abstained": 0
+        "abstained": 100,
+        "evaluated": 150,
+        "rate_overall": 0.056,
+        "rate_evaluated": 0.09333333333333334
       },
       "heldout_positives": {
         "n": 150,
-        "flagged": 0,
-        "abstained": 0
+        "flagged": 75,
+        "abstained": 3,
+        "evaluated": 147,
+        "rate_overall": 0.5,
+        "rate_evaluated": 0.5102040816326531
       },
       "heldout_by_kind": {
-        "null": {
+        "collinear": {
           "n": 50,
           "flagged": 0,
-          "abstained": 0
-        },
-        "unrelated_flare": {
-          "n": 50,
-          "flagged": 8,
-          "abstained": 0
+          "abstained": 50,
+          "evaluated": 0,
+          "rate_overall": 0.0,
+          "rate_evaluated": null
         },
         "coupled": {
           "n": 50,
-          "flagged": 0,
-          "abstained": 0
-        },
-        "phase_error": {
-          "n": 50,
-          "flagged": 0,
-          "abstained": 0
+          "flagged": 43,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.86,
+          "rate_evaluated": 0.86
         },
         "dilution": {
           "n": 50,
-          "flagged": 0,
-          "abstained": 0
-        },
-        "outlier": {
-          "n": 50,
-          "flagged": 6,
-          "abstained": 0
+          "flagged": 26,
+          "abstained": 3,
+          "evaluated": 47,
+          "rate_overall": 0.52,
+          "rate_evaluated": 0.5531914893617021
         },
         "flat": {
           "n": 50,
           "flagged": 0,
-          "abstained": 0
+          "abstained": 50,
+          "evaluated": 0,
+          "rate_overall": 0.0,
+          "rate_evaluated": null
         },
+        "null": {
+          "n": 50,
+          "flagged": 4,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.08,
+          "rate_evaluated": 0.08
+        },
+        "outlier": {
+          "n": 50,
+          "flagged": 5,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.1,
+          "rate_evaluated": 0.1
+        },
+        "phase_error": {
+          "n": 50,
+          "flagged": 6,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.12,
+          "rate_evaluated": 0.12
+        },
+        "unrelated_flare": {
+          "n": 50,
+          "flagged": 5,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.1,
+          "rate_evaluated": 0.1
+        }
+      }
+    },
+    "eta": {
+      "threshold": 6.750695008450316,
+      "n_evaluated": 250,
+      "target_flag_count": 12,
+      "development_controls": {
+        "n": 250,
+        "flagged": 12,
+        "abstained": 0,
+        "evaluated": 250,
+        "rate_overall": 0.048,
+        "rate_evaluated": 0.048
+      },
+      "heldout_controls": {
+        "n": 250,
+        "flagged": 16,
+        "abstained": 0,
+        "evaluated": 250,
+        "rate_overall": 0.064,
+        "rate_evaluated": 0.064
+      },
+      "heldout_positives": {
+        "n": 150,
+        "flagged": 4,
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.02666666666666667,
+        "rate_evaluated": 0.02666666666666667
+      },
+      "heldout_by_kind": {
         "collinear": {
           "n": 50,
           "flagged": 0,
-          "abstained": 0
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "coupled": {
+          "n": 50,
+          "flagged": 2,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.04,
+          "rate_evaluated": 0.04
+        },
+        "dilution": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "flat": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "null": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "outlier": {
+          "n": 50,
+          "flagged": 7,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.14,
+          "rate_evaluated": 0.14
+        },
+        "phase_error": {
+          "n": 50,
+          "flagged": 2,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.04,
+          "rate_evaluated": 0.04
+        },
+        "unrelated_flare": {
+          "n": 50,
+          "flagged": 9,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.18,
+          "rate_evaluated": 0.18
         }
       },
-      "paired_conditioned_wins": 82,
+      "paired_conditioned_wins": 73,
+      "paired_conditioned_losses": 2
+    },
+    "v": {
+      "threshold": 0.14238685180516403,
+      "n_evaluated": 250,
+      "target_flag_count": 12,
+      "development_controls": {
+        "n": 250,
+        "flagged": 12,
+        "abstained": 0,
+        "evaluated": 250,
+        "rate_overall": 0.048,
+        "rate_evaluated": 0.048
+      },
+      "heldout_controls": {
+        "n": 250,
+        "flagged": 22,
+        "abstained": 0,
+        "evaluated": 250,
+        "rate_overall": 0.088,
+        "rate_evaluated": 0.088
+      },
+      "heldout_positives": {
+        "n": 150,
+        "flagged": 9,
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.06,
+        "rate_evaluated": 0.06
+      },
+      "heldout_by_kind": {
+        "collinear": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "coupled": {
+          "n": 50,
+          "flagged": 5,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.1,
+          "rate_evaluated": 0.1
+        },
+        "dilution": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "flat": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "null": {
+          "n": 50,
+          "flagged": 2,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.04,
+          "rate_evaluated": 0.04
+        },
+        "outlier": {
+          "n": 50,
+          "flagged": 13,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.26,
+          "rate_evaluated": 0.26
+        },
+        "phase_error": {
+          "n": 50,
+          "flagged": 4,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.08,
+          "rate_evaluated": 0.08
+        },
+        "unrelated_flare": {
+          "n": 50,
+          "flagged": 7,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.14,
+          "rate_evaluated": 0.14
+        }
+      },
+      "paired_conditioned_wins": 70,
+      "paired_conditioned_losses": 4
+    },
+    "flare": {
+      "threshold": 7.465615203701141,
+      "n_evaluated": 250,
+      "target_flag_count": 12,
+      "development_controls": {
+        "n": 250,
+        "flagged": 12,
+        "abstained": 0,
+        "evaluated": 250,
+        "rate_overall": 0.048,
+        "rate_evaluated": 0.048
+      },
+      "heldout_controls": {
+        "n": 250,
+        "flagged": 17,
+        "abstained": 0,
+        "evaluated": 250,
+        "rate_overall": 0.068,
+        "rate_evaluated": 0.068
+      },
+      "heldout_positives": {
+        "n": 150,
+        "flagged": 0,
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.0,
+        "rate_evaluated": 0.0
+      },
+      "heldout_by_kind": {
+        "collinear": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "coupled": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "dilution": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "flat": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "null": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "outlier": {
+          "n": 50,
+          "flagged": 7,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.14,
+          "rate_evaluated": 0.14
+        },
+        "phase_error": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "unrelated_flare": {
+          "n": 50,
+          "flagged": 10,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.2,
+          "rate_evaluated": 0.2
+        }
+      },
+      "paired_conditioned_wins": 75,
       "paired_conditioned_losses": 0
     },
     "optical_only": {
       "threshold": 0.504524979109513,
+      "n_evaluated": 250,
+      "target_flag_count": 12,
       "development_controls": {
         "n": 250,
         "flagged": 0,
-        "abstained": 0
+        "abstained": 0,
+        "evaluated": 250,
+        "rate_overall": 0.0,
+        "rate_evaluated": 0.0
       },
       "heldout_controls": {
         "n": 250,
         "flagged": 0,
-        "abstained": 0
+        "abstained": 0,
+        "evaluated": 250,
+        "rate_overall": 0.0,
+        "rate_evaluated": 0.0
       },
       "heldout_positives": {
         "n": 150,
         "flagged": 0,
-        "abstained": 0
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.0,
+        "rate_evaluated": 0.0
       },
       "heldout_by_kind": {
-        "null": {
+        "collinear": {
           "n": 50,
           "flagged": 0,
-          "abstained": 0
-        },
-        "unrelated_flare": {
-          "n": 50,
-          "flagged": 0,
-          "abstained": 0
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
         },
         "coupled": {
           "n": 50,
           "flagged": 0,
-          "abstained": 0
-        },
-        "phase_error": {
-          "n": 50,
-          "flagged": 0,
-          "abstained": 0
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
         },
         "dilution": {
           "n": 50,
           "flagged": 0,
-          "abstained": 0
-        },
-        "outlier": {
-          "n": 50,
-          "flagged": 0,
-          "abstained": 0
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
         },
         "flat": {
           "n": 50,
           "flagged": 0,
-          "abstained": 0
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
         },
-        "collinear": {
+        "null": {
           "n": 50,
           "flagged": 0,
-          "abstained": 0
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "outlier": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "phase_error": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "unrelated_flare": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
         }
       },
-      "paired_conditioned_wins": 82,
+      "paired_conditioned_wins": 75,
       "paired_conditioned_losses": 0
+    }
+  },
+  "common_evaluated_support": {
+    "conditioned": {
+      "threshold": 1.394345584609273,
+      "n_evaluated": 150,
+      "target_flag_count": 7,
+      "development_controls": {
+        "n": 150,
+        "flagged": 7,
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.04666666666666667,
+        "rate_evaluated": 0.04666666666666667
+      },
+      "heldout_controls": {
+        "n": 150,
+        "flagged": 14,
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.09333333333333334,
+        "rate_evaluated": 0.09333333333333334
+      },
+      "heldout_positives": {
+        "n": 147,
+        "flagged": 75,
+        "abstained": 0,
+        "evaluated": 147,
+        "rate_overall": 0.5102040816326531,
+        "rate_evaluated": 0.5102040816326531
+      },
+      "heldout_by_kind": {
+        "coupled": {
+          "n": 50,
+          "flagged": 43,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.86,
+          "rate_evaluated": 0.86
+        },
+        "dilution": {
+          "n": 47,
+          "flagged": 26,
+          "abstained": 0,
+          "evaluated": 47,
+          "rate_overall": 0.5531914893617021,
+          "rate_evaluated": 0.5531914893617021
+        },
+        "null": {
+          "n": 50,
+          "flagged": 4,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.08,
+          "rate_evaluated": 0.08
+        },
+        "outlier": {
+          "n": 50,
+          "flagged": 5,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.1,
+          "rate_evaluated": 0.1
+        },
+        "phase_error": {
+          "n": 50,
+          "flagged": 6,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.12,
+          "rate_evaluated": 0.12
+        },
+        "unrelated_flare": {
+          "n": 50,
+          "flagged": 5,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.1,
+          "rate_evaluated": 0.1
+        }
+      }
+    },
+    "eta": {
+      "threshold": 10.588729306814141,
+      "n_evaluated": 150,
+      "target_flag_count": 7,
+      "development_controls": {
+        "n": 150,
+        "flagged": 7,
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.04666666666666667,
+        "rate_evaluated": 0.04666666666666667
+      },
+      "heldout_controls": {
+        "n": 150,
+        "flagged": 2,
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.013333333333333334,
+        "rate_evaluated": 0.013333333333333334
+      },
+      "heldout_positives": {
+        "n": 147,
+        "flagged": 0,
+        "abstained": 0,
+        "evaluated": 147,
+        "rate_overall": 0.0,
+        "rate_evaluated": 0.0
+      },
+      "heldout_by_kind": {
+        "coupled": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "dilution": {
+          "n": 47,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 47,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "null": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "outlier": {
+          "n": 50,
+          "flagged": 1,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.02,
+          "rate_evaluated": 0.02
+        },
+        "phase_error": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "unrelated_flare": {
+          "n": 50,
+          "flagged": 1,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.02,
+          "rate_evaluated": 0.02
+        }
+      },
+      "paired_conditioned_wins": 75,
+      "paired_conditioned_losses": 0
+    },
+    "v": {
+      "threshold": 0.17137981871412045,
+      "n_evaluated": 150,
+      "target_flag_count": 7,
+      "development_controls": {
+        "n": 150,
+        "flagged": 7,
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.04666666666666667,
+        "rate_evaluated": 0.04666666666666667
+      },
+      "heldout_controls": {
+        "n": 150,
+        "flagged": 12,
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.08,
+        "rate_evaluated": 0.08
+      },
+      "heldout_positives": {
+        "n": 147,
+        "flagged": 8,
+        "abstained": 0,
+        "evaluated": 147,
+        "rate_overall": 0.05442176870748299,
+        "rate_evaluated": 0.05442176870748299
+      },
+      "heldout_by_kind": {
+        "coupled": {
+          "n": 50,
+          "flagged": 4,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.08,
+          "rate_evaluated": 0.08
+        },
+        "dilution": {
+          "n": 47,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 47,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "null": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "outlier": {
+          "n": 50,
+          "flagged": 9,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.18,
+          "rate_evaluated": 0.18
+        },
+        "phase_error": {
+          "n": 50,
+          "flagged": 4,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.08,
+          "rate_evaluated": 0.08
+        },
+        "unrelated_flare": {
+          "n": 50,
+          "flagged": 3,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.06,
+          "rate_evaluated": 0.06
+        }
+      },
+      "paired_conditioned_wins": 71,
+      "paired_conditioned_losses": 4
+    },
+    "flare": {
+      "threshold": 9.551789909571509,
+      "n_evaluated": 150,
+      "target_flag_count": 7,
+      "development_controls": {
+        "n": 150,
+        "flagged": 7,
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.04666666666666667,
+        "rate_evaluated": 0.04666666666666667
+      },
+      "heldout_controls": {
+        "n": 150,
+        "flagged": 2,
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.013333333333333334,
+        "rate_evaluated": 0.013333333333333334
+      },
+      "heldout_positives": {
+        "n": 147,
+        "flagged": 0,
+        "abstained": 0,
+        "evaluated": 147,
+        "rate_overall": 0.0,
+        "rate_evaluated": 0.0
+      },
+      "heldout_by_kind": {
+        "coupled": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "dilution": {
+          "n": 47,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 47,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "null": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "outlier": {
+          "n": 50,
+          "flagged": 1,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.02,
+          "rate_evaluated": 0.02
+        },
+        "phase_error": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "unrelated_flare": {
+          "n": 50,
+          "flagged": 1,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.02,
+          "rate_evaluated": 0.02
+        }
+      },
+      "paired_conditioned_wins": 75,
+      "paired_conditioned_losses": 0
+    },
+    "optical_only": {
+      "threshold": 0.504524979109513,
+      "n_evaluated": 150,
+      "target_flag_count": 7,
+      "development_controls": {
+        "n": 150,
+        "flagged": 0,
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.0,
+        "rate_evaluated": 0.0
+      },
+      "heldout_controls": {
+        "n": 150,
+        "flagged": 0,
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.0,
+        "rate_evaluated": 0.0
+      },
+      "heldout_positives": {
+        "n": 147,
+        "flagged": 0,
+        "abstained": 0,
+        "evaluated": 147,
+        "rate_overall": 0.0,
+        "rate_evaluated": 0.0
+      },
+      "heldout_by_kind": {
+        "coupled": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "dilution": {
+          "n": 47,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 47,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "null": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "outlier": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "phase_error": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        },
+        "unrelated_flare": {
+          "n": 50,
+          "flagged": 0,
+          "abstained": 0,
+          "evaluated": 50,
+          "rate_overall": 0.0,
+          "rate_evaluated": 0.0
+        }
+      },
+      "paired_conditioned_wins": 75,
+      "paired_conditioned_losses": 0
+    }
+  },
+  "pure_quiet_calibration": {
+    "conditioned": {
+      "threshold": 0.813144593326749,
+      "n_evaluated": 50,
+      "target_flag_count": 2,
+      "development_quiet": {
+        "n": 50,
+        "flagged": 2,
+        "abstained": 0,
+        "evaluated": 50,
+        "rate_overall": 0.04,
+        "rate_evaluated": 0.04
+      },
+      "heldout_quiet": {
+        "n": 50,
+        "flagged": 12,
+        "abstained": 0,
+        "evaluated": 50,
+        "rate_overall": 0.24,
+        "rate_evaluated": 0.24
+      },
+      "heldout_mixed_controls": {
+        "n": 250,
+        "flagged": 35,
+        "abstained": 100,
+        "evaluated": 150,
+        "rate_overall": 0.14,
+        "rate_evaluated": 0.23333333333333334
+      },
+      "heldout_positives": {
+        "n": 150,
+        "flagged": 94,
+        "abstained": 3,
+        "evaluated": 147,
+        "rate_overall": 0.6266666666666667,
+        "rate_evaluated": 0.6394557823129252
+      }
+    },
+    "eta": {
+      "threshold": 1.9962416809187224,
+      "n_evaluated": 50,
+      "target_flag_count": 2,
+      "development_quiet": {
+        "n": 50,
+        "flagged": 2,
+        "abstained": 0,
+        "evaluated": 50,
+        "rate_overall": 0.04,
+        "rate_evaluated": 0.04
+      },
+      "heldout_quiet": {
+        "n": 50,
+        "flagged": 5,
+        "abstained": 0,
+        "evaluated": 50,
+        "rate_overall": 0.1,
+        "rate_evaluated": 0.1
+      },
+      "heldout_mixed_controls": {
+        "n": 250,
+        "flagged": 95,
+        "abstained": 0,
+        "evaluated": 250,
+        "rate_overall": 0.38,
+        "rate_evaluated": 0.38
+      },
+      "heldout_positives": {
+        "n": 150,
+        "flagged": 80,
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.5333333333333333,
+        "rate_evaluated": 0.5333333333333333
+      }
+    },
+    "v": {
+      "threshold": 0.10682457923154279,
+      "n_evaluated": 50,
+      "target_flag_count": 2,
+      "development_quiet": {
+        "n": 50,
+        "flagged": 2,
+        "abstained": 0,
+        "evaluated": 50,
+        "rate_overall": 0.04,
+        "rate_evaluated": 0.04
+      },
+      "heldout_quiet": {
+        "n": 50,
+        "flagged": 3,
+        "abstained": 0,
+        "evaluated": 50,
+        "rate_overall": 0.06,
+        "rate_evaluated": 0.06
+      },
+      "heldout_mixed_controls": {
+        "n": 250,
+        "flagged": 42,
+        "abstained": 0,
+        "evaluated": 250,
+        "rate_overall": 0.168,
+        "rate_evaluated": 0.168
+      },
+      "heldout_positives": {
+        "n": 150,
+        "flagged": 19,
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.12666666666666668,
+        "rate_evaluated": 0.12666666666666668
+      }
+    },
+    "flare": {
+      "threshold": 3.1329392309394413,
+      "n_evaluated": 50,
+      "target_flag_count": 2,
+      "development_quiet": {
+        "n": 50,
+        "flagged": 2,
+        "abstained": 0,
+        "evaluated": 50,
+        "rate_overall": 0.04,
+        "rate_evaluated": 0.04
+      },
+      "heldout_quiet": {
+        "n": 50,
+        "flagged": 4,
+        "abstained": 0,
+        "evaluated": 50,
+        "rate_overall": 0.08,
+        "rate_evaluated": 0.08
+      },
+      "heldout_mixed_controls": {
+        "n": 250,
+        "flagged": 90,
+        "abstained": 0,
+        "evaluated": 250,
+        "rate_overall": 0.36,
+        "rate_evaluated": 0.36
+      },
+      "heldout_positives": {
+        "n": 150,
+        "flagged": 44,
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.29333333333333333,
+        "rate_evaluated": 0.29333333333333333
+      }
+    },
+    "optical_only": {
+      "threshold": 0.504524979109513,
+      "n_evaluated": 50,
+      "target_flag_count": 2,
+      "development_quiet": {
+        "n": 50,
+        "flagged": 0,
+        "abstained": 0,
+        "evaluated": 50,
+        "rate_overall": 0.0,
+        "rate_evaluated": 0.0
+      },
+      "heldout_quiet": {
+        "n": 50,
+        "flagged": 0,
+        "abstained": 0,
+        "evaluated": 50,
+        "rate_overall": 0.0,
+        "rate_evaluated": 0.0
+      },
+      "heldout_mixed_controls": {
+        "n": 250,
+        "flagged": 0,
+        "abstained": 0,
+        "evaluated": 250,
+        "rate_overall": 0.0,
+        "rate_evaluated": 0.0
+      },
+      "heldout_positives": {
+        "n": 150,
+        "flagged": 0,
+        "abstained": 0,
+        "evaluated": 150,
+        "rate_overall": 0.0,
+        "rate_evaluated": 0.0
+      }
     }
   },
   "amplitude_error_check": [
@@ -387,5 +1154,1774 @@
       "n": 50,
       "max_power_at_q_030": 0.9992771382788368
     }
-  ]
+  ],
+  "seed_study": {
+    "n_seeds": 30,
+    "seeds": [
+      {
+        "seed": 6101,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 14,
+            "heldout_control_rate_overall": 0.056,
+            "heldout_control_rate_evaluated": 0.09333333333333334,
+            "heldout_positive_flags": 75,
+            "common_control_flags": 14,
+            "common_control_rate": 0.09333333333333334,
+            "common_positive_flags": 75
+          },
+          "eta": {
+            "heldout_control_flags": 16,
+            "heldout_control_rate_overall": 0.064,
+            "heldout_control_rate_evaluated": 0.064,
+            "heldout_positive_flags": 4,
+            "common_control_flags": 2,
+            "common_control_rate": 0.013333333333333334,
+            "common_positive_flags": 0
+          },
+          "v": {
+            "heldout_control_flags": 22,
+            "heldout_control_rate_overall": 0.088,
+            "heldout_control_rate_evaluated": 0.088,
+            "heldout_positive_flags": 9,
+            "common_control_flags": 12,
+            "common_control_rate": 0.08,
+            "common_positive_flags": 8
+          },
+          "flare": {
+            "heldout_control_flags": 17,
+            "heldout_control_rate_overall": 0.068,
+            "heldout_control_rate_evaluated": 0.068,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 2,
+            "common_control_rate": 0.013333333333333334,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6102,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 8,
+            "heldout_control_rate_overall": 0.032,
+            "heldout_control_rate_evaluated": 0.05333333333333334,
+            "heldout_positive_flags": 77,
+            "common_control_flags": 8,
+            "common_control_rate": 0.05333333333333334,
+            "common_positive_flags": 77
+          },
+          "eta": {
+            "heldout_control_flags": 6,
+            "heldout_control_rate_overall": 0.024,
+            "heldout_control_rate_evaluated": 0.024,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 5,
+            "common_control_rate": 0.03333333333333333,
+            "common_positive_flags": 0
+          },
+          "v": {
+            "heldout_control_flags": 10,
+            "heldout_control_rate_overall": 0.04,
+            "heldout_control_rate_evaluated": 0.04,
+            "heldout_positive_flags": 7,
+            "common_control_flags": 4,
+            "common_control_rate": 0.02666666666666667,
+            "common_positive_flags": 2
+          },
+          "flare": {
+            "heldout_control_flags": 8,
+            "heldout_control_rate_overall": 0.032,
+            "heldout_control_rate_evaluated": 0.032,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 5,
+            "common_control_rate": 0.03333333333333333,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6103,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 18,
+            "heldout_control_rate_overall": 0.072,
+            "heldout_control_rate_evaluated": 0.12,
+            "heldout_positive_flags": 77,
+            "common_control_flags": 18,
+            "common_control_rate": 0.12,
+            "common_positive_flags": 77
+          },
+          "eta": {
+            "heldout_control_flags": 10,
+            "heldout_control_rate_overall": 0.04,
+            "heldout_control_rate_evaluated": 0.04,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 3,
+            "common_control_rate": 0.02,
+            "common_positive_flags": 0
+          },
+          "v": {
+            "heldout_control_flags": 14,
+            "heldout_control_rate_overall": 0.056,
+            "heldout_control_rate_evaluated": 0.056,
+            "heldout_positive_flags": 10,
+            "common_control_flags": 8,
+            "common_control_rate": 0.05333333333333334,
+            "common_positive_flags": 1
+          },
+          "flare": {
+            "heldout_control_flags": 10,
+            "heldout_control_rate_overall": 0.04,
+            "heldout_control_rate_evaluated": 0.04,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 3,
+            "common_control_rate": 0.02,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6104,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 17,
+            "heldout_control_rate_overall": 0.068,
+            "heldout_control_rate_evaluated": 0.11333333333333333,
+            "heldout_positive_flags": 74,
+            "common_control_flags": 17,
+            "common_control_rate": 0.11333333333333333,
+            "common_positive_flags": 74
+          },
+          "eta": {
+            "heldout_control_flags": 12,
+            "heldout_control_rate_overall": 0.048,
+            "heldout_control_rate_evaluated": 0.048,
+            "heldout_positive_flags": 4,
+            "common_control_flags": 7,
+            "common_control_rate": 0.04666666666666667,
+            "common_positive_flags": 1
+          },
+          "v": {
+            "heldout_control_flags": 4,
+            "heldout_control_rate_overall": 0.016,
+            "heldout_control_rate_evaluated": 0.016,
+            "heldout_positive_flags": 6,
+            "common_control_flags": 1,
+            "common_control_rate": 0.006666666666666667,
+            "common_positive_flags": 4
+          },
+          "flare": {
+            "heldout_control_flags": 12,
+            "heldout_control_rate_overall": 0.048,
+            "heldout_control_rate_evaluated": 0.048,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 6,
+            "common_control_rate": 0.04,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6105,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 8,
+            "heldout_control_rate_overall": 0.032,
+            "heldout_control_rate_evaluated": 0.05333333333333334,
+            "heldout_positive_flags": 75,
+            "common_control_flags": 8,
+            "common_control_rate": 0.05333333333333334,
+            "common_positive_flags": 75
+          },
+          "eta": {
+            "heldout_control_flags": 17,
+            "heldout_control_rate_overall": 0.068,
+            "heldout_control_rate_evaluated": 0.068,
+            "heldout_positive_flags": 2,
+            "common_control_flags": 10,
+            "common_control_rate": 0.06666666666666667,
+            "common_positive_flags": 2
+          },
+          "v": {
+            "heldout_control_flags": 12,
+            "heldout_control_rate_overall": 0.048,
+            "heldout_control_rate_evaluated": 0.048,
+            "heldout_positive_flags": 14,
+            "common_control_flags": 11,
+            "common_control_rate": 0.07333333333333333,
+            "common_positive_flags": 4
+          },
+          "flare": {
+            "heldout_control_flags": 15,
+            "heldout_control_rate_overall": 0.06,
+            "heldout_control_rate_evaluated": 0.06,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 11,
+            "common_control_rate": 0.07333333333333333,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6106,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 6,
+            "heldout_control_rate_overall": 0.024,
+            "heldout_control_rate_evaluated": 0.04,
+            "heldout_positive_flags": 69,
+            "common_control_flags": 6,
+            "common_control_rate": 0.04,
+            "common_positive_flags": 69
+          },
+          "eta": {
+            "heldout_control_flags": 18,
+            "heldout_control_rate_overall": 0.072,
+            "heldout_control_rate_evaluated": 0.072,
+            "heldout_positive_flags": 6,
+            "common_control_flags": 12,
+            "common_control_rate": 0.08,
+            "common_positive_flags": 2
+          },
+          "v": {
+            "heldout_control_flags": 5,
+            "heldout_control_rate_overall": 0.02,
+            "heldout_control_rate_evaluated": 0.02,
+            "heldout_positive_flags": 7,
+            "common_control_flags": 5,
+            "common_control_rate": 0.03333333333333333,
+            "common_positive_flags": 3
+          },
+          "flare": {
+            "heldout_control_flags": 14,
+            "heldout_control_rate_overall": 0.056,
+            "heldout_control_rate_evaluated": 0.056,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 10,
+            "common_control_rate": 0.06666666666666667,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6107,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 9,
+            "heldout_control_rate_overall": 0.036,
+            "heldout_control_rate_evaluated": 0.06,
+            "heldout_positive_flags": 71,
+            "common_control_flags": 9,
+            "common_control_rate": 0.06,
+            "common_positive_flags": 71
+          },
+          "eta": {
+            "heldout_control_flags": 17,
+            "heldout_control_rate_overall": 0.068,
+            "heldout_control_rate_evaluated": 0.068,
+            "heldout_positive_flags": 3,
+            "common_control_flags": 9,
+            "common_control_rate": 0.06,
+            "common_positive_flags": 0
+          },
+          "v": {
+            "heldout_control_flags": 16,
+            "heldout_control_rate_overall": 0.064,
+            "heldout_control_rate_evaluated": 0.064,
+            "heldout_positive_flags": 9,
+            "common_control_flags": 8,
+            "common_control_rate": 0.05333333333333334,
+            "common_positive_flags": 2
+          },
+          "flare": {
+            "heldout_control_flags": 15,
+            "heldout_control_rate_overall": 0.06,
+            "heldout_control_rate_evaluated": 0.06,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 10,
+            "common_control_rate": 0.06666666666666667,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6108,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 6,
+            "heldout_control_rate_overall": 0.024,
+            "heldout_control_rate_evaluated": 0.04,
+            "heldout_positive_flags": 75,
+            "common_control_flags": 6,
+            "common_control_rate": 0.04,
+            "common_positive_flags": 75
+          },
+          "eta": {
+            "heldout_control_flags": 18,
+            "heldout_control_rate_overall": 0.072,
+            "heldout_control_rate_evaluated": 0.072,
+            "heldout_positive_flags": 2,
+            "common_control_flags": 14,
+            "common_control_rate": 0.09333333333333334,
+            "common_positive_flags": 1
+          },
+          "v": {
+            "heldout_control_flags": 14,
+            "heldout_control_rate_overall": 0.056,
+            "heldout_control_rate_evaluated": 0.056,
+            "heldout_positive_flags": 13,
+            "common_control_flags": 8,
+            "common_control_rate": 0.05333333333333334,
+            "common_positive_flags": 6
+          },
+          "flare": {
+            "heldout_control_flags": 19,
+            "heldout_control_rate_overall": 0.076,
+            "heldout_control_rate_evaluated": 0.076,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 15,
+            "common_control_rate": 0.1,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6109,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 9,
+            "heldout_control_rate_overall": 0.036,
+            "heldout_control_rate_evaluated": 0.06,
+            "heldout_positive_flags": 70,
+            "common_control_flags": 9,
+            "common_control_rate": 0.06,
+            "common_positive_flags": 70
+          },
+          "eta": {
+            "heldout_control_flags": 8,
+            "heldout_control_rate_overall": 0.032,
+            "heldout_control_rate_evaluated": 0.032,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 5,
+            "common_control_rate": 0.03333333333333333,
+            "common_positive_flags": 0
+          },
+          "v": {
+            "heldout_control_flags": 10,
+            "heldout_control_rate_overall": 0.04,
+            "heldout_control_rate_evaluated": 0.04,
+            "heldout_positive_flags": 12,
+            "common_control_flags": 3,
+            "common_control_rate": 0.02,
+            "common_positive_flags": 2
+          },
+          "flare": {
+            "heldout_control_flags": 6,
+            "heldout_control_rate_overall": 0.024,
+            "heldout_control_rate_evaluated": 0.024,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 5,
+            "common_control_rate": 0.03333333333333333,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6110,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 8,
+            "heldout_control_rate_overall": 0.032,
+            "heldout_control_rate_evaluated": 0.05333333333333334,
+            "heldout_positive_flags": 79,
+            "common_control_flags": 8,
+            "common_control_rate": 0.05333333333333334,
+            "common_positive_flags": 79
+          },
+          "eta": {
+            "heldout_control_flags": 16,
+            "heldout_control_rate_overall": 0.064,
+            "heldout_control_rate_evaluated": 0.064,
+            "heldout_positive_flags": 2,
+            "common_control_flags": 10,
+            "common_control_rate": 0.06666666666666667,
+            "common_positive_flags": 0
+          },
+          "v": {
+            "heldout_control_flags": 12,
+            "heldout_control_rate_overall": 0.048,
+            "heldout_control_rate_evaluated": 0.048,
+            "heldout_positive_flags": 15,
+            "common_control_flags": 7,
+            "common_control_rate": 0.04666666666666667,
+            "common_positive_flags": 7
+          },
+          "flare": {
+            "heldout_control_flags": 14,
+            "heldout_control_rate_overall": 0.056,
+            "heldout_control_rate_evaluated": 0.056,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 10,
+            "common_control_rate": 0.06666666666666667,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6111,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 6,
+            "heldout_control_rate_overall": 0.024,
+            "heldout_control_rate_evaluated": 0.04,
+            "heldout_positive_flags": 68,
+            "common_control_flags": 6,
+            "common_control_rate": 0.04,
+            "common_positive_flags": 68
+          },
+          "eta": {
+            "heldout_control_flags": 10,
+            "heldout_control_rate_overall": 0.04,
+            "heldout_control_rate_evaluated": 0.04,
+            "heldout_positive_flags": 1,
+            "common_control_flags": 3,
+            "common_control_rate": 0.02,
+            "common_positive_flags": 0
+          },
+          "v": {
+            "heldout_control_flags": 8,
+            "heldout_control_rate_overall": 0.032,
+            "heldout_control_rate_evaluated": 0.032,
+            "heldout_positive_flags": 6,
+            "common_control_flags": 6,
+            "common_control_rate": 0.04,
+            "common_positive_flags": 6
+          },
+          "flare": {
+            "heldout_control_flags": 13,
+            "heldout_control_rate_overall": 0.052,
+            "heldout_control_rate_evaluated": 0.052,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 4,
+            "common_control_rate": 0.02666666666666667,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6112,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 3,
+            "heldout_control_rate_overall": 0.012,
+            "heldout_control_rate_evaluated": 0.02,
+            "heldout_positive_flags": 67,
+            "common_control_flags": 3,
+            "common_control_rate": 0.02,
+            "common_positive_flags": 67
+          },
+          "eta": {
+            "heldout_control_flags": 11,
+            "heldout_control_rate_overall": 0.044,
+            "heldout_control_rate_evaluated": 0.044,
+            "heldout_positive_flags": 1,
+            "common_control_flags": 6,
+            "common_control_rate": 0.04,
+            "common_positive_flags": 0
+          },
+          "v": {
+            "heldout_control_flags": 15,
+            "heldout_control_rate_overall": 0.06,
+            "heldout_control_rate_evaluated": 0.06,
+            "heldout_positive_flags": 8,
+            "common_control_flags": 8,
+            "common_control_rate": 0.05333333333333334,
+            "common_positive_flags": 1
+          },
+          "flare": {
+            "heldout_control_flags": 14,
+            "heldout_control_rate_overall": 0.056,
+            "heldout_control_rate_evaluated": 0.056,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 7,
+            "common_control_rate": 0.04666666666666667,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6113,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 9,
+            "heldout_control_rate_overall": 0.036,
+            "heldout_control_rate_evaluated": 0.06,
+            "heldout_positive_flags": 74,
+            "common_control_flags": 9,
+            "common_control_rate": 0.06,
+            "common_positive_flags": 74
+          },
+          "eta": {
+            "heldout_control_flags": 6,
+            "heldout_control_rate_overall": 0.024,
+            "heldout_control_rate_evaluated": 0.024,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 3,
+            "common_control_rate": 0.02,
+            "common_positive_flags": 0
+          },
+          "v": {
+            "heldout_control_flags": 13,
+            "heldout_control_rate_overall": 0.052,
+            "heldout_control_rate_evaluated": 0.052,
+            "heldout_positive_flags": 8,
+            "common_control_flags": 9,
+            "common_control_rate": 0.06,
+            "common_positive_flags": 7
+          },
+          "flare": {
+            "heldout_control_flags": 8,
+            "heldout_control_rate_overall": 0.032,
+            "heldout_control_rate_evaluated": 0.032,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 3,
+            "common_control_rate": 0.02,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6114,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 3,
+            "heldout_control_rate_overall": 0.012,
+            "heldout_control_rate_evaluated": 0.02,
+            "heldout_positive_flags": 71,
+            "common_control_flags": 3,
+            "common_control_rate": 0.02,
+            "common_positive_flags": 71
+          },
+          "eta": {
+            "heldout_control_flags": 11,
+            "heldout_control_rate_overall": 0.044,
+            "heldout_control_rate_evaluated": 0.044,
+            "heldout_positive_flags": 3,
+            "common_control_flags": 5,
+            "common_control_rate": 0.03333333333333333,
+            "common_positive_flags": 0
+          },
+          "v": {
+            "heldout_control_flags": 15,
+            "heldout_control_rate_overall": 0.06,
+            "heldout_control_rate_evaluated": 0.06,
+            "heldout_positive_flags": 13,
+            "common_control_flags": 13,
+            "common_control_rate": 0.08666666666666667,
+            "common_positive_flags": 8
+          },
+          "flare": {
+            "heldout_control_flags": 15,
+            "heldout_control_rate_overall": 0.06,
+            "heldout_control_rate_evaluated": 0.06,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 5,
+            "common_control_rate": 0.03333333333333333,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6115,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 8,
+            "heldout_control_rate_overall": 0.032,
+            "heldout_control_rate_evaluated": 0.05333333333333334,
+            "heldout_positive_flags": 86,
+            "common_control_flags": 8,
+            "common_control_rate": 0.05333333333333334,
+            "common_positive_flags": 86
+          },
+          "eta": {
+            "heldout_control_flags": 21,
+            "heldout_control_rate_overall": 0.084,
+            "heldout_control_rate_evaluated": 0.084,
+            "heldout_positive_flags": 8,
+            "common_control_flags": 16,
+            "common_control_rate": 0.10666666666666667,
+            "common_positive_flags": 4
+          },
+          "v": {
+            "heldout_control_flags": 16,
+            "heldout_control_rate_overall": 0.064,
+            "heldout_control_rate_evaluated": 0.064,
+            "heldout_positive_flags": 9,
+            "common_control_flags": 10,
+            "common_control_rate": 0.06666666666666667,
+            "common_positive_flags": 7
+          },
+          "flare": {
+            "heldout_control_flags": 19,
+            "heldout_control_rate_overall": 0.076,
+            "heldout_control_rate_evaluated": 0.076,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 17,
+            "common_control_rate": 0.11333333333333333,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6116,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 10,
+            "heldout_control_rate_overall": 0.04,
+            "heldout_control_rate_evaluated": 0.06666666666666667,
+            "heldout_positive_flags": 74,
+            "common_control_flags": 10,
+            "common_control_rate": 0.06666666666666667,
+            "common_positive_flags": 74
+          },
+          "eta": {
+            "heldout_control_flags": 5,
+            "heldout_control_rate_overall": 0.02,
+            "heldout_control_rate_evaluated": 0.02,
+            "heldout_positive_flags": 2,
+            "common_control_flags": 3,
+            "common_control_rate": 0.02,
+            "common_positive_flags": 2
+          },
+          "v": {
+            "heldout_control_flags": 8,
+            "heldout_control_rate_overall": 0.032,
+            "heldout_control_rate_evaluated": 0.032,
+            "heldout_positive_flags": 7,
+            "common_control_flags": 7,
+            "common_control_rate": 0.04666666666666667,
+            "common_positive_flags": 1
+          },
+          "flare": {
+            "heldout_control_flags": 5,
+            "heldout_control_rate_overall": 0.02,
+            "heldout_control_rate_evaluated": 0.02,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 3,
+            "common_control_rate": 0.02,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6117,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 12,
+            "heldout_control_rate_overall": 0.048,
+            "heldout_control_rate_evaluated": 0.08,
+            "heldout_positive_flags": 76,
+            "common_control_flags": 12,
+            "common_control_rate": 0.08,
+            "common_positive_flags": 76
+          },
+          "eta": {
+            "heldout_control_flags": 7,
+            "heldout_control_rate_overall": 0.028,
+            "heldout_control_rate_evaluated": 0.028,
+            "heldout_positive_flags": 3,
+            "common_control_flags": 5,
+            "common_control_rate": 0.03333333333333333,
+            "common_positive_flags": 1
+          },
+          "v": {
+            "heldout_control_flags": 19,
+            "heldout_control_rate_overall": 0.076,
+            "heldout_control_rate_evaluated": 0.076,
+            "heldout_positive_flags": 13,
+            "common_control_flags": 7,
+            "common_control_rate": 0.04666666666666667,
+            "common_positive_flags": 2
+          },
+          "flare": {
+            "heldout_control_flags": 8,
+            "heldout_control_rate_overall": 0.032,
+            "heldout_control_rate_evaluated": 0.032,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 5,
+            "common_control_rate": 0.03333333333333333,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6118,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 5,
+            "heldout_control_rate_overall": 0.02,
+            "heldout_control_rate_evaluated": 0.03333333333333333,
+            "heldout_positive_flags": 82,
+            "common_control_flags": 5,
+            "common_control_rate": 0.03333333333333333,
+            "common_positive_flags": 82
+          },
+          "eta": {
+            "heldout_control_flags": 6,
+            "heldout_control_rate_overall": 0.024,
+            "heldout_control_rate_evaluated": 0.024,
+            "heldout_positive_flags": 1,
+            "common_control_flags": 6,
+            "common_control_rate": 0.04,
+            "common_positive_flags": 1
+          },
+          "v": {
+            "heldout_control_flags": 20,
+            "heldout_control_rate_overall": 0.08,
+            "heldout_control_rate_evaluated": 0.08,
+            "heldout_positive_flags": 12,
+            "common_control_flags": 10,
+            "common_control_rate": 0.06666666666666667,
+            "common_positive_flags": 2
+          },
+          "flare": {
+            "heldout_control_flags": 7,
+            "heldout_control_rate_overall": 0.028,
+            "heldout_control_rate_evaluated": 0.028,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 7,
+            "common_control_rate": 0.04666666666666667,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6119,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 6,
+            "heldout_control_rate_overall": 0.024,
+            "heldout_control_rate_evaluated": 0.04,
+            "heldout_positive_flags": 81,
+            "common_control_flags": 6,
+            "common_control_rate": 0.04,
+            "common_positive_flags": 81
+          },
+          "eta": {
+            "heldout_control_flags": 15,
+            "heldout_control_rate_overall": 0.06,
+            "heldout_control_rate_evaluated": 0.06,
+            "heldout_positive_flags": 5,
+            "common_control_flags": 13,
+            "common_control_rate": 0.08666666666666667,
+            "common_positive_flags": 4
+          },
+          "v": {
+            "heldout_control_flags": 20,
+            "heldout_control_rate_overall": 0.08,
+            "heldout_control_rate_evaluated": 0.08,
+            "heldout_positive_flags": 19,
+            "common_control_flags": 11,
+            "common_control_rate": 0.07333333333333333,
+            "common_positive_flags": 7
+          },
+          "flare": {
+            "heldout_control_flags": 17,
+            "heldout_control_rate_overall": 0.068,
+            "heldout_control_rate_evaluated": 0.068,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 12,
+            "common_control_rate": 0.08,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6120,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 6,
+            "heldout_control_rate_overall": 0.024,
+            "heldout_control_rate_evaluated": 0.04,
+            "heldout_positive_flags": 71,
+            "common_control_flags": 6,
+            "common_control_rate": 0.04,
+            "common_positive_flags": 71
+          },
+          "eta": {
+            "heldout_control_flags": 12,
+            "heldout_control_rate_overall": 0.048,
+            "heldout_control_rate_evaluated": 0.048,
+            "heldout_positive_flags": 3,
+            "common_control_flags": 8,
+            "common_control_rate": 0.05333333333333334,
+            "common_positive_flags": 1
+          },
+          "v": {
+            "heldout_control_flags": 10,
+            "heldout_control_rate_overall": 0.04,
+            "heldout_control_rate_evaluated": 0.04,
+            "heldout_positive_flags": 10,
+            "common_control_flags": 8,
+            "common_control_rate": 0.05333333333333334,
+            "common_positive_flags": 7
+          },
+          "flare": {
+            "heldout_control_flags": 13,
+            "heldout_control_rate_overall": 0.052,
+            "heldout_control_rate_evaluated": 0.052,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 8,
+            "common_control_rate": 0.05333333333333334,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6121,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 10,
+            "heldout_control_rate_overall": 0.04,
+            "heldout_control_rate_evaluated": 0.06666666666666667,
+            "heldout_positive_flags": 77,
+            "common_control_flags": 10,
+            "common_control_rate": 0.06666666666666667,
+            "common_positive_flags": 77
+          },
+          "eta": {
+            "heldout_control_flags": 8,
+            "heldout_control_rate_overall": 0.032,
+            "heldout_control_rate_evaluated": 0.032,
+            "heldout_positive_flags": 2,
+            "common_control_flags": 7,
+            "common_control_rate": 0.04666666666666667,
+            "common_positive_flags": 1
+          },
+          "v": {
+            "heldout_control_flags": 21,
+            "heldout_control_rate_overall": 0.084,
+            "heldout_control_rate_evaluated": 0.084,
+            "heldout_positive_flags": 14,
+            "common_control_flags": 13,
+            "common_control_rate": 0.08666666666666667,
+            "common_positive_flags": 8
+          },
+          "flare": {
+            "heldout_control_flags": 13,
+            "heldout_control_rate_overall": 0.052,
+            "heldout_control_rate_evaluated": 0.052,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 5,
+            "common_control_rate": 0.03333333333333333,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6122,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 6,
+            "heldout_control_rate_overall": 0.024,
+            "heldout_control_rate_evaluated": 0.04,
+            "heldout_positive_flags": 72,
+            "common_control_flags": 6,
+            "common_control_rate": 0.04,
+            "common_positive_flags": 72
+          },
+          "eta": {
+            "heldout_control_flags": 2,
+            "heldout_control_rate_overall": 0.008,
+            "heldout_control_rate_evaluated": 0.008,
+            "heldout_positive_flags": 1,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          },
+          "v": {
+            "heldout_control_flags": 14,
+            "heldout_control_rate_overall": 0.056,
+            "heldout_control_rate_evaluated": 0.056,
+            "heldout_positive_flags": 6,
+            "common_control_flags": 6,
+            "common_control_rate": 0.04,
+            "common_positive_flags": 2
+          },
+          "flare": {
+            "heldout_control_flags": 2,
+            "heldout_control_rate_overall": 0.008,
+            "heldout_control_rate_evaluated": 0.008,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6123,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 5,
+            "heldout_control_rate_overall": 0.02,
+            "heldout_control_rate_evaluated": 0.03333333333333333,
+            "heldout_positive_flags": 65,
+            "common_control_flags": 5,
+            "common_control_rate": 0.03333333333333333,
+            "common_positive_flags": 65
+          },
+          "eta": {
+            "heldout_control_flags": 12,
+            "heldout_control_rate_overall": 0.048,
+            "heldout_control_rate_evaluated": 0.048,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 11,
+            "common_control_rate": 0.07333333333333333,
+            "common_positive_flags": 0
+          },
+          "v": {
+            "heldout_control_flags": 19,
+            "heldout_control_rate_overall": 0.076,
+            "heldout_control_rate_evaluated": 0.076,
+            "heldout_positive_flags": 7,
+            "common_control_flags": 10,
+            "common_control_rate": 0.06666666666666667,
+            "common_positive_flags": 2
+          },
+          "flare": {
+            "heldout_control_flags": 11,
+            "heldout_control_rate_overall": 0.044,
+            "heldout_control_rate_evaluated": 0.044,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 11,
+            "common_control_rate": 0.07333333333333333,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6124,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 12,
+            "heldout_control_rate_overall": 0.048,
+            "heldout_control_rate_evaluated": 0.08,
+            "heldout_positive_flags": 76,
+            "common_control_flags": 12,
+            "common_control_rate": 0.08,
+            "common_positive_flags": 76
+          },
+          "eta": {
+            "heldout_control_flags": 17,
+            "heldout_control_rate_overall": 0.068,
+            "heldout_control_rate_evaluated": 0.068,
+            "heldout_positive_flags": 5,
+            "common_control_flags": 12,
+            "common_control_rate": 0.08,
+            "common_positive_flags": 3
+          },
+          "v": {
+            "heldout_control_flags": 25,
+            "heldout_control_rate_overall": 0.1,
+            "heldout_control_rate_evaluated": 0.1,
+            "heldout_positive_flags": 6,
+            "common_control_flags": 11,
+            "common_control_rate": 0.07333333333333333,
+            "common_positive_flags": 4
+          },
+          "flare": {
+            "heldout_control_flags": 18,
+            "heldout_control_rate_overall": 0.072,
+            "heldout_control_rate_evaluated": 0.072,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 15,
+            "common_control_rate": 0.1,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6125,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 6,
+            "heldout_control_rate_overall": 0.024,
+            "heldout_control_rate_evaluated": 0.04,
+            "heldout_positive_flags": 81,
+            "common_control_flags": 6,
+            "common_control_rate": 0.04,
+            "common_positive_flags": 81
+          },
+          "eta": {
+            "heldout_control_flags": 14,
+            "heldout_control_rate_overall": 0.056,
+            "heldout_control_rate_evaluated": 0.056,
+            "heldout_positive_flags": 4,
+            "common_control_flags": 10,
+            "common_control_rate": 0.06666666666666667,
+            "common_positive_flags": 2
+          },
+          "v": {
+            "heldout_control_flags": 14,
+            "heldout_control_rate_overall": 0.056,
+            "heldout_control_rate_evaluated": 0.056,
+            "heldout_positive_flags": 14,
+            "common_control_flags": 13,
+            "common_control_rate": 0.08666666666666667,
+            "common_positive_flags": 12
+          },
+          "flare": {
+            "heldout_control_flags": 21,
+            "heldout_control_rate_overall": 0.084,
+            "heldout_control_rate_evaluated": 0.084,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 15,
+            "common_control_rate": 0.1,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6126,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 5,
+            "heldout_control_rate_overall": 0.02,
+            "heldout_control_rate_evaluated": 0.03333333333333333,
+            "heldout_positive_flags": 64,
+            "common_control_flags": 5,
+            "common_control_rate": 0.03333333333333333,
+            "common_positive_flags": 64
+          },
+          "eta": {
+            "heldout_control_flags": 5,
+            "heldout_control_rate_overall": 0.02,
+            "heldout_control_rate_evaluated": 0.02,
+            "heldout_positive_flags": 5,
+            "common_control_flags": 4,
+            "common_control_rate": 0.02666666666666667,
+            "common_positive_flags": 2
+          },
+          "v": {
+            "heldout_control_flags": 16,
+            "heldout_control_rate_overall": 0.064,
+            "heldout_control_rate_evaluated": 0.064,
+            "heldout_positive_flags": 15,
+            "common_control_flags": 7,
+            "common_control_rate": 0.04666666666666667,
+            "common_positive_flags": 10
+          },
+          "flare": {
+            "heldout_control_flags": 6,
+            "heldout_control_rate_overall": 0.024,
+            "heldout_control_rate_evaluated": 0.024,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 4,
+            "common_control_rate": 0.02666666666666667,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6127,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 1,
+            "heldout_control_rate_overall": 0.004,
+            "heldout_control_rate_evaluated": 0.006666666666666667,
+            "heldout_positive_flags": 68,
+            "common_control_flags": 1,
+            "common_control_rate": 0.006666666666666667,
+            "common_positive_flags": 68
+          },
+          "eta": {
+            "heldout_control_flags": 14,
+            "heldout_control_rate_overall": 0.056,
+            "heldout_control_rate_evaluated": 0.056,
+            "heldout_positive_flags": 3,
+            "common_control_flags": 2,
+            "common_control_rate": 0.013333333333333334,
+            "common_positive_flags": 1
+          },
+          "v": {
+            "heldout_control_flags": 11,
+            "heldout_control_rate_overall": 0.044,
+            "heldout_control_rate_evaluated": 0.044,
+            "heldout_positive_flags": 8,
+            "common_control_flags": 5,
+            "common_control_rate": 0.03333333333333333,
+            "common_positive_flags": 3
+          },
+          "flare": {
+            "heldout_control_flags": 11,
+            "heldout_control_rate_overall": 0.044,
+            "heldout_control_rate_evaluated": 0.044,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 2,
+            "common_control_rate": 0.013333333333333334,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6128,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 10,
+            "heldout_control_rate_overall": 0.04,
+            "heldout_control_rate_evaluated": 0.06666666666666667,
+            "heldout_positive_flags": 79,
+            "common_control_flags": 10,
+            "common_control_rate": 0.06666666666666667,
+            "common_positive_flags": 79
+          },
+          "eta": {
+            "heldout_control_flags": 9,
+            "heldout_control_rate_overall": 0.036,
+            "heldout_control_rate_evaluated": 0.036,
+            "heldout_positive_flags": 1,
+            "common_control_flags": 7,
+            "common_control_rate": 0.04666666666666667,
+            "common_positive_flags": 0
+          },
+          "v": {
+            "heldout_control_flags": 10,
+            "heldout_control_rate_overall": 0.04,
+            "heldout_control_rate_evaluated": 0.04,
+            "heldout_positive_flags": 9,
+            "common_control_flags": 6,
+            "common_control_rate": 0.04,
+            "common_positive_flags": 5
+          },
+          "flare": {
+            "heldout_control_flags": 11,
+            "heldout_control_rate_overall": 0.044,
+            "heldout_control_rate_evaluated": 0.044,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 7,
+            "common_control_rate": 0.04666666666666667,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6129,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 6,
+            "heldout_control_rate_overall": 0.024,
+            "heldout_control_rate_evaluated": 0.04,
+            "heldout_positive_flags": 70,
+            "common_control_flags": 6,
+            "common_control_rate": 0.04,
+            "common_positive_flags": 70
+          },
+          "eta": {
+            "heldout_control_flags": 15,
+            "heldout_control_rate_overall": 0.06,
+            "heldout_control_rate_evaluated": 0.06,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 6,
+            "common_control_rate": 0.04,
+            "common_positive_flags": 0
+          },
+          "v": {
+            "heldout_control_flags": 13,
+            "heldout_control_rate_overall": 0.052,
+            "heldout_control_rate_evaluated": 0.052,
+            "heldout_positive_flags": 13,
+            "common_control_flags": 10,
+            "common_control_rate": 0.06666666666666667,
+            "common_positive_flags": 11
+          },
+          "flare": {
+            "heldout_control_flags": 10,
+            "heldout_control_rate_overall": 0.04,
+            "heldout_control_rate_evaluated": 0.04,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 6,
+            "common_control_rate": 0.04,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      },
+      {
+        "seed": 6130,
+        "methods": {
+          "conditioned": {
+            "heldout_control_flags": 8,
+            "heldout_control_rate_overall": 0.032,
+            "heldout_control_rate_evaluated": 0.05333333333333334,
+            "heldout_positive_flags": 77,
+            "common_control_flags": 8,
+            "common_control_rate": 0.05333333333333334,
+            "common_positive_flags": 77
+          },
+          "eta": {
+            "heldout_control_flags": 13,
+            "heldout_control_rate_overall": 0.052,
+            "heldout_control_rate_evaluated": 0.052,
+            "heldout_positive_flags": 5,
+            "common_control_flags": 7,
+            "common_control_rate": 0.04666666666666667,
+            "common_positive_flags": 2
+          },
+          "v": {
+            "heldout_control_flags": 12,
+            "heldout_control_rate_overall": 0.048,
+            "heldout_control_rate_evaluated": 0.048,
+            "heldout_positive_flags": 16,
+            "common_control_flags": 3,
+            "common_control_rate": 0.02,
+            "common_positive_flags": 9
+          },
+          "flare": {
+            "heldout_control_flags": 10,
+            "heldout_control_rate_overall": 0.04,
+            "heldout_control_rate_evaluated": 0.04,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 4,
+            "common_control_rate": 0.02666666666666667,
+            "common_positive_flags": 0
+          },
+          "optical_only": {
+            "heldout_control_flags": 0,
+            "heldout_control_rate_overall": 0.0,
+            "heldout_control_rate_evaluated": 0.0,
+            "heldout_positive_flags": 0,
+            "common_control_flags": 0,
+            "common_control_rate": 0.0,
+            "common_positive_flags": 0
+          }
+        }
+      }
+    ],
+    "summary": {
+      "conditioned": {
+        "heldout_control_flags": {
+          "mean": 8.0,
+          "sd": 3.81467221893717,
+          "se": 0.6964606746000579,
+          "min": 1.0,
+          "max": 18.0
+        },
+        "heldout_control_rate_overall": {
+          "mean": 0.03200000000000001,
+          "sd": 0.015258688875748681,
+          "se": 0.002785842698400232,
+          "min": 0.004,
+          "max": 0.072
+        },
+        "heldout_control_rate_evaluated": {
+          "mean": 0.05333333333333333,
+          "sd": 0.0254311481262478,
+          "se": 0.0046430711640003865,
+          "min": 0.006666666666666667,
+          "max": 0.12
+        },
+        "heldout_positive_flags": {
+          "mean": 74.03333333333333,
+          "sd": 5.229118296703522,
+          "se": 0.954702015655837,
+          "min": 64.0,
+          "max": 86.0
+        },
+        "common_control_flags": {
+          "mean": 8.0,
+          "sd": 3.81467221893717,
+          "se": 0.6964606746000579,
+          "min": 1.0,
+          "max": 18.0
+        },
+        "common_control_rate": {
+          "mean": 0.05333333333333333,
+          "sd": 0.0254311481262478,
+          "se": 0.0046430711640003865,
+          "min": 0.006666666666666667,
+          "max": 0.12
+        },
+        "common_positive_flags": {
+          "mean": 74.03333333333333,
+          "sd": 5.229118296703522,
+          "se": 0.954702015655837,
+          "min": 64.0,
+          "max": 86.0
+        }
+      },
+      "eta": {
+        "heldout_control_flags": {
+          "mean": 11.7,
+          "sd": 4.793314309427822,
+          "se": 0.8751354574953052,
+          "min": 2.0,
+          "max": 21.0
+        },
+        "heldout_control_rate_overall": {
+          "mean": 0.046800000000000015,
+          "sd": 0.019173257237711287,
+          "se": 0.003500541829981221,
+          "min": 0.008,
+          "max": 0.084
+        },
+        "heldout_control_rate_evaluated": {
+          "mean": 0.046800000000000015,
+          "sd": 0.019173257237711287,
+          "se": 0.003500541829981221,
+          "min": 0.008,
+          "max": 0.084
+        },
+        "heldout_positive_flags": {
+          "mean": 2.533333333333333,
+          "sd": 2.0800088417141875,
+          "se": 0.3797559208056843,
+          "min": 0.0,
+          "max": 8.0
+        },
+        "common_control_flags": {
+          "mean": 7.033333333333333,
+          "sd": 3.960871841795243,
+          "se": 0.7231529517127627,
+          "min": 0.0,
+          "max": 16.0
+        },
+        "common_control_rate": {
+          "mean": 0.04688888888888889,
+          "sd": 0.02640581227863495,
+          "se": 0.004821019678085084,
+          "min": 0.0,
+          "max": 0.10666666666666667
+        },
+        "common_positive_flags": {
+          "mean": 1.0,
+          "sd": 1.203443335628631,
+          "se": 0.21971768720102058,
+          "min": 0.0,
+          "max": 4.0
+        }
+      },
+      "v": {
+        "heldout_control_flags": {
+          "mean": 13.933333333333334,
+          "sd": 4.9475408961968395,
+          "se": 0.9032932510087781,
+          "min": 4.0,
+          "max": 25.0
+        },
+        "heldout_control_rate_overall": {
+          "mean": 0.055733333333333336,
+          "sd": 0.019790163584787357,
+          "se": 0.0036131730040351124,
+          "min": 0.016,
+          "max": 0.1
+        },
+        "heldout_control_rate_evaluated": {
+          "mean": 0.055733333333333336,
+          "sd": 0.019790163584787357,
+          "se": 0.0036131730040351124,
+          "min": 0.016,
+          "max": 0.1
+        },
+        "heldout_positive_flags": {
+          "mean": 10.5,
+          "sd": 3.5598333940092544,
+          "se": 0.6499336836196815,
+          "min": 6.0,
+          "max": 19.0
+        },
+        "common_control_flags": {
+          "mean": 8.0,
+          "sd": 3.1293934633209455,
+          "se": 0.5713464637233658,
+          "min": 1.0,
+          "max": 13.0
+        },
+        "common_control_rate": {
+          "mean": 0.05333333333333334,
+          "sd": 0.020862623088806306,
+          "se": 0.0038089764248224393,
+          "min": 0.006666666666666667,
+          "max": 0.08666666666666667
+        },
+        "common_positive_flags": {
+          "mean": 5.1,
+          "sd": 3.1985988311694578,
+          "se": 0.5839815774137235,
+          "min": 1.0,
+          "max": 12.0
+        }
+      },
+      "flare": {
+        "heldout_control_flags": {
+          "mean": 12.066666666666666,
+          "sd": 4.608338269831697,
+          "se": 0.8413636076670499,
+          "min": 2.0,
+          "max": 21.0
+        },
+        "heldout_control_rate_overall": {
+          "mean": 0.04826666666666668,
+          "sd": 0.018433353079326788,
+          "se": 0.003365454430668199,
+          "min": 0.008,
+          "max": 0.084
+        },
+        "heldout_control_rate_evaluated": {
+          "mean": 0.04826666666666668,
+          "sd": 0.018433353079326788,
+          "se": 0.003365454430668199,
+          "min": 0.008,
+          "max": 0.084
+        },
+        "heldout_positive_flags": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "se": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "common_control_flags": {
+          "mean": 7.233333333333333,
+          "sd": 4.438727165593163,
+          "se": 0.8103969984021148,
+          "min": 0.0,
+          "max": 17.0
+        },
+        "common_control_rate": {
+          "mean": 0.04822222222222223,
+          "sd": 0.02959151443728775,
+          "se": 0.005402646656014098,
+          "min": 0.0,
+          "max": 0.11333333333333333
+        },
+        "common_positive_flags": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "se": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        }
+      },
+      "optical_only": {
+        "heldout_control_flags": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "se": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "heldout_control_rate_overall": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "se": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "heldout_control_rate_evaluated": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "se": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "heldout_positive_flags": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "se": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "common_control_flags": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "se": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "common_control_rate": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "se": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "common_positive_flags": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "se": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        }
+      }
+    },
+    "paired_common_control_flag_difference_vs_eta": {
+      "mean": 0.9666666666666667,
+      "sd": 5.744462601036988,
+      "se": 1.0487905824442525,
+      "min": -8.0,
+      "max": 15.0
+    }
+  }
 }
