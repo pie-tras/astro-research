@@ -56,7 +56,7 @@ clean images that should show it.
 
 **The same holds for a variable star:** a correlation of 0.8 or more between its brightness in the unused images and in ours lifts it one step, and under 0.3 makes it weak.
 Of 5,233 ordinary stars, 0.5% reach 0.8, and some of those may really vary. The unused images are from the same night and detector, so an instrument effect
-that lasts for hours could repeat too. Periods in `evidence` come from 21 hours of images and can be off by a factor of two.
+that lasts for hours could repeat too. Periods in `evidence` come from 21 hours of images and a search up to 12 hours, and can be off by a factor of two.
 
 * **Mover grades** (set with the [search](../docs/slow-movers.md)). C: 3 or more UTC days and 3 or more days of arc. B: also 8 or more detections, seen in half of the
   images outside F213, stacked signal-to-noise of 5 and chi-squared per degree of freedom under 4. A: also 10 detections, seen in 60%, and F146 26.6 or brighter. D: the rest.
