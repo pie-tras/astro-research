@@ -39,6 +39,8 @@ download and the disk space include what was added on 30 December, measured on 3
 light curves of stars that vary often, about 210 GB. No downloaded
 file is kept on disk.
 
+To avoid residential data caps, see [gcp-gaia.md](gcp-gaia.md) for running on a Google Cloud Spot VM (free 4.7 TB ingress, ~$30-$40 total compute + disk).
+
 ## Options
 
 None of these change the results, so they can differ on every start.
