@@ -258,24 +258,15 @@
    "from": [
     "OGLE, VMC, Gaia, Hubble, JWST, Skydex, Zenodo, Hugging Face and others"
    ],
-   "count": {
-    "rows": "findings/roman_lmc_wfi01_two_visit.csv",
-    "where": "prior_status == 'unlisted'"
-   },
+   "count": 29,
    "unit": "in none of them",
    "out": [
     {
-     "count": {
-      "rows": "findings/roman_lmc_wfi01_two_visit.csv",
-      "where": "prior_status == 'listed_elsewhere'"
-     },
+     "count": 48,
      "why": "listed by others"
     },
     {
-     "count": {
-      "rows": "findings/roman_lmc_wfi01_two_visit.csv",
-      "where": "prior_status == 'posted_by_us'"
-     },
+     "count": 7,
      "why": "on our page of 19 stars"
     }
    ]
