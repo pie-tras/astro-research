@@ -6,9 +6,8 @@ what others had published by then. Most were already listed by someone else.
 | File | What it holds |
 | --- | --- |
 | [ranked.csv](ranked.csv) | All 554, strongest evidence first, with position, both ratings, other people's names for it and the reasons |
-| [unlisted.csv](unlisted.csv) | The 45 that no list contains and we have not posted: the movers RXL0158 and RXL0214, and 43 events in the LMC, of which 19 are rated strong |
-| [skydex/](skydex/findings/roman-xmm-lss-nine-distant.md) | Our Skydex entry for nine movers, as posted on 29 December 2026: [skydex.org/roman-xmm-lss-nine-distant](https://skydex.org/roman-xmm-lss-nine-distant). Changes go to Skydex by pull request, so change both |
-| [skydex-draft/](skydex-draft/findings/roman-lmc-nineteen-variable-stars.md) | **Draft, not posted:** a Skydex entry for the 19 LMC stars that are rated strong and in no list we know of. To check it: `python3 findings/skydex-draft/findings/code/roman-lmc-nineteen-variable-stars/verify.py` |
+| [unlisted.csv](unlisted.csv) | The 26 that no list contains and we have not posted: the movers RXL0158 and RXL0214, and 24 events in the LMC |
+| [skydex/](skydex/findings) | Our Skydex entries as posted: [nine movers](skydex/findings/roman-xmm-lss-nine-distant.md), 29 December 2026, [live](https://skydex.org/roman-xmm-lss-nine-distant), and [19 variable stars](skydex/findings/roman-lmc-nineteen-variable-stars.md), 30 December 2026 UTC, [live](https://skydex.org/roman-lmc-nineteen-variable-stars). Changes go to Skydex by pull request, so change both |
 | [visuals/](visuals) | Our own page for each finding, with moving images, maps and how it was found. **[See them live](https://pie-tras.github.io/astro-research/findings/visuals/)**, or read them here: [the 11 movers](visuals/roman-xmm-lss-unlisted/README.md), [four known objects seen again](visuals/roman-xmm-lss-known/README.md) with their orbits, and [a variable star](visuals/roman-lmc-variable/README.md). Made by [python/visuals](../docs/visuals.md) |
 | [rank.py](rank.py), [input/](input) | The rules as code, and the measurements they use. `python3 findings/rank.py` rewrites both lists, and [match_ogle.py](match_ogle.py) repeats the comparison with OGLE |
 
@@ -24,7 +23,7 @@ what others had published by then. Most were already listed by someone else.
 
 * **Nine of the 11 are on Skydex as candidates.** They also show in images that the search did not use. RXL0158 has no such image outside
   F213, and for RXL0214 the test settles nothing, so those two are not posted.
-* **The variable stars are leads, not finds.** 87 are open: 44 are only in lists that nobody has vetted, and 43 are in no list we know of: 19 rated strong, 13 good, 2 fair and 9 weak.
+* **The variable stars are leads, not finds.** 87 are open: 44 are only in lists that nobody has vetted, and 43 were in no list we know of: 19 rated strong, 13 good, 2 fair and 9 weak. We posted the 19 on Skydex as candidates.
   Gaia DR4 marks 7 of the 44 as variable without naming a type. It does so for a third of the stars of their brightness here, so that says little.
   Another list, 4,076 stars by vishnu597 on Hugging Face, has 170 of our 300, and only 3 that no other list had: RLMC-160777322053368, RLMC-161338902053284 and RLMC-161239822050635.
   The list holds only the 300 strongest events, from the version of `diffphot` before its fix for slow variables.
@@ -73,7 +72,7 @@ that lasts for hours could repeat too. Periods in `evidence` come from 21 hours 
 | unvetted list | Only in a list that was not vetted, or that rejected it |
 | not checked | In no list we could read, but one that matters could not be reached: Gaia for the ZTF stars |
 | unlisted | Not in Skydex, JPL's distant orbits, or the Minor Planet Center's orbits and isolated tracklets (nine also passed MPChecker, which covers all asteroids). For the LMC stars: in none of the lists named below. **Not the same as new** |
-| posted by us | Unlisted until we posted it on Skydex on 29 December 2026 |
+| posted by us | Unlisted until we posted it on Skydex, on 29 December (movers) or 30 December 2026 UTC (LMC stars) |
 
 ## Before anything is published
 

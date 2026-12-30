@@ -10,8 +10,9 @@ import pandas as pd
 HERE = Path(__file__).parent
 REAL = ["confirmed", "strong", "good", "fair", "weak"]
 STATUS = ["unlisted", "posted by us", "not checked", "unvetted list", "published", "known"]
-# Our own Skydex entry, https://skydex.org/roman-xmm-lss-nine-distant, posted 2026-12-29
+# Our own Skydex entries: https://skydex.org/roman-xmm-lss-nine-distant and https://skydex.org/roman-lmc-nineteen-variable-stars
 POSTED = {f"RXL{i:04d}" for i in (181, 182, 200, 201, 204, 217, 224, 226, 230)}
+POSTED_LMC = set(pd.read_csv(HERE / "skydex/findings/code/roman-lmc-nineteen-variable-stars/objects.csv").id)
 
 
 def status(known, published, unvetted=""):
@@ -124,6 +125,9 @@ def variables():
         rows.append(dict(id=f"RLMC-{x.event_id}", kind=x.kind, field="Roman 1018 LMC", ra=x.ra, dec=x.dec, real=real, status=s,
                          detections=x.n_detections, snr=x.snr, known_as=known,
                          published_as=x.published_as or x.unvetted_in, evidence=why))
+    for r in rows:
+        if r["id"] in POSTED_LMC and r["status"] == "unlisted":
+            r.update(status="posted by us", published_as="roman-lmc-nineteen-variable-stars (ours)")
     return rows
 
 
