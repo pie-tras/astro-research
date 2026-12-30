@@ -11,6 +11,7 @@
 | [correlation.md](correlation.md) | How are events of one object linked, what works, and what did it find? |
 | [slow-movers.md](slow-movers.md) | How do we find distant solar system bodies in Roman's source lists, and which are missed? |
 | [visuals.md](visuals.md) | How do I make the animations, sky maps and flow chart of a finding? |
+| [ztf.md](ztf.md) | How do I search ZTF's seven years of light curves, how far can they be trusted, and what did the pilot find? |
 | [followup.md](followup.md) | What did Hubble and JWST measure at a place, and how far can it be trusted? |
 | [dataset-opportunities.md](dataset-opportunities.md) | Which other archives are worth using, how do we reach them, and in what order? |
 | [plans.md](plans.md) | How large are the full datasets, what would running them take, and in what order do we build? |

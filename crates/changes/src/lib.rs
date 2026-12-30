@@ -5,6 +5,7 @@ pub mod check;
 pub mod eclipses;
 pub mod levels;
 pub mod run;
+pub mod tables;
 pub mod vanished;
 
 /// Raise when the same input gives other results. Sections made by another version are done again.
