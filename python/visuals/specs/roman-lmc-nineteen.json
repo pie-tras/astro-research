@@ -3,7 +3,7 @@
  "title": "Nineteen faint stars that dim within hours",
  "field": "These stars",
  "lead": 161102902047015,
- "summary": "Faint stars toward the Large Magellanic Cloud that fade and recover within hours. Most are probably pairs of stars that eclipse each other. We posted them on Skydex on 30 December 2026 as stars in no list we knew. Since then we found that a JWST survey had already listed three of them.",
+ "summary": "Faint stars toward the Large Magellanic Cloud that fade and recover within hours. Most are probably pairs of stars that eclipse each other. We posted them on Skydex on 30 December 2026. A JWST survey had already listed three of them, and eight have since shown the same rhythm on another night.",
  "links": [
   {
    "text": "The 19 on Skydex",
@@ -38,7 +38,7 @@
   {
    "id": 160841242048338,
    "name": "RLMC-160841242048338",
-   "note": "Very close pair, probably: orbit 8.5 hours. JWST listed it first"
+   "note": "Very close pair, probably: orbit 8.5 hours. JWST listed it first. Seen again on 17 November"
   },
   {
    "id": 160983362052887,
@@ -48,12 +48,12 @@
   {
    "id": 161058222045408,
    "name": "RLMC-161058222045408",
-   "note": "Very close pair, probably: orbit 8.2 hours, if both dips are alike"
+   "note": "Very close pair, probably: orbit 8.2 hours, if both dips are alike. Seen again on 17 November"
   },
   {
    "id": 161252082044850,
    "name": "RLMC-161252082044850",
-   "note": "Very close pair, probably: orbit 8.0 hours, if both dips are alike"
+   "note": "Very close pair, probably: orbit 8.0 hours, if both dips are alike. Seen again on 17 November"
   },
   {
    "id": 161157062054787,
@@ -63,7 +63,7 @@
   {
    "id": 160668342046303,
    "name": "RLMC-160668342046303",
-   "note": "Very close pair, probably: orbit 8.6 hours"
+   "note": "Very close pair, probably: orbit 8.6 hours. Seen again on 17 November"
   },
   {
    "id": 160622802046005,
@@ -73,7 +73,7 @@
   {
    "id": 160990862055694,
    "name": "RLMC-160990862055694",
-   "note": "Pair with some room, probably: orbit 12.5 hours, if both dips are alike"
+   "note": "Pair with some room, probably: orbit 12.5 hours, if both dips are alike. Seen again on 17 November"
   },
   {
    "id": 160985342050332,
@@ -93,12 +93,12 @@
   {
    "id": 161004502054487,
    "name": "RLMC-161004502054487",
-   "note": "Pair with some room, probably: orbit 13.9 hours"
+   "note": "Pair with some room, probably: orbit 13.9 hours. Seen again on 17 November"
   },
   {
    "id": 161102902047015,
    "name": "RLMC-161102902047015",
-   "note": "Pair with some room, probably: orbit 20.0 hours, if both dips are alike"
+   "note": "Pair with some room, probably: orbit 20.0 hours, if both dips are alike. Seen again on 17 November"
   },
   {
    "id": 160901662049040,
@@ -108,7 +108,7 @@
   {
    "id": 161044822054403,
    "name": "RLMC-161044822054403",
-   "note": "Pair with some room, probably: orbit 23.8 hours"
+   "note": "Pair with some room, probably: orbit 23.8 hours. Seen again on 17 November"
   }
  ],
  "source": {
@@ -117,7 +117,7 @@
   "frames": 26
  },
  "meaning": {
-  "probably": "Two stars that circle each other closely. The light drops each time one passes in front of the other, although neither star changes. We judge this from the shape and timing of the light curves alone, so these are candidates.",
+  "probably": "Two stars that circle each other closely. The light drops each time one passes in front of the other, although neither star changes. For eight of them the dips came back on time on another night. The cause is judged from the light curves alone, so these are candidates.",
   "groups": [
    {
     "what": "8 very close pairs",
@@ -164,14 +164,14 @@
    },
    {
     "what": "A fault in the images",
-    "verdict": "Unlikely",
-    "why": "All 19 change in the same way in images that the search did not use. Those are from the same night, though, so other nights are the better test."
+    "verdict": "Very unlikely for 8, unlikely for the rest",
+    "why": "All 19 change in the same way in images that the search did not use. Those are from the same night. Eight were also seen 12 days earlier with the telescope turned, and five of those eight again a week before that, mostly on other detectors."
    }
   ],
   "next": [
    {
-    "what": "Other nights.",
-    "why": "If the dips return on time, the orbits are real. Roman also took images of this field on 9, 10 and 17 November. A second analysis of those, still in review, finds the same rhythm for 8 of the 19."
+    "what": "Other nights for the other 11.",
+    "why": "The dips of eight stars returned on time, so their rhythm is real. For the rest we have not shown that yet. The five that dipped once need images over several days."
    },
    {
     "what": "Several colours.",
@@ -208,8 +208,8 @@
     "url": "https://en.wikipedia.org/wiki/Asteroseismology"
    },
    {
-    "text": "The analysis in review",
-    "url": "https://github.com/pie-tras/astro-research/pull/44"
+    "text": "The check on other nights",
+    "url": "https://github.com/pie-tras/astro-research/blob/main/docs/roman-lmc-search.md"
    }
   ]
  },
@@ -310,6 +310,25 @@
     {
      "count": 3,
      "why": "listed there first"
+    }
+   ]
+  },
+  {
+   "step": "Look at other nights",
+   "methods": [
+    "unused"
+   ],
+   "text": "A larger search of the same field measured these stars on 17 November as well, 12 days before.",
+   "tool": "docs/roman-lmc-search.md",
+   "from": [
+    "108 Roman images of 17 November 2026"
+   ],
+   "count": 8,
+   "unit": "of the 19 kept the same rhythm",
+   "out": [
+    {
+     "count": 11,
+     "why": "not shown yet"
     }
    ]
   }

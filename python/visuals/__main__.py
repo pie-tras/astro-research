@@ -16,6 +16,7 @@ import blink
 import cut
 import event
 import flow
+import fold
 import page
 import repo
 import space
@@ -42,6 +43,8 @@ for step in STEPS:
     t = time.time()
     if step == "blink" and spec.source["kind"] == "movers":
         blink.run(spec, cut.fetch(spec, work), out, skydex, a.threads)
+    elif step == "blink" and spec.source["kind"] == "periodic":
+        fold.run(spec, work, out, skydex, a.threads)
     elif step == "blink":
         event.run(spec, out, skydex)
     elif step == "where":

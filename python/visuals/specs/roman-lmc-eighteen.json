@@ -1,0 +1,297 @@
+{
+ "id": "roman-lmc-eighteen",
+ "title": "Eighteen faint stars that keep time for weeks",
+ "field": "These stars",
+ "lead": 160845902047755,
+ "summary": "Faint stars toward the Large Magellanic Cloud that dim by 18 to 42% every 5 to 14.5 hours. They do so in step on three visits of the Roman telescope over 20 days. Most are probably pairs of stars that almost touch. We posted them on Skydex on 30 December 2026, as candidates that are in no list we could check.",
+ "links": [
+  {
+   "text": "The 18 on Skydex",
+   "url": "https://skydex.org/roman-lmc-wfi01-faint-eclipsing-binaries"
+  }
+ ],
+ "objects": [
+  {
+   "id": 161224702051250,
+   "name": "J052226.96-692915.0",
+   "note": "Pair with two unequal stars, probably: orbit 14.5 hours, dips up to 26%"
+  },
+  {
+   "id": 160677562048700,
+   "name": "J052121.31-693046.8",
+   "note": "Very close pair, probably: orbit 8.4 hours, dips up to 25%"
+  },
+  {
+   "id": 160845902047755,
+   "name": "J052141.51-693120.8",
+   "note": "Very close pair, probably: orbit 7.3 hours, dips up to 31%"
+  },
+  {
+   "id": 160784262053625,
+   "name": "J052134.11-692749.5",
+   "note": "Very close pair, probably: orbit 7.9 hours, dips up to 35%"
+  },
+  {
+   "id": 160914042055039,
+   "name": "J052149.69-692658.6",
+   "note": "Very close pair, probably: orbit 8.0 hours, dips up to 27%"
+  },
+  {
+   "id": 161278882052766,
+   "name": "J052233.47-692820.4",
+   "note": "Very close pair, probably: orbit 6.8 hours, dips up to 38%"
+  },
+  {
+   "id": 161025102055330,
+   "name": "J052203.01-692648.1",
+   "note": "Very close pair, probably: orbit 6.6 hours, dips up to 38%"
+  },
+  {
+   "id": 160938722046622,
+   "name": "J052152.65-693201.6",
+   "note": "Very close pair, probably: orbit 7.8 hours, dips up to 28%"
+  },
+  {
+   "id": 160876962054161,
+   "name": "J052145.24-692730.2",
+   "note": "Very close pair, probably: orbit 6.0 hours, dips up to 29%"
+  },
+  {
+   "id": 160967842055762,
+   "name": "J052156.14-692632.5",
+   "note": "Very close pair, probably: orbit 6.6 hours, dips up to 21%"
+  },
+  {
+   "id": 160826242045144,
+   "name": "J052139.15-693254.8",
+   "note": "Very close pair, probably: orbit 6.3 hours, dips up to 22%"
+  },
+  {
+   "id": 161004922046946,
+   "name": "J052200.59-693149.9",
+   "note": "Very close pair, probably: orbit 5.2 hours, dips up to 40%"
+  },
+  {
+   "id": 161018322055718,
+   "name": "J052202.20-692634.1",
+   "note": "Pair with some room, probably: one dip of 19% every 8.1 hours. The orbit may take twice that"
+  },
+  {
+   "id": 161160222053442,
+   "name": "J052219.23-692756.1",
+   "note": "Very close pair, probably: orbit 6.1 hours, dips up to 18%"
+  },
+  {
+   "id": 161259522051903,
+   "name": "J052231.14-692851.5",
+   "note": "Very close pair, probably: orbit 6.2 hours, dips up to 18%"
+  },
+  {
+   "id": 161041642055902,
+   "name": "J052205.00-692627.5",
+   "note": "Pair with some room, probably: one dip of 27% every 9.1 hours. The orbit may take twice that"
+  },
+  {
+   "id": 160937842047004,
+   "name": "J052152.54-693147.8",
+   "note": "Very close pair, probably: orbit 5.0 hours, dips up to 35%"
+  },
+  {
+   "id": 161149282046371,
+   "name": "J052217.92-693210.6",
+   "note": "Very close pair, probably: orbit 5.8 hours, dips up to 42%"
+  }
+ ],
+ "source": {
+  "kind": "periodic",
+  "stars": "findings/skydex/findings/code/roman-lmc-wfi01-faint-eclipsing-binaries/targets.csv",
+  "photometry": "findings/skydex/findings/code/roman-lmc-wfi01-faint-eclipsing-binaries/three_visit_photometry.csv",
+  "exposures": "diffphot/runs/roman-lmc/images.parquet",
+  "frames": 26,
+  "visits": {
+   "Nov29_P1018": "29-30 November",
+   "Nov17_P1018": "17 November",
+   "Nov09_P1006": "9-10 November"
+  }
+ },
+ "meaning": {
+  "probably": "Two stars that circle each other closely, so that each passes in front of the other once per orbit. The dips came back on time on three visits, which a one-time event or a fault would not do. That the cause is a pair is judged from the light curves alone, so these are candidates.",
+  "groups": [
+   {
+    "what": "15 very close pairs",
+    "why": "Their light changes all the time, as it does when two stars almost touch and pull each other out of shape. One orbit takes 5 to 8.4 hours. The two fastest, at 5.0 and 5.2 hours, are close to the shortest orbits known for such pairs."
+   },
+   {
+    "what": "1 pair of unequal stars",
+    "why": "J052226.96-692915.0 has a deep and a shallow dip in each orbit of 14.5 hours. The deep one is probably the cooler star covering the hotter one."
+   },
+   {
+    "what": "2 with one narrow dip per cycle",
+    "why": "J052202.20-692634.1 and J052205.00-692627.5 are steady between dips, so their stars have more room. If both stars look alike, every second dip is the other star's, and the orbit is twice as long as the cycle."
+   },
+   {
+    "what": "What kind of stars they are",
+    "why": "If they are as far away as the Large Magellanic Cloud, about 160,000 light years, their brightness and colours fit ordinary stars like the Sun or smaller and cooler ones."
+   }
+  ],
+  "others": [
+   {
+    "what": "A planet passing in front",
+    "verdict": "Very unlikely",
+    "why": "A planet like Jupiter blocks about 1% of the light of a star like the Sun. These stars lose 18 to 42%."
+   },
+   {
+    "what": "A pulsating star",
+    "verdict": "Unlikely",
+    "why": "A survey with the James Webb Space Telescope found 49 pulsating stars in part of this field, and none changes by more than about 25% in infrared light. 12 of our 18 do, and nearly all are fainter than those 49. For the six that change less, the shape of the light curve is the main argument."
+   },
+   {
+    "what": "Dust around the star",
+    "verdict": "Very unlikely",
+    "why": "Dust makes dips that change their shape and their timing. These repeat the same dip for 20 days."
+   },
+   {
+    "what": "Dark spots on a turning star",
+    "verdict": "Unlikely",
+    "why": "Spots can keep time for weeks, but they rarely dim a star this much, and usually once per turn. 16 of the 18 show two dips per cycle."
+   },
+   {
+    "what": "A fault in the images",
+    "verdict": "Very unlikely",
+    "why": "The three visits had the telescope turned to different angles, and the earliest used mostly other detectors. None of the ordinary stars tested in the same way passed: 0 of 199 and 0 of 271."
+   }
+  ],
+  "next": [
+   {
+    "what": "One more list.",
+    "why": "A survey with the DECam camera found 1,266 new variable stars and may cover this field. We could not reach its table, so one of ours may be in it."
+   },
+   {
+    "what": "Colours through a whole orbit.",
+    "why": "A pulsating star changes colour as it heats and cools. A pair of similar stars hardly does. The images in eight filters taken so far are too few for that."
+   },
+   {
+    "what": "A model of each pair.",
+    "why": "The shape of the dips gives the relative sizes and temperatures of the two stars, and whether they touch."
+   },
+   {
+    "what": "Spectra.",
+    "why": "They would show the two stars moving back and forth, which is proof. At this faintness, in such a crowded field, that is hard even for the largest telescopes."
+   }
+  ],
+  "sources": [
+   {
+    "text": "Periods of contact binaries (Rucinski 2007)",
+    "url": "https://arxiv.org/abs/0708.3020"
+   },
+   {
+    "text": "The JWST survey (Wang and colleagues 2025)",
+    "url": "https://arxiv.org/abs/2506.21971"
+   },
+   {
+    "text": "Dust dips of young stars (Ansdell and colleagues 2016)",
+    "url": "https://arxiv.org/abs/1510.08853"
+   },
+   {
+    "text": "The DECam survey",
+    "url": "https://arxiv.org/abs/2304.08133"
+   },
+   {
+    "text": "Our full report",
+    "url": "https://github.com/pie-tras/astro-research/blob/main/docs/roman-lmc-search.md"
+   }
+  ]
+ },
+ "flow_title": "How these stars were found",
+ "flow": [
+  {
+   "step": "Download the calibrated images",
+   "methods": [
+    "data"
+   ],
+   "text": "Images of one crowded field over 21 hours, with one detector and one filter.",
+   "tool": "diffphot (fetch)",
+   "from": [
+    "Public Roman images, program 1018, 29-30 November 2026"
+   ],
+   "count": 162,
+   "unit": "images"
+  },
+  {
+   "step": "Subtract a reference",
+   "methods": [
+    "difference"
+   ],
+   "text": "Take the average image away from each, and measure every star in what remains.",
+   "tool": "diffphot build-ref, subtract",
+   "count": 350491,
+   "unit": "stars measured"
+  },
+  {
+   "step": "Look for a rhythm, and check it on another night",
+   "methods": [
+    "light-curves",
+    "unused"
+   ],
+   "text": "Search each star for dips that repeat. Then ask whether the light curve predicts what it did 12 days earlier.",
+   "tool": "gaiaphot lightcurves, fast_fold",
+   "from": [
+    "108 images of 17 November 2026"
+   ],
+   "count": {
+    "rows": "findings/roman_lmc_wfi01_two_visit.csv"
+   },
+   "unit": "stars that keep time",
+   "out": [
+    {
+     "count": 42,
+     "why": "promising stars that the second night did not clearly confirm"
+    }
+   ]
+  },
+  {
+   "step": "Compare with what others published",
+   "methods": [
+    "published"
+   ],
+   "text": "Match against catalogues from the ground, Gaia, Hubble and JWST, and every public list for this field, on 30 December 2026.",
+   "from": [
+    "OGLE, VMC, Gaia, Hubble, JWST, Skydex, Zenodo, Hugging Face and others"
+   ],
+   "count": 29,
+   "unit": "in none of them",
+   "out": [
+    {
+     "count": 48,
+     "why": "listed by others"
+    },
+    {
+     "count": 7,
+     "why": "on our page of 19 stars"
+    }
+   ]
+  },
+  {
+   "step": "Ask for a third visit",
+   "methods": [
+    "unused",
+    "candidates"
+   ],
+   "text": "The same rhythm must also fit images from 20 days earlier, taken at another angle and mostly on other detectors.",
+   "tool": "verify.py, beside the Skydex entry",
+   "from": [
+    "Public Roman images, program 1006, 9-10 November 2026"
+   ],
+   "count": {
+    "rows": "findings/skydex/findings/code/roman-lmc-wfi01-faint-eclipsing-binaries/targets.csv"
+   },
+   "unit": "pass, posted on Skydex",
+   "out": [
+    {
+     "count": 11,
+     "why": "where that visit mostly missed the dips"
+    }
+   ]
+  }
+ ]
+}

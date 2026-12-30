@@ -111,9 +111,9 @@ canvas.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.
 canvas.onkeydown = e => { const k = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key]; if (k) { e.preventDefault(); turn(...k); } else if (e.key === '+' || e.key === '=') zoom(1.3); else if (e.key === '-') zoom(1 / 1.3); };
 
 const SAYS = {
-  blink: S.planets ? 'Three visits, first plain and then with circles at the predicted places. The stars stay put.' : 'Images in time order. The ring on the light curve marks the one on show.',
+  blink: S.planets ? 'Three visits, first plain and then with circles at the predicted places. The stars stay put.'  : F.kind === 'periodic' ? 'Images of one night, in the order of the cycle. The line on the light curve marks the one on show.' : 'Images in time order. The ring on the light curve marks the one on show.',
   track: 'All visits along the path. The close-up follows the object, and the median beside it builds up the light that moves with it.',
-  curve: 'Brightness in every image.' };
+  curve: F.kind === 'periodic' ? 'Brightness on every visit, laid over one cycle.' : 'Brightness in every image.' };
 function choose(name) {
   chosen = name;
   for (const b of $('names').children) b.setAttribute('aria-pressed', b.textContent === name);

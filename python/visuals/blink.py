@@ -12,7 +12,7 @@ from scipy.ndimage import gaussian_filter, shift
 
 from cut import PX, VISIT, snr
 from spec import slug
-from style import FIND_RGB, font, small_webp
+from style import FIND_RGB, NIGHT_RGB, font, small_webp
 
 WHITE = (255, 255, 255)
 
@@ -87,6 +87,7 @@ def animate(frames, ms, path):
     """A GIF with one palette for all frames, which avoids flicker, and an MP4 a tenth its size if ffmpeg is there."""
     pal = Image.new("P", (1, 1))
     q = [k * 255 // 239 for k in range(240) for _ in range(3)] + [int(c * t / 8) for t in range(1, 9) for c in FIND_RGB]
+    q += [int(c * t / 4) for rgb in NIGHT_RGB for t in range(1, 5) for c in rgb]
     pal.putpalette(q + [0] * (768 - len(q)))
     small = [f.quantize(palette=pal, dither=0) for f in frames]
     small[0].save(path, save_all=True, append_images=small[1:], duration=ms, loop=0, optimize=False, disposal=1)
