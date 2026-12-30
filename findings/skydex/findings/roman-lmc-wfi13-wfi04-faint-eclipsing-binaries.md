@@ -1,9 +1,9 @@
 ---
 id: roman-lmc-wfi13-wfi04-faint-eclipsing-binaries
 name: "Roman J052145.72-694500.6"
-batch_count: 43
-short_description: "43 faint stars in two more Roman detectors toward the LMC that look like eclipsing pairs, seen in three visits"
-claim: "Forty-three stars of F146 21.60-24.83 AB on Roman detectors WFI13 (21) and WFI04 (22) toward the Large Magellanic Cloud bar dim by 11-63% every 4.9-17.0 hours like eclipsing or contact binaries, and repeat in three Roman visits over 20.5 days. None is in the 22 variable star lists we compared, or in our earlier WFI01 entries. These are candidates, from light curves alone."
+batch_count: 42
+short_description: "42 faint stars in two more Roman detectors toward the LMC that look like eclipsing pairs, seen in three visits"
+claim: "Forty-two stars of F146 21.60-24.83 AB on Roman detectors WFI13 (21) and WFI04 (21) toward the Large Magellanic Cloud bar dim by 18-63% every 4.9-17.0 hours like eclipsing or contact binaries, and repeat in three Roman visits over 20.5 days. None matches a star in the 23 variable star lists we compared, or in our earlier WFI01 entries. These are candidates, from light curves alone."
 claim_type: candidate-detection
 kind: eclipsing-binary
 uat:
@@ -38,7 +38,7 @@ images:
       crosshair: [0.5, 0.5]
   fov_arcsec: 2.75
   figure: findings/assets/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries/figure.webp
-  figure_caption: "All 43 folded F146 light curves (deepest minimum at phase 0.25), plus the Program 1006 colour-magnitude diagram (34 of 43 stars with F062 and F158, over 492 quiet LMC bar stars) and period-brightness distribution. Blue: 29-30 November 2026. Orange: 17 November. Green: 9-10 November (Program 1006, at -25 deg roll on rotated or different detectors)."
+  figure_caption: "All 42 folded F146 light curves (deepest minimum at phase 0.25), and period against brightness. Blue: 29-30 November 2026. Orange: 17 November. Green: 9-10 November (Program 1006, at -25 deg roll on rotated or different detectors)."
 coords:
   ra_deg: 80.440501
   dec_deg: -69.750176
@@ -61,7 +61,6 @@ identifiers:
   - "Roman J052224.85-692044.2"
   - "Roman J052103.12-694333.5"
   - "Roman J052057.71-694246.5"
-  - "Roman J052235.78-692008.6"
   - "Roman J052251.01-692143.1"
   - "Roman J052128.32-694426.9"
   - "Roman J052223.55-692257.7"
@@ -95,32 +94,32 @@ summary_rows:
     value: "0.2036-0.7080 days (4.89-16.99 hours)"
     dim: "five narrow detached systems may be twice as long, see Discussion"
   - label: seen again
-    value: "43 of 43, on 17 and on 9-10 November"
-    dim: "3 roll angles, 2-3 detectors per star across WFI01/04/13/14/15; median r = 0.958 and 0.928"
+    value: "42 of 42, on 17 and on 9-10 November"
+    dim: "3 roll angles, 2-3 detectors per star across WFI01/04/13/14/15; median r = 0.959 and 0.933"
   - label: ordinary stars
     value: "0 of 518 and 0 of 453 pass the same tests"
     dim: "9-10 November (max dchi2 26.67) and 17 November (max dchi2 18.68)"
   - label: position of the change
-    value: "0.01-0.23 pixel from the star (median 0.09)"
-    dim: "0 dipoles across all 43 difference images"
+    value: "0.01-0.23 pixel from the star (median 0.10)"
+    dim: "0 dipoles across all 42 difference images"
   - label: nearest listed variable
-    value: "1.86-10.95 arcsec (median 4.76)"
-    dim: "across 22 checked catalogues and public lists; >= 63 arcsec from our WFI01 entries"
+    value: "0.96-5.49 arcsec (median 1.98)"
+    dim: "nearest are brighter Gaia DR4 variables; 1.86 arcsec or more in the variable star lists other than Gaia DR4"
 reproduce:
   command: python3 findings/code/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries/verify.py
   files:
     - path: findings/code/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries/verify.py
       label: Recomputes out-of-sample tests on the two visits not used in discovery, plus 971 ordinary control stars
     - path: findings/code/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries/targets.csv
-      label: Positions, 8-filter AB magnitudes, periods, depths, centroid offsets and test results of the 43 stars
+      label: Positions, 8-filter AB magnitudes, periods, depths, centroid offsets and test results of the 42 stars
     - path: findings/code/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries/lead_lightcurve.csv
       label: Folded F146 light curve of Roman J052145.72-694500.6
     - path: findings/code/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries/three_visit_photometry.csv
-      label: F146 measurements of all 43 stars in the three visits
+      label: F146 measurements of all 42 stars in the three visits
     - path: findings/code/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries/quiet_controls.csv
       label: Test results of 453 Nov 17 and 518 Program 1006 ordinary control stars
     - path: findings/code/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries/known_check_summary.csv
-      label: All 22 catalogues and public lists compared, with nearest separation
+      label: All 23 catalogues and public lists compared, with nearest separation
   repo: https://github.com/pie-tras/astro-research
   data_inputs: "Public Roman WFI commissioning images (level 2) of programs 1018 and 1006, and level 4 catalogues for calibration, from MAST and AWS Open Data"
 credit:
@@ -137,10 +136,11 @@ known_check:
     - "OGLE-III and OGLE-IV, VMC DR7, MACHO, EROS-2, ASAS-SN, Gaia DR3 variables, AAVSO VSX, SIMBAD and NED"
     - "Gaia DR4 TAP (all 25,007 VARIABLE sources across WFI13 and WFI04; 5 brighter matches removed)"
     - "JWST periodic variables (Wang et al. 2025, ApJS 279, 56) and Hubble Catalog of Variables (Bonanos et al. 2019, A&A 630, A92, tableb2)"
-    - "Skydex, all entries through 2026-12-30 04:34 UTC (including our own WFI01 entries and PR #5511)"
-    - "Zenodo: Cao et al. 25146633, 25148215; Prashanth BN 25740149, 25736734, 25735643, 25694611, 25692374, 25651786, 25661008; N. Hernandez 25522371; N. M. Kamat 25114896; Gaia DR4 observing list 25637048"
+    - "Skydex, all entries through 2026-12-30 05:39 UTC (including our own WFI01 entries and PR #5511)"
+    - "Zenodo: Cao et al. 25146633, 25148215; Prashanth BN 25740149, 25736734, 25735643, 25694611, 25692374, 25651786, 25661008; N. Hernandez 25522371 (both tables, 1 match removed); N. M. Kamat 25114896; Gaia DR4 observing list 25637048"
+    - "DECam LMC variables (Franco et al. 2023, New Astronomy 103, 102043, arXiv:2304.08133), 1,266 stars from VizieR J/other/NewA/103.J2043"
     - "Hugging Face: vishnu597/roman-wfi-lmc-timeseries-variables (unvetted, 6 matches removed). GitHub: scope-ml/roman (13,295 positions checked in memory only, unvetted, 7 matches removed), pmcao/illinisky, Aeterna-Data-AI-ML-Research/aeterna-sky-monitor"
-  result: "No listed variable within 1.86 arcsec of any of the 43 stars across all 22 checked lists (median 4.76 arcsec), and at least 63 arcsec from our earlier WFI01 entries. Not compared: the DECam LMC list (arXiv:2304.08133), whose table could not be reached."
+  result: "None of the 42 stars matches a listed variable. The nearest are different, brighter Gaia DR4 variables, 0.96 arcsec away or more (median 1.98); the light change is within 0.23 pixel (0.03 arcsec) of our star each time. In the variable star lists other than Gaia DR4 the nearest is 1.86 arcsec away. The DECam list has stars around WFI04 but none near the south and west of WFI13, so it may not cover all of WFI13. One more star that passed every test, J052235.78-692008.6, was removed because N. Hernandez had listed it (RLMC-3742)."
 reported_to: "not yet"
 viewer_data:
   plot:
@@ -185,7 +185,7 @@ viewer_data:
 ---
 
 ## Plain-language summary
-Forty-three faint stars in two more detectors of the Roman Space Telescope toward the Large Magellanic Cloud dim by 11 to 63 percent every 4.9 to 17.0 hours. They behave like close pairs of stars that eclipse each other, and every one repeats across three separate Roman visits spanning 20.5 days.
+Forty-two faint stars in two more detectors of the Roman Space Telescope toward the Large Magellanic Cloud dim by 18 to 63 percent every 4.9 to 17.0 hours. They behave like close pairs of stars that eclipse each other, and every one repeats across three separate Roman visits spanning 20.5 days.
 
 ## Introduction
 In [our earlier entry](https://skydex.org/roman-lmc-wfi01-faint-eclipsing-binaries), searching all 350,491 stars on Roman detector WFI01 turned up 18 faint three-visit eclipsing binary candidates down to F146 24.1 AB. A survey of all 18 detectors in commissioning program 1018 showed that detectors **WFI13** (closest to the Large Magellanic Cloud bar centre, 0.19 deg away) and **WFI04** combine over 71 percent three-visit overlap with program 1006, eight-filter coverage, and zero overlap with the Hubble Catalog of Variables, JWST Wang et al. (2025), or [@palvimaki's three-visit list](https://skydex.org/roman-lmc-three-visits). Here we extend our full-star image-subtraction search to all **674,494** stars across WFI13 (346,897) and WFI04 (327,597).
@@ -196,7 +196,7 @@ On each detector we averaged 162 F146 images from 29-30 November 2026 (21.1 hour
 The light curve from 29-30 November had to predict 17 November out of sample (`r >= 0.85`, `dchi2 >= 75`), and both together had to predict 9-10 November F146 (`r >= 0.75`, `dchi2 >= 28`, with period alias gap `>= 30` and difference-image centroid offset `<= 0.25` pixel). `verify.py` repeats this exact test. Across known OGLE-IV variables recovered in all three visits in the same runs, our periods agree with 10-year OGLE-IV values to 0.005-0.025 percent median error.
 
 ## Results
-The three-visit search returned 95 gold candidates before external vetting (36 on WFI13, 59 on WFI04). Cross-matching against 22 catalogues and public lists removed 28 matches (5 in Skydex, 5 in Prashanth BN Zenodo lists, 5 brighter stars flagged `VARIABLE` in Gaia DR4, 6 in `vishnu597` [unvetted], and 7 positional overlaps with `scope-ml/roman` [unvetted]), leaving 67 unlisted stars. Visual inspection of all 67 phase folds and difference images rejected 1 noisy edge stamp, leaving 66 genuine binaries, of which **43** (21 on WFI13, 22 on WFI04) pass our strict zero-false-positive gate. Zero of 453 ordinary stars on 17 November and zero of 518 ordinary stars in program 1006 pass the same gate.
+The three-visit search returned 95 gold candidates before external vetting (36 on WFI13, 59 on WFI04). Cross-matching against 23 catalogues and public lists removed 29 matches (5 in Skydex, 5 in Prashanth BN Zenodo lists, 5 brighter stars flagged `VARIABLE` in Gaia DR4, 1 in Nicholas Hernandez's Zenodo tables, 6 in `vishnu597` [unvetted], and 7 positional overlaps with `scope-ml/roman` [unvetted]), leaving 66 unlisted stars. Visual inspection of their phase folds and difference images rejected 1 noisy edge stamp, leaving 65 candidates, of which **42** (21 on WFI13, 21 on WFI04) pass the limits above. None of 453 ordinary stars on 17 November and none of 518 in program 1006 pass them. The program 1006 limit (`dchi2 >= 28`) is just above the highest ordinary star (26.67), so stars near it are the least certain.
 
 | Star | Detector | F146 (AB) | Period (d) | Depth | Shape |
 |---|---|---:|---:|---:|---|
@@ -207,12 +207,12 @@ The three-visit search returned 95 gold candidates before external vetting (36 o
 | Roman J052225.44-692242.0 | WFI04 | 22.87 | 0.60231 | 37% | Narrow detached eclipse |
 | Roman J052104.77-694504.6 | WFI13 | 23.39 | 0.40869 | 43% | Detached/Beta Lyrae, unequal minima (43% and 27%) |
 
-All 43 stars are listed in `targets.csv`. Thirty-four have both F062 and F158 colours from program 1006 (`F062 - F158` from -0.64 to +1.22), tracing the LMC bar lower main sequence from solar-type G dwarfs down to cool late-K/early-M contact binaries; the faintest and shortest-period system, `Roman J052255.57-692135.0` (`F146 = 24.83` AB, `4.89` hours, `60%` deep, `F062 - F158 = +1.22`), sits right at the bottom of the sequence near the 5-hour contact-binary cutoff.
+All 42 stars are listed in `targets.csv`. Thirty-three have both F062 and F158 colours from program 1006 (`F062 - F158` from -0.64 to +1.22), but from 1 to 3 images each at an unknown point of the cycle, so we do not use them to say what kind of stars these are. The faintest star, `Roman J052255.57-692135.0` (`F146 = 24.83` AB, `60%` deep), also has the shortest period (`4.89` hours) and the reddest colour.
 
 ## Discussion
-These are candidates, from light curves and photometry alone. There are no spectra.
+These are candidates, from light curves and photometry alone. There are no spectra. Smooth, equal waves can also come from pulsation or from spots on a rotating star.
 
 * **Periods.** Five stars with one narrow detached eclipse per cycle (J052225.44-692242.0, J052252.04-691941.0, J052230.84-692528.6, J052203.15-694340.3, J052242.62-692138.6) may have twice the quoted period if their primary and secondary eclipses are equally deep. For contact binaries with nearly equal minima we adopt two eclipses per orbit; several systems (`Roman J052145.72-694500.6`, `Roman J052056.33-694435.3`, `Roman J052104.77-694504.6`, `Roman J052248.38-691954.0`) show clearly unequal primary and secondary eclipses that fix the orbital period directly.
-* **Cycle-count aliases.** Every star beats the next-best 20.5-day cycle-count alias by at least `dchi2 = 37.3` (median `122.3`). `Roman J052230.62-692424.8` is the closest case (`dchi2 = 37.3`).
-* **Single-epoch colours and crowding.** Because program 1006 took only 1-3 exposures per non-F146 filter, individual `F062 - F158` colours are not phase-corrected for eclipse state and can shift by a few tenths of a magnitude when an exposure falls near minimum. Crowding from nearby LMC bar stars can also dilute apparent eclipse depths.
-* **Held back.** Twenty-three additional visually verified three-visit unlisted binaries are saved in the companion repository (`findings/roman_lmc_wfi13_wfi04_three_visit.csv`) and held back from this batch because program 1006 had weaker eclipse phase coverage (`dchi2 < 28`), a closer alias gap, or `DIFF` offset between 0.27 and 0.40 pixel.
+* **Cycle-count aliases.** Every star beats the next-best 20.5-day cycle-count alias by at least `dchi2 = 37.3` (median `124.3`). `Roman J052230.62-692424.8` is the closest case (`dchi2 = 37.3`).
+* **Single-epoch colours and crowding.** Because program 1006 took only 1-3 exposures per non-F146 filter, individual `F062 - F158` colours are not phase-corrected for eclipse state and can shift by tenths of a magnitude when an exposure falls near minimum. Crowding from nearby LMC bar stars can also dilute apparent eclipse depths.
+* **Held back.** Twenty-three additional visually verified three-visit unlisted candidates are saved in the companion repository (`findings/roman_lmc_wfi13_wfi04_three_visit.csv`) and held back from this batch because program 1006 had weaker eclipse phase coverage (`dchi2 < 28`), a closer alias gap, or `DIFF` offset between 0.27 and 0.40 pixel.

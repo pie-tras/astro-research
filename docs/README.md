@@ -23,7 +23,7 @@
 | [diffphot-format.md](diffphot-format.md) | What files does `diffphot` write? |
 | [event-filter.md](event-filter.md) | Which one-time events are rejected, why, and how well does that work? |
 | [roman-lmc-search.md](roman-lmc-search.md) | What did the upgraded 350,491-star Roman 1018/1006 LMC search, 18-catalogue audit, and three-visit check find? |
-| [roman-lmc-multi-sca.md](roman-lmc-multi-sca.md) | What did the multi-SCA Roman 1018/1006 search across WFI13 and WFI04 (674,494 stars), 22-source audit, and three-visit check find? |
+| [roman-lmc-multi-sca.md](roman-lmc-multi-sca.md) | What did the multi-SCA Roman 1018/1006 search across WFI13 and WFI04 (674,494 stars), 23-source audit, and three-visit check find? |
 | [../findings/](../findings/README.md) | Which candidates have we found, how strong is each, and who else has listed it? |
 | [audit.md](audit.md) | Codebase audit: verified bugs, Roman-scale bottlenecks, science gaps and test/lint status |
 | [roadmap/README.md](roadmap/README.md) | Detailed 3-phase engineering plan (foundation fixes, Roman scale, exoplanet/FFP/TNO science engines) |

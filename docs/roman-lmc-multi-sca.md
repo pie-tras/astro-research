@@ -4,7 +4,7 @@
 
 This report extends our full-star Roman Program 1018/1006 image-subtraction and three-visit confirmation pipeline ([docs/roman-lmc-search.md](roman-lmc-search.md)) from `wfi01` (**350,491** stars; live Skydex entry [roman-lmc-wfi01-faint-eclipsing-binaries](https://skydex.org/roman-lmc-wfi01-faint-eclipsing-binaries)) to **two additional unsearched WFI detectors**—**`wfi13`** (**346,897** stars) and **`wfi04`** (**327,597** stars)—bringing our cumulative searched LMC bar sample to **1,024,985 stars** across three detectors, using our PR #52 dither-step-corrected `diffphot` pixel-phase model (`crates/diffphot/src/phase.rs`).
 
-> **Status discipline ([science.md](science.md)):** Every object reported here is a photometric **candidate**, not a spectroscopically confirmed binary. Across `wfi13` and `wfi04`, **95** blind candidates passed initial three-visit confirmation (`36` on `wfi13`, `59` on `wfi04`). A complete **22-source prior-art audit** with zero mirror gaps (including ESA Gaia DR4 TAP across both SCAs, NED TAP, Hubble Catalog of Variables `J/A+A/630/A92/tableb2`, JWST Wang et al. 2025, live Skydex through 2026-12-30 04:34 UTC, newest Zenodo Roman LMC catalogs, `vishnu597`, and an in-memory positional-only overlap check against all 13,295 `scope-ml/roman` coordinates) removed **28** listed or unvetted-list overlaps, leaving **67** unlisted candidates. Visual inspection of all 67 phase folds and `REF`/`DIFF` cutouts rejected **1** noisy edge stamp, leaving **66** visually verified unlisted three-visit eclipsing binaries ([findings/roman_lmc_wfi13_wfi04_three_visit.csv](../findings/roman_lmc_wfi13_wfi04_three_visit.csv)). Applying our strict zero-false-positive gold gate (**`0 / 453`** Nov 17 and **`0 / 518`** Program 1006 quiet controls passing) yields **43 disjoint three-visit gold faint eclipsing binaries** (**21** on `wfi13`, **22** on `wfi04`), staged for review in [findings/skydex/findings/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries.md](../findings/skydex/findings/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries.md) (not yet submitted to `skydex.org`).
+> **Status discipline ([science.md](science.md)):** Every object reported here is a photometric **candidate**, not a spectroscopically confirmed binary. Across `wfi13` and `wfi04`, **95** blind candidates passed initial three-visit confirmation (`36` on `wfi13`, `59` on `wfi04`). A complete **23-source prior-art audit** with zero mirror gaps (including ESA Gaia DR4 TAP across both SCAs, NED TAP, Hubble Catalog of Variables `J/A+A/630/A92/tableb2`, JWST Wang et al. 2025, live Skydex through 2026-12-30 05:39 UTC, newest Zenodo Roman LMC catalogs, `vishnu597`, and an in-memory positional-only overlap check against all 13,295 `scope-ml/roman` coordinates) removed **29** listed or unvetted-list overlaps, leaving **66** unlisted candidates. Visual inspection of their phase folds and `REF`/`DIFF` cutouts rejected **1** noisy edge stamp, leaving **65** visually checked unlisted three-visit eclipsing binary candidates ([findings/roman_lmc_wfi13_wfi04_three_visit.csv](../findings/roman_lmc_wfi13_wfi04_three_visit.csv)). Applying our gold gate (**`0 / 453`** Nov 17 and **`0 / 518`** Program 1006 quiet controls passing) yields **42 three-visit gold faint eclipsing binary candidates** (**21** on `wfi13`, **21** on `wfi04`), staged for review in [findings/skydex/findings/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries.md](../findings/skydex/findings/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries.md) (not yet submitted to `skydex.org`).
 
 ## 1. 18-SCA Overlap and Prior-Art Survey
 
@@ -39,10 +39,10 @@ Both SCAs were reduced with the PR #52 dither-step-corrected `diffphot` binary (
 | Blind isolated unlisted periodic dips | 168 | 135 | NUFFT LS (~10 s/SCA) + two-band FFA (~10 s/SCA) |
 | Nov 17 streaming confirmation | 72 frames (`wfi13, wfi14`) | 36 frames (`wfi04`) | 15,209 + 13,779 measurements (`1.26%–1.27%` ZP scatter) |
 | Program 1006 8-filter streaming | 49 frames (`wfi14, wfi15`) | 57 frames (`wfi01, wfi04`) | `F062`–`F213`; L4 PSF ZP scatter **`1.14%–1.86%`** (`wfi13`), **`0.76%–1.65%`** (`wfi04`) |
-| Raw 3-visit gold candidates | 36 | 59 | 95 total before 22-source external audit |
-| Surviving truly unlisted 3-visit gold | 29 | 38 | **67** after removing 28 external/unvetted/Gaia DR4 hits |
-| Visually verified real EBs | 29 / 29 | 37 / 38 (`#04` rejected) | **66** saved in `findings/roman_lmc_wfi13_wfi04_three_visit.csv` |
-| **Strict 0-FP gold sample** | **21** | **22** | **43** staged in Skydex draft (`0/453` Nov 17, `0/518` P1006 FP) |
+| Raw 3-visit gold candidates | 36 | 59 | 95 total before 23-source external audit |
+| Surviving truly unlisted 3-visit gold | 29 | 37 | **66** after removing 29 external/unvetted/Gaia DR4 hits |
+| Visually checked candidates | 29 / 29 | 36 / 37 (`#04` rejected) | **65** saved in `findings/roman_lmc_wfi13_wfi04_three_visit.csv` |
+| **Gold sample** | **21** | **21** | **42** staged in Skydex draft (`0/453` Nov 17, `0/518` P1006 FP) |
 
 ### Positive and negative controls
 - **OGLE-IV 10-year positive-control period accuracy:** On known OGLE-IV variables recovered across all three Roman visits (`r17 >= 0.7`, `r09 >= 0.7`), our 20.5-day three-visit phase locks recover published 10-year OGLE-IV periods to **`0.0046%`** median relative error on `wfi13` (max `0.023%`) and **`0.0247%`** median relative error on `wfi04` (max `0.077%`).
@@ -53,11 +53,11 @@ Both SCAs were reduced with the PR #52 dither-step-corrected `diffphot` binary (
 ### Positive-pulse / short-brightening channel (null result)
 Sign-flipped FFA and transient brightening checks across all 674,494 stars on `wfi13` and `wfi04` yielded **zero** confirmed short microlensing-like outbursts. The strongest single-visit brightener on `wfi04` (`161192902068986`, `+116%` step during `obs 003` with only `54/162` unflagged Nov 29 frames) is completely flat on both Nov 17 (`34` frames, `flux15 = 8.4–10.4`) and Program 1006 `F146` (`15` frames, `flux15 = 8.7–10.6`), confirming a single-visit detector/flagging artifact.
 
-## 3. Complete 22-Source Prior-Art Audit
+## 3. Complete 23-Source Prior-Art Audit
 
-All 95 raw three-visit gold candidates were cross-matched on **30 December 2026** against all 22 classical catalogues, space-based variable catalogs, and public Roman LMC lists with **zero mirror gaps** (ESA Gaia DR4 TAP succeeded on both `wfi13` and `wfi04`, and NED TAP succeeded on both fields). Hits occurring exclusively in `vishnu597` or `scope-ml/roman` are labeled `unvetted` and excluded conservatively from the `truly_unlisted` pool; `scope-ml/roman` was checked strictly in memory for positional overlap only (no rows, labels, or fields saved or copied):
+All 95 raw three-visit gold candidates were cross-matched on **30 December 2026** against 23 classical catalogues, space-based variable catalogs, and public Roman LMC lists with **zero mirror gaps** (ESA Gaia DR4 TAP succeeded on both `wfi13` and `wfi04`, and NED TAP succeeded on both fields). Hits occurring exclusively in `vishnu597` or `scope-ml/roman` are labeled `unvetted` and excluded conservatively from the `truly_unlisted` pool; `scope-ml/roman` was checked strictly in memory for positional overlap only (no rows, labels, or fields saved or copied):
 
-| Category | Source | Coverage | Removed from 95 raw gold | Min sep to 43 gold |
+| Category | Source | Coverage | Removed from 95 raw gold | Min sep to 42 gold |
 | --- | --- | --- | ---: | ---: |
 | classical_optical | OGLE-IV LMC | 8181 rows across full 18-SCA Program 1018 box | 0 | `5.53"` |
 | classical_optical | OGLE-III LMC | 17004 rows across full 18-SCA Program 1018 box | 0 | `5.51"` |
@@ -74,34 +74,37 @@ All 95 raw three-visit gold candidates were cross-matched on **30 December 2026*
 | space_optical_pre_roman | Hubble Catalog of Variables (Bonanos+ 2019) | 758 variables (VizieR J/A+A/630/A92/tableb2; footprint on WFI01 only) | 0 | `154.63"` |
 | roman_public | Skydex (all live LMC entries incl. PR #5511) | 56397 LMC rows across 85 live slugs + PR #5511 (5 hits <=1.5" removed) | 5 | `1.86"` |
 | roman_public | Skydex roman-lmc-wfi01-faint-eclipsing-binaries (ours) | 18 stars posted 2026-12-30 UTC on WFI01 | 0 | `63.31"` |
-| roman_public | Cao et al. (Zenodo) | zenodo.25146633 (45594 LMC rows) & 25148215 (22 rows) | 0 | `1.53"` |
+| roman_public | Cao et al. (Zenodo) | zenodo.25146633 (45594 LMC rows) & 25148215 (22 rows) | 0 | `1.86"` |
 | roman_public | Prashanth BN (Zenodo) | 25740149/25736734/25735643/25694611/25692374/25651786/25661008 + earlier (5 hits removed) | 5 | `3.12"` |
-| roman_public | Nicholas Hernandez (Zenodo) | zenodo.25522371 (440 rows) | 0 | `2.99"` |
+| roman_public | Nicholas Hernandez (Zenodo) | zenodo.25522371: `candidates.csv` (440 rows) and `candidates_shape_cut.csv` (433 rows; 1 hit at 0.02" removed) | 1 | `2.99"` |
 | roman_public_unvetted | vishnu597 (Hugging Face) | 4076 rows (CC0; 6 unvetted hits <=1.5" removed) | 6 | `1.99"` |
 | roman_public_unvetted | scope-ml/roman (GitHub) | 13295 in-memory LMC positions (positional overlap check only; 7 unvetted hits <=1.5" removed) | 7 | `1.98"` |
 | roman_public | N. M. Kamat (Zenodo) & 25637048 | zenodo.25114896 (ROUS-LMC-0001) + zenodo.25637048 observing list | 0 | `>60.0"` |
 | roman_public | pmcao/illinisky & aeterna-sky-monitor (GitHub) | all tables with LMC coordinates | 0 | `267.32"` |
+| classical_optical | DECam LMC variables (Franco et al. 2023) | 1266 rows (VizieR J/other/NewA/103.J2043); stars around WFI04, none near the south and west of WFI13, so WFI13 may not be fully covered | 0 | `221.31"` |
 
-## 4. Visual Vetting, LMC Bar CMD, and the 43 Disjoint Gold Binaries
+`Roman J052235.78-692008.6` passed every test below but is not new: Nicholas Hernandez listed it on 22 December as `RLMC-3742`. The "Nearest prior" column in section 4 leaves out Gaia DR4 `VARIABLE` sources; with them the nearest is 0.96" away (median 1.98"), each a different, brighter star.
 
-All 67 unlisted candidates were visually inspected across 12 contact sheets displaying side-by-side `1×` and `2×` three-visit phase folds alongside `2.75" × 2.75"` `REF` and peak-eclipse `DIFF` stamps. One candidate (`wfi04` `161289782069040`) was rejected due to a noisy checkerboard difference stamp (`dipole_ratio = 0.54`). All remaining **66 / 67** are clean, pixel-locked eclipsing binaries (`66/66` `dipole_ratio <= 0.19`).
+## 4. Visual Vetting and the 42 Gold Candidates
 
-Applying our strict zero-false-positive gold criteria—`r_nov17 >= 0.85`, `Δχ²_nov17 >= 75`, `r_p1006_f146 >= 0.75`, `Δχ²_p1006_f146 >= 28.0`, `alias_dchi2_gap >= 30.0`, `DIFF Δr <= 0.25 px` (measured from exact catalog coordinates to the stacked negative-PSF Gaussian center), and `min_prior_sep >= 1.80"`—yields **43 disjoint gold eclipsing binaries** (**21** on `wfi13`, **22** on `wfi04`):
+The unlisted candidates were visually inspected across 12 contact sheets displaying side-by-side `1×` and `2×` three-visit phase folds alongside `2.75" × 2.75"` `REF` and peak-eclipse `DIFF` stamps. One candidate (`wfi04` `161289782069040`) was rejected due to a noisy checkerboard difference stamp (`dipole_ratio = 0.54`). The remaining **65** show a clean difference centred on the star (`dipole_ratio <= 0.19`).
 
-- **Brightness & completeness gain:** `F146 = 21.60–24.83` AB (median `23.20` AB), `flux_rank = 36,526–318,441` (median `165,798`), extending **0.72 mag fainter** than our `wfi01` sample (`24.11` AB).
-- **Astrometric lock:** `DIFF Δr = 0.006–0.230 px` (median **`0.087 px = 9.6 mas`**), 0 dipoles.
-- **LMC Bar CMD:** **34 / 43** have both `F062` and `F158` detections (`34 / 43` also have `F129` and `F213`), tracing the LMC bar lower main sequence (`M_F146 = +3.1` to `+6.35` at `μ = 18.48`) from solar-type G dwarfs down to late-K / early-M contact binaries, well below the Red Clump / RGB quiet reference locus.
+Applying our gold criteria—`r_nov17 >= 0.85`, `Δχ²_nov17 >= 75`, `r_p1006_f146 >= 0.75`, `Δχ²_p1006_f146 >= 28.0`, `alias_dchi2_gap >= 30.0`, `DIFF Δr <= 0.25 px` (measured from exact catalog coordinates to the stacked negative-PSF Gaussian center), and `min_prior_sep >= 1.80"`—yields **42 gold candidates** (**21** on `wfi13`, **21** on `wfi04`). The Program 1006 limit of 28 is just above the highest quiet star (26.67), so candidates near it are the least certain:
 
-![Roman WFI13 and WFI04 three-visit faint eclipsing binaries, LMC bar CMDs, and quiet control separation](assets/roman-lmc-wfi13-wfi04-cmd-overview.png)
+- **Brightness & completeness gain:** `F146 = 21.60–24.83` AB (median `23.20` AB), `flux_rank = 36,526–318,441` (median `171,435`), extending **0.72 mag fainter** than our `wfi01` sample (`24.11` AB).
+- **Astrometric lock:** `DIFF Δr = 0.006–0.230 px` (median **`0.096 px = 10.5 mas`**), 0 dipoles.
+- **Colours:** **33 / 42** have both `F062` and `F158`, from 1 to 3 images each at an unknown point of the cycle. Values down to -0.64 are too blue for the faint dwarfs these would be, so the colours do not show what kind of stars these are.
+
+![Roman WFI13 and WFI04 three-visit candidates, period against brightness, and quiet control separation](assets/roman-lmc-wfi13-wfi04-overview.png)
 
 ### Standout highlights
 - **`Roman J052145.72-694500.6` (`wfi13`, `F146 = 23.01` AB, `P = 0.270728` d = `6.50` h):** Lead unequal-minima eclipsing binary (`37%` primary, `31%` secondary—fixing the true orbital period unambiguously), confirmed across **3 visits** (`r17 = 0.986`, `Δχ²_17 = 1,250`; `r09 = 0.984`, `Δχ²_09 = 280.5` on independent detectors `wfi14`/`wfi15`; `DIFF Δr = 0.08 px`).
 - **`Roman J052240.12-692338.7` (`wfi04`, `F146 = 22.93` AB, `P = 0.311632` d = `7.48` h):** Strongest Program 1006 confirmation in the sample (`r09 = 0.964`, **`Δχ²_09 = 492.8`**, `alias Δχ² = 566.6`, **`DIFF Δr = 0.033 px = 3.6 mas`**).
-- **`Roman J052255.57-692135.0` (`wfi04`, `F146 = 24.83` AB, `F062 - F158 = +1.22`, `P = 0.203553` d = `4.89` h):** Faintest, reddest, and shortest-period system in our entire multi-SCA survey—a **24.83-magnitude, 4.89-hour, 60%-deep** red M-dwarf contact binary detected in all 8 Roman filters right at the ~5-hour period cutoff (`r17 = 0.930`, `r09 = 0.950`, `DIFF Δr = 0.08 px`, `2.98"` from nearest prior variable).
+- **`Roman J052255.57-692135.0` (`wfi04`, `F146 = 24.83` AB, `F062 - F158 = +1.22`, `P = 0.203553` d = `4.89` h):** Faintest, reddest, and shortest-period system in our entire multi-SCA survey—a **24.83-magnitude, 4.89-hour, 60%-deep** red contact binary candidate detected in all 8 Roman filters right at the ~5-hour period cutoff (`r17 = 0.930`, `r09 = 0.950`, `DIFF Δr = 0.08 px`, `2.98"` from nearest prior variable).
 - **`Roman J052056.33-694435.3` (`wfi13`, `F146 = 23.67` AB, `P = 0.268850` d):** Deepest eclipses in the sample (`62.9%` primary and `52%` secondary unequal minima, `r17 = 0.976`, `r09 = 0.953`, across 3 detectors `wfi13/14/15`).
 - **Detached and unequal-minima systems:** Five narrow detached eclipsing binaries (J052225.44-692242.0, J052252.04-691941.0, J052230.84-692528.6, J052203.15-694340.3, J052242.62-692138.6) and six unequal-minima detached/Beta Lyrae binaries (`Roman J052104.77-694504.6`, `Roman J052046.95-694709.7`, `Roman J052208.87-692527.6`, `Roman J052233.15-692536.3`, `Roman J052143.08-694255.9`, plus `Roman J052224.69-692206.4` in the held-back list).
 
-### Complete 43-star three-visit gold catalogue
+### Complete 42-star three-visit gold catalogue
 
 | Designation | SCA | `source_id` | RA, Dec (deg) | `F146` (AB) | `F062 − F158` | `P` (d) | Depth | `r17` / `Δχ²_17` | `n09` / `r09` / `Δχ²_09` | Alias Δχ² | `DIFF Δr` (px) | Nearest prior | Morphology |
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -122,7 +125,6 @@ Applying our strict zero-false-positive gold criteria—`r_nov17 >= 0.85`, `Δχ
 | `Roman J052224.85-692044.2` | `wfi04` | `161207082065439` | `80.603546, -69.345605` | 23.56 | +0.41 | 0.273207 | 40.3% | 0.967 / 498 | 12 / 0.964 / 138.2 | 284.5 | 0.05 | 4.55" | Contact binary (W UMa) |
 | `Roman J052103.12-694333.5` | `wfi13` | `160525982027403` | `80.262998, -69.725964` | 23.49 | +0.05 | 0.260229 | 35.3% | 0.968 / 374 | 12 / 0.902 / 120.7 | 110.8 | 0.10 | 5.69" | Contact binary (W UMa) |
 | `Roman J052057.71-694246.5` | `wfi13` | `160480902028708` | `80.240453, -69.712912` | 22.51 | -0.10 | 0.320856 | 30.0% | 0.987 / 517 | 14 / 0.907 / 110.7 | 276.0 | 0.01 | 3.81" | Contact binary (W UMa) |
-| `Roman J052235.78-692008.6` | `wfi04` | `161298122066428` | `80.649066, -69.335715` | 22.48 | -0.13 | 0.229095 | 11.2% | 0.898 / 136 | 11 / 0.871 / 102.2 | 50.6 | 0.03 | 8.70" | Contact binary (W UMa) |
 | `Roman J052251.01-692143.1` | `wfi04` | `161425062063803` | `80.712538, -69.361964` | 23.81 | +0.03 | 0.246088 | 41.7% | 0.953 / 387 | 12 / 0.954 / 90.7 | 104.1 | 0.17 | 6.62" | Contact binary (W UMa) |
 | `Roman J052128.32-694426.9` | `wfi13` | `160736002025918` | `80.368007, -69.740814` | 23.84 | +0.36 | 0.275036 | 51.1% | 0.960 / 326 | 12 / 0.963 / 81.8 | 224.6 | 0.23 | 3.80" | Contact binary (W UMa) |
 | `Roman J052223.55-692257.7` | `wfi04` | `161196222061730` | `80.598118, -69.382698` | 23.22 | +0.08 | 0.271532 | 38.5% | 0.858 / 77 | 13 / 0.901 / 81.6 | 89.5 | 0.21 | 5.63" | Contact binary (W UMa) |
@@ -149,9 +151,9 @@ Applying our strict zero-false-positive gold criteria—`r_nov17 >= 0.85`, `Δχ
 | `Roman J052143.08-694255.9` | `wfi13` | `160858962028446` | `80.429488, -69.715534` | 23.20 | +0.22 | 0.586339 | 30.8% | 0.881 / 75 | 11 / 0.956 / 29.6 | 42.9 | 0.02 | 3.65" | Unequal-minima detached/Beta Lyrae EB |
 | `Roman J052242.62-692138.6` | `wfi04` | `161355162063927` | `80.677581, -69.360730` | 23.12 | +0.46 | 0.441243 | 28.2% | 0.909 / 98 | 13 / 0.830 / 28.7 | 96.6 | 0.17 | 6.02" | Detached narrow eclipse (P or 2P) |
 
-### Held-back visually verified binaries (23 stars)
-Twenty-three additional visually verified unlisted three-visit binaries (`161260302057668`, `161107182059173`, `161015022059378`, `161129702068553`, `161205742063155`, `161507662060749`, `160428482025245`, `161115262067398`, `160986842021642`, `160822582025559`, `160975022060491`, `161447302064969`, `161214862062347`, `160765862019891`, `160911062026671`, `160378822024055`, `161222942065798`, `161375842061998`, `160428062021371`, `161373822062309`, `160879162025704`, `161470262057052`, `161172282061714`) are preserved with full metrics and exact hold reasons in [findings/roman_lmc_wfi13_wfi04_three_visit.csv](../findings/roman_lmc_wfi13_wfi04_three_visit.csv) (`tier = held_back_23`), held back from the Skydex draft because Program 1006 sampled mainly their baseline (`Δχ²_09 < 28`), `alias_dchi2_gap < 30`, `DIFF Δr` fell between `0.27–0.40 px`, or `min_prior_sep` fell between `1.53"–1.75"`.
+### Held-back candidates (23 stars)
+Twenty-three additional unlisted three-visit candidates (`161260302057668`, `161107182059173`, `161015022059378`, `161129702068553`, `161205742063155`, `161507662060749`, `160428482025245`, `161115262067398`, `160986842021642`, `160822582025559`, `160975022060491`, `161447302064969`, `161214862062347`, `160765862019891`, `160911062026671`, `160378822024055`, `161222942065798`, `161375842061998`, `160428062021371`, `161373822062309`, `160879162025704`, `161470262057052`, `161172282061714`) are preserved with full metrics and exact hold reasons in [findings/roman_lmc_wfi13_wfi04_three_visit.csv](../findings/roman_lmc_wfi13_wfi04_three_visit.csv) (`tier = held_back_23`), held back from the Skydex draft because Program 1006 sampled mainly their baseline (`Δχ²_09 < 28`), `alias_dchi2_gap < 30`, `DIFF Δr` fell between `0.27–0.40 px`, or `min_prior_sep` fell between `1.53"–1.75"`.
 
 ## 5. Staged Skydex Draft and Reproduction
 
-The validator-checked Skydex draft for the 43 gold candidates is staged in [findings/skydex/findings/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries.md](../findings/skydex/findings/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries.md) (ready for review before any PR to `macrogrants/skydex`). Running `python3 findings/skydex/findings/code/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries/verify.py` reproduces all 43 three-visit out-of-sample confirmations and all 971 quiet-star negative-control calibrations directly from the committed CSVs.
+The validator-checked Skydex draft for the 42 gold candidates is staged in [findings/skydex/findings/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries.md](../findings/skydex/findings/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries.md) (ready for review before any PR to `macrogrants/skydex`). Running `python3 findings/skydex/findings/code/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries/verify.py` reproduces all 42 three-visit out-of-sample confirmations and all 971 quiet-star negative-control calibrations directly from the committed CSVs.
