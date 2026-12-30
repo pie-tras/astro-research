@@ -49,4 +49,8 @@ assert slug("2015 TP362") == "2015-TP362"
 
 named = [i for f in methods.HERE.glob("specs/*.json") for s in json.loads(f.read_text())["flow"] for i in s.get("methods", [])]
 assert named and methods.named(named), "every link to a method must have a section"
+for f in methods.HERE.glob("specs/*.json"):
+    m = json.loads(f.read_text())["meaning"]
+    assert m["probably"] and m["others"] and m["next"], f"{f.name} must say what it probably is, what else it could be and what would settle it"
+    assert all(x["what"] and x["why"] and x.get("verdict") for x in m["others"]) and all(x["what"] and x["why"] for x in m["next"]), f.name
 print("all checks pass")

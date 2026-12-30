@@ -59,13 +59,14 @@ A JSON file. Paths are looked up beside it first, then under `--data`.
 | `id`, `title`, `summary`, `field` | Name of the output folder, heading, opening lines, and the label on the sky map |
 | `links` | Optional list of `text` and `url`, such as the Skydex entry |
 | `objects`, `lead` | `id`, `name` and an optional `note` of each object, and which one the page opens with |
-| `source.kind` | `movers`, from `roman_movers.py`: give `exposures`, `places`, `movers`, `sightings` and `skip_bands`. `diffphot`, for a star that changed: give `run`, a [run directory](diffphot-format.md) |
+| `source.kind` | `movers`, from `roman_movers.py`: give `exposures`, `places`, `movers`, `sightings` and `skip_bands`. `diffphot`, for a star that changed: give `run`, a [run directory](diffphot-format.md), and `frames`, the most images in each animation (60 by default) |
 | `orbits` | A CSV with `name, a, e, i, om, w, ma, epoch, a_error`, or null. Leave `a_error` empty for a rough orbit |
+| `meaning` | What the finding probably is, for people who know no astronomy. `probably` is the opening. `groups`, `others` and `next` are lists of `what` and `why`: the parts of the finding, the other explanations (each with a `verdict`, such as "Unlikely"), and what would settle it. `sources` has `text` and `url`. The tests require it for every finding |
 | `flow_title`, `flow` | The steps, in order: `step`, `text`, `tool`, `from`, `count`, `unit`, `out` for what was set aside, and `methods` for the [sections](#the-methods-page) that explain it |
 
 A `count` can be `{"rows": "movers.csv", "where": "known_as.isna()"}`. It is then counted from the table, so that the chart follows the data. A plain number is not checked by anything.
 
-Three descriptions are in `python/visuals/specs/`: the unlisted slow movers, the four known ones that the search found again (with orbits), and a variable star.
+Four descriptions are in `python/visuals/specs/`: the unlisted slow movers, the four known ones that the search found again (with orbits), the 19 variable stars on Skydex, and one known variable star.
 
 ## Orbits
 

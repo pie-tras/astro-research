@@ -58,6 +58,24 @@ Distance errors are formal.
 
 </details>
 
+## What this probably is
+
+Icy bodies beyond Neptune, left over from the time when the planets formed. Their orbits are published, so this is not in question.
+
+* **All four are on stretched orbits:** None circles the Sun at a steady distance. Each comes in to between 36 and 38 au, a little outside the orbit of Neptune, and then goes far out again: 2017 RZ137 to 56 au, 2015 TP362 to 108 au. 2025 WX46 may go out to about 350 au, but its orbit rests on only 49 days.
+* **How they may have got there:** Many bodies on such orbits were probably thrown there by the gravity of Neptune, long ago.
+
+| Other explanation | How likely | Why |
+| --- | --- | --- |
+| Other bodies that happen to be there | Very unlikely | Place and motion both agree with the predictions. For 2025 VG39 and 2025 WX46 the published orbits are still rough, so the test is weaker. |
+
+**What would settle it**
+
+* **Better orbits for the two found in 2025.** Roman's positions could help with that. They have not been sent to the Minor Planet Center, which keeps the official orbits.
+* **Brightness over hours.** A body that is not round gets brighter and fainter as it turns, which gives its shape and the length of its day.
+
+Sources: [The Kuiper Belt (NASA)](https://science.nasa.gov/solar-system/kuiper-belt/facts/), [Orbits from JPL](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html).
+
 ## How the known objects were found again
 
 ![Data sources, steps and what was left after each](flow.webp)

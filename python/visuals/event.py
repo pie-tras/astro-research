@@ -47,7 +47,8 @@ def light_curve(ax, c, unit):
     return dict(zip(good.epoch, zip(t, y)))
 
 
-def run(spec, out, skydex, most=60):
+def run(spec, out, skydex):
+    most = spec.source.get("frames", 60)
     run_dir = spec.source["run"]
     events, epochs = spec.table(f"{run_dir}/events.parquet").set_index("event_id"), spec.table(f"{run_dir}/event_epochs.parquet")
     cards = {}
