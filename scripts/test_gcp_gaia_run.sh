@@ -1,0 +1,417 @@
+#!/usr/bin/env bash
+# Offline unit tests for scripts/gcp_gaia_run.sh and its generated VM runner script.
+# Uses stub survey, changes, gcloud, and systemctl commands on PATH (no GCP access needed).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCRIPT="$ROOT/scripts/gcp_gaia_run.sh"
+
+TMP_ROOT="$(mktemp -d)"
+trap 'rm -rf "$TMP_ROOT"' EXIT
+
+PASS=0
+FAIL=0
+
+pass() {
+    PASS=$((PASS + 1))
+    printf 'PASS: %s\n' "$1"
+}
+
+fail() {
+    FAIL=$((FAIL + 1))
+    printf 'FAIL: %s\n' "$1" >&2
+}
+
+assert_eq() {
+    local got="$1" expected="$2" label="$3"
+    if [[ "$got" == "$expected" ]]; then
+        pass "$label"
+    else
+        fail "$label (got '$got', expected '$expected')"
+    fi
+}
+
+assert_contains() {
+    local haystack="$1" needle="$2" label="$3"
+    if grep -Fq -- "$needle" <<<"$haystack"; then
+        pass "$label"
+    else
+        fail "$label (missing '$needle')"
+    fi
+}
+
+assert_not_contains() {
+    local haystack="$1" needle="$2" label="$3"
+    if ! grep -Fq -- "$needle" <<<"$haystack"; then
+        pass "$label"
+    else
+        fail "$label (unexpectedly found '$needle')"
+    fi
+}
+
+assert_file_exists() {
+    local path="$1" label="$2"
+    if [[ -f "$path" ]]; then
+        pass "$label"
+    else
+        fail "$label (missing file $path)"
+    fi
+}
+
+assert_file_absent() {
+    local path="$1" label="$2"
+    if [[ ! -f "$path" ]]; then
+        pass "$label"
+    else
+        fail "$label (unexpected file $path)"
+    fi
+}
+
+# Build a fresh isolated sandbox directory with stub binaries on PATH.
+make_sandbox() {
+    local name="$1"
+    local dir="$TMP_ROOT/$name"
+    mkdir -p "$dir/bin" "$dir/mnt/run/store/bright/gaia_dr4" "$dir/mnt/run/manifest" \
+             "$dir/mnt/astro-research/scripts" "$dir/mnt/astro-research/python" \
+             "$dir/state" "$dir/out"
+    printf 'fmax = 10.0\n' >"$dir/mnt/run/run.toml"
+    : >"$dir/mnt/run/store/bright/gaia_dr4/s0000.parquet"
+    : >"$dir/calls.log"
+
+    # Stub survey binary
+    cat >"$dir/bin/survey" <<'STUB'
+#!/usr/bin/env bash
+echo "survey $*" >>"$STUB_LOG"
+if [[ "${STUB_SURVEY_CATCH_INT:-0}" == "1" ]]; then
+    trap 'echo "survey caught SIGINT" >>"$STUB_LOG"; exit 3' INT
+    sleep 10 &
+    wait $! || true
+    exit 3
+fi
+exit "${STUB_SURVEY_RC:-0}"
+STUB
+    chmod +x "$dir/bin/survey"
+
+    # Stub changes binary
+    cat >"$dir/bin/changes" <<'STUB'
+#!/usr/bin/env bash
+echo "changes $*" >>"$STUB_LOG"
+exit "${STUB_CHANGES_RC:-0}"
+STUB
+    chmod +x "$dir/bin/changes"
+
+    # Stub systemctl binary
+    cat >"$dir/bin/systemctl" <<'STUB'
+#!/usr/bin/env bash
+echo "systemctl $*" >>"$STUB_LOG"
+exit 0
+STUB
+    chmod +x "$dir/bin/systemctl"
+
+    # Stub gcloud binary
+    cat >"$dir/bin/gcloud" <<'STUB'
+#!/usr/bin/env bash
+echo "gcloud $*" >>"$STUB_LOG"
+# Strip optional --project <id>
+if [[ "${1:-}" == "--project" ]]; then
+    shift 2
+fi
+case "${1:-} ${2:-} ${3:-}" in
+    "storage buckets describe")
+        if [[ -n "${STUB_BUCKET_LOC:-}" ]]; then
+            printf '%s\n' "$STUB_BUCKET_LOC"
+            exit 0
+        fi
+        exit 1
+        ;;
+    "storage rsync "*|"storage cp "*)
+        if [[ "${STUB_UPLOAD_FAIL:-0}" == "1" ]]; then
+            exit 1
+        fi
+        exit 0
+        ;;
+    "compute instances describe")
+        if [[ "${STUB_VM_EXISTS:-1}" == "0" ]]; then
+            exit 1
+        fi
+        printf '%s\n' "${STUB_VM_STATUS:-TERMINATED}"
+        exit 0
+        ;;
+    "compute disks describe")
+        exit "${STUB_DISK_EXISTS_RC:-1}"
+        ;;
+    "compute ssh "*|"compute scp "*|"compute instances "*|"compute disks "*)
+        exit "${STUB_GCLOUD_RC:-0}"
+        ;;
+    *)
+        exit 0
+        ;;
+esac
+STUB
+    chmod +x "$dir/bin/gcloud"
+
+    # Stub share_gaia.sh inside fake repo
+    cat >"$dir/mnt/astro-research/scripts/share_gaia.sh" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "share_gaia $*" >>"$STUB_LOG"
+run_dir="$1"
+printf 'dummy-tar\n' >"$(dirname "$run_dir")/run-100pct.tar"
+STUB
+    chmod +x "$dir/mnt/astro-research/scripts/share_gaia.sh"
+
+    # Stub python/bright_stars.py inside fake repo
+    cat >"$dir/mnt/astro-research/python/bright_stars.py" <<'STUB'
+import argparse, os, pathlib
+p = argparse.ArgumentParser()
+p.add_argument("run")
+p.add_argument("-o", "--out", required=True)
+a = p.parse_args()
+with open(os.environ["STUB_LOG"], "a") as f:
+    f.write(f"bright_stars {a.run} -o {a.out}\n")
+pathlib.Path(a.out).write_text("event_id,source_id,kind,vet_status,vet_reasons,result\n")
+STUB
+
+    printf '%s\n' "$dir"
+}
+
+echo "=== 1. Syntax checks ==="
+bash -n "$SCRIPT" && pass "gcp_gaia_run.sh passes bash -n" || fail "gcp_gaia_run.sh bash -n"
+"$SCRIPT" render-runner "$TMP_ROOT/runner-syntax.sh" --mode full --gcs-bucket gs://example-bucket/gaia --hours 12
+bash -n "$TMP_ROOT/runner-syntax.sh" && pass "rendered runner passes bash -n" || fail "rendered runner bash -n"
+"$SCRIPT" render-startup "$TMP_ROOT/startup-syntax.sh" --mode full --gcs-bucket gs://example-bucket/gaia --ref deadbeef
+bash -n "$TMP_ROOT/startup-syntax.sh" && pass "rendered startup script passes bash -n" || fail "rendered startup bash -n"
+
+startup_txt="$(cat "$TMP_ROOT/startup-syntax.sh")"
+assert_contains "$startup_txt" "export HOME=/root" "startup sets HOME=/root"
+assert_contains "$startup_txt" "DPkg::Lock::Timeout=600" "startup uses apt DPkg lock timeout"
+assert_contains "$startup_txt" "trap 'on_setup_error \$LINENO' ERR" "startup traps setup errors to poweroff"
+assert_contains "$startup_txt" 'git clone "$REPO_URL" "$REPO_DIR"' "startup uses full git clone for commit SHA --ref support"
+assert_not_contains "$startup_txt" "--single-branch" "startup does not restrict clone with --single-branch"
+assert_contains "$startup_txt" "numpy pyarrow" "startup pre-installs numpy and pyarrow"
+assert_contains "$startup_txt" "gaia-sync.timer" "startup installs periodic GCS sync timer"
+assert_contains "$startup_txt" "RequiresMountsFor=/mnt/gaia" "systemd unit waits for /mnt/gaia mount"
+
+echo "=== 2. Pre-flight CLI validation & dry-run ==="
+set +e
+gpu_out="$("$SCRIPT" create --gpu on --dry-run 2>&1)"
+gpu_rc=$?
+set -e
+assert_eq "$gpu_rc" "2" "--gpu option is rejected with exit 2"
+assert_contains "$gpu_out" "not supported" "--gpu rejection explains CPU-only mode"
+
+set +e
+c3_bad="$("$SCRIPT" create --machine c3-highcpu-22 --dry-run 2>&1)"
+c3_bad_rc=$?
+set -e
+assert_eq "$c3_bad_rc" "2" "c3-highcpu-22 + pd-standard is rejected"
+assert_contains "$c3_bad" "pd-balanced" "c3 rejection recommends pd-balanced"
+
+c3_ok="$("$SCRIPT" create --machine c3-highcpu-22 --disk-type pd-balanced --dry-run 2>&1)"
+assert_contains "$c3_ok" "--type pd-balanced" "c3-highcpu-22 + pd-balanced passes dry-run"
+
+set +e
+c4_bad="$("$SCRIPT" create --machine c4-highcpu-16 --disk-type pd-balanced --dry-run 2>&1)"
+c4_bad_rc=$?
+set -e
+assert_eq "$c4_bad_rc" "2" "c4-highcpu-16 + pd-balanced is rejected"
+
+c4_ok="$("$SCRIPT" create --machine c4-highcpu-16 --disk-type hyperdisk-balanced --dry-run 2>&1)"
+assert_contains "$c4_ok" "--boot-disk-type=hyperdisk-balanced" "c4 uses hyperdisk-balanced boot disk"
+
+set +e
+share_bad="$("$SCRIPT" create --mode test --share 1/2 --dry-run 2>&1)"
+share_bad_rc=$?
+set -e
+assert_eq "$share_bad_rc" "2" "--share rejected outside --mode full"
+
+dry_full="$("$SCRIPT" create --mode full --dry-run 2>&1)"
+assert_contains "$dry_full" "--size 800GB" "default disk size is 800GB"
+assert_contains "$dry_full" "--provisioning-model=SPOT" "Spot provisioning enabled"
+assert_contains "$dry_full" "--instance-termination-action=STOP" "STOP action enabled"
+assert_contains "$dry_full" "--termination-time=" "hard non-resetting --termination-time enabled"
+assert_not_contains "$dry_full" "--max-run-duration" "does not use resetting --max-run-duration"
+assert_contains "$dry_full" "network-tier=STANDARD" "Standard Tier networking enabled"
+
+dry_start="$("$SCRIPT" start --extend-hours 4 --dry-run 2>&1)"
+assert_contains "$dry_start" "set-scheduling" "start --extend-hours calls set-scheduling"
+assert_contains "$dry_start" "--termination-time=" "start --extend-hours passes new termination-time"
+
+echo "=== 3. Same-region GCS guard ==="
+sb="$(make_sandbox gcs_region)"
+set +e
+cross_out="$(PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_BUCKET_LOC="US" \
+    "$SCRIPT" create --zone europe-north1-a --gcs-bucket gs://us-bucket/gaia 2>&1)"
+cross_rc=$?
+set -e
+assert_eq "$cross_rc" "1" "create refuses cross-region GCS bucket"
+assert_contains "$cross_out" "Refusing cross-region GCS bucket" "cross-region refusal message shown"
+
+set +e
+cross_up_out="$(PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_BUCKET_LOC="EUROPE-WEST1" \
+    "$SCRIPT" upload-gcs gs://west-bucket/gaia --zone europe-north1-a 2>&1)"
+cross_up_rc=$?
+set -e
+assert_eq "$cross_up_rc" "1" "upload-gcs refuses mismatched regional GCS bucket"
+
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_BUCKET_LOC="EUROPE-NORTH1" GAIA_STATE_DIR="$sb/state" \
+    "$SCRIPT" upload-gcs gs://north-bucket/gaia --zone europe-north1-a >/dev/null
+pass "same-region GCS bucket (case-insensitive) succeeds"
+
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_BUCKET_LOC="US" GAIA_STATE_DIR="$sb/state" \
+    "$SCRIPT" upload-gcs gs://us-bucket/gaia --zone europe-north1-a --allow-cross-region >/dev/null 2>&1
+pass "--allow-cross-region overrides region guard"
+
+echo "=== 4. Generated runner exit code 0 (single VM + bright_stars + share_gaia + GCS + halt + poweroff) ==="
+sb="$(make_sandbox rc0)"
+"$SCRIPT" render-runner "$sb/runner.sh" --mode full --gcs-bucket gs://north-bucket/gaia
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_SURVEY_RC=0 \
+    GAIA_MOUNT_DIR="$sb/mnt" GAIA_RETRY_SLEEP=0 "$sb/runner.sh" >/dev/null
+log="$(cat "$sb/calls.log")"
+state="$(cat "$sb/mnt/.runner-state")"
+assert_contains "$log" "--gpu off" "runner passes --gpu off to survey"
+assert_contains "$log" "bright_stars $sb/mnt/run -o $sb/mnt/run/bright-stars.csv" "rc=0 runs bright_stars.py"
+assert_contains "$log" "share_gaia $sb/mnt/run" "rc=0 runs share_gaia.sh"
+assert_contains "$log" "gcloud storage rsync -r $sb/mnt/run gs://north-bucket/gaia/run" "rc=0 rsyncs run folder"
+assert_contains "$log" "gcloud storage cp $sb/mnt/run-100pct.tar gs://north-bucket/gaia/" "rc=0 uploads compact tar"
+assert_contains "$log" "gcloud storage cp $sb/mnt/run/bright-stars.csv gs://north-bucket/gaia/bright-stars.csv" "rc=0 uploads bright-stars.csv"
+assert_contains "$log" "systemctl poweroff" "rc=0 powers off VM"
+assert_contains "$state" "STATE=completed" "rc=0 records STATE=completed"
+assert_contains "$state" "BRIGHT_STARS_STATUS=ok" "rc=0 records BRIGHT_STARS_STATUS=ok"
+assert_contains "$state" "EXPORT_STATUS=ok" "rc=0 records EXPORT_STATUS=ok"
+assert_contains "$state" "UPLOAD_STATUS=ok" "rc=0 records UPLOAD_STATUS=ok"
+assert_file_exists "$sb/mnt/.runner-halt" "rc=0 writes .runner-halt"
+
+echo "=== 5. Re-running after .runner-halt stays up without powering off (Point 3) ==="
+: >"$sb/calls.log"
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_SURVEY_RC=0 \
+    GAIA_MOUNT_DIR="$sb/mnt" GAIA_RETRY_SLEEP=0 "$sb/runner.sh" >/dev/null
+log_after="$(cat "$sb/calls.log")"
+assert_not_contains "$log_after" "survey " "halted boot does not run survey"
+assert_not_contains "$log_after" "systemctl poweroff" "halted boot does NOT power off VM"
+
+echo "=== 6. Multi-VM --share skips bright_stars.py (Point 13) ==="
+sb="$(make_sandbox share_rc0)"
+"$SCRIPT" render-runner "$sb/runner.sh" --mode full --share 1/2 --gcs-bucket gs://north-bucket/gaia
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_SURVEY_RC=0 \
+    GAIA_MOUNT_DIR="$sb/mnt" GAIA_RETRY_SLEEP=0 "$sb/runner.sh" >/dev/null
+assert_not_contains "$(cat "$sb/calls.log")" "bright_stars" "--share skips bright_stars.py"
+assert_contains "$(cat "$sb/mnt/.runner-state")" "BRIGHT_STARS_STATUS=skipped_share" "--share records skipped_share"
+
+echo "=== 7. Terminal exit codes 3, 4, 5 upload, halt, poweroff, and exit 0 (Points 1 & 2) ==="
+for code_pair in "3:stopped_early" "4:completed_with_failures" "5:stopped_unusual"; do
+    rc="${code_pair%%:*}"
+    expected_state="${code_pair#*:}"
+    sb="$(make_sandbox "rc_${rc}")"
+    "$SCRIPT" render-runner "$sb/runner.sh" --mode full --hours 2 --gcs-bucket gs://north-bucket/gaia
+    set +e
+    PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_SURVEY_RC="$rc" \
+        GAIA_MOUNT_DIR="$sb/mnt" GAIA_RETRY_SLEEP=0 "$sb/runner.sh" >/dev/null
+    runner_rc=$?
+    set -e
+    assert_eq "$runner_rc" "0" "exit $rc returns 0 so systemd does not restart"
+    assert_contains "$(cat "$sb/calls.log")" "gcloud storage rsync" "exit $rc syncs to GCS"
+    assert_contains "$(cat "$sb/calls.log")" "systemctl poweroff" "exit $rc powers off VM"
+    assert_contains "$(cat "$sb/mnt/.runner-state")" "STATE=${expected_state}" "exit $rc records STATE=${expected_state}"
+    assert_file_exists "$sb/mnt/.runner-halt" "exit $rc writes .runner-halt"
+done
+
+echo "=== 8. Signal interruption (130 and live SIGINT with graceful survey exit 3) ==="
+sb="$(make_sandbox rc130)"
+"$SCRIPT" render-runner "$sb/runner.sh" --mode full --gcs-bucket gs://north-bucket/gaia
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_SURVEY_RC=130 \
+    GAIA_MOUNT_DIR="$sb/mnt" GAIA_RETRY_SLEEP=0 "$sb/runner.sh" >/dev/null
+assert_file_absent "$sb/mnt/.runner-halt" "rc=130 does not set .runner-halt"
+assert_file_absent "$sb/mnt/.runner-failures" "rc=130 does not increment failures"
+assert_not_contains "$(cat "$sb/calls.log")" "systemctl poweroff" "rc=130 does not power off"
+
+sb="$(make_sandbox sigint_graceful)"
+"$SCRIPT" render-runner "$sb/runner.sh" --mode full --gcs-bucket gs://north-bucket/gaia
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_SURVEY_CATCH_INT=1 \
+    GAIA_MOUNT_DIR="$sb/mnt" GAIA_RETRY_SLEEP=0 "$sb/runner.sh" >/dev/null &
+rpid=$!
+sleep 0.3
+kill -TERM "$rpid"
+wait "$rpid"
+assert_contains "$(cat "$sb/calls.log")" "survey caught SIGINT" "runner forwards SIGTERM as SIGINT to survey"
+assert_file_absent "$sb/mnt/.runner-halt" "signal-triggered graceful exit 3 does NOT write .runner-halt"
+assert_not_contains "$(cat "$sb/calls.log")" "systemctl poweroff" "signal-triggered graceful exit 3 does NOT power off"
+assert_contains "$(cat "$sb/mnt/.runner-state")" "STATE=interrupted" "signal-triggered exit records STATE=interrupted"
+
+echo "=== 9. Repeated crash exit 1 retries 4x then halts + powers off on 5th (Point 1) ==="
+sb="$(make_sandbox crash_loop)"
+"$SCRIPT" render-runner "$sb/runner.sh" --mode full --gcs-bucket gs://north-bucket/gaia
+for i in 1 2 3 4; do
+    : >"$sb/calls.log"
+    set +e
+    PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_SURVEY_RC=1 \
+        GAIA_MOUNT_DIR="$sb/mnt" GAIA_RETRY_SLEEP=0 "$sb/runner.sh" >/dev/null 2>&1
+    rc=$?
+    set -e
+    assert_eq "$rc" "1" "crash #$i returns 1 for systemd retry"
+    assert_not_contains "$(cat "$sb/calls.log")" "systemctl poweroff" "crash #$i does not power off yet"
+    assert_file_absent "$sb/mnt/.runner-halt" "crash #$i does not set .runner-halt yet"
+done
+: >"$sb/calls.log"
+set +e
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_SURVEY_RC=1 \
+    GAIA_MOUNT_DIR="$sb/mnt" GAIA_RETRY_SLEEP=0 "$sb/runner.sh" >/dev/null 2>&1
+rc5=$?
+set -e
+assert_eq "$rc5" "0" "crash #5 exits 0 to stop systemd loop"
+assert_contains "$(cat "$sb/calls.log")" "gcloud storage rsync" "crash #5 attempts best-effort GCS sync"
+assert_contains "$(cat "$sb/calls.log")" "systemctl poweroff" "crash #5 powers off VM"
+assert_contains "$(cat "$sb/mnt/.runner-state")" "STATE=failed_max_retries" "crash #5 records failed_max_retries"
+assert_file_exists "$sb/mnt/.runner-halt" "crash #5 writes .runner-halt"
+
+echo "=== 10. Failing GCS upload retries 3x and records UPLOAD_STATUS=failed (Point 4) ==="
+sb="$(make_sandbox upload_fail)"
+"$SCRIPT" render-runner "$sb/runner.sh" --mode full --gcs-bucket gs://north-bucket/gaia
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_SURVEY_RC=0 STUB_UPLOAD_FAIL=1 \
+    GAIA_MOUNT_DIR="$sb/mnt" GAIA_RETRY_SLEEP=0 "$sb/runner.sh" >/dev/null 2>&1
+rsync_count="$(grep -c '^gcloud storage rsync ' "$sb/calls.log" || true)"
+assert_eq "$rsync_count" "3" "failing upload retries exactly 3 times"
+assert_contains "$(cat "$sb/mnt/.runner-state")" "UPLOAD_STATUS=failed" "failing upload records UPLOAD_STATUS=failed"
+assert_contains "$(cat "$sb/calls.log")" "systemctl poweroff" "terminal run still powers off so credits do not burn"
+
+echo "=== 11. Periodic --sync-only uploads without running survey or powering off ==="
+sb="$(make_sandbox sync_only)"
+"$SCRIPT" render-runner "$sb/runner.sh" --mode full --gcs-bucket gs://north-bucket/gaia
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" \
+    GAIA_MOUNT_DIR="$sb/mnt" GAIA_RETRY_SLEEP=0 "$sb/runner.sh" --sync-only >/dev/null
+log_sync="$(cat "$sb/calls.log")"
+assert_contains "$log_sync" "gcloud storage rsync" "--sync-only runs GCS rsync"
+assert_not_contains "$log_sync" "survey " "--sync-only does not invoke survey"
+assert_not_contains "$log_sync" "systemctl poweroff" "--sync-only does not power off"
+assert_file_absent "$sb/mnt/.runner-halt" "--sync-only does not write .runner-halt"
+assert_contains "$(cat "$sb/mnt/.runner-state")" "UPLOAD_STATUS=ok" "--sync-only records UPLOAD_STATUS=ok"
+
+echo "=== 12. delete --delete-disk safety gate & receipt workflow (Point 4) ==="
+sb="$(make_sandbox delete_safety)"
+set +e
+del_refused="$(PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_VM_STATUS="TERMINATED" GAIA_STATE_DIR="$sb/state" \
+    "$SCRIPT" delete --delete-disk --name test-vm --zone europe-north1-a 2>&1)"
+del_rc=$?
+set -e
+assert_eq "$del_rc" "1" "delete --delete-disk refuses without verified upload/export"
+assert_contains "$del_refused" "Refusing to delete persistent disk" "refusal explains why disk was kept"
+assert_not_contains "$(cat "$sb/calls.log")" "compute disks delete" "refused delete never calls disks delete"
+assert_not_contains "$(cat "$sb/calls.log")" "compute instances delete" "refused delete keeps VM intact for start+export"
+
+# --force bypasses the check
+: >"$sb/calls.log"
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_VM_STATUS="TERMINATED" GAIA_STATE_DIR="$sb/state" \
+    "$SCRIPT" delete --delete-disk --force --name test-vm --zone europe-north1-a >/dev/null
+assert_contains "$(cat "$sb/calls.log")" "compute disks delete test-vm-data" "delete --delete-disk --force removes disk"
+
+# Verified export creates receipt allowing delete --delete-disk without --force (even if VM already deleted!)
+: >"$sb/calls.log"
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" GAIA_STATE_DIR="$sb/state" \
+    "$SCRIPT" export --name test-vm --zone europe-north1-a --out "$sb/out" >/dev/null
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_VM_EXISTS=0 GAIA_STATE_DIR="$sb/state" \
+    "$SCRIPT" delete --delete-disk --name test-vm --zone europe-north1-a >/dev/null
+assert_contains "$(cat "$sb/calls.log")" "compute disks delete test-vm-data" "verified export receipt allows delete --delete-disk without --force even when VM already deleted"
+
+echo ""
+printf 'Summary: %d passed, %d failed\n' "$PASS" "$FAIL"
+[[ "$FAIL" -eq 0 ]]

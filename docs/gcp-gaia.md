@@ -1,6 +1,8 @@
 # Running the Full Gaia DR4 Survey on Google Cloud (AI Ultra Credits)
 
-Searching all of Gaia DR4 downloads **3.9 TB** from ESA and writes **~420 GB** of processed results ([run-manager.md](run-manager.md)). On a Google Cloud Compute Engine Spot VM, internet **ingress is free (\$0.00, unlimited)**, and the full run fits inside a single month of **Google AI Ultra** Google Cloud developer credits (**\$40/month** on AI Ultra 5x, **\$100/month** on AI Ultra 20x) — provided you avoid internet egress on the raw 420 GB store.
+> **Important:** Merge **PR #53** (bright-star readout check and updated tables) **before** starting any Gaia run on GCP, including the 1% test. PR #53 changes the event filter and output tables, so sections processed before it would become outdated and have to be recomputed.
+
+Searching all of Gaia DR4 (with PR #53) downloads **4.7 TB** from ESA and writes **~630 GB** of processed results ([run-manager.md](run-manager.md)). On a Google Cloud Compute Engine Spot VM, internet **ingress is free ($0.00, unlimited)**, and the full run fits inside a single month of **Google AI Ultra** Google Cloud developer credits (**$40/month** on AI Ultra 5x, **$100/month** on AI Ultra 20x) — provided you copy home only the compact export instead of the raw 630 GB store.
 
 ## Cost and network budget
 
@@ -8,78 +10,116 @@ All rates are indicative December 2026 GCP Spot/Standard rates; verify current r
 
 | Component | Configuration | Typical cost | Notes |
 | --- | --- | ---: | --- |
-| ESA → GCP download (3.9 TB) | Internet ingress | **\$0.00** | Unlimited free ingress on GCP; `europe-north1` / `europe-west1` sit close to ESA |
-| Compute (`./survey full`, ~2,304 vCPU-hr) | `e2-highcpu-16` Spot (`europe-north1-a`, ~6 days) | **~\$20–\$25** | `~\$0.14/hr` Spot; `europe-west1` is `~\$0.23/hr` (`~\$34` total) |
-| Faster CPU alternative | `c3-highcpu-22` Spot (`us-central1-a`, ~3–4 days) | **~\$25–\$33** | Faster AVX-512 SIMD per core (`~\$0.33/hr` Spot, 44 GB RAM) |
-| Persistent data disk (1 week) | 500 GB `pd-standard` (`\$0.04/GB-mo`) | **~\$5** | Use `--no-auto-delete` so Spot preemptions never lose completed sections |
-| Optional `changes` pass (1.5 TB) | Same VM after `survey full` (~5–6 h, 0.4 GB output) | **< \$1** | Searches changing eclipses, vanished stars, and lasting steps ([changes.md](changes.md)) |
-| Downloading results home | `scripts/share_gaia.sh` compact `.tar` (~0.35–12.5 GB) | **\$0.00** | **Standard Tier** networking includes **200 GiB/mo free** internet egress |
-| Optional full-store archive | Same-region Cloud Storage Standard (`420 GB`) | **\$8.40/mo** | In-region VM → GCS copy is \$0.00 (`Nearline` is `\$4.20/mo`) |
-| **Total for 100% of Gaia DR4** | **1-week Spot run + compact export** | **~\$25–\$40** | Fits inside 1 month of AI Ultra 5x (\$40) or 20x (\$100) credits |
+| ESA -> GCP download (4.7 TB) | Internet ingress | **$0.00** | Unlimited free ingress on GCP; `europe-north1` / `europe-west1` sit close to ESA |
+| Compute (`./survey full`, CPU-only) | `e2-highcpu-16` Spot (`europe-north1-a`, ~6 days) | **~$20-$25** | `~$0.14/hr` Spot (`--gpu off`); `europe-west1` is `~$0.23/hr` (`~$34` total) |
+| Faster CPU alternative | `c3-highcpu-22` Spot (`us-central1-a`, ~3-4 days) | **~$25-$33** | Faster AVX-512 SIMD (`~$0.33/hr` Spot, 44 GB RAM); **requires `--disk-type pd-balanced`** (adds ~$10-$12 disk over ~4 days) |
+| Persistent data disk (1 week) | 800 GB `pd-standard` (`$0.04/GB-mo`) | **~$7-$8** | `auto-delete=no` preserves finished sections across Spot preemptions; `pd-standard` works on `e2`/`n2` (not `c3`/`c4`/`n4`) |
+| Optional `changes` pass (1.5 TB) | Same VM after `survey full` (~5-6 h, 0.4 GB output) | **< $1** | Searches changing eclipses, vanished stars, and lasting steps ([changes.md](changes.md)) |
+| Downloading results home | Compact `.tar` (~0.35-12.5 GB) + `bright-stars.csv` | **$0.00** | **Standard Tier** networking includes **200 GiB/mo free** internet egress |
+| Optional full-store archive | Same-region Cloud Storage Standard (`630 GB`) | **~$13/mo** | In-region VM -> GCS copy is $0.00 (`$12.60/mo` Standard, `~$6.30/mo` Nearline) |
+| **Total for 100% of Gaia DR4** | **1-week Spot run + compact export** | **~$30-$40** | Fits inside 1 month of AI Ultra 5x ($40) or 20x ($100) credits |
+
+* **No GPU path:** `scripts/gcp_gaia_run.sh` always passes `--gpu off` and targets CPU Spot machines (`~6 days` on `e2-highcpu-16`), because the Ubuntu Spot image installs no Vulkan GPU driver.
+* **Machine and disk compatibility:** `c3`/`c3d` machines do **not** support `pd-standard` (pass `--disk-type pd-balanced`); `c4`/`n4` machines require `--disk-type hyperdisk-balanced`. The runner validates this before creating any cloud resources.
 
 ## Before you launch
 
-1. **Claim your Google AI Ultra GCP credits:** Sign in to Google AI Studio (or Google Developer Program *My Benefits*) with your AI Ultra account, link your Cloud Billing account, and check **"Auto-apply future Google Developer Program credits"**. Each monthly grant lasts 12 months.
-2. **Prepay cash floor gotcha:** If your Cloud Billing account uses Google's Prepay plan, keep a small paid deposit (typically **\$5**) above \$0. Google spends promotional credits first, but pauses resources if the prepaid cash balance reaches \$0.
-3. **Set a billing budget alert** (e.g., at \$25 / \$40 / \$80) in Cloud Billing before starting.
-4. **Never download the raw 420 GB `store/` over internet egress** (~35–50 USD beyond the free tier). Always run [scripts/share_gaia.sh](../scripts/share_gaia.sh), [quiet_dips.py](../python/quiet_dips.py), or `changes` **on the VM**, and copy home only the compact exported `.tar`.
+1. **Merge PR #53 first** before running even the 1% test.
+2. **Claim your Google AI Ultra GCP credits:** Sign in to Google AI Studio (or Google Developer Program *My Benefits*) with your AI Ultra account, link your Cloud Billing account, and check **"Auto-apply future Google Developer Program credits"**. Each monthly grant lasts 12 months.
+3. **Prepay cash floor gotcha:** If your Cloud Billing account uses Google's Prepay plan, keep a small paid deposit (typically **$5**) above $0. Google spends promotional credits first, but pauses resources if the prepaid cash balance reaches $0.
+4. **Set a billing budget alert** (e.g., at $25 / $40 / $80) in Cloud Billing before starting.
+5. **Avoid downloading the raw 630 GB `store/` over internet egress:** Standard Tier gives 200 GiB/mo free; pulling all 630 GB over the internet would cost **~$33** (vs. ~$16-$20 for the earlier 420 GB store). Always run [scripts/share_gaia.sh](../scripts/share_gaia.sh), `python/bright_stars.py`, [quiet_dips.py](../python/quiet_dips.py), or `changes` **on the VM**, and copy home only the compact exported `.tar` and `bright-stars.csv` (**$0.00** inside the 200 GiB free tier).
+
+## Built-in cost safeguards and lifecycle
+
+[scripts/gcp_gaia_run.sh](../scripts/gcp_gaia_run.sh) layers three independent guards so a stalled, crashed, or completed VM cannot silently burn credits:
+
+1. **Hard non-resetting VM wall-clock deadline (`--termination-time`):** `create` passes `--provisioning-model=SPOT --instance-termination-action=STOP --termination-time=<UTC>` (defaults: `--max-hours 4` for `test`, `192` [8 days] for `full`, `12` for `changes`; `0` disables). Unlike `--max-run-duration` — which resets to its full length every time a Spot VM stops and restarts — `--termination-time` is a fixed UTC timestamp enforced by Compute Engine across all preemptions and restarts. If the deadline has passed when you later boot the VM to fetch results, run `scripts/gcp_gaia_run.sh start --extend-hours 4`.
+2. **Terminal power-off, bounded retries, and halt marker:**
+   * `survey` exit codes **`0`** (done), **`3`** (`--hours` reached or `< 20 GB` free disk), **`4`** (finished with failed sections), and **`5`** (unusual self-check results) run post-processing, upload to GCS (if configured), write `/mnt/gaia/.runner-halt`, and run `systemctl poweroff`.
+   * Unexpected crashes (e.g. exit **`1`**) retry up to **5** times (`RestartSec=30`), then perform a best-effort GCS sync, write `/mnt/gaia/.runner-halt`, and power off.
+   * First-boot setup sets `HOME=/root`, waits up to 10 minutes for Ubuntu package locks (`apt-get -o DPkg::Lock::Timeout=600`), and powers off on setup errors.
+   * Signal stops (`SIGINT`/`SIGTERM` on Spot preemption or `stop`) exit cleanly **without** writing `.runner-halt`, so the run remains resumable.
+   * Because `/mnt/gaia/.runner-halt` tells `gaia-survey-runner.sh` to exit `0` **without powering off**, booting a finished VM with `scripts/gcp_gaia_run.sh start` leaves it quietly up while you run `status`, `export`, or `upload-gcs`. To continue an incomplete run after fixing an issue (e.g. after `--hours`), run `scripts/gcp_gaia_run.sh resume`.
+3. **Same-region GCS guard, periodic backups, and protected disk deletion:**
+   * Passing `--gcs-bucket gs://BUCKET/PREFIX` (or running `upload-gcs`) checks that the bucket's location matches the VM's region (`${ZONE%-*}`) and refuses cross-region or multi-region buckets unless `--allow-cross-region` is set.
+   * When `--gcs-bucket` is set, a `systemd` timer (`gaia-sync.timer`) syncs progress every **3 hours** (`--sync-hours 3`; `0` disables periodic sync and uploads only at the end).
+   * Every GCS upload retries up to 3 times with verification recorded in `/mnt/gaia/.runner-state` (`UPLOAD_STATUS=ok|failed`) and displayed by `status`.
+   * `scripts/gcp_gaia_run.sh delete --delete-disk` **refuses** to delete the persistent data disk unless a verified GCS upload or local export is confirmed (pass `--force` to override).
 
 ## Step-by-step workflow
 
-[scripts/gcp_gaia_run.sh](../scripts/gcp_gaia_run.sh) wraps the `gcloud` commands with Standard Tier networking, a persistent data disk (`auto-delete=no`), a `systemd` unit (`gaia-survey.service`) that auto-resumes on every reboot after Spot preemption, and automatic VM power-off on clean exit (`exit 0`).
+### 1. Dry-run and 1% test (`~1-2 hours`, `< $1`)
 
-### 1. Dry-run and 1% test (`~1–2 hours`, `< \$1`)
-
-Always validate throughput, disk I/O, and credit burn on 1% of the sky first:
+Always validate throughput, disk I/O, and credit burn on 1% of the sky (~47 GB download, ~7 GB output) first:
 
 ```sh
-# Preview exact gcloud commands without creating anything
+# Preview exact gcloud commands and --termination-time without creating anything
 scripts/gcp_gaia_run.sh create --mode test --disk-gb 60 --dry-run
 
-# Launch 1% test on a Spot VM near ESA
-scripts/gcp_gaia_run.sh create --mode test --zone europe-north1-a --machine e2-highcpu-16 --disk-gb 500
+# Launch 1% test on an 800 GB disk you will reuse for the full run
+scripts/gcp_gaia_run.sh create --mode test --zone europe-north1-a --machine e2-highcpu-16 --disk-gb 800
 ```
 
-Monitor progress at any time:
+Monitor progress at any time (shows VM state, `--termination-time`, active git commit, upload/export state, disk space, and `./survey status`):
 
 ```sh
 scripts/gcp_gaia_run.sh status
 scripts/gcp_gaia_run.sh logs
 ```
 
+* `--ref` accepts a branch, tag, or commit SHA. When creating a new VM against an existing data disk that already has `/mnt/gaia/run/run.toml`, the startup script keeps the checked-out commit (so finished sections are never invalidated) and warns if `--ref` points elsewhere; pass `--update-repo` only if you intentionally want to switch commits.
+
 ### 2. Run the full Gaia DR4 sky (keeps what the 1% test finished)
 
-Once the 1% test finishes cleanly, switch the same VM/disk (or recreate the VM reusing the existing 500 GB disk) to `--mode full`:
+Once the 1% test finishes cleanly and powers off, delete the VM (keeping the 800 GB disk) and recreate it in `--mode full` (optionally with a same-region GCS backup bucket):
 
 ```sh
 scripts/gcp_gaia_run.sh delete
-scripts/gcp_gaia_run.sh create --mode full --zone europe-north1-a --machine e2-highcpu-16 --disk-gb 500
+scripts/gcp_gaia_run.sh create --mode full \
+    --zone europe-north1-a \
+    --machine e2-highcpu-16 \
+    --disk-gb 800 \
+    --gcs-bucket gs://YOUR-EUROPE-NORTH1-BUCKET/gaia-dr4
 ```
 
-* **If Spot preempts the VM:** GCP stops the instance (`--instance-termination-action=STOP`) and leaves the 500 GB data disk intact. Restart it with `scripts/gcp_gaia_run.sh start` (or run a 1-node Managed Instance Group if you want automatic restart on preemption); `gaia-survey.service` immediately resumes from the last completed section.
-* **Parallelizing across multiple Spot VMs:** Pass `--name gaia-1 --share 1/2` and `--name gaia-2 --share 2/2` to cut wall time in half (about 3 days on two `e2-highcpu-16` VMs for the same total compute cost), then combine exports or GCS stores afterward.
-* **Optional same-region GCS backup:** Pass `--gcs-bucket gs://YOUR-EUROPE-NORTH1-BUCKET/gaia-dr4` so the VM syncs `/mnt/gaia/run` and the compact `.tar` to Cloud Storage automatically right before powering itself off.
+* **If Spot preempts the VM:** GCP stops the instance (`--instance-termination-action=STOP`) and leaves the 800 GB data disk intact. A standalone Spot VM does **not** restart itself automatically after preemption — run `scripts/gcp_gaia_run.sh start` to boot it back up, after which `gaia-survey.service` automatically resumes on boot from the last completed section.
+* **Parallelizing across multiple Spot VMs:** Pass `--name gaia-1 --share 1/2` and `--name gaia-2 --share 2/2` to cut wall time in half (about 3 days on two `e2-highcpu-16` VMs for the same total compute cost). See the bright-star note below for combining multi-VM shares.
+* **Soft time caps:** Passing `--hours H` tells `survey` to stop cleanly after `H` hours (exit `3`), sync to GCS, write `.runner-halt`, and power off.
 
-### 3. Optional `changes` run (~5–6 hours, < \$1)
+### 3. Bright-star cross-section check (`python/bright_stars.py`)
 
-After `survey full` completes (never simultaneously, since both saturate the ESA connection), you can run the 1.5 TB [changes](changes.md) search on the same VM:
+First-boot setup pre-installs `numpy` and `pyarrow` into `/mnt/gaia/astro-research/.venv`.
+
+* **Single-VM full run (no `--share`):** When `survey` finishes with exit code `0`, `gaia-survey-runner.sh` automatically runs `python python/bright_stars.py /mnt/gaia/run -o /mnt/gaia/run/bright-stars.csv` over all sections together, before running `scripts/share_gaia.sh`, uploading to GCS, and powering off. Both `export` and `upload-gcs` include `bright-stars.csv` alongside `run-*.tar`.
+* **Multi-VM `--share` runs:** `bright_stars.py` needs the `bright` tables of **every** section together, so the runner skips it on partial shares. After all share VMs finish, merge their run folders with `./survey combine`, then run `python python/bright_stars.py <combined_dir> -o bright-stars.csv`.
+
+### 4. Optional `changes` run (~5-6 hours, `< $1`)
+
+After `survey full` completes (never simultaneously, since both saturate the ESA connection), you can run the 1.5 TB [changes](changes.md) search on the same persistent disk:
 
 ```sh
 scripts/gcp_gaia_run.sh delete
-scripts/gcp_gaia_run.sh create --mode changes --zone europe-north1-a --machine e2-highcpu-16 --disk-gb 500
+scripts/gcp_gaia_run.sh create --mode changes --zone europe-north1-a --machine e2-highcpu-16 --disk-gb 800
 ```
 
-### 4. Export compact results and tear down
+### 5. Fetch results after completion and tear down
 
-Pull only the compact exported archive (well inside the 200 GiB/mo free Standard Tier egress allowance):
+When the run finishes, the VM powers itself off with `/mnt/gaia/.runner-halt` set. Boot it back up to pull your export (add `--extend-hours 4` if `--termination-time` has passed); because `.runner-halt` is present, the VM stays up quietly instead of restarting `survey` or powering off:
 
 ```sh
+scripts/gcp_gaia_run.sh start
+scripts/gcp_gaia_run.sh status
 scripts/gcp_gaia_run.sh export --out data
 ```
 
-If you want to keep the full 420 GB store for later on-cloud queries without paying for a Persistent Disk, copy it to a **same-region** Cloud Storage bucket (`\$0.00` transfer) and delete both the VM and disk:
+`export` copies the compact `run-*.tar` archive and `bright-stars.csv` into `data/` (well inside the 200 GiB/mo free Standard Tier egress allowance) and records a verified export receipt.
+
+If you also want to archive the full ~630 GB store in a **same-region** Cloud Storage bucket (`$0.00` transfer, `~$13/mo` Standard or `~$6.30/mo` Nearline) before deleting the VM and disk:
 
 ```sh
 scripts/gcp_gaia_run.sh upload-gcs gs://YOUR-EUROPE-NORTH1-BUCKET/gaia-dr4
 scripts/gcp_gaia_run.sh delete --delete-disk
 ```
+
+(`delete --delete-disk` refuses to remove the disk unless `export` or `upload-gcs` has succeeded, unless you explicitly pass `--force`.)

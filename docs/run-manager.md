@@ -35,7 +35,9 @@ Look at the settings in `run.toml` and the results of the test before the full r
 
 With `fmax = 0` in `run.toml` there is no period search. Computing then takes a few hours for everything, the download sets the pace, and the
 results take about 320 GB. Measured on 29 December 2026 over a few files with the period search and 40 without, and scaled up. No downloaded
-file is kept on disk. To avoid residential data caps, see [gcp-gaia.md](gcp-gaia.md) for running on a Google Cloud Spot VM (free 3.9 TB ingress, ~\$25–\$40 total compute + disk).
+file is kept on disk.
+
+To avoid residential data caps, see [gcp-gaia.md](gcp-gaia.md) for running on a Google Cloud Spot VM (free 4.7 TB ingress, ~$30-$40 total compute + disk).
 
 ## Options
 
