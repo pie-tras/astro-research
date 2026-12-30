@@ -428,7 +428,7 @@ write_halt_marker() {
 
 active_commit() {
     if [[ -d "$REPO_DIR/.git" ]]; then
-        git -C "$REPO_DIR" rev-parse --short HEAD 2>/dev/null || echo "unknown"
+        git -c safe.directory="$REPO_DIR" -C "$REPO_DIR" rev-parse --short HEAD 2>/dev/null || echo "unknown"
     else
         echo "unknown"
     fi
@@ -1141,7 +1141,7 @@ if systemctl list-unit-files gaia-sync.timer >/dev/null 2>&1; then
     echo "sync-timer: $(systemctl is-active gaia-sync.timer 2>/dev/null || true)"
 fi
 if [ -d /mnt/gaia/astro-research/.git ]; then
-    echo "commit: $(git -C /mnt/gaia/astro-research rev-parse --short HEAD 2>/dev/null || echo unknown)"
+    echo "commit: $(git -c safe.directory=/mnt/gaia/astro-research -C /mnt/gaia/astro-research rev-parse --short HEAD 2>/dev/null || echo unknown)"
 fi
 if [ -f /mnt/gaia/.runner-halt ]; then
     echo "--- halt marker ---"

@@ -495,6 +495,13 @@ d = page()
 assert (d["goal"], d["done"]) == (100, 3), d
 PY
 
+echo "=== 15. status uses git safe.directory for root-owned repo ==="
+sb="$(make_sandbox status_safe_dir)"
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_VM_STATUS="RUNNING" GAIA_STATE_DIR="$sb/state" \
+    "$SCRIPT" status --name test-vm --zone europe-north1-a >/dev/null
+assert_contains "$(cat "$sb/calls.log")" "git -c safe.directory=/mnt/gaia/astro-research -C /mnt/gaia/astro-research rev-parse --short HEAD" \
+    "status passes safe.directory so non-root SSH user reads root-owned repo commit"
+
 echo ""
 printf 'Summary: %d passed, %d failed\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]]
