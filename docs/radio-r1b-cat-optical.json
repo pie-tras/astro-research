@@ -3,13 +3,16 @@
   "n_r1a_seen": 6,
   "n_with_valid_ztf": 18,
   "n_ztf_nonempty": 7,
-  "n_mast_complete": 28,
+  "n_mast_complete": 29,
   "n_mast_nonempty": 16,
   "n_mast_any_overlap": 5,
   "n_mast_at_least_four_overlap": 0,
-  "n_with_valid_tess": 2,
-  "n_good_radio_epoch": 2,
-  "n_classified": 2,
+  "n_mast_standard_spoc_any": 15,
+  "n_mast_unique_tic": 14,
+  "n_selected_tess_products": 5,
+  "n_with_valid_tess": 5,
+  "n_good_radio_epoch": 4,
+  "n_classified": 4,
   "n_timing_eligible": 0,
   "n_heldout_timing_eligible": 0,
   "n_prospective_quiet": 0,
@@ -32,13 +35,19 @@
       "tess_products": [],
       "tess_errors": [],
       "ztf_error": "outside prespecified northern coverage screen",
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 7.48510036600911,
+      "motion_from_J2000_arcsec": 2.4851003660091093,
       "mast_file": {
         "bytes": 619,
         "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
       },
       "mast_rows": 0,
+      "mast_standard_spoc_matches": [],
       "mast_standard_spoc_any": false,
+      "mast_unique_tic": false,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7363,
@@ -156,13 +165,48 @@
         "bytes": 162,
         "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 16.586585402846424,
+      "motion_from_J2000_arcsec": 11.586585402846426,
       "mast_file": {
-        "bytes": 3229,
-        "sha256": "5e02c2a3c0335bc78645a891e48dc9ad9e6bb4007b7bc099425a379f39655a64"
+        "bytes": 3664,
+        "sha256": "b018ce2e4e489f70425a6e8e7e31cf867ef43738ace0748e7916924683fa134d"
       },
-      "mast_rows": 6,
+      "mast_rows": 7,
+      "mast_standard_spoc_matches": [
+        {
+          "obsid": 229895529,
+          "sector": 81,
+          "provenance": "SPOC",
+          "tic": "375621179",
+          "closest_epoch": "observation_midpoint",
+          "separation_arcsec": 1.836594486723442,
+          "epoch_separations_arcsec": {
+            "J2000": 13.118056108910967,
+            "J2015.5": 5.849054316698162,
+            "J2016": 5.617223028093717,
+            "observation_midpoint": 1.836594486723442
+          }
+        },
+        {
+          "obsid": 377987652,
+          "sector": 81,
+          "provenance": "TESS-SPOC",
+          "tic": "375621179",
+          "closest_epoch": "observation_midpoint",
+          "separation_arcsec": 1.8365937774227739,
+          "epoch_separations_arcsec": {
+            "J2000": 13.118056108910967,
+            "J2015.5": 5.849054316698162,
+            "J2016": 5.617223028093717,
+            "observation_midpoint": 1.8365937774227739
+          }
+        }
+      ],
       "mast_standard_spoc_any": true,
+      "mast_unique_tic": true,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7330,
@@ -273,13 +317,34 @@
         "bytes": 23883,
         "sha256": "f32b32169656f4ea34037cabd55d68f7fb7d034a9fe660295098a4e8bc30faf1"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 6.004141002676353,
+      "motion_from_J2000_arcsec": 1.0041410026763533,
       "mast_file": {
         "bytes": 1958,
         "sha256": "ca8e2236114c829f23fe05ef3e091ef8b2d17bfa4fa55c4791a36f467389a2c9"
       },
       "mast_rows": 3,
+      "mast_standard_spoc_matches": [
+        {
+          "obsid": 229471646,
+          "sector": 70,
+          "provenance": "TESS-SPOC",
+          "tic": "37744300",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.002387633799068701,
+          "epoch_separations_arcsec": {
+            "J2000": 0.002387633799068701,
+            "J2015.5": 0.6357962001282482,
+            "J2016": 0.6562887406619062,
+            "observation_midpoint": 0.9740813564230627
+          }
+        }
+      ],
       "mast_standard_spoc_any": true,
+      "mast_unique_tic": true,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7397,
@@ -397,13 +462,34 @@
         "bytes": 162,
         "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 11.494248324232359,
+      "motion_from_J2000_arcsec": 6.494248324232359,
       "mast_file": {
         "bytes": 2832,
-        "sha256": "75bc1403c6f133945dcd313d194a4bde8e3b6e8780df758f7943863627b794f6"
+        "sha256": "cf6dcd4044357a244fc138b02d5af3b6a25e08ffe164de8cb4025bd6707197a4"
       },
       "mast_rows": 5,
-      "mast_standard_spoc_any": false,
+      "mast_standard_spoc_matches": [
+        {
+          "obsid": 229548228,
+          "sector": 70,
+          "provenance": "TESS-SPOC",
+          "tic": "399702726",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.0030493224950842684,
+          "epoch_separations_arcsec": {
+            "J2000": 0.0030493224950842684,
+            "J2015.5": 4.107706777466097,
+            "J2016": 4.240242426509399,
+            "observation_midpoint": 6.295563902865069
+          }
+        }
+      ],
+      "mast_standard_spoc_any": true,
+      "mast_unique_tic": true,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7251,
@@ -508,7 +594,45 @@
       "n_radio": 11,
       "group": "VAST_0600+00",
       "partition": "development",
-      "tess_products": [],
+      "tess_products": [
+        {
+          "tic": "282501711",
+          "association": {
+            "tic": "282501711",
+            "closest_epoch": "J2000",
+            "separation_arcsec": 0.006780644942942955,
+            "epoch_separations_arcsec": {
+              "J2000": 0.006780644942942955,
+              "J2015.5": 4.838348883371385,
+              "J2016": 4.994236179301922,
+              "observation_midpoint": 7.8000992970789165
+            }
+          },
+          "sector": 87,
+          "obsid": 238537215,
+          "crowd": 0.989847,
+          "cadence_sec": 120.00000000000097,
+          "n_good": 15589,
+          "scatter_fraction": 0.0012812307517639542,
+          "epochs": {
+            "9469": {
+              "good_coverage": 0.0,
+              "classified_coverage": 0.0,
+              "g": null,
+              "state": "unknown",
+              "n_nominal_cadences": 7,
+              "n_quality_zero_cadences": 0,
+              "nominal_quality_counts": {
+                "4096": 7
+              }
+            }
+          },
+          "file": {
+            "bytes": 1967040,
+            "sha256": "bdc13f2be04ee66f9122d482e904a2df7824cae96c7315ed488f2f98bb7ce6af"
+          }
+        }
+      ],
       "tess_errors": [],
       "ztf": {
         "rows": 0,
@@ -521,13 +645,34 @@
         "bytes": 162,
         "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 12.638479135376796,
+      "motion_from_J2000_arcsec": 7.638479135376796,
       "mast_file": {
         "bytes": 1899,
-        "sha256": "824bb4313863c22f13bca0718620d034fbe92efc82a4bf0eb84ee149661dbd2a"
+        "sha256": "0a9b0aaad19a9a874bf97af994d4b055c6bd95e68b11af28f98063e20a2ca8f0"
       },
       "mast_rows": 3,
-      "mast_standard_spoc_any": false,
+      "mast_standard_spoc_matches": [
+        {
+          "obsid": 238537215,
+          "sector": 87,
+          "provenance": "SPOC",
+          "tic": "282501711",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.006780644942942955,
+          "epoch_separations_arcsec": {
+            "J2000": 0.006780644942942955,
+            "J2015.5": 4.838348883371385,
+            "J2016": 4.994236179301922,
+            "observation_midpoint": 7.8000992970789165
+          }
+        }
+      ],
+      "mast_standard_spoc_any": true,
+      "mast_unique_tic": true,
       "mast_any_overlap_images": 1,
+      "n_selected_tess_products": 1,
       "epochs": [
         {
           "image_id": 7415,
@@ -599,7 +744,12 @@
           "good_coverage": 0.0,
           "classified_coverage": 0.0,
           "g": null,
-          "state": "unknown"
+          "state": "unknown",
+          "n_nominal_cadences": 7,
+          "n_quality_zero_cadences": 0,
+          "nominal_quality_counts": {
+            "4096": 7
+          }
         },
         {
           "image_id": 9744,
@@ -645,13 +795,34 @@
         "bytes": 162,
         "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 18.850606933277277,
+      "motion_from_J2000_arcsec": 13.850606933277279,
       "mast_file": {
-        "bytes": 1053,
-        "sha256": "d5ebe6e0e100639028d00b0dfbbc9c07b7b7fa46b3e0e6b773c19ff1c10e2703"
+        "bytes": 2320,
+        "sha256": "992f2f056eb9ef6754f4e76d631e53b41e608035fbff77c46975f3efe98f6f00"
       },
-      "mast_rows": 1,
-      "mast_standard_spoc_any": false,
+      "mast_rows": 4,
+      "mast_standard_spoc_matches": [
+        {
+          "obsid": 245367063,
+          "sector": 88,
+          "provenance": "SPOC",
+          "tic": "266744225",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.005560092441808839,
+          "epoch_separations_arcsec": {
+            "J2000": 0.005560092441808839,
+            "J2015.5": 8.767713315934094,
+            "J2016": 9.05037880487583,
+            "observation_midpoint": 14.181375624622973
+          }
+        }
+      ],
+      "mast_standard_spoc_any": true,
+      "mast_unique_tic": true,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7337,
@@ -762,13 +933,19 @@
         "bytes": 3511,
         "sha256": "b851f40e6374d7172b71bc0c33db5a6573bd28459dad50506e86899a9154535a"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 14.226680556283911,
+      "motion_from_J2000_arcsec": 9.226680556283913,
       "mast_file": {
-        "bytes": 1055,
-        "sha256": "f4b2ac1af0cc43e197be485e46f12ec7f9f3ea75709b0a6851c8c0eb4d128e52"
+        "bytes": 1920,
+        "sha256": "7ccdfc12bd0a4bd723a1edfb1daf7ea36f3d1bef7318c8748d8c78a8ff3adc98"
       },
-      "mast_rows": 1,
+      "mast_rows": 3,
+      "mast_standard_spoc_matches": [],
       "mast_standard_spoc_any": false,
+      "mast_unique_tic": false,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7329,
@@ -886,13 +1063,19 @@
         "bytes": 162,
         "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 7.203277183902927,
+      "motion_from_J2000_arcsec": 2.203277183902926,
       "mast_file": {
         "bytes": 619,
         "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
       },
       "mast_rows": 0,
+      "mast_standard_spoc_matches": [],
       "mast_standard_spoc_any": false,
+      "mast_unique_tic": false,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 8012,
@@ -976,13 +1159,34 @@
       "tess_products": [],
       "tess_errors": [],
       "ztf_error": "outside prespecified northern coverage screen",
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 7.149504533953811,
+      "motion_from_J2000_arcsec": 2.1495045339538112,
       "mast_file": {
         "bytes": 1895,
         "sha256": "f9eba61e06abb3c68481843da00085ccebd2de21a8134e611f0716de728bca18"
       },
       "mast_rows": 3,
+      "mast_standard_spoc_matches": [
+        {
+          "obsid": 262857550,
+          "sector": 90,
+          "provenance": "SPOC",
+          "tic": "57513388",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.012614487476825866,
+          "epoch_separations_arcsec": {
+            "J2000": 0.012614487476825866,
+            "J2015.5": 1.3502082508513569,
+            "J2016": 1.3940749225455613,
+            "observation_midpoint": 2.204066385388385
+          }
+        }
+      ],
       "mast_standard_spoc_any": true,
+      "mast_unique_tic": true,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7362,
@@ -1266,13 +1470,19 @@
       "tess_products": [],
       "tess_errors": [],
       "ztf_error": "outside prespecified northern coverage screen",
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 22.70929484739915,
+      "motion_from_J2000_arcsec": 17.70929484739915,
       "mast_file": {
         "bytes": 619,
         "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
       },
       "mast_rows": 0,
+      "mast_standard_spoc_matches": [],
       "mast_standard_spoc_any": false,
+      "mast_unique_tic": false,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7514,
@@ -1382,13 +1592,19 @@
         "bytes": 162,
         "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 6.239285888977994,
+      "motion_from_J2000_arcsec": 1.239285888977994,
       "mast_file": {
         "bytes": 619,
         "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
       },
       "mast_rows": 0,
+      "mast_standard_spoc_matches": [],
       "mast_standard_spoc_any": false,
+      "mast_unique_tic": false,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7286,
@@ -1496,13 +1712,19 @@
       "tess_products": [],
       "tess_errors": [],
       "ztf_error": "outside prespecified northern coverage screen",
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 22.332272621804844,
+      "motion_from_J2000_arcsec": 17.332272621804844,
       "mast_file": {
         "bytes": 619,
         "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
       },
       "mast_rows": 0,
+      "mast_standard_spoc_matches": [],
       "mast_standard_spoc_any": false,
+      "mast_unique_tic": false,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7380,
@@ -1610,13 +1832,19 @@
       "tess_products": [],
       "tess_errors": [],
       "ztf_error": "outside prespecified northern coverage screen",
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 8.572242942612714,
+      "motion_from_J2000_arcsec": 3.5722429426127147,
       "mast_file": {
         "bytes": 619,
         "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
       },
       "mast_rows": 0,
+      "mast_standard_spoc_matches": [],
       "mast_standard_spoc_any": false,
+      "mast_unique_tic": false,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7502,
@@ -1728,13 +1956,76 @@
         "bytes": 162,
         "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 5.804294358025798,
+      "motion_from_J2000_arcsec": 0.8042943580257983,
       "mast_file": {
         "bytes": 3253,
-        "sha256": "5832cdbc8d14fa105f42f9155aaa5eca4432599b6d5e4bf66fd4cccfab6f1f2f"
+        "sha256": "ae4d401186c1f171dceca8612cbb38cf8c52600a97e16db1061a0725f2e1b32b"
       },
       "mast_rows": 6,
+      "mast_standard_spoc_matches": [
+        {
+          "obsid": 191176421,
+          "sector": 70,
+          "provenance": "SPOC",
+          "tic": "522415725",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 1.3403615272835425,
+          "epoch_separations_arcsec": {
+            "J2000": 1.3403615272835425,
+            "J2015.5": 1.8352168826599082,
+            "J2016": 1.8513061893292349,
+            "observation_midpoint": 2.101457278516958
+          }
+        },
+        {
+          "obsid": 191174929,
+          "sector": 70,
+          "provenance": "SPOC",
+          "tic": "422692360",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.00014541718525242262,
+          "epoch_separations_arcsec": {
+            "J2000": 0.00014541718525242262,
+            "J2015.5": 0.508711681093652,
+            "J2016": 0.5251258515404361,
+            "observation_midpoint": 0.7796715734501347
+          }
+        },
+        {
+          "obsid": 229623702,
+          "sector": 70,
+          "provenance": "TESS-SPOC",
+          "tic": "522415725",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 1.3403615272835425,
+          "epoch_separations_arcsec": {
+            "J2000": 1.3403615272835425,
+            "J2015.5": 1.8352168826599082,
+            "J2016": 1.8513061893292349,
+            "observation_midpoint": 2.101457339962854
+          }
+        },
+        {
+          "obsid": 229607519,
+          "sector": 70,
+          "provenance": "TESS-SPOC",
+          "tic": "422692360",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.00014541718525242262,
+          "epoch_separations_arcsec": {
+            "J2000": 0.00014541718525242262,
+            "J2015.5": 0.508711681093652,
+            "J2016": 0.5251258515404361,
+            "observation_midpoint": 0.7796716358439827
+          }
+        }
+      ],
       "mast_standard_spoc_any": true,
+      "mast_unique_tic": false,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7253,
@@ -1853,13 +2144,19 @@
         "bytes": 40871,
         "sha256": "0023d976a4878c73f5ac3ded738ae810d7da6d6cd49d6f768a7b3eff78556de0"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 6.6596827750482515,
+      "motion_from_J2000_arcsec": 1.6596827750482515,
       "mast_file": {
         "bytes": 619,
         "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
       },
       "mast_rows": 0,
+      "mast_standard_spoc_matches": [],
       "mast_standard_spoc_any": false,
+      "mast_unique_tic": false,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7505,
@@ -1969,13 +2266,48 @@
         "bytes": 162,
         "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 6.757181467564314,
+      "motion_from_J2000_arcsec": 1.7571814675643138,
       "mast_file": {
         "bytes": 2802,
         "sha256": "4a5d0d745f6325f870569ee5f1a90e852234f202fd77a837f81cc9bfb2564c1d"
       },
       "mast_rows": 5,
+      "mast_standard_spoc_matches": [
+        {
+          "obsid": 229891588,
+          "sector": 81,
+          "provenance": "SPOC",
+          "tic": "248138854",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.0015489059277452274,
+          "epoch_separations_arcsec": {
+            "J2000": 0.0015489059277452274,
+            "J2015.5": 1.1125574925158725,
+            "J2016": 1.1484183157661332,
+            "observation_midpoint": 1.7632058256294003
+          }
+        },
+        {
+          "obsid": 377941542,
+          "sector": 81,
+          "provenance": "TESS-SPOC",
+          "tic": "248138854",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.0015489059277452274,
+          "epoch_separations_arcsec": {
+            "J2000": 0.0015489059277452274,
+            "J2015.5": 1.1125574925158725,
+            "J2016": 1.1484183157661332,
+            "observation_midpoint": 1.7632059618132638
+          }
+        }
+      ],
       "mast_standard_spoc_any": true,
+      "mast_unique_tic": true,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7418,
@@ -2080,16 +2412,89 @@
       "n_radio": 10,
       "group": "VAST_0036-50",
       "partition": "development",
-      "tess_products": [],
+      "tess_products": [
+        {
+          "tic": "155991217",
+          "association": {
+            "tic": "155991217",
+            "closest_epoch": "J2000",
+            "separation_arcsec": 0.28183644574936945,
+            "epoch_separations_arcsec": {
+              "J2000": 0.28183644574936945,
+              "J2015.5": 2.6842938570442243,
+              "J2016": 2.7735114835312182,
+              "observation_midpoint": 4.146669707925083
+            }
+          },
+          "sector": 69,
+          "obsid": 182734904,
+          "crowd": 0.99990135,
+          "cadence_sec": 120.0,
+          "n_good": 14812,
+          "scatter_fraction": 0.0028923696807521314,
+          "epochs": {
+            "7746": {
+              "good_coverage": 1.0,
+              "classified_coverage": 1.0,
+              "g": 0.0,
+              "state": "off",
+              "n_nominal_cadences": 7,
+              "n_quality_zero_cadences": 7,
+              "nominal_quality_counts": {
+                "0": 7
+              }
+            }
+          },
+          "file": {
+            "bytes": 1886400,
+            "sha256": "87f3ab28f09865a1bb5129878fdaf1cde0579bfadd8b7429b04f931b4805989a"
+          }
+        }
+      ],
       "tess_errors": [],
       "ztf_error": "outside prespecified northern coverage screen",
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 9.391771368046658,
+      "motion_from_J2000_arcsec": 4.391771368046659,
       "mast_file": {
         "bytes": 3243,
-        "sha256": "4074dde55ad8a94a6f97cc03aa18de3d0e9d6b4f159db7359a591e758fe6e49e"
+        "sha256": "966fed22bd494335a2c70780b9bbc2ed150b3f19f3b06218da042033c017e666"
       },
       "mast_rows": 6,
-      "mast_standard_spoc_any": false,
+      "mast_standard_spoc_matches": [
+        {
+          "obsid": 182734904,
+          "sector": 69,
+          "provenance": "SPOC",
+          "tic": "155991217",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.28183644574936945,
+          "epoch_separations_arcsec": {
+            "J2000": 0.28183644574936945,
+            "J2015.5": 2.6842938570442243,
+            "J2016": 2.7735114835312182,
+            "observation_midpoint": 4.146669707925083
+          }
+        },
+        {
+          "obsid": 213199149,
+          "sector": 69,
+          "provenance": "TESS-SPOC",
+          "tic": "155991217",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.28183644574936945,
+          "epoch_separations_arcsec": {
+            "J2000": 0.28183644574936945,
+            "J2015.5": 2.6842938570442243,
+            "J2016": 2.7735114835312182,
+            "observation_midpoint": 4.146669707925083
+          }
+        }
+      ],
+      "mast_standard_spoc_any": true,
+      "mast_unique_tic": true,
       "mast_any_overlap_images": 1,
+      "n_selected_tess_products": 1,
       "epochs": [
         {
           "image_id": 7470,
@@ -2102,10 +2507,15 @@
         {
           "image_id": 7746,
           "mjd_start": 60188.809646990616,
-          "good_coverage": 0.0,
-          "classified_coverage": 0.0,
-          "g": null,
-          "state": "unknown"
+          "good_coverage": 1.0,
+          "classified_coverage": 1.0,
+          "g": 0.0,
+          "state": "off",
+          "n_nominal_cadences": 7,
+          "n_quality_zero_cadences": 7,
+          "nominal_quality_counts": {
+            "0": 7
+          }
         },
         {
           "image_id": 8023,
@@ -2172,10 +2582,10 @@
           "state": "unknown"
         }
       ],
-      "n_good_80": 0,
-      "n_classified": 0,
+      "n_good_80": 1,
+      "n_classified": 1,
       "independent_on": 0,
-      "independent_off": 0,
+      "independent_off": 1,
       "timing_eligible": false
     },
     {
@@ -2187,10 +2597,21 @@
       "group": "VAST_0501-43",
       "partition": "heldout",
       "tess_products": [],
-      "tess_errors": [
-        "missing metadata"
-      ],
+      "tess_errors": [],
       "ztf_error": "outside prespecified northern coverage screen",
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 6.672676717756755,
+      "motion_from_J2000_arcsec": 1.6726767177567556,
+      "mast_file": {
+        "bytes": 619,
+        "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
+      },
+      "mast_rows": 0,
+      "mast_standard_spoc_matches": [],
+      "mast_standard_spoc_any": false,
+      "mast_unique_tic": false,
+      "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7541,
@@ -2301,13 +2722,19 @@
         "bytes": 28633,
         "sha256": "79ab3329602f14f7df0bcc19fcd9f9fe49ec745e9402ad877336668a1101320b"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 6.430502509274124,
+      "motion_from_J2000_arcsec": 1.430502509274124,
       "mast_file": {
         "bytes": 619,
         "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
       },
       "mast_rows": 0,
+      "mast_standard_spoc_matches": [],
       "mast_standard_spoc_any": false,
+      "mast_unique_tic": false,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7492,
@@ -2404,16 +2831,75 @@
       "n_radio": 11,
       "group": "VAST_2049-56",
       "partition": "development",
-      "tess_products": [],
+      "tess_products": [
+        {
+          "tic": "387313600",
+          "association": {
+            "tic": "387313600",
+            "closest_epoch": "J2000",
+            "separation_arcsec": 0.003141583851672383,
+            "epoch_separations_arcsec": {
+              "J2000": 0.003141583851672383,
+              "J2015.5": 3.3111081061164334,
+              "J2016": 3.417906827361598,
+              "observation_midpoint": 5.026990072823541
+            }
+          },
+          "sector": 67,
+          "obsid": 201327186,
+          "crowd": 0.98593199,
+          "cadence_sec": 199.99999999999872,
+          "n_good": 8318,
+          "scatter_fraction": 0.016421258945874918,
+          "epochs": {
+            "7684": {
+              "good_coverage": 0.9999804538613397,
+              "classified_coverage": 0.9999804538613397,
+              "g": 0.0,
+              "state": "off",
+              "n_nominal_cadences": 5,
+              "n_quality_zero_cadences": 5,
+              "nominal_quality_counts": {
+                "0": 5
+              }
+            }
+          },
+          "file": {
+            "bytes": 1229760,
+            "sha256": "cb1e7d0bb42a7a678bd89b8cb83abfbf950d126d389f14c714b33cd5c3435ee8"
+          }
+        }
+      ],
       "tess_errors": [],
       "ztf_error": "outside prespecified northern coverage screen",
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 10.233145357607007,
+      "motion_from_J2000_arcsec": 5.233145357607008,
       "mast_file": {
         "bytes": 1963,
-        "sha256": "0adbd1e1c03e5d8fcc36ec7be0cffc3343acb66e875f131ec2e5c8e8d37cd2af"
+        "sha256": "6f99e919f3e2ff02f29426cc99ee4505e63b42f909c86ea9b0f0e9710f8d7e26"
       },
       "mast_rows": 3,
-      "mast_standard_spoc_any": false,
+      "mast_standard_spoc_matches": [
+        {
+          "obsid": 201327186,
+          "sector": 67,
+          "provenance": "TESS-SPOC",
+          "tic": "387313600",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.003141583851672383,
+          "epoch_separations_arcsec": {
+            "J2000": 0.003141583851672383,
+            "J2015.5": 3.3111081061164334,
+            "J2016": 3.417906827361598,
+            "observation_midpoint": 5.026990072823541
+          }
+        }
+      ],
+      "mast_standard_spoc_any": true,
+      "mast_unique_tic": true,
       "mast_any_overlap_images": 1,
+      "n_selected_tess_products": 1,
       "epochs": [
         {
           "image_id": 7307,
@@ -2426,10 +2912,15 @@
         {
           "image_id": 7684,
           "mjd_start": 60130.74077777797,
-          "good_coverage": 0.0,
-          "classified_coverage": 0.0,
-          "g": null,
-          "state": "unknown"
+          "good_coverage": 0.9999804538613397,
+          "classified_coverage": 0.9999804538613397,
+          "g": 0.0,
+          "state": "off",
+          "n_nominal_cadences": 5,
+          "n_quality_zero_cadences": 5,
+          "nominal_quality_counts": {
+            "0": 5
+          }
         },
         {
           "image_id": 7959,
@@ -2504,10 +2995,10 @@
           "state": "unknown"
         }
       ],
-      "n_good_80": 0,
-      "n_classified": 0,
+      "n_good_80": 1,
+      "n_classified": 1,
       "independent_on": 0,
-      "independent_off": 0,
+      "independent_off": 1,
       "timing_eligible": false
     },
     {
@@ -2531,13 +3022,48 @@
         "bytes": 162,
         "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 11.115632670474913,
+      "motion_from_J2000_arcsec": 6.115632670474912,
       "mast_file": {
         "bytes": 2370,
         "sha256": "411d3bdc615bee5bc1a535c766185e38cd3bfab0888a8af27521e88aa0f8a52c"
       },
       "mast_rows": 4,
-      "mast_standard_spoc_any": false,
+      "mast_standard_spoc_matches": [
+        {
+          "obsid": 191172303,
+          "sector": 70,
+          "provenance": "SPOC",
+          "tic": "365063993",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.007726846299596052,
+          "epoch_separations_arcsec": {
+            "J2000": 0.007726846299596052,
+            "J2015.5": 3.8754169994343055,
+            "J2016": 4.000225741958609,
+            "observation_midpoint": 5.935721782959014
+          }
+        },
+        {
+          "obsid": 229559106,
+          "sector": 70,
+          "provenance": "TESS-SPOC",
+          "tic": "365063993",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.007726846299596052,
+          "epoch_separations_arcsec": {
+            "J2000": 0.007726846299596052,
+            "J2015.5": 3.8754169994343055,
+            "J2016": 4.000225741958609,
+            "observation_midpoint": 5.935720833564886
+          }
+        }
+      ],
+      "mast_standard_spoc_any": true,
+      "mast_unique_tic": true,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7252,
@@ -2645,6 +3171,17 @@
       "tess_products": [
         {
           "tic": "353053003",
+          "association": {
+            "tic": "353053003",
+            "closest_epoch": "J2015.5",
+            "separation_arcsec": 0.03587136516750749,
+            "epoch_separations_arcsec": {
+              "J2000": 1.514077558903797,
+              "J2015.5": 0.03587136516750749,
+              "J2016": 0.07961473642739039,
+              "observation_midpoint": 0.9348017635733339
+            }
+          },
           "sector": 82,
           "obsid": 381130213,
           "crowd": 0.98649424,
@@ -2656,7 +3193,12 @@
               "good_coverage": 0.9999893131820183,
               "classified_coverage": 0.9999893131820183,
               "g": 0.0,
-              "state": "off"
+              "state": "off",
+              "n_nominal_cadences": 5,
+              "n_quality_zero_cadences": 5,
+              "nominal_quality_counts": {
+                "0": 5
+              }
             }
           },
           "file": {
@@ -2678,13 +3220,34 @@
         "bytes": 34666,
         "sha256": "7e98d848116a639371629283b3af97de59856d723996ade6bcfb5f3fe0a9bee4"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 7.434017190137382,
+      "motion_from_J2000_arcsec": 2.4340171901373826,
       "mast_file": {
         "bytes": 1968,
         "sha256": "7f2f275e7fef0b944edab51ec2c69383679c3659c1e179bff330b22616ec1723"
       },
       "mast_rows": 3,
+      "mast_standard_spoc_matches": [
+        {
+          "obsid": 381130213,
+          "sector": 82,
+          "provenance": "TESS-SPOC",
+          "tic": "353053003",
+          "closest_epoch": "J2015.5",
+          "separation_arcsec": 0.03587136516750749,
+          "epoch_separations_arcsec": {
+            "J2000": 1.514077558903797,
+            "J2015.5": 0.03587136516750749,
+            "J2016": 0.07961473642739039,
+            "observation_midpoint": 0.9348017635733339
+          }
+        }
+      ],
       "mast_standard_spoc_any": true,
+      "mast_unique_tic": true,
       "mast_any_overlap_images": 1,
+      "n_selected_tess_products": 1,
       "epochs": [
         {
           "image_id": 7433,
@@ -2740,7 +3303,12 @@
           "good_coverage": 0.9999893131820183,
           "classified_coverage": 0.9999893131820183,
           "g": 0.0,
-          "state": "off"
+          "state": "off",
+          "n_nominal_cadences": 5,
+          "n_quality_zero_cadences": 5,
+          "nominal_quality_counts": {
+            "0": 5
+          }
         },
         {
           "image_id": 9207,
@@ -2802,13 +3370,48 @@
         "bytes": 162,
         "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 7.910916484815941,
+      "motion_from_J2000_arcsec": 2.91091648481594,
       "mast_file": {
         "bytes": 2375,
-        "sha256": "2f928070eff98df4872e2bdf8559d54d21acd718b151ce0d61b6433411e88a0f"
+        "sha256": "06634717270b291af1ef8fa2fac6571550de2fc9f078870cb4d3489e375649cb"
       },
       "mast_rows": 4,
-      "mast_standard_spoc_any": false,
+      "mast_standard_spoc_matches": [
+        {
+          "obsid": 191168140,
+          "sector": 70,
+          "provenance": "SPOC",
+          "tic": "248386767",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.0051844159171153155,
+          "epoch_separations_arcsec": {
+            "J2000": 0.0051844159171153155,
+            "J2015.5": 1.8453802837292923,
+            "J2016": 1.9047866339831339,
+            "observation_midpoint": 2.8260426725438803
+          }
+        },
+        {
+          "obsid": 229542020,
+          "sector": 70,
+          "provenance": "TESS-SPOC",
+          "tic": "248386767",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.0051844159171153155,
+          "epoch_separations_arcsec": {
+            "J2000": 0.0051844159171153155,
+            "J2015.5": 1.8453802837292923,
+            "J2016": 1.9047866339831339,
+            "observation_midpoint": 2.8260422206624325
+          }
+        }
+      ],
+      "mast_standard_spoc_any": true,
+      "mast_unique_tic": true,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7251,
@@ -2916,6 +3519,17 @@
       "tess_products": [
         {
           "tic": "389423271",
+          "association": {
+            "tic": "389423271",
+            "closest_epoch": "J2000",
+            "separation_arcsec": 0.2153008525055896,
+            "epoch_separations_arcsec": {
+              "J2000": 0.2153008525055896,
+              "J2015.5": 1.2155181418819012,
+              "J2016": 1.256919450869616,
+              "observation_midpoint": 1.883399002608951
+            }
+          },
           "sector": 67,
           "obsid": 171672699,
           "crowd": 0.99827027,
@@ -2927,7 +3541,12 @@
               "good_coverage": 0.9999696014551435,
               "classified_coverage": 0.9999696014551435,
               "g": 0.0,
-              "state": "off"
+              "state": "off",
+              "n_nominal_cadences": 7,
+              "n_quality_zero_cadences": 7,
+              "nominal_quality_counts": {
+                "0": 7
+              }
             }
           },
           "file": {
@@ -2938,13 +3557,48 @@
       ],
       "tess_errors": [],
       "ztf_error": "outside prespecified northern coverage screen",
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 7.053413172620236,
+      "motion_from_J2000_arcsec": 2.053413172620237,
       "mast_file": {
         "bytes": 2376,
-        "sha256": "46d885c1f659b4428aedcbd090cd33be5005734056475a0d365413b1577c79df"
+        "sha256": "2da4f89eb944403d75d22c4295e181ff895f775945541402c1dcecae1d94143e"
       },
       "mast_rows": 4,
+      "mast_standard_spoc_matches": [
+        {
+          "obsid": 171672699,
+          "sector": 67,
+          "provenance": "SPOC",
+          "tic": "389423271",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.2153008525055896,
+          "epoch_separations_arcsec": {
+            "J2000": 0.2153008525055896,
+            "J2015.5": 1.2155181418819012,
+            "J2016": 1.256919450869616,
+            "observation_midpoint": 1.883399002608951
+          }
+        },
+        {
+          "obsid": 201330710,
+          "sector": 67,
+          "provenance": "TESS-SPOC",
+          "tic": "389423271",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.2153008525055896,
+          "epoch_separations_arcsec": {
+            "J2000": 0.2153008525055896,
+            "J2015.5": 1.2155181418819012,
+            "J2016": 1.256919450869616,
+            "observation_midpoint": 1.8833992139855995
+          }
+        }
+      ],
       "mast_standard_spoc_any": true,
+      "mast_unique_tic": true,
       "mast_any_overlap_images": 1,
+      "n_selected_tess_products": 1,
       "epochs": [
         {
           "image_id": 7308,
@@ -2960,7 +3614,12 @@
           "good_coverage": 0.9999696014551435,
           "classified_coverage": 0.9999696014551435,
           "g": 0.0,
-          "state": "off"
+          "state": "off",
+          "n_nominal_cadences": 7,
+          "n_quality_zero_cadences": 7,
+          "nominal_quality_counts": {
+            "0": 7
+          }
         },
         {
           "image_id": 7964,
@@ -3062,13 +3721,34 @@
         "bytes": 162,
         "sha256": "d35b7925f47f608072ad81c389b36e208216ae1a595ed8ba811c945cf77d7a34"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 5.865737957681498,
+      "motion_from_J2000_arcsec": 0.865737957681498,
       "mast_file": {
         "bytes": 2823,
-        "sha256": "a62acf18d3746e3adb59f9e76332b820d11267184d1fde5a9b368d73cae65854"
+        "sha256": "6d48e0ab84fa6b82705cc450efeafa1aa3e16245cd24d9a0137462b98c60735c"
       },
       "mast_rows": 5,
+      "mast_standard_spoc_matches": [
+        {
+          "obsid": 229525317,
+          "sector": 70,
+          "provenance": "TESS-SPOC",
+          "tic": "262590167",
+          "closest_epoch": "J2000",
+          "separation_arcsec": 0.05504327236836242,
+          "epoch_separations_arcsec": {
+            "J2000": 0.05504327236836242,
+            "J2015.5": 0.5955780629266088,
+            "J2016": 0.6132267584770118,
+            "observation_midpoint": 0.8870161726358834
+          }
+        }
+      ],
       "mast_standard_spoc_any": true,
+      "mast_unique_tic": true,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7454,
@@ -3176,13 +3856,19 @@
       "tess_products": [],
       "tess_errors": [],
       "ztf_error": "outside prespecified northern coverage screen",
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 12.326823285657019,
+      "motion_from_J2000_arcsec": 7.326823285657019,
       "mast_file": {
         "bytes": 619,
         "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
       },
       "mast_rows": 0,
+      "mast_standard_spoc_matches": [],
       "mast_standard_spoc_any": false,
+      "mast_unique_tic": false,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7506,
@@ -3282,13 +3968,19 @@
       "tess_products": [],
       "tess_errors": [],
       "ztf_error": "outside prespecified northern coverage screen",
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 16.196554328381936,
+      "motion_from_J2000_arcsec": 11.196554328381934,
       "mast_file": {
         "bytes": 619,
         "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
       },
       "mast_rows": 0,
+      "mast_standard_spoc_matches": [],
       "mast_standard_spoc_any": false,
+      "mast_unique_tic": false,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7306,
@@ -3407,13 +4099,19 @@
         "bytes": 12082,
         "sha256": "4ce42e02e4e7e8ab0d608f3bb994a4f450b1b4d59b530e659edef3812a5a39db"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 9.91332121435555,
+      "motion_from_J2000_arcsec": 4.91332121435555,
       "mast_file": {
         "bytes": 619,
         "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
       },
       "mast_rows": 0,
+      "mast_standard_spoc_matches": [],
       "mast_standard_spoc_any": false,
+      "mast_unique_tic": false,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7405,
@@ -3532,13 +4230,19 @@
         "bytes": 48893,
         "sha256": "4f88bb6ee404004af62d1089eec4aa240856acd231e5348b99b6ef0591dbd4fe"
       },
+      "ztf_reused_from_previous_result": true,
+      "mast_search_radius_arcsec": 7.6565986262040155,
+      "motion_from_J2000_arcsec": 2.6565986262040155,
       "mast_file": {
         "bytes": 619,
         "sha256": "7a4260a51128fcc3a19af534ebe0967e71ad6b1c6ea2e02b8c74670e47317c0c"
       },
       "mast_rows": 0,
+      "mast_standard_spoc_matches": [],
       "mast_standard_spoc_any": false,
+      "mast_unique_tic": false,
       "mast_any_overlap_images": 0,
+      "n_selected_tess_products": 0,
       "epochs": [
         {
           "image_id": 7405,
@@ -3649,17 +4353,9 @@
       "label": "MAST 13399649",
       "file": "mast-13399649.json",
       "curl_exit": 0,
-      "http_and_bytes": "200 3229",
+      "http_and_bytes": "200 3664",
       "error": null,
-      "saved_bytes": 3229
-    },
-    {
-      "label": "ZTF 13399649",
-      "file": "ztf-13399649.csv",
-      "curl_exit": 0,
-      "http_and_bytes": "200 162",
-      "error": null,
-      "saved_bytes": 162
+      "saved_bytes": 3664
     },
     {
       "label": "MAST 13855961",
@@ -3670,28 +4366,12 @@
       "saved_bytes": 1958
     },
     {
-      "label": "ZTF 13855961",
-      "file": "ztf-13855961.csv",
-      "curl_exit": 0,
-      "http_and_bytes": "200 23883",
-      "error": null,
-      "saved_bytes": 23883
-    },
-    {
       "label": "MAST 13310351",
       "file": "mast-13310351.json",
       "curl_exit": 0,
       "http_and_bytes": "200 2832",
       "error": null,
       "saved_bytes": 2832
-    },
-    {
-      "label": "ZTF 13310351",
-      "file": "ztf-13310351.csv",
-      "curl_exit": 0,
-      "http_and_bytes": "200 162",
-      "error": null,
-      "saved_bytes": 162
     },
     {
       "label": "MAST 13497959",
@@ -3702,44 +4382,20 @@
       "saved_bytes": 1899
     },
     {
-      "label": "ZTF 13497959",
-      "file": "ztf-13497959.csv",
-      "curl_exit": 0,
-      "http_and_bytes": "200 162",
-      "error": null,
-      "saved_bytes": 162
-    },
-    {
       "label": "MAST 14164377",
       "file": "mast-14164377.json",
       "curl_exit": 0,
-      "http_and_bytes": "200 1053",
+      "http_and_bytes": "200 2320",
       "error": null,
-      "saved_bytes": 1053
-    },
-    {
-      "label": "ZTF 14164377",
-      "file": "ztf-14164377.csv",
-      "curl_exit": 0,
-      "http_and_bytes": "200 162",
-      "error": null,
-      "saved_bytes": 162
+      "saved_bytes": 2320
     },
     {
       "label": "MAST 13873418",
       "file": "mast-13873418.json",
       "curl_exit": 0,
-      "http_and_bytes": "200 1055",
+      "http_and_bytes": "200 1920",
       "error": null,
-      "saved_bytes": 1055
-    },
-    {
-      "label": "ZTF 13873418",
-      "file": "ztf-13873418.csv",
-      "curl_exit": 0,
-      "http_and_bytes": "200 3511",
-      "error": null,
-      "saved_bytes": 3511
+      "saved_bytes": 1920
     },
     {
       "label": "MAST 14961585",
@@ -3748,14 +4404,6 @@
       "http_and_bytes": "200 619",
       "error": null,
       "saved_bytes": 619
-    },
-    {
-      "label": "ZTF 14961585",
-      "file": "ztf-14961585.csv",
-      "curl_exit": 0,
-      "http_and_bytes": "200 162",
-      "error": null,
-      "saved_bytes": 162
     },
     {
       "label": "MAST 15219346",
@@ -3782,14 +4430,6 @@
       "saved_bytes": 619
     },
     {
-      "label": "ZTF 13983636",
-      "file": "ztf-13983636.csv",
-      "curl_exit": 0,
-      "http_and_bytes": "200 162",
-      "error": null,
-      "saved_bytes": 162
-    },
-    {
       "label": "MAST 15304967",
       "file": "mast-15304967.json",
       "curl_exit": 0,
@@ -3814,14 +4454,6 @@
       "saved_bytes": 3253
     },
     {
-      "label": "ZTF 13629007",
-      "file": "ztf-13629007.csv",
-      "curl_exit": 0,
-      "http_and_bytes": "200 162",
-      "error": null,
-      "saved_bytes": 162
-    },
-    {
       "label": "MAST 13731561",
       "file": "mast-13731561.json",
       "curl_exit": 0,
@@ -3830,28 +4462,12 @@
       "saved_bytes": 619
     },
     {
-      "label": "ZTF 13731561",
-      "file": "ztf-13731561.csv",
-      "curl_exit": 0,
-      "http_and_bytes": "200 40871",
-      "error": null,
-      "saved_bytes": 40871
-    },
-    {
       "label": "MAST 13504521",
       "file": "mast-13504521.json",
       "curl_exit": 0,
       "http_and_bytes": "200 2802",
       "error": null,
       "saved_bytes": 2802
-    },
-    {
-      "label": "ZTF 13504521",
-      "file": "ztf-13504521.csv",
-      "curl_exit": 0,
-      "http_and_bytes": "200 162",
-      "error": null,
-      "saved_bytes": 162
     },
     {
       "label": "MAST 14830692",
@@ -3864,10 +4480,10 @@
     {
       "label": "MAST 15007421",
       "file": "mast-15007421.json",
-      "curl_exit": 28,
-      "http_and_bytes": "000 0",
-      "error": "curl: (28) Operation timed out after 45002 milliseconds with 0 bytes received",
-      "saved_bytes": 0
+      "curl_exit": 0,
+      "http_and_bytes": "200 619",
+      "error": null,
+      "saved_bytes": 619
     },
     {
       "label": "MAST 15395252",
@@ -3876,14 +4492,6 @@
       "http_and_bytes": "200 619",
       "error": null,
       "saved_bytes": 619
-    },
-    {
-      "label": "ZTF 15395252",
-      "file": "ztf-15395252.csv",
-      "curl_exit": 0,
-      "http_and_bytes": "200 28633",
-      "error": null,
-      "saved_bytes": 28633
     },
     {
       "label": "MAST 15141969",
@@ -3902,14 +4510,6 @@
       "saved_bytes": 2370
     },
     {
-      "label": "ZTF 13305108",
-      "file": "ztf-13305108.csv",
-      "curl_exit": 0,
-      "http_and_bytes": "200 162",
-      "error": null,
-      "saved_bytes": 162
-    },
-    {
       "label": "MAST 13542541",
       "file": "mast-13542541.json",
       "curl_exit": 0,
@@ -3918,28 +4518,12 @@
       "saved_bytes": 1968
     },
     {
-      "label": "ZTF 13542541",
-      "file": "ztf-13542541.csv",
-      "curl_exit": 0,
-      "http_and_bytes": "200 34666",
-      "error": null,
-      "saved_bytes": 34666
-    },
-    {
       "label": "MAST 13308362",
       "file": "mast-13308362.json",
       "curl_exit": 0,
       "http_and_bytes": "200 2375",
       "error": null,
       "saved_bytes": 2375
-    },
-    {
-      "label": "ZTF 13308362",
-      "file": "ztf-13308362.csv",
-      "curl_exit": 0,
-      "http_and_bytes": "200 162",
-      "error": null,
-      "saved_bytes": 162
     },
     {
       "label": "MAST 14888823",
@@ -3956,14 +4540,6 @@
       "http_and_bytes": "200 2823",
       "error": null,
       "saved_bytes": 2823
-    },
-    {
-      "label": "ZTF 13572974",
-      "file": "ztf-13572974.csv",
-      "curl_exit": 0,
-      "http_and_bytes": "200 162",
-      "error": null,
-      "saved_bytes": 162
     },
     {
       "label": "MAST 14913483",
@@ -3990,14 +4566,6 @@
       "saved_bytes": 619
     },
     {
-      "label": "ZTF 13764594",
-      "file": "ztf-13764594.csv",
-      "curl_exit": 0,
-      "http_and_bytes": "200 12082",
-      "error": null,
-      "saved_bytes": 12082
-    },
-    {
       "label": "MAST 13851972",
       "file": "mast-13851972.json",
       "curl_exit": 0,
@@ -4006,12 +4574,28 @@
       "saved_bytes": 619
     },
     {
-      "label": "ZTF 13851972",
-      "file": "ztf-13851972.csv",
+      "label": "TESS 13497959 sector 87",
+      "file": "tess-13497959-238537215.fits",
       "curl_exit": 0,
-      "http_and_bytes": "200 48893",
+      "http_and_bytes": "200 1967040",
       "error": null,
-      "saved_bytes": 48893
+      "saved_bytes": 1967040
+    },
+    {
+      "label": "TESS 14830692 sector 69",
+      "file": "tess-14830692-182734904.fits",
+      "curl_exit": 0,
+      "http_and_bytes": "200 1886400",
+      "error": null,
+      "saved_bytes": 1886400
+    },
+    {
+      "label": "TESS 15141969 sector 67",
+      "file": "tess-15141969-201327186.fits",
+      "curl_exit": 0,
+      "http_and_bytes": "200 1229760",
+      "error": null,
+      "saved_bytes": 1229760
     },
     {
       "label": "TESS 13542541 sector 82",
@@ -4030,5 +4614,155 @@
       "saved_bytes": 2027520
     }
   ],
-  "downloaded_bytes": 3412603
+  "downloaded_bytes": 8304668,
+  "prior_ztf_result": {
+    "bytes": 105891,
+    "sha256": "7c1ef30049b26be082e4e1dfadc2c59d1638b865b07fa379b88ef4d2fec0c6c1"
+  },
+  "prior_ztf_requests": [
+    {
+      "label": "ZTF 13399649",
+      "file": "ztf-13399649.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "ZTF 13855961",
+      "file": "ztf-13855961.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 23883",
+      "error": null,
+      "saved_bytes": 23883
+    },
+    {
+      "label": "ZTF 13310351",
+      "file": "ztf-13310351.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "ZTF 13497959",
+      "file": "ztf-13497959.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "ZTF 14164377",
+      "file": "ztf-14164377.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "ZTF 13873418",
+      "file": "ztf-13873418.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 3511",
+      "error": null,
+      "saved_bytes": 3511
+    },
+    {
+      "label": "ZTF 14961585",
+      "file": "ztf-14961585.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "ZTF 13983636",
+      "file": "ztf-13983636.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "ZTF 13629007",
+      "file": "ztf-13629007.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "ZTF 13731561",
+      "file": "ztf-13731561.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 40871",
+      "error": null,
+      "saved_bytes": 40871
+    },
+    {
+      "label": "ZTF 13504521",
+      "file": "ztf-13504521.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "ZTF 15395252",
+      "file": "ztf-15395252.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 28633",
+      "error": null,
+      "saved_bytes": 28633
+    },
+    {
+      "label": "ZTF 13305108",
+      "file": "ztf-13305108.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "ZTF 13542541",
+      "file": "ztf-13542541.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 34666",
+      "error": null,
+      "saved_bytes": 34666
+    },
+    {
+      "label": "ZTF 13308362",
+      "file": "ztf-13308362.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "ZTF 13572974",
+      "file": "ztf-13572974.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 162",
+      "error": null,
+      "saved_bytes": 162
+    },
+    {
+      "label": "ZTF 13764594",
+      "file": "ztf-13764594.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 12082",
+      "error": null,
+      "saved_bytes": 12082
+    },
+    {
+      "label": "ZTF 13851972",
+      "file": "ztf-13851972.csv",
+      "curl_exit": 0,
+      "http_and_bytes": "200 48893",
+      "error": null,
+      "saved_bytes": 48893
+    }
+  ]
 }
