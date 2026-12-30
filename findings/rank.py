@@ -115,9 +115,11 @@ def variables():
                     f"in {again.unused_images:.0f} unused images (correlation {again.repeat_corr:.2f})")
         if again.period_hours == again.period_hours:
             why += f"; period about {again.period_hours:.1f} hours, or half or twice that"
-        if o is not None and not x.known:
+        if o is not None and (not x.known or x.known.startswith("OGLE4:")):
             why += f"; {o.ogle} is {o.separation_arcsec:.2f} arcsec away"
-            if not o.matched:
+            if not o.matched and o.ogle in x.known:
+                why += ", the same star because the periods agree (docs/roman-lmc-search.md)"
+            elif not o.matched:
                 why += ", too far to call it the same star"
             elif o.fold_explains == o.fold_explains:
                 why += (f" and our curve {'follows' if o.other_periods_as_good < 0.05 else 'does not clearly follow'} "

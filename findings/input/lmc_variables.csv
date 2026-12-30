@@ -1,153 +1,153 @@
 event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence,three_point_share,straight_line_share,known,published_as,unvetted_in
-160930382053599,variable,80.465197,-69.4640074,119.1,76,34.48,108.0,972.2,0.977,0.321,0.566,,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160910862054750,variable,80.4554335,-69.4524917,97.1,14,25.44,15.0,,,,,,,
-161281282045101,variable,80.6406485,-69.5489831,93.4,31,90.69,79.0,539.0,0.97,0.452,0.039,,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161093442047625,variable,80.5467291,-69.5237424,92.0,99,35.44,130.0,610.0,0.969,0.208,0.463,,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161153182044508,variable,80.5765987,-69.5549175,91.5,120,11.49,130.0,1200.3,0.953,0.125,0.146,,,roman-lmc-short-brightening-event-search; roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161289042054547,variable,80.6445211,-69.4545288,91.2,117,40.69,130.0,1222.9,0.953,0.147,0.009,,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160930382053599,variable,80.465197,-69.4640074,119.1,76,34.48,108.0,972.2,0.977,0.321,0.566,OGLE4:OGLE-LMC-ECL-13722:ecl/NC,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160910862054750,variable,80.4554335,-69.4524917,97.1,14,25.44,15.0,,,,,OGLE4:OGLE-LMC-ECL-13707:ecl/NC,,
+161281282045101,variable,80.6406485,-69.5489831,93.4,31,90.69,79.0,539.0,0.97,0.452,0.039,OGLE4:OGLE-LMC-ECL-14049:ecl/NC; GaiaDR3:4657986697944208640:ECL,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161093442047625,variable,80.5467291,-69.5237424,92.0,99,35.44,130.0,610.0,0.969,0.208,0.463,OGLE4:OGLE-LMC-ECL-13870:ecl/NC,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161153182044508,variable,80.5765987,-69.5549175,91.5,120,11.49,130.0,1200.3,0.953,0.125,0.146,OGLE4:OGLE-LMC-ECL-13928:ecl/NC,,roman-lmc-short-brightening-event-search; roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161289042054547,variable,80.6445211,-69.4545288,91.2,117,40.69,130.0,1222.9,0.953,0.147,0.009,OGLE4:OGLE-LMC-RRLYR-13223:rrlyr/RRab,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161264962050955,variable,80.6324818,-69.490449,91.0,116,46.96,130.0,1012.9,0.915,0.143,0.0,Gaia DR4 variable (RR),,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160812942055002,variable,80.4064722,-69.4499738,86.3,121,73.89,130.0,1124.9,0.968,0.135,0.051,,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160997282055990,variable,80.4986497,-69.4400922,79.2,66,17.99,130.0,530.2,0.977,0.206,0.471,,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160812942055002,variable,80.4064722,-69.4499738,86.3,121,73.89,130.0,1124.9,0.968,0.135,0.051,"OGLE4:OGLE-LMC-ECL-13622:ecl/NC; VMC-DR7-varCat:vmc J052137.53-692659.83 (pmax=1.00, KsAmp=0.25); GaiaDR3:4657988514695071232:ECL",roman-lmc-wfi01-shallow-dips,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160997282055990,variable,80.4986497,-69.4400922,79.2,66,17.99,130.0,530.2,0.977,0.206,0.471,OGLE4:OGLE-LMC-ECL-13774:ecl/NC,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160991282054808,variable,80.4956412,-69.4519114,78.6,102,15.91,130.0,452.4,0.981,0.267,0.226,OGLE3:OGLE-LMC-ECL-13767:ecl/ESD,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161069602053699,variable,80.5348039,-69.4630041,72.5,111,44.39,130.0,800.3,0.954,0.141,0.001,Gaia DR4 variable (RR),,roman-lmc-short-period-variable-candidates
-161380402051326,transient,80.6902089,-69.4867303,65.8,22,,,,,,,,,
-161130302045661,variable,80.5651569,-69.5433865,65.7,85,7.14,106.0,498.9,0.95,0.181,0.548,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161069602053699,variable,80.5348039,-69.4630041,72.5,111,44.39,130.0,800.3,0.954,0.141,0.001,Gaia DR4 variable (RR); JWST-Wang2025:Seq304:RR,,roman-lmc-short-period-variable-candidates
+161380402051326,transient,80.6902089,-69.4867303,65.8,22,,,,,,,OGLE4:OGLE-LMC-ECL-14154:ecl/NC,,
+161130302045661,variable,80.5651569,-69.5433865,65.7,85,7.14,106.0,498.9,0.95,0.181,0.548,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1514,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160884482052619,variable,80.4422495,-69.4738047,64.1,122,55.98,130.0,730.4,0.978,0.107,0.006,GaiaDR3var:Gaia DR3 4657988205468741632:ECL,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161380282051325,transient,80.6901431,-69.4867471,63.5,27,,,,,,,,,
-161000462045465,variable,80.5002319,-69.5453431,62.9,116,19.68,130.0,533.6,0.948,0.135,0.747,,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161380282051325,transient,80.6901431,-69.4867471,63.5,27,,,,,,,OGLE4:OGLE-LMC-ECL-14154:ecl/NC,,
+161000462045465,variable,80.5002319,-69.5453431,62.9,116,19.68,130.0,533.6,0.948,0.135,0.747,OGLE4:OGLE-LMC-ECL-13775:ecl/NC,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160864702053762,variable,80.4323594,-69.4623736,62.2,115,20.92,130.0,498.0,0.95,0.14,0.51,OGLE3:OGLE-LMC-ECL-13670:ecl/ED,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160770882052727,variable,80.3854418,-69.4727239,61.4,98,12.23,130.0,377.1,0.951,0.181,0.031,OGLE4:OGLE-LMC-ECL-48359:ecl/NC,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161022462048255,variable,80.5112316,-69.5174497,59.3,110,37.47,130.0,858.7,0.912,0.096,0.003,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161012782054292,variable,80.5063989,-69.4570778,58.5,86,10.89,103.0,296.7,0.951,0.277,0.003,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161022462048255,variable,80.5112316,-69.5174497,59.3,110,37.47,130.0,858.7,0.912,0.096,0.003,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl; JWST-Wang2025:Seq302:RR,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161012782054292,variable,80.5063989,-69.4570778,58.5,86,10.89,103.0,296.7,0.951,0.277,0.003,OGLE4:OGLE-LMC-ECL-48481:ecl/NC,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161217242047569,variable,80.6086208,-69.5243046,58.3,112,35.18,130.0,842.3,0.964,0.092,0.031,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161229502049081,variable,80.6147598,-69.509186,57.9,119,47.76,130.0,1042.8,0.982,0.072,0.033,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161291782048472,variable,80.6458975,-69.5152768,56.1,28,10.8,130.0,229.0,0.989,0.24,0.163,OGLE4:OGLE-LMC-ECL-32379:ecl/NC,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160812822047982,variable,80.4064129,-69.5201728,54.7,66,43.85,74.0,653.4,0.936,0.165,0.021,,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160812822047982,variable,80.4064129,-69.5201728,54.7,66,43.85,74.0,653.4,0.936,0.165,0.021,OGLE4:OGLE-LMC-RRLYR-12675:rrlyr/RRab; VMC-DR7:rrLy:vmc J052137.52-693112.55; GaiaDR3:4657987866225163264:RR,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161334662049674,variable,80.6673323,-69.5032575,54.7,114,43.2,130.0,583.4,0.907,0.099,0.034,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161080502051648,variable,80.5402586,-69.4835123,54.6,113,52.56,130.0,846.2,0.97,0.075,0.017,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161080502051648,variable,80.5402586,-69.4835123,54.6,113,52.56,130.0,846.2,0.97,0.075,0.017,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl; JWST-Wang2025:Seq303:RR,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160642842045803,variable,80.3214222,-69.5419663,53.5,110,53.0,130.0,353.0,0.973,0.17,0.0,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160850122056644,variable,80.4250658,-69.4335539,53.5,106,58.1,118.0,519.0,0.967,0.12,0.063,,,roman-lmc-short-period-variable-candidates
+160850122056644,variable,80.4250658,-69.4335539,53.5,106,58.1,118.0,519.0,0.967,0.12,0.063,OGLE4:OGLE-LMC-RRLYR-12711:rrlyr/RRab,,roman-lmc-short-period-variable-candidates
 161248662054610,variable,80.6243328,-69.4538994,53.3,105,10.85,130.0,425.7,0.958,0.127,0.263,,,
 160998462053543,variable,80.4992374,-69.464568,53.0,110,53.56,130.0,465.5,0.959,0.128,0.004,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160857482050898,variable,80.4287495,-69.491019,52.9,75,42.78,85.0,747.2,0.983,0.134,0.0,Gaia DR4 variable (RR),,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161386342053573,variable,80.6931714,-69.4642689,52.8,59,12.3,130.0,196.9,0.979,0.264,0.082,Gaia DR4 variable (nan),,roman-lmc-short-period-variable-candidates
-161022022052071,variable,80.5110129,-69.4792845,52.3,19,7.08,92.0,194.1,0.993,0.356,0.0,,roman-lmc-short-period-variable-candidates,
-161242502054366,variable,80.6212553,-69.456337,52.2,78,16.75,130.0,270.7,0.941,0.193,0.392,,independent-lists-compared,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161022022052071,variable,80.5110129,-69.4792845,52.3,19,7.08,92.0,194.1,0.993,0.356,0.0,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1432,
+161242502054366,variable,80.6212553,-69.456337,52.2,78,16.75,130.0,270.7,0.941,0.193,0.392,,zenodo.25406915:499; zenodo.25522371:RLMC-0030; independent-lists-compared,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161256262051077,variable,80.6281374,-69.4892289,51.7,109,26.4,130.0,605.7,0.901,0.1,0.009,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161300522050064,variable,80.6502646,-69.4993563,51.6,80,49.34,96.0,704.5,0.94,0.106,0.008,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160776442053376,variable,80.3882238,-69.4662344,51.3,76,45.77,82.0,973.9,0.992,0.105,0.057,,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160908002052391,variable,80.4540009,-69.4760892,49.5,31,15.1,109.0,191.5,0.989,0.269,0.135,OGLE3:OGLE-LMC-ECL-13705:ecl/ED,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160776442053376,variable,80.3882238,-69.4662344,51.3,76,45.77,82.0,973.9,0.992,0.105,0.057,OGLE4:OGLE-LMC-RRLYR-12629:rrlyr/RRab; VMC-DR7:rrLy:vmc J052133.17-692758.43; GaiaDR3:4657988411626867456:RR,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160908002052391,variable,80.4540009,-69.4760892,49.5,31,15.1,109.0,191.5,0.989,0.269,0.135,OGLE3:OGLE-LMC-ECL-13705:ecl/ED; JWST-Wang2025:Seq115:EW,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160682622051015,variable,80.3413146,-69.489842,49.1,24,10.61,130.0,149.3,0.975,0.301,0.033,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160852382053253,variable,80.4261926,-69.4674681,48.6,39,14.19,130.0,165.0,0.945,0.259,0.365,,independent-lists-compared,roman-lmc-short-period-variable-candidates; scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161149702052574,variable,80.5748522,-69.4742572,48.5,79,63.64,87.0,517.6,0.971,0.156,0.148,,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160852382053253,variable,80.4261926,-69.4674681,48.6,39,14.19,130.0,165.0,0.945,0.259,0.365,,zenodo.25406915:407; independent-lists-compared,roman-lmc-short-period-variable-candidates; scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161149702052574,variable,80.5748522,-69.4742572,48.5,79,63.64,87.0,517.6,0.971,0.156,0.148,OGLE4:OGLE-LMC-RRLYR-13058:rrlyr/RRab,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161300642047605,variable,80.6503219,-69.5239482,48.3,111,34.54,130.0,511.6,0.961,0.094,0.031,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl; Gaia DR4 variable (nan),roman-lmc-rr-lyrae-eight-filter-pl,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160709642050380,variable,80.3548261,-69.4961963,48.3,46,6.03,130.0,180.4,0.955,0.243,0.052,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161203542050247,variable,80.6017788,-69.4975297,48.2,30,7.92,130.0,166.0,0.957,0.266,0.143,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161123762049467,variable,80.5618825,-69.5053294,47.4,27,28.34,32.0,522.8,0.89,0.33,0.078,,,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160940302044290,variable,80.4701528,-69.5570996,47.3,70,11.6,77.0,457.7,0.95,0.161,0.0,,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161261582048674,variable,80.6307933,-69.51326,46.5,26,48.26,30.0,379.7,0.868,0.478,0.015,,,roman-lmc-short-period-variable-candidates
+160709642050380,variable,80.3548261,-69.4961963,48.3,46,6.03,130.0,180.4,0.955,0.243,0.052,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1166,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161203542050247,variable,80.6017788,-69.4975297,48.2,30,7.92,130.0,166.0,0.957,0.266,0.143,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1550,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161123762049467,variable,80.5618825,-69.5053294,47.4,27,28.34,32.0,522.8,0.89,0.33,0.078,OGLE4:OGLE-LMC-ECL-13900:ecl/NC,,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160940302044290,variable,80.4701528,-69.5570996,47.3,70,11.6,77.0,457.7,0.95,0.161,0.0,OGLE4:OGLE-LMC-ECL-48449:ecl/NC,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161261582048674,variable,80.6307933,-69.51326,46.5,26,48.26,30.0,379.7,0.868,0.478,0.015,OGLE4:OGLE-LMC-RRLYR-13182:rrlyr/RRab; GaiaDR3:4657987213390454912:RR,,roman-lmc-short-period-variable-candidates
 160783342051668,variable,80.3916793,-69.4833112,45.8,32,8.65,130.0,143.1,0.953,0.282,0.459,,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160798822049805,variable,80.3994188,-69.5019433,45.7,20,21.95,130.0,117.6,0.977,0.315,0.345,,,roman-lmc-short-period-variable-candidates
+160798822049805,variable,80.3994188,-69.5019433,45.7,20,21.95,130.0,117.6,0.977,0.315,0.345,OGLE4:OGLE-LMC-ECL-13609:ecl/NC,,roman-lmc-short-period-variable-candidates
 160833642051933,variable,80.4168209,-69.4806693,45.7,21,16.84,118.0,144.9,0.987,0.287,0.057,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 161190302043839,variable,80.5951573,-69.5616009,45.4,103,52.36,130.0,274.5,0.962,0.143,0.0,EROS2:lm0012m22990:RRL_RRab; RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl; Gaia DR4 variable (RR),roman-lmc-rr-lyrae-eight-filter-pl; roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161376702054152,variable,80.6883564,-69.45848,45.3,75,48.01,90.0,323.6,0.991,0.189,0.004,,,roman-lmc-short-period-variable-candidates
-160978702046651,variable,80.4893518,-69.533483,45.1,111,46.83,130.0,417.7,0.951,0.096,0.015,,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161376702054152,variable,80.6883564,-69.45848,45.3,75,48.01,90.0,323.6,0.991,0.189,0.004,OGLE4:OGLE-LMC-RRLYR-13320:rrlyr/RRab,,roman-lmc-short-period-variable-candidates
+160978702046651,variable,80.4893518,-69.533483,45.1,111,46.83,130.0,417.7,0.951,0.096,0.015,OGLE4:OGLE-LMC-RRLYR-12857:rrlyr/RRab; VMC-DR7:rrLy:vmc J052157.43-693200.61,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160811462047367,variable,80.4057393,-69.5263263,44.4,90,11.96,130.0,206.4,0.947,0.186,0.029,OGLE4:OGLE-LMC-ECL-48390:ecl/NC,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161163282048800,variable,80.5816483,-69.5119902,44.4,46,26.64,55.0,396.9,0.932,0.233,0.016,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161300142048133,variable,80.6500764,-69.5186627,44.3,117,66.94,130.0,317.4,0.958,0.122,0.016,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161127722044959,variable,80.5638656,-69.5504052,44.3,69,5.61,100.0,216.6,0.955,0.215,0.011,,roman-lmc-j052215-693301; roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160829002055856,variable,80.4145024,-69.4414394,43.4,73,8.35,120.0,186.1,0.924,0.212,0.001,,roman-lmc-j052139-692629; roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161127722044959,variable,80.5638656,-69.5504052,44.3,69,5.61,100.0,216.6,0.955,0.215,0.011,,roman-lmc-j052215-693301; roman-lmc-short-period-variable-candidates; zenodo.25322565:1513; zenodo.25522371:RLMC-0471,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160829002055856,variable,80.4145024,-69.4414394,43.4,73,8.35,120.0,186.1,0.924,0.212,0.001,,roman-lmc-j052139-692629; roman-lmc-short-period-variable-candidates; zenodo.25322565:1280,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160803502049145,variable,80.4017568,-69.5085424,42.7,19,9.86,130.0,135.4,0.983,0.241,0.322,,,roman-lmc-short-period-variable-candidates; scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161004842043887,variable,80.5024236,-69.5611279,42.2,94,50.27,117.0,295.2,0.937,0.146,0.001,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160755362045397,variable,80.3776898,-69.5460224,42.2,20,9.79,130.0,111.7,0.989,0.305,0.012,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160783502056064,variable,80.3917587,-69.4393513,41.6,105,47.78,130.0,269.7,0.907,0.121,0.017,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl; Gaia DR4 variable (RR),roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160814422053731,variable,80.4072127,-69.4626801,41.5,26,4.79,98.0,114.1,0.986,0.374,0.015,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160814422053731,variable,80.4072127,-69.4626801,41.5,26,4.79,98.0,114.1,0.986,0.374,0.015,,roman-lmc-short-period-variable-candidates; zenodo.25522371:RLMC-1465,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160850022045414,variable,80.4250158,-69.545853,41.3,103,8.85,130.0,201.7,0.939,0.143,0.02,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160790502057372,variable,80.3952519,-69.4262771,41.3,16,157.23,27.0,,,,,,,
+160790502057372,variable,80.3952519,-69.4262771,41.3,16,157.23,27.0,,,,,OGLE4:OGLE-LMC-ECL-13601:ecl/NC; GaiaDR3:4658082454223229696:ECL,,
 161312882049913,variable,80.6564434,-69.5008646,40.9,94,54.77,108.0,253.4,0.96,0.165,0.022,Gaia DR4 variable (RR),,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161105022053095,variable,80.5525109,-69.4690413,40.6,100,18.41,120.0,315.3,0.932,0.113,0.089,,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161222562053782,variable,80.6112802,-69.462175,40.6,56,14.24,100.0,172.0,0.968,0.243,0.49,,doi:10.5281/zenodo.25522371,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161105022053095,variable,80.5525109,-69.4690413,40.6,100,18.41,120.0,315.3,0.932,0.113,0.089,OGLE4:OGLE-LMC-ECL-48543:ecl/NC,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161222562053782,variable,80.6112802,-69.462175,40.6,56,14.24,100.0,172.0,0.968,0.243,0.49,,zenodo.25522371:RLMC-0037,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161172742045162,variable,80.5863731,-69.548379,39.6,56,12.68,108.0,158.8,0.879,0.224,0.533,,roman-lmc-short-period-variable-candidates,
-161323142051229,variable,80.6615709,-69.4877054,38.9,91,38.22,104.0,371.3,0.933,0.109,0.023,,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161323142051229,variable,80.6615709,-69.4877054,38.9,91,38.22,104.0,371.3,0.933,0.109,0.023,OGLE4:OGLE-LMC-RRLYR-13266:rrlyr/RRd; GaiaDR3:4658081118537220608:RR,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161303882053074,variable,80.6519489,-69.4692535,38.7,78,18.63,130.0,163.2,0.952,0.167,0.506,,,
-160710622054261,variable,80.3553184,-69.457383,38.7,85,42.36,130.0,201.4,0.975,0.154,0.246,,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160710622054261,variable,80.3553184,-69.457383,38.7,85,42.36,130.0,201.4,0.975,0.154,0.246,OGLE4:OGLE-LMC-RRLYR-12552:rrlyr/RRd,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161305502047210,variable,80.6527549,-69.5278941,38.4,36,6.4,130.0,76.8,0.933,0.333,0.001,,,scope-ml
-160947042045100,variable,80.4735293,-69.5489989,38.2,15,60.77,21.0,,,,,,,roman-lmc-short-period-variable-candidates
+160947042045100,variable,80.4735293,-69.5489989,38.2,15,60.77,21.0,,,,,OGLE4:OGLE-LMC-RRLYR-12826:rrlyr/RRab,,roman-lmc-short-period-variable-candidates
 160792422051334,variable,80.3962196,-69.4866528,38.0,70,25.1,130.0,169.0,0.952,0.165,0.013,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161015442045815,variable,80.5077254,-69.5418426,38.0,107,78.38,130.0,262.9,0.964,0.114,0.168,Gaia DR4 variable (ECL),,roman-lmc-short-brightening-event-search; roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160707202052280,variable,80.3536004,-69.4771971,37.3,65,5.16,119.0,106.2,0.931,0.268,0.029,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161142022054836,variable,80.571017,-69.4516337,36.8,74,50.85,86.0,381.4,0.959,0.112,0.005,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl; Gaia DR4 variable (nan),roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161126142055638,variable,80.5630737,-69.4436172,36.2,86,21.88,130.0,166.2,0.936,0.154,0.455,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161212102047175,variable,80.6060581,-69.5282403,35.9,102,17.89,119.0,287.9,0.938,0.098,0.217,,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160921422055289,variable,80.4607123,-69.4471063,35.7,30,6.19,130.0,107.8,0.979,0.224,0.112,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160744702045842,variable,80.3723513,-69.541577,35.4,64,5.84,88.0,180.2,0.977,0.202,0.017,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161212102047175,variable,80.6060581,-69.5282403,35.9,102,17.89,119.0,287.9,0.938,0.098,0.217,OGLE4:OGLE-LMC-ECL-32352:ecl/NC,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160921422055289,variable,80.4607123,-69.4471063,35.7,30,6.19,130.0,107.8,0.979,0.224,0.112,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1354,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160744702045842,variable,80.3723513,-69.541577,35.4,64,5.84,88.0,180.2,0.977,0.202,0.017,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1196,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161187602047755,variable,80.5938086,-69.5224447,35.4,102,46.72,130.0,193.9,0.977,0.138,0.0,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160629182046199,variable,80.3145993,-69.5380017,35.4,66,17.91,130.0,155.7,0.971,0.158,0.462,,,
-160931262048474,variable,80.4656336,-69.5152547,35.3,44,6.44,130.0,127.9,0.978,0.187,0.381,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161053622049181,variable,80.5268174,-69.508182,34.4,72,11.57,130.0,130.6,0.957,0.176,0.159,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160629182046199,variable,80.3145993,-69.5380017,35.4,66,17.91,130.0,155.7,0.971,0.158,0.462,OGLE4:OGLE-LMC-ECL-13476:ecl/NC,,
+160931262048474,variable,80.4656336,-69.5152547,35.3,44,6.44,130.0,127.9,0.978,0.187,0.381,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1361,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161053622049181,variable,80.5268174,-69.508182,34.4,72,11.57,130.0,130.6,0.957,0.176,0.159,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1453,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161124762049123,variable,80.5623896,-69.5087692,34.2,59,20.68,130.0,87.6,0.962,0.265,0.025,OGLE-LMC-ECL-48557,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161235742043363,variable,80.6178748,-69.566365,33.7,27,5.62,120.0,65.5,0.952,0.354,0.036,,roman-lmc-short-period-variable-candidates,
-161004382049657,variable,80.5021959,-69.5034237,33.3,45,53.26,130.0,93.6,0.957,0.215,0.004,Gaia DR4 variable (nan),roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161235742043363,variable,80.6178748,-69.566365,33.7,27,5.62,120.0,65.5,0.952,0.354,0.036,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1568,
+161004382049657,variable,80.5021959,-69.5034237,33.3,45,53.26,130.0,93.6,0.957,0.215,0.004,Gaia DR4 variable (nan),roman-lmc-short-period-variable-candidates; zenodo.25406915:445,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161230442043430,variable,80.6152206,-69.5656904,33.0,17,23.07,25.0,,,,,EROS2:lm0012m23788:EB_ED,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
-160958082048138,variable,80.4790438,-69.5186115,32.8,31,47.82,45.0,300.0,0.9,0.236,0.024,,,roman-lmc-short-period-variable-candidates
-160859322045492,variable,80.4296637,-69.5450777,32.6,20,6.28,130.0,77.6,0.987,0.259,0.0,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160958082048138,variable,80.4790438,-69.5186115,32.8,31,47.82,45.0,300.0,0.9,0.236,0.024,OGLE4:OGLE-LMC-RRLYR-12841:rrlyr/RRab; JWST-Wang2025:Seq295:RR,,roman-lmc-short-period-variable-candidates
+160859322045492,variable,80.4296637,-69.5450777,32.6,20,6.28,130.0,77.6,0.987,0.259,0.0,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1302,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161051822047390,variable,80.5259125,-69.5260983,32.5,95,5.69,123.0,151.3,0.959,0.123,0.001,,roman-lmc-j052206-693134; roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161167682053382,variable,80.5838453,-69.4661729,32.3,20,16.34,130.0,67.4,0.98,0.265,0.005,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160710322050723,variable,80.3551679,-69.4927652,31.9,16,8.93,32.0,118.1,0.878,0.536,0.106,,independent-lists-compared,roman-lmc-short-period-variable-candidates; scope-ml
+161167682053382,variable,80.5838453,-69.4661729,32.3,20,16.34,130.0,67.4,0.98,0.265,0.005,,roman-lmc-short-period-variable-candidates; zenodo.25406915:483,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160710322050723,variable,80.3551679,-69.4927652,31.9,16,8.93,32.0,118.1,0.878,0.536,0.106,,zenodo.25322565:1167; independent-lists-compared,roman-lmc-short-period-variable-candidates; scope-ml
 161035362046354,variable,80.5176887,-69.5364511,31.8,90,12.82,130.0,146.8,0.928,0.136,0.008,OGLE-LMC-ECL-48500,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160890902046417,variable,80.4454502,-69.5358221,31.8,12,47.2,14.0,,,,,,,roman-lmc-short-period-variable-candidates
-161045522048040,variable,80.5227631,-69.5195933,31.5,75,15.86,105.0,150.4,0.978,0.162,0.0,OGLE-LMC-ECL-48506,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160927042051733,variable,80.4635269,-69.4826654,31.2,39,17.26,98.0,89.0,0.954,0.297,0.005,OGLE-LMC-ECL-32237 +1,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161269362052667,variable,80.6346858,-69.4733265,31.2,26,5.25,130.0,80.4,0.978,0.233,0.136,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160890902046417,variable,80.4454502,-69.5358221,31.8,12,47.2,14.0,,,,,OGLE4:OGLE-LMC-RRLYR-12766:rrlyr/RRab,,roman-lmc-short-period-variable-candidates
+161045522048040,variable,80.5227631,-69.5195933,31.5,75,15.86,105.0,150.4,0.978,0.162,0.0,OGLE-LMC-ECL-48506; JWST-Wang2025:Seq85:EW,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160927042051733,variable,80.4635269,-69.4826654,31.2,39,17.26,98.0,89.0,0.954,0.297,0.005,OGLE-LMC-ECL-32237 +1; JWST-Wang2025:Seq82:EW,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161269362052667,variable,80.6346858,-69.4733265,31.2,26,5.25,130.0,80.4,0.978,0.233,0.136,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1587,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161141022049490,variable,80.5705111,-69.5050984,30.8,10,44.26,130.0,38.9,-0.022,0.462,0.002,,,
-160691042047020,variable,80.3455224,-69.5297907,30.6,49,12.76,130.0,89.4,0.963,0.194,0.401,,independent-lists-compared,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160691042047020,variable,80.3455224,-69.5297907,30.6,49,12.76,130.0,89.4,0.963,0.194,0.401,,zenodo.25406915:364; independent-lists-compared,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160686002050023,variable,80.3430095,-69.4997693,30.5,20,9.67,130.0,63.8,0.977,0.282,0.0,,,
 161178282053133,variable,80.5891499,-69.4686679,30.5,19,10.43,130.0,64.5,0.982,0.275,0.257,,,scope-ml
-161038762053877,variable,80.5193817,-69.4612252,30.5,25,21.39,130.0,74.1,0.968,0.242,0.052,,independent-lists-compared,roman-lmc-short-brightening-event-search; scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161181462042790,variable,80.590739,-69.5720959,30.1,17,6.66,130.0,48.9,0.959,0.335,0.032,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
-161324302048992,variable,80.6621538,-69.5100724,30.1,19,4.87,130.0,58.1,0.975,0.302,0.001,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161038762053877,variable,80.5193817,-69.4612252,30.5,25,21.39,130.0,74.1,0.968,0.242,0.052,,zenodo.25406915:456; independent-lists-compared,roman-lmc-short-brightening-event-search; scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161181462042790,variable,80.590739,-69.5720959,30.1,17,6.66,130.0,48.9,0.959,0.335,0.032,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1539,roman-lmc-short-brightening-event-search
+161324302048992,variable,80.6621538,-69.5100724,30.1,19,4.87,130.0,58.1,0.975,0.302,0.001,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1616,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161275782045419,variable,80.6378978,-69.5458079,30.0,95,46.27,130.0,190.1,0.949,0.104,0.0,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161152562055645,variable,80.576287,-69.4435443,30.0,15,7.2,130.0,47.1,0.935,0.371,0.277,,,roman-lmc-short-period-variable-candidates
 161050042052147,variable,80.5250248,-69.4785214,29.9,6,5.97,130.0,21.5,0.959,0.713,0.128,,,roman-lmc-short-period-variable-candidates; scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160853982050538,variable,80.4269996,-69.494611,29.9,97,49.17,130.0,254.3,0.955,0.077,0.0,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160710102052831,variable,80.3550549,-69.4716851,29.4,93,12.33,127.0,153.0,0.968,0.117,0.005,,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160887582047672,variable,80.4437955,-69.5232724,29.3,57,7.15,126.0,79.8,0.946,0.232,0.009,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160978582054944,variable,80.4892983,-69.4505593,29.1,62,11.9,125.0,90.7,0.909,0.19,0.513,,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160710102052831,variable,80.3550549,-69.4716851,29.4,93,12.33,127.0,153.0,0.968,0.117,0.005,OGLE4:OGLE-LMC-ECL-32156:ecl/NC,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160887582047672,variable,80.4437955,-69.5232724,29.3,57,7.15,126.0,79.8,0.946,0.232,0.009,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1322,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160978582054944,variable,80.4892983,-69.4505593,29.1,62,11.9,125.0,90.7,0.909,0.19,0.513,OGLE4:OGLE-LMC-ECL-13758:ecl/NC,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161205622047714,variable,80.60281,-69.5228518,29.0,62,10.9,130.0,77.8,0.957,0.216,0.103,OGLE4:OGLE-LMC-ECL-48608:ecl/NC,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161368822052538,variable,80.6844177,-69.4746175,28.7,15,12.34,98.0,57.5,0.98,0.353,0.017,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 160760562057298,variable,80.3802814,-69.4270149,28.5,71,8.62,130.0,82.3,0.96,0.193,0.012,,,scope-ml
-161297022046258,variable,80.6485199,-69.5374145,28.4,9,7.19,15.0,,,,,,independent-lists-compared,roman-lmc-short-brightening-event-search; roman-lmc-short-period-variable-candidates; scope-ml
+161297022046258,variable,80.6485199,-69.5374145,28.4,9,7.19,15.0,,,,,,zenodo.25322565:1602; independent-lists-compared,roman-lmc-short-brightening-event-search; roman-lmc-short-period-variable-candidates; scope-ml
 160837182047832,variable,80.4185944,-69.5216737,28.2,103,13.01,130.0,198.6,0.965,0.083,0.003,JWST-Wang2025:Seq83:EW,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161273922047117,variable,80.6369608,-69.5288213,28.1,105,43.48,130.0,229.4,0.919,0.075,0.041,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161065222049114,variable,80.5326196,-69.5088507,28.0,89,53.83,130.0,129.9,0.974,0.131,0.002,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl; Gaia DR4 variable (nan),roman-lmc-rr-lyrae-eight-filter-pl,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161246782049339,variable,80.6233952,-69.5066044,27.9,31,11.08,75.0,102.0,0.968,0.257,0.496,,,scope-ml
 161012562048687,variable,80.5062835,-69.5131266,27.8,78,55.4,81.0,303.1,0.984,0.088,0.84,,,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160737082050409,variable,80.3685485,-69.4959049,27.7,97,45.55,130.0,147.8,0.927,0.098,0.006,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160818782048147,variable,80.4093958,-69.5185247,27.6,9,7.64,70.0,52.0,0.98,0.5,0.005,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
+160818782048147,variable,80.4093958,-69.5185247,27.6,9,7.64,70.0,52.0,0.98,0.5,0.005,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1268,roman-lmc-short-brightening-event-search
 161285042052742,variable,80.6425226,-69.4725707,27.3,50,7.46,98.0,78.2,0.963,0.25,0.012,,,roman-lmc-short-period-variable-candidates (rejected there)
-161099762050707,variable,80.5498829,-69.4929265,27.3,76,4.61,130.0,84.5,0.919,0.16,0.053,JWST-Wang2025:Seq79:EW,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161099762050707,variable,80.5498829,-69.4929265,27.3,76,4.61,130.0,84.5,0.919,0.16,0.053,JWST-Wang2025:Seq79:EW,roman-lmc-short-period-variable-candidates; zenodo.25522371:RLMC-0758,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161270722055018,variable,80.6353634,-69.4498185,27.1,30,23.48,130.0,57.2,0.945,0.229,0.016,OGLE3:OGLE-LMC-ECL-14042:ecl/ED; Gaia DR4 variable (nan),roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161183402048436,variable,80.5917043,-69.5156346,27.0,92,47.62,130.0,149.7,0.951,0.099,0.002,,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161183402048436,variable,80.5917043,-69.5156346,27.0,92,47.62,130.0,149.7,0.951,0.099,0.002,OGLE4:OGLE-LMC-RRLYR-13103:rrlyr/RRab; GaiaDR3:4657987312113654912:RR,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160947902045731,variable,80.4739531,-69.5426887,26.8,86,39.82,130.0,150.4,0.941,0.101,0.155,OGLE-LMC-RRLYR-12829 +4,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161272702050560,variable,80.6363503,-69.4943934,26.6,88,4.94,130.0,106.2,0.951,0.134,0.044,,roman-lmc-j052232-692939; roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161272702050560,variable,80.6363503,-69.4943934,26.6,88,4.94,130.0,106.2,0.951,0.134,0.044,,roman-lmc-j052232-692939; roman-lmc-short-period-variable-candidates; zenodo.25522371:RLMC-0546,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161213782051986,variable,80.6068929,-69.4801351,26.4,29,8.15,53.0,107.1,0.802,0.308,0.018,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160789322054450,variable,80.3946642,-69.4554938,26.1,18,25.06,130.0,43.8,0.943,0.319,0.264,OGLE3:OGLE-LMC-ECL-13600:ecl/ED,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160989022049198,variable,80.494516,-69.5080119,25.9,22,6.71,130.0,52.3,0.953,0.238,0.221,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160843882056217,variable,80.421942,-69.4378262,25.9,16,5.86,130.0,35.6,0.973,0.334,0.0,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160989022049198,variable,80.494516,-69.5080119,25.9,22,6.71,130.0,52.3,0.953,0.238,0.221,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1409,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160843882056217,variable,80.421942,-69.4378262,25.9,16,5.86,130.0,35.6,0.973,0.334,0.0,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1294,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161200582046887,transient,80.6002962,-69.5311249,25.7,48,,,,,,,OGLE-LMC-ECL-48604; Gaia DR4 variable (nan),roman-lmc-short-period-variable-candidates,
-160733582047793,variable,80.3667928,-69.522067,25.7,105,47.94,130.0,150.0,0.96,0.094,0.014,,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161411022053196,variable,80.7055142,-69.4680391,25.5,45,41.53,60.0,134.2,0.916,0.178,0.001,,,
+160733582047793,variable,80.3667928,-69.522067,25.7,105,47.94,130.0,150.0,0.96,0.094,0.014,OGLE4:OGLE-LMC-RRLYR-12580:rrlyr/RRab; VMC-DR7:rrLy:vmc J052128.02-693119.36,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161411022053196,variable,80.7055142,-69.4680391,25.5,45,41.53,60.0,134.2,0.916,0.178,0.001,OGLE4:OGLE-LMC-RRLYR-13356:rrlyr/RRc; GaiaDR3:4658081187256720256:ECL,,
 161069562053958,variable,80.5347837,-69.4604191,25.5,7,6.3,110.0,17.2,0.949,0.691,0.067,,,roman-lmc-short-period-variable-candidates; scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160806982051152,variable,80.4034988,-69.4884795,25.3,8,6.72,130.0,20.4,0.964,0.59,0.16,,,roman-lmc-short-period-variable-candidates; scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161106822052117,variable,80.5534133,-69.4788252,25.3,95,6.71,130.0,131.2,0.919,0.103,0.036,JWST-Wang2025:Seq103:ROT,roman-lmc-j052212-692843; roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161250502054428,variable,80.6252563,-69.4557142,24.8,23,15.47,37.0,98.9,0.961,0.424,0.508,,independent-lists-compared,scope-ml
-161229722054471,variable,80.6148672,-69.455286,24.7,20,5.58,130.0,44.1,0.977,0.259,0.0,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161041542046155,variable,80.5207718,-69.5384499,24.6,13,6.97,87.0,43.1,0.965,0.4,0.061,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161181962043488,variable,80.5909802,-69.5651175,24.3,23,6.83,130.0,45.0,0.962,0.223,0.323,,roman-lmc-short-period-variable-candidates,
+161250502054428,variable,80.6252563,-69.4557142,24.8,23,15.47,37.0,98.9,0.961,0.424,0.508,,zenodo.25406915:500; independent-lists-compared,scope-ml
+161229722054471,variable,80.6148672,-69.455286,24.7,20,5.58,130.0,44.1,0.977,0.259,0.0,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1565,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161041542046155,variable,80.5207718,-69.5384499,24.6,13,6.97,87.0,43.1,0.965,0.4,0.061,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1442,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161181962043488,variable,80.5909802,-69.5651175,24.3,23,6.83,130.0,45.0,0.962,0.223,0.323,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1540,
 160966082050148,variable,80.4830487,-69.4985133,24.2,14,4.62,130.0,28.9,0.962,0.373,0.075,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160751402052328,variable,80.3757073,-69.4767195,24.2,104,53.27,130.0,157.5,0.976,0.078,0.014,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160877962054678,variable,80.4389802,-69.4532111,24.0,60,30.25,130.0,77.8,0.934,0.155,0.484,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160623482048747,variable,80.3117452,-69.5125287,24.0,46,9.54,130.0,64.6,0.979,0.179,0.021,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
+160877962054678,variable,80.4389802,-69.4532111,24.0,60,30.25,130.0,77.8,0.934,0.155,0.484,,roman-lmc-short-period-variable-candidates; zenodo.25406915:412,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160623482048747,variable,80.3117452,-69.5125287,24.0,46,9.54,130.0,64.6,0.979,0.179,0.021,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1090,roman-lmc-short-brightening-event-search
 160738162055514,variable,80.3690893,-69.4448548,23.6,27,11.01,130.0,34.5,0.952,0.274,0.014,,,scope-ml
 160880762048042,variable,80.4403851,-69.5195747,23.6,12,4.29,130.0,26.3,0.973,0.417,0.277,,,
 160948342053017,variable,80.4741757,-69.4698284,23.5,26,15.81,130.0,58.8,0.969,0.19,0.001,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
@@ -159,84 +159,84 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 161107722048811,variable,80.5538651,-69.5118863,22.9,68,33.78,130.0,69.4,0.954,0.153,0.007,OGLE-LMC-ECL-48547; RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl; roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160684682048459,variable,80.3423483,-69.5154052,22.7,73,3.02,130.0,64.3,0.9,0.154,0.002,,,
 161112302048209,variable,80.5561524,-69.517901,22.3,21,10.68,130.0,50.4,0.961,0.2,0.418,,,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160791602045296,variable,80.395806,-69.5470369,22.1,31,3.42,130.0,42.7,0.932,0.235,0.002,,independent-lists-compared,scope-ml
+160791602045296,variable,80.395806,-69.5470369,22.1,31,3.42,130.0,42.7,0.932,0.235,0.002,,zenodo.25322565:1232; independent-lists-compared,scope-ml
 161183542048474,variable,80.5917799,-69.5152528,22.0,45,7.08,130.0,51.4,-0.089,0.172,0.0,,,
 161283142047619,variable,80.6415777,-69.523809,22.0,98,34.39,124.0,159.2,0.942,0.065,0.073,lm0012m15877; RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl; roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161116062044440,variable,80.5580327,-69.555598,22.0,47,43.11,64.0,120.5,0.935,0.189,0.025,OGLE-LMC-RRLYR-13009 +3,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160845222046313,variable,80.4226149,-69.5368648,21.8,6,9.7,53.0,43.4,0.982,0.543,0.062,,,roman-lmc-short-brightening-event-search; roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160637762045478,variable,80.3188831,-69.5452147,21.8,63,17.98,130.0,61.9,0.899,0.16,0.001,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160923842048782,variable,80.4619284,-69.5121718,21.5,90,38.3,130.0,110.1,0.96,0.08,0.002,OGLE-LMC-RRLYR-12799 +3; RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl; roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160833062054604,variable,80.416538,-69.4539592,21.4,16,27.2,115.0,31.1,0.957,0.306,0.333,,doi:10.5281/zenodo.25522371,roman-lmc-short-period-variable-candidates; scope-ml
+160923842048782,variable,80.4619284,-69.5121718,21.5,90,38.3,130.0,110.1,0.96,0.08,0.002,OGLE-LMC-RRLYR-12799 +3; RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl; JWST-Wang2025:Seq293:RR,roman-lmc-rr-lyrae-eight-filter-pl; roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160833062054604,variable,80.416538,-69.4539592,21.4,16,27.2,115.0,31.1,0.957,0.306,0.333,,zenodo.25522371:RLMC-0224,roman-lmc-short-period-variable-candidates; scope-ml
 161102462051252,variable,80.55123,-69.4874723,21.4,30,3.87,130.0,36.5,0.939,0.223,0.032,JWST-Wang2025:Seq78:EW,,scope-ml
-161057682044091,variable,80.5288472,-69.5590814,21.2,24,11.16,130.0,37.8,0.926,0.232,0.126,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161057682044091,variable,80.5288472,-69.5590814,21.2,24,11.16,130.0,37.8,0.926,0.232,0.126,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1459,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161116022046300,variable,80.5580114,-69.5369967,21.1,80,5.71,130.0,78.5,0.932,0.116,0.042,,,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160910282047185,variable,80.4551462,-69.5281424,21.0,18,8.52,130.0,27.4,0.952,0.315,0.138,,,
 161166462045706,variable,80.5832386,-69.5429328,21.0,33,11.42,44.0,135.9,0.951,0.209,0.017,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161401782053098,variable,80.7008982,-69.4690143,21.0,3,18.5,9.0,,,,,OGLE4:OGLE-LMC-ECL-48726:ecl/NC,roman-lmc-short-period-variable-candidates,
-161213542051497,variable,80.6067739,-69.4850243,20.9,18,3.12,120.0,29.4,0.954,0.303,0.022,,independent-lists-compared,scope-ml
+161213542051497,variable,80.6067739,-69.4850243,20.9,18,3.12,120.0,29.4,0.954,0.303,0.022,,zenodo.25322565:1557; independent-lists-compared,scope-ml
 160679902046741,variable,80.3399517,-69.5325893,20.8,69,10.12,130.0,60.6,0.942,0.147,0.005,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161232762049467,variable,80.6163828,-69.5053288,20.7,77,25.97,128.0,85.7,0.918,0.111,0.019,,,
 160814322049440,variable,80.4071679,-69.5055933,20.6,30,10.21,130.0,47.3,0.959,0.176,0.149,,,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161046742048853,variable,80.5233714,-69.5114641,20.3,6,6.48,32.0,29.4,0.794,0.679,0.053,JWST-Wang2025:Seq197:ROT,,roman-lmc-short-brightening-event-search; roman-lmc-short-period-variable-candidates; scope-ml
 161340382051328,variable,80.6701916,-69.486718,20.1,94,12.36,130.0,108.2,0.959,0.075,0.001,Gaia DR4 variable (nan),roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161328142053873,variable,80.6640714,-69.4612647,20.0,10,3.43,75.0,25.9,0.942,0.424,0.366,,,
-160970642049737,variable,80.4853234,-69.5026222,20.0,41,46.71,130.0,47.6,0.933,0.169,0.058,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161252962047381,variable,80.6264821,-69.5261805,19.9,41,4.6,130.0,44.0,0.944,0.188,0.001,,roman-lmc-j052230-693134; roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160816602047271,variable,80.4083001,-69.5272839,19.8,9,10.6,51.0,43.5,0.956,0.443,0.024,,independent-lists-compared,roman-lmc-short-brightening-event-search; roman-lmc-short-period-variable-candidates; scope-ml
-161022142054301,variable,80.5110768,-69.4569812,19.7,15,47.24,20.0,,,,,,,
+160970642049737,variable,80.4853234,-69.5026222,20.0,41,46.71,130.0,47.6,0.933,0.169,0.058,,roman-lmc-short-period-variable-candidates; zenodo.25406915:433,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161252962047381,variable,80.6264821,-69.5261805,19.9,41,4.6,130.0,44.0,0.944,0.188,0.001,,roman-lmc-j052230-693134; roman-lmc-short-period-variable-candidates; zenodo.25322565:1577; zenodo.25522371:RLMC-0569,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160816602047271,variable,80.4083001,-69.5272839,19.8,9,10.6,51.0,43.5,0.956,0.443,0.024,,zenodo.25322565:1265; independent-lists-compared,roman-lmc-short-brightening-event-search; roman-lmc-short-period-variable-candidates; scope-ml
+161022142054301,variable,80.5110768,-69.4569812,19.7,15,47.24,20.0,,,,,OGLE4:OGLE-LMC-RRLYR-12910:rrlyr/RRc; VMC-DR7:rrLy:vmc J052202.64-692725.12; GaiaDR3:4658082110626060800:RR,,
 161033462055036,variable,80.5167346,-69.4496361,19.7,21,4.28,130.0,45.7,0.968,0.172,0.434,,,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160888482045364,variable,80.4442434,-69.5463598,19.6,26,13.61,130.0,42.6,0.956,0.182,0.0,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160889602044608,variable,80.4448017,-69.5539146,19.6,62,11.37,126.0,55.5,0.895,0.153,0.059,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161107742054290,transient,80.5538727,-69.4570905,19.5,17,,,,,,,,,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161202002050865,variable,80.601005,-69.4913486,19.5,64,4.97,130.0,52.1,0.918,0.138,0.008,,roman-lmc-j052224-692928; roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160954022049610,variable,80.4770163,-69.5038915,19.5,66,11.54,130.0,52.4,0.794,0.12,0.006,,,roman-lmc-short-period-variable-candidates
+160954022049610,variable,80.4770163,-69.5038915,19.5,66,11.54,130.0,52.4,0.794,0.12,0.006,OGLE4:OGLE-LMC-DSCT-08824:dsct/singlemode; JWST-Wang2025:Seq1:DSCT,,roman-lmc-short-period-variable-candidates
 160815282044711,variable,80.4076465,-69.5528871,19.4,66,56.8,99.0,104.4,0.967,0.1,0.004,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161227542053174,variable,80.6137776,-69.4682583,19.4,92,18.18,130.0,122.5,0.934,0.067,0.039,,,"Gaia DR4 (flagged as variable, no type)"
 160841242048338,variable,80.4206274,-69.516618,19.3,71,2.09,130.0,57.8,0.961,0.132,0.015,JWST-Wang2025:Seq71:EW,,
-161309022050721,variable,80.6545105,-69.4927826,19.3,20,7.12,130.0,30.7,0.928,0.238,0.296,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161309022050721,variable,80.6545105,-69.4927826,19.3,20,7.12,130.0,30.7,0.928,0.238,0.296,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1607,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161202702055357,variable,80.6013508,-69.4464207,19.2,64,8.86,130.0,56.7,0.869,0.132,0.038,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161138402050477,variable,80.5692093,-69.4952289,19.2,88,43.48,130.0,102.8,0.91,0.079,0.0,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl; Gaia DR4 variable (nan),roman-lmc-rr-lyrae-eight-filter-pl,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-160961162051980,variable,80.4805873,-69.4801984,19.0,40,3.12,96.0,46.7,0.923,0.178,0.005,JWST-Wang2025:Seq77:EW,doi:10.5281/zenodo.25522371,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161156722055398,variable,80.5783685,-69.4460147,19.0,31,45.61,130.0,47.6,0.953,0.153,0.107,,,roman-lmc-short-brightening-event-search; roman-lmc-short-period-variable-candidates
-160792582052948,variable,80.3962926,-69.4705193,18.9,21,20.31,130.0,20.6,0.953,0.326,0.421,,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161138402050477,variable,80.5692093,-69.4952289,19.2,88,43.48,130.0,102.8,0.91,0.079,0.0,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl; Gaia DR4 variable (nan); JWST-Wang2025:Seq294:RR,roman-lmc-rr-lyrae-eight-filter-pl,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160961162051980,variable,80.4805873,-69.4801984,19.0,40,3.12,96.0,46.7,0.923,0.178,0.005,JWST-Wang2025:Seq77:EW,zenodo.25522371:RLMC-3114,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161156722055398,variable,80.5783685,-69.4460147,19.0,31,45.61,130.0,47.6,0.953,0.153,0.107,OGLE4:OGLE-LMC-ECL-13930:ecl/NC,,roman-lmc-short-brightening-event-search; roman-lmc-short-period-variable-candidates
+160792582052948,variable,80.3962926,-69.4705193,18.9,21,20.31,130.0,20.6,0.953,0.326,0.421,OGLE4:OGLE-LMC-ECL-32195:ecl/NC,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161009942050260,variable,80.5049746,-69.4973932,18.9,14,7.19,130.0,25.3,0.959,0.279,0.046,,roman-lmc-short-period-variable-candidates,
 161117602054901,variable,80.5588056,-69.4509819,18.6,8,6.93,51.0,26.9,0.942,0.575,0.082,,,roman-lmc-short-brightening-event-search
-161303482047341,variable,80.6517444,-69.5265847,18.6,16,57.87,120.0,23.8,0.939,0.278,0.142,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl; roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161322602053133,variable,80.6613026,-69.4686649,18.5,27,3.29,65.0,46.4,0.919,0.282,0.003,,independent-lists-compared,scope-ml
+161303482047341,variable,80.6517444,-69.5265847,18.6,16,57.87,120.0,23.8,0.939,0.278,0.142,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl; roman-lmc-short-period-variable-candidates; zenodo.25406915:504,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161322602053133,variable,80.6613026,-69.4686649,18.5,27,3.29,65.0,46.4,0.919,0.282,0.003,,zenodo.25322565:1615; independent-lists-compared,scope-ml
 161107602054293,variable,80.5538046,-69.4570657,18.3,17,12.18,130.0,22.1,0.901,0.272,0.312,,,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160828082048833,variable,80.4140477,-69.5116621,18.2,45,13.9,130.0,56.2,0.966,0.126,0.011,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161282302054041,transient,80.6411521,-69.4595854,18.1,35,,,,,,,,,
 161136862043455,variable,80.5684312,-69.5654439,18.1,14,6.04,130.0,20.5,0.941,0.308,0.08,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 160985342050332,variable,80.4926711,-69.4966755,18.1,24,1.28,87.0,37.2,0.877,0.252,0.007,JWST-Wang2025:Seq58:EW,,
-160734682054190,variable,80.3673434,-69.4580956,18.0,29,2.65,109.0,33.3,0.897,0.242,0.001,,independent-lists-compared,scope-ml
+160734682054190,variable,80.3673434,-69.4580956,18.0,29,2.65,109.0,33.3,0.897,0.242,0.001,,zenodo.25322565:1185; independent-lists-compared,scope-ml
 161223182044305,variable,80.6115952,-69.5569464,18.0,5,14.9,130.0,7.6,0.853,0.673,0.147,,,roman-lmc-short-period-variable-candidates
 161102902047015,variable,80.5514539,-69.5298469,17.9,16,3.35,106.0,30.4,0.968,0.269,0.002,,,
-161066782053296,variable,80.5333909,-69.4670346,17.9,23,38.01,32.0,110.7,0.811,0.263,0.006,OGLE-LMC-RRLYR-12957 +5,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161141682055567,variable,80.5708429,-69.4443298,17.8,28,3.94,120.0,34.2,0.931,0.209,0.0,,roman-lmc-short-period-variable-candidates,
+161066782053296,variable,80.5333909,-69.4670346,17.9,23,38.01,32.0,110.7,0.811,0.263,0.006,OGLE-LMC-RRLYR-12957 +5; JWST-Wang2025:Seq297:RR,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161141682055567,variable,80.5708429,-69.4443298,17.8,28,3.94,120.0,34.2,0.931,0.209,0.0,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1523; zenodo.25522371:RLMC-0709,
 161039442045668,variable,80.5197216,-69.543317,17.6,27,20.97,42.0,94.6,0.893,0.21,0.047,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161239122044931,variable,80.619568,-69.5506861,17.5,86,21.85,130.0,68.1,0.946,0.09,0.028,RR Lyrae in roman-lmc-rr-lyrae-eight-filter-pl,roman-lmc-rr-lyrae-eight-filter-pl,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161222262049856,variable,80.6111338,-69.5014361,17.5,56,3.68,130.0,44.9,0.932,0.144,0.003,,roman-lmc-j052226-693005; roman-lmc-short-period-variable-candidates,
+161222262049856,variable,80.6111338,-69.5014361,17.5,56,3.68,130.0,44.9,0.932,0.144,0.003,,roman-lmc-j052226-693005; roman-lmc-short-period-variable-candidates; zenodo.25322565:1561,
 160883522056802,variable,80.4417698,-69.4319796,17.4,71,5.61,130.0,53.4,0.947,0.107,0.006,,roman-lmc-short-period-variable-candidates,
-161001622053193,variable,80.5008148,-69.4680607,17.3,29,54.28,120.0,31.5,0.902,0.192,0.657,,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161001622053193,variable,80.5008148,-69.4680607,17.3,29,54.28,120.0,31.5,0.902,0.192,0.657,OGLE4:OGLE-LMC-ECL-13780:ecl/NC,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160862722045873,variable,80.4313645,-69.5412676,17.2,11,2.96,56.0,30.6,0.93,0.435,0.0,,,
 161211942044557,variable,80.6059763,-69.5544267,17.0,80,9.47,130.0,72.5,0.95,0.083,0.003,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161154082049051,variable,80.5770495,-69.5094893,16.9,9,26.68,130.0,10.1,0.017,0.468,0.008,,,"Gaia DR4 (flagged as variable, no type)"
 161001082043718,variable,80.5005443,-69.562818,16.8,9,21.33,75.0,21.4,0.951,0.406,0.227,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
 161410902054068,variable,80.7054521,-69.459317,16.8,13,3.67,130.0,15.3,0.953,0.337,0.146,,,
-161162682045542,variable,80.5813473,-69.544574,16.8,12,3.81,114.0,13.3,0.927,0.383,0.122,,roman-lmc-short-period-variable-candidates,
+161162682045542,variable,80.5813473,-69.544574,16.8,12,3.81,114.0,13.3,0.927,0.383,0.122,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1532; zenodo.25522371:RLMC-0608,
 161109482047425,variable,80.5547403,-69.5257462,16.8,8,2.73,96.0,13.4,0.927,0.421,0.238,,,
-161300362052356,variable,80.6501847,-69.4764385,16.7,21,9.91,130.0,31.1,0.965,0.188,0.009,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161300362052356,variable,80.6501847,-69.4764385,16.7,21,9.91,130.0,31.1,0.965,0.188,0.009,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1604,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160885342050066,variable,80.4426711,-69.4993375,16.6,26,15.21,130.0,33.8,0.971,0.167,0.0,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161157062054787,variable,80.5785301,-69.4521286,16.5,36,1.42,95.0,34.3,0.831,0.181,0.002,,,
-160728222045684,variable,80.3641112,-69.543155,16.5,15,4.4,130.0,14.9,0.966,0.322,0.001,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160728222045684,variable,80.3641112,-69.543155,16.5,15,4.4,130.0,14.9,0.966,0.322,0.001,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1178,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161274922045670,variable,80.6374618,-69.5432909,16.5,14,8.1,130.0,17.0,0.941,0.319,0.005,,,scope-ml
-160907442047441,variable,80.4537235,-69.525582,16.5,65,8.28,130.0,49.6,0.911,0.115,0.002,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160907442047441,variable,80.4537235,-69.525582,16.5,65,8.28,130.0,49.6,0.911,0.115,0.002,OGLE4:OGLE-LMC-DSCT-08808:dsct/singlemode,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161058222045408,variable,80.5291142,-69.5459118,16.4,61,2.61,130.0,42.0,0.841,0.12,0.01,,,
 160622802046005,variable,80.3114016,-69.5399428,16.4,30,8.99,130.0,27.9,0.889,0.199,0.0,,,
 160750962052734,variable,80.3754874,-69.4726571,16.4,46,3.8,78.0,59.3,0.931,0.139,0.0,,,scope-ml
 160983362052887,variable,80.4916855,-69.4711298,16.3,69,3.18,130.0,51.5,0.916,0.104,0.0,JWST-Wang2025:Seq223:ROT,,
 161069762050610,variable,80.5348882,-69.4938934,16.2,88,6.71,130.0,81.0,0.963,0.073,0.007,JWST-Wang2025:Seq80:EW,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
-161202882049924,variable,80.6014484,-69.5007561,16.2,48,4.93,130.0,33.0,0.879,0.167,0.004,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161202882049924,variable,80.6014484,-69.5007561,16.2,48,4.93,130.0,33.0,0.879,0.167,0.004,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1549,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161274062044756,variable,80.6370348,-69.5524394,16.2,21,56.41,119.0,20.0,0.287,0.251,0.0,,,
 161185542053413,variable,80.592772,-69.465862,16.2,15,7.08,130.0,16.9,0.929,0.281,0.276,,,roman-lmc-short-period-variable-candidates
 161318802053388,variable,80.6594045,-69.4661189,16.1,15,35.8,130.0,15.0,0.905,0.326,0.009,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
@@ -247,21 +247,21 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 160685862051361,variable,80.3429341,-69.4863831,16.0,5,7.04,75.0,12.1,0.942,0.649,0.186,,,roman-lmc-short-period-variable-candidates; scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160632822047379,variable,80.3164186,-69.526205,16.0,73,27.86,130.0,62.6,0.872,0.089,0.023,OGLE-LMC-RRLYR-12450 +2,roman-lmc-short-period-variable-candidates,
 161218162048135,variable,80.609087,-69.5186404,16.0,5,5.65,44.0,19.4,0.936,0.643,0.005,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
-160993582054201,variable,80.4967961,-69.4579854,16.0,3,29.9,130.0,6.0,0.753,0.671,0.067,,,roman-lmc-short-period-variable-candidates
-160802782045590,variable,80.4013974,-69.5440905,15.9,13,5.56,130.0,16.3,0.933,0.297,0.015,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160993582054201,variable,80.4967961,-69.4579854,16.0,3,29.9,130.0,6.0,0.753,0.671,0.067,GaiaDR3:4658082110626635776:ECL,,roman-lmc-short-period-variable-candidates
+160802782045590,variable,80.4013974,-69.5440905,15.9,13,5.56,130.0,16.3,0.933,0.297,0.015,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1246,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160781382046131,variable,80.3906905,-69.5386882,15.9,7,3.08,44.0,27.5,0.947,0.541,0.107,,,
 160811402050253,variable,80.4057091,-69.4974655,15.9,63,10.05,130.0,44.6,0.932,0.112,0.002,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 160990862055694,variable,80.4954353,-69.4430566,15.9,28,2.73,130.0,29.3,0.907,0.179,0.0,,,
 161113142045113,variable,80.5565773,-69.5488634,15.7,24,2.51,130.0,28.7,0.963,0.174,0.037,,,
-161249562044191,variable,80.6247826,-69.5580863,15.7,17,4.86,130.0,20.4,0.953,0.243,0.013,,doi:10.5281/zenodo.25522371,scope-ml
-161268362049692,variable,80.6341883,-69.5030753,15.6,32,8.96,113.0,37.5,0.974,0.133,0.03,,roman-lmc-short-period-variable-candidates,
+161249562044191,variable,80.6247826,-69.5580863,15.7,17,4.86,130.0,20.4,0.953,0.243,0.013,,zenodo.25522371:RLMC-2184,scope-ml
+161268362049692,variable,80.6341883,-69.5030753,15.6,32,8.96,113.0,37.5,0.974,0.133,0.03,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1586,
 160668342046303,variable,80.3341752,-69.5369658,15.4,32,3.17,130.0,33.0,0.959,0.15,0.002,,,
 161241702050255,variable,80.6208519,-69.4974484,15.3,34,9.45,130.0,27.6,0.891,0.161,0.287,,,scope-ml
 160962602049047,variable,80.4813055,-69.5095222,15.3,8,6.55,55.0,18.0,-0.01,0.421,0.002,,,
-160986762053236,variable,80.4933809,-69.4676388,15.3,97,37.91,130.0,86.3,0.968,0.061,0.068,,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160986762053236,variable,80.4933809,-69.4676388,15.3,97,37.91,130.0,86.3,0.968,0.061,0.068,OGLE4:OGLE-LMC-RRLYR-12865:rrlyr/RRab; VMC-DR7:rrLy:vmc J052158.40-692803.42; GaiaDR3:4657988274188350848:RR; JWST-Wang2025:Seq298:RR,,roman-lmc-short-period-variable-candidates; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161025602049345,variable,80.5128004,-69.5065488,15.3,9,44.86,127.0,12.7,0.142,0.351,0.001,,,"Gaia DR4 (flagged as variable, no type)"
 160926562047406,variable,80.4632868,-69.5259374,15.3,9,3.53,130.0,9.7,0.931,0.43,0.058,,,
-161166622045133,variable,80.5833122,-69.5486646,15.2,28,6.32,130.0,24.8,0.906,0.18,0.001,,doi:10.5281/zenodo.25522371,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+161166622045133,variable,80.5833122,-69.5486646,15.2,28,6.32,130.0,24.8,0.906,0.18,0.001,,zenodo.25522371:RLMC-1915,scope-ml; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161284102047260,variable,80.6420561,-69.5273968,15.1,70,15.49,130.0,49.9,0.942,0.095,0.001,Gaia DR4 variable (nan),roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161044302048085,variable,80.5221535,-69.5191429,15.1,32,5.78,130.0,30.8,0.866,0.156,0.015,JWST-Wang2025:Seq81:EW,,scope-ml; roman-lmc-short-period-variable-candidates (rejected there); huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161239822050635,variable,80.6199105,-69.4936418,14.9,19,11.49,130.0,16.8,0.905,0.216,0.0,,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
@@ -271,23 +271,23 @@ event_id,kind,ra,dec,snr,n_detections,ref_flux,epochs_used,chi2nu,time_coherence
 160798362049140,variable,80.3991899,-69.5085949,14.7,9,43.0,130.0,10.4,-0.036,0.43,0.002,,,"Gaia DR4 (flagged as variable, no type)"
 160901662049040,variable,80.4508303,-69.5095974,14.6,16,3.59,130.0,18.3,0.952,0.236,0.055,,,
 160866122050926,variable,80.4330616,-69.4907399,14.6,41,3.12,130.0,29.3,0.881,0.139,0.004,,,scope-ml
-160830622055805,variable,80.4153199,-69.4419414,14.5,21,4.48,130.0,22.6,0.958,0.185,0.009,,roman-lmc-short-period-variable-candidates,
-160896142052343,variable,80.4480765,-69.4765671,14.5,3,18.56,90.0,7.2,0.592,0.656,0.139,,independent-lists-compared,roman-lmc-short-period-variable-candidates
+160830622055805,variable,80.4153199,-69.4419414,14.5,21,4.48,130.0,22.6,0.958,0.185,0.009,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1282; zenodo.25522371:RLMC-0947,
+160896142052343,variable,80.4480765,-69.4765671,14.5,3,18.56,90.0,7.2,0.592,0.656,0.139,,zenodo.25406915:417; independent-lists-compared,roman-lmc-short-period-variable-candidates
 160783862050967,variable,80.391936,-69.4903287,14.3,6,13.11,98.0,10.5,0.842,0.423,0.021,,roman-commissioning-stellar-flare-candidates,roman-lmc-short-period-variable-candidates
 161324842052327,variable,80.6624205,-69.4767203,14.3,8,1.48,98.0,10.6,0.908,0.446,0.0,,,
-160829882057002,variable,80.4149456,-69.4299737,14.3,3,231.27,26.0,,,,,,,
-161098982044117,transient,80.5494978,-69.5588265,14.2,29,,,,,,,,doi:10.5281/zenodo.25522371,scope-ml
+160829882057002,variable,80.4149456,-69.4299737,14.3,3,231.27,26.0,,,,,OGLE4:OGLE-LMC-ECL-13636:ecl/NC; GaiaDR3:4658082385471033344:ECL,,
+161098982044117,transient,80.5494978,-69.5588265,14.2,29,,,,,,,,zenodo.25522371:RLMC-0963,scope-ml
 161111202055144,variable,80.555607,-69.4485569,14.2,14,11.17,130.0,13.3,0.296,0.292,0.012,,,
-160730342052399,variable,80.3651781,-69.4760039,14.2,9,3.75,130.0,7.2,0.897,0.482,0.119,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
-161098922044118,transient,80.5494687,-69.5588163,14.2,26,,,,,,,,roman-lmc-short-period-variable-candidates,
+160730342052399,variable,80.3651781,-69.4760039,14.2,9,3.75,130.0,7.2,0.897,0.482,0.119,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1182,roman-lmc-short-brightening-event-search
+161098922044118,transient,80.5494687,-69.5588163,14.2,26,,,,,,,,roman-lmc-short-period-variable-candidates; zenodo.25522371:RLMC-0963,
 161044822054403,variable,80.522416,-69.4559652,14.2,16,2.71,129.0,16.5,0.946,0.239,0.023,,,
 160978322054680,variable,80.4891629,-69.4531956,14.1,9,2.67,120.0,10.3,0.897,0.42,0.095,,,
 160684182051346,variable,80.3420993,-69.4865339,14.0,42,4.84,130.0,30.4,0.907,0.131,0.004,,roman-lmc-short-period-variable-candidates,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161070182049779,transient,80.5350954,-69.5022041,14.0,58,,,,,,,JWST-Wang2025:Seq74:EW,,
-160627682047397,variable,80.3138437,-69.5260227,14.0,15,17.0,120.0,21.6,0.935,0.204,0.003,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search
+160627682047397,variable,80.3138437,-69.5260227,14.0,15,17.0,120.0,21.6,0.935,0.204,0.003,,roman-lmc-short-period-variable-candidates; zenodo.25406915:351,roman-lmc-short-brightening-event-search
 161252082044850,variable,80.6260482,-69.5514918,13.9,54,2.4,130.0,36.9,0.91,0.113,0.0,,,
 160745242046505,variable,80.3726205,-69.534948,13.9,55,29.93,130.0,28.7,0.93,0.107,0.727,,,"Gaia DR4 (flagged as variable, no type)"
-160974342044138,variable,80.4871773,-69.5586161,13.9,14,4.58,130.0,12.4,0.931,0.282,0.033,,roman-lmc-short-period-variable-candidates,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
+160974342044138,variable,80.4871773,-69.5586161,13.9,14,4.58,130.0,12.4,0.931,0.282,0.033,,roman-lmc-short-period-variable-candidates; zenodo.25322565:1399,roman-lmc-short-brightening-event-search; huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161338902053284,variable,80.6694501,-69.4671527,13.8,27,5.28,130.0,25.5,0.917,0.16,0.001,,,huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables
 161216822050645,variable,80.6084176,-69.493549,13.8,22,2.0,44.0,42.6,0.882,0.244,0.029,,,
 160735422047011,variable,80.3677176,-69.5298888,13.8,11,7.61,81.0,15.3,0.935,0.392,0.008,,,
