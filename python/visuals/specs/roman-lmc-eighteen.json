@@ -163,10 +163,6 @@
   ],
   "next": [
    {
-    "what": "One more list.",
-    "why": "A survey with the DECam camera found 1,266 new variable stars and may cover this field. We could not reach its table, so one of ours may be in it."
-   },
-   {
     "what": "Colours through a whole orbit.",
     "why": "A pulsating star changes colour as it heats and cools. A pair of similar stars hardly does. The images in eight filters taken so far are too few for that."
    },
@@ -191,10 +187,6 @@
    {
     "text": "Dust dips of young stars (Ansdell and colleagues 2016)",
     "url": "https://arxiv.org/abs/1510.08853"
-   },
-   {
-    "text": "The DECam survey",
-    "url": "https://arxiv.org/abs/2304.08133"
    },
    {
     "text": "Our full report",
@@ -254,9 +246,9 @@
    "methods": [
     "published"
    ],
-   "text": "Match against catalogues from the ground, Gaia, Hubble and JWST, and every public list for this field, on 30 December 2026.",
+   "text": "Match against catalogues from the ground, Gaia, Hubble and JWST, and every public list for this field, on 30 December 2026. The list of the DECam survey was added later that day, and holds none of them.",
    "from": [
-    "OGLE, VMC, Gaia, Hubble, JWST, Skydex, Zenodo, Hugging Face and others"
+    "OGLE, VMC, Gaia, Hubble, JWST, DECam, Skydex, Zenodo, Hugging Face and others"
    ],
    "count": 29,
    "unit": "in none of them",

@@ -196,12 +196,11 @@ Two stars that circle each other closely, so that each passes in front of the ot
 
 **What would settle it**
 
-* **One more list.** A survey with the DECam camera found 1,266 new variable stars and may cover this field. We could not reach its table, so one of ours may be in it.
 * **Colours through a whole orbit.** A pulsating star changes colour as it heats and cools. A pair of similar stars hardly does. The images in eight filters taken so far are too few for that.
 * **A model of each pair.** The shape of the dips gives the relative sizes and temperatures of the two stars, and whether they touch.
 * **Spectra.** They would show the two stars moving back and forth, which is proof. At this faintness, in such a crowded field, that is hard even for the largest telescopes.
 
-Sources: [Periods of contact binaries (Rucinski 2007)](https://arxiv.org/abs/0708.3020), [The JWST survey (Wang and colleagues 2025)](https://arxiv.org/abs/2506.21971), [Dust dips of young stars (Ansdell and colleagues 2016)](https://arxiv.org/abs/1510.08853), [The DECam survey](https://arxiv.org/abs/2304.08133), [Our full report](https://github.com/pie-tras/astro-research/blob/main/docs/roman-lmc-search.md).
+Sources: [Periods of contact binaries (Rucinski 2007)](https://arxiv.org/abs/0708.3020), [The JWST survey (Wang and colleagues 2025)](https://arxiv.org/abs/2506.21971), [Dust dips of young stars (Ansdell and colleagues 2016)](https://arxiv.org/abs/1510.08853), [Our full report](https://github.com/pie-tras/astro-research/blob/main/docs/roman-lmc-search.md).
 
 ## How these stars were found
 
