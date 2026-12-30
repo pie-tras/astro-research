@@ -1,14 +1,14 @@
 # Potential findings
 
-**Everything here is a candidate, not a confirmed discovery.** The list holds the 554 candidates our searches have saved, checked on 29–30 December 2026 against
+**Everything here is a candidate, not a confirmed discovery.** The list holds the 613 candidates our searches have saved, checked on 29–30 December 2026 against
 what others had published by then. Most were already listed by someone else.
 
 | File | What it holds |
 | --- | --- |
-| [ranked.csv](ranked.csv) | All 554, strongest evidence first, with position, both ratings, other people's names for it and the reasons |
-| [unlisted.csv](unlisted.csv) | The 24 that no list contains and we have not posted: the movers RXL0158 and RXL0214, and 22 events in the LMC |
-| [roman_lmc_wfi01_two_visit.csv](roman_lmc_wfi01_two_visit.csv) | The 84 two-visit periodic variables from the upgraded 350,491-star Roman 1018 WFI01 search, cross-matched against 18 external catalogues/public lists, `roman-lmc-nineteen-variable-stars`, and Roman Program 1006 eight-filter data: **29 still unlisted** (after excluding 7 in our posted 30 December entry), **18 disjoint pure-F146 three-visit gold** faint eclipsing binaries ([report](../docs/roman-lmc-search.md)) |
-| [skydex/](skydex/findings) | Our Skydex entries as posted: [nine movers](skydex/findings/roman-xmm-lss-nine-distant.md), 29 December 2026, [live](https://skydex.org/roman-xmm-lss-nine-distant), and [16 variable stars, and 3 known ones](skydex/findings/roman-lmc-nineteen-variable-stars.md), 30 December 2026 UTC, [live](https://skydex.org/roman-lmc-nineteen-variable-stars). Changes go to Skydex by pull request, so change both. Also [a draft](skydex/findings/roman-lmc-wfi01-faint-eclipsing-binaries.md), not posted, for **18** other faint eclipsing binaries, seen in three visits |
+| [ranked.csv](ranked.csv) | All 613, strongest evidence first, with position, both ratings, other people's names for it and the reasons |
+| [unlisted.csv](unlisted.csv) | The 34 that no list contains and we have not posted: the movers RXL0158 and RXL0214, and 32 stars or events in the LMC |
+| [roman_lmc_wfi01_two_visit.csv](roman_lmc_wfi01_two_visit.csv) | The 84 variable stars from the search of all 350,491 stars in one detector (Roman program 1018), each seen again on another night: 48 in other people's lists, 25 posted by us in two entries, 11 in no list ([report](../docs/roman-lmc-search.md)) |
+| [skydex/](skydex/findings) | Our Skydex entries as posted: [nine movers](skydex/findings/roman-xmm-lss-nine-distant.md), 29 December 2026, [live](https://skydex.org/roman-xmm-lss-nine-distant), and [16 variable stars, and 3 known ones](skydex/findings/roman-lmc-nineteen-variable-stars.md), 30 December 2026 UTC, [live](https://skydex.org/roman-lmc-nineteen-variable-stars). And [18 more, seen in three visits](skydex/findings/roman-lmc-wfi01-faint-eclipsing-binaries.md), the same day, [live](https://skydex.org/roman-lmc-wfi01-faint-eclipsing-binaries). Changes go to Skydex by pull request, so change both |
 | [visuals/](visuals) | Our own page for each finding, with moving images, maps and how it was found. **[See them live](https://pie-tras.github.io/astro-research/findings/visuals/)**, or read them here: [the 11 movers](visuals/roman-xmm-lss-unlisted/README.md), [four known objects seen again](visuals/roman-xmm-lss-known/README.md) with their orbits, and [a variable star](visuals/roman-lmc-variable/README.md). Made by [python/visuals](../docs/visuals.md) |
 | [rank.py](rank.py), [input/](input) | The rules as code, and the measurements they use. `python3 findings/rank.py` rewrites both lists, and [match_ogle.py](match_ogle.py) repeats the comparison with OGLE |
 
@@ -20,6 +20,7 @@ what others had published by then. Most were already listed by someone else.
 | Distant movers, Roman program 1083 (ecliptic) | 4 | 0 | 4 | 0 | 0 |
 | Asteroids in the same ecliptic images | 13 | 5 | 8 | 0 | 0 |
 | Variable stars and brief events, Roman program 1018 (LMC) | 300 | 121 | 101 | **38** | 40 |
+| Variable stars, all stars of one detector, programs 1018 and 1006 (LMC) | 59 | 13 | 1 | **28** | 17 |
 | Variables, ZTF field 354 | 5 | 1 | 0 | 0 | 4 |
 
 * **Nine of the 11 XMM-LSS movers are on Skydex as candidates.** They also show in images that the search did not use. RXL0158 has no such image outside
@@ -32,7 +33,8 @@ what others had published by then. Most were already listed by someone else.
 * **OGLE already knew 43 more of them.** 42 lie within 0.5 arcsec of a star in OGLE's lists; by chance 0.2 would. The other, RLMC-161012782054292, is 0.6 arcsec away and has the same period. For 16 the period is short enough to test
   in our 21 hours of images, and 15 follow OGLE's period. The other 26 match in position only. Two of the 42, RLMC-161380402051326 and RLMC-161380282051325, are one star.
 * **We compared the 300 with 18 catalogues and public lists.** They are named below. The Hubble Catalog of Variables (Bonanos et al. 2019, `J/A+A/630/A92`) was added later: it has 21 of the 300, all of them already known or published. The comparison, a new search of 350,491 stars and a check in three visits
-  are in [roman-lmc-search.md](../docs/roman-lmc-search.md). That new search found 84 variables. They have their own table, and 25 of them are also among the 300.
+  are in [roman-lmc-search.md](../docs/roman-lmc-search.md). That new search found 84 variables. 25 of them are also among the 300, and the other 59 have their own line in the table above.
+* **18 of those 59 are on Skydex too.** Each repeats on 17 November and on 9 and 10 November 2026, the second time on other detectors. The 10 others in no list repeat on 17 November, but did not pass the stricter test on the third visit.
 * **Most of the open leads do vary.** We measured all 300 again in 130 images of the same night that the search did not use ([repeat_lmc.py](repeat_lmc.py)).
   Of the 25 best leads that were in no list before we read the one on Hugging Face, 23 change in the same way there, and by the same amount. None of the 25 turned out to be an artifact: in the images each change is a point, centred on the star.
   RLMC-161216822050645 has few good images, but both sets give a period of 3.6 hours. RLMC-160766302047095 sits beside a saturated star and could not be measured again.
@@ -49,8 +51,8 @@ One score would hide the difference between "surely there" and "nobody has seen 
 | `real` | Distant movers | Variable stars |
 | --- | --- | --- |
 | confirmed | A known object, or found by another telescope where the path leads | Not used: for most stars we compared places, not periods |
-| strong | Mover grade A, or grade B that others also linked | Known, or vetted by others and coherent here, or good and repeats in unused images |
-| good | Grade B, or a weaker one that others also linked | Coherence 0.8 or more, not from three points or a straight drift |
+| strong | Mover grade A, or grade B that others also linked | Known, or vetted by others and coherent here, or good and repeats in unused images. From the search of all stars: seen in all three visits, or in a catalogue or vetted list |
+| good | Grade B, or a weaker one that others also linked | Coherence 0.8 or more, not from three points or a straight drift. From the search of all stars: seen in two visits |
 | fair | Grade C, or a clear source with a short record | Coherence 0.5 or more, or listed by others |
 | weak | The rest | The rest |
 
