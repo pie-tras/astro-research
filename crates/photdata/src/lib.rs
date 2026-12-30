@@ -11,6 +11,7 @@ pub mod schema;
 pub mod sky;
 pub mod store;
 pub mod time;
+pub mod ztf;
 
 /// Version of the table layout, saved in every file.
 pub const FORMAT_VERSION: &str = "2";

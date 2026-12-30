@@ -122,6 +122,7 @@ gaiaphot cone --ra 80.42 --dec -69.46 --radius 0.1 --out data/lmc-gaia.parquet -
 photdata import-gaia --section lmc --sources data/lmc-gaia.parquet     # and --epochs for light curves
 photdata import-diffphot data/runs/lmc --dataset roman_1018 --section wfi01-f146
 photdata match --dataset roman_1018                       # the same stars in Gaia and Roman
+photdata import-ztf data/ztf/*.parquet                    # ZTF light curves, see ztf.md
 photdata coverage --ra 80.42 --dec -69.46                 # every exposure that looked there
 photdata check                                            # all files follow the layout
 gaiaphot lightcurves data/store/measurements/roman_1018/wfi01-f146.parquet --band F146 --out data/lmc.csv

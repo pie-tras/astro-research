@@ -180,9 +180,8 @@ pub fn finished(store: &Local, plan: &[Section]) -> Result<Vec<Found>> {
     Ok(all.into_iter().filter(|f| f.version == VERSION && bytes.get(f.section.as_str()) == Some(&f.input_bytes)).collect())
 }
 
-/// Returns how many files could not be read.
-pub fn run(store: &Local, limits: &Limits, asked: &AtomicBool) -> Result<usize> {
-    let plan = plan(store)?;
+/// Gaia's eclipsing binaries, sorted by number. Downloaded the first time.
+pub fn shapes(store: &Local) -> Result<Vec<Shape>> {
     let table = match store.get(TABLE)? {
         Some(t) => t,
         None => {
@@ -192,7 +191,13 @@ pub fn run(store: &Local, limits: &Limits, asked: &AtomicBool) -> Result<usize> 
             t
         }
     };
-    let shapes = eclipses::read(table)?;
+    eclipses::read(table)
+}
+
+/// Returns how many files could not be read.
+pub fn run(store: &Local, limits: &Limits, asked: &AtomicBool) -> Result<usize> {
+    let plan = plan(store)?;
+    let shapes = shapes(store)?;
     let done: std::collections::HashSet<String> = finished(store, &plan)?.into_iter().map(|f| f.section).collect();
     let mut jobs: Vec<&Section> = plan.iter().filter(|s| !done.contains(&s.id)).collect();
     let left = jobs.len();

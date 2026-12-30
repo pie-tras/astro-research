@@ -6,6 +6,7 @@ use clap::{Args, Parser, Subcommand};
 use gaiaphot::catalog::{self, Cone, Release};
 use gaiaphot::lightcurve::{self, Options};
 use gaiaphot::{ccd, events, lens, lens_events, mag, remote, vet};
+use photdata::ztf::Tile;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -70,6 +71,18 @@ enum Command {
     /// Search the Gaia DR4 per-CCD fluxes (4.4 s each, stars brighter than G = 16) for events
     /// lasting seconds, such as a distant asteroid passing in front of a star
     CcdEvents(CcdEvents),
+    /// Download ZTF DR24 light curve files from IRSA, 20 to 300 MB each. `photdata import-ztf` converts them
+    Ztf {
+        /// Comma-separated field/ccd/quadrant, such as 600/1/1
+        #[arg(long, value_delimiter = ',', required = true)]
+        tiles: Vec<String>,
+        /// Comma-separated filters: g, r or i
+        #[arg(long, value_delimiter = ',', default_value = "g,r")]
+        bands: Vec<String>,
+        /// Folder for the files. Those already there are not downloaded again
+        #[arg(long, short)]
+        out: PathBuf,
+    },
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -594,6 +607,48 @@ fn save(out: &Path, batches: &[RecordBatch], what: &str, start: Instant) -> Resu
     Ok(())
 }
 
+fn ztf_files(tiles: &[String], bands: &[String], out: &Path) -> Result<()> {
+    let start = Instant::now();
+    let mut all = Vec::new();
+    for t in tiles {
+        let mut n = t.split('/').map(|v| v.parse::<u16>().ok());
+        let (Some(Some(field)), Some(Some(ccd)), Some(Some(q)), None) = (n.next(), n.next(), n.next(), n.next()) else {
+            anyhow::bail!("'{t}' is not field/ccd/quadrant, such as 600/1/1");
+        };
+        for b in bands {
+            all.push(Tile::new(field, u8::try_from(ccd)?, u8::try_from(q)?, b)?);
+        }
+    }
+    std::fs::create_dir_all(out).with_context(|| out.display().to_string())?;
+    let (mut had, mut failed) = (0, 0);
+    for t in &all {
+        let path = out.join(t.file_name());
+        if path.exists() {
+            had += 1;
+            continue;
+        }
+        let get = || -> Result<usize> {
+            let data = remote::get_whole(&t.url())?;
+            ensure!(data.ends_with(b"PAR1"), "{} is not a parquet file", t.url());
+            let draft = out.join(format!("_{}.tmp", t.file_name()));
+            std::fs::write(&draft, &data)?;
+            std::fs::rename(&draft, &path)?;
+            Ok(data.len())
+        };
+        match get() {
+            Ok(n) => eprintln!("{t}: {:.0} MB", n as f64 / 1e6),
+            // Not every tile was observed in every filter.
+            Err(e) => {
+                failed += 1;
+                eprintln!("{t}: {e:#}");
+            }
+        }
+    }
+    eprintln!("{} files downloaded, {had} here already, {failed} failed, {:.0?}", all.len() - had - failed, start.elapsed());
+    ensure!(failed < all.len(), "nothing was downloaded");
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let start = Instant::now();
     match Cli::parse().command {
@@ -620,5 +675,6 @@ fn main() -> Result<()> {
         Command::Microlens(a) => microlens(&a),
         Command::LensEvents(a) => lens_events_of(&a),
         Command::CcdEvents(a) => ccd_events(&a),
+        Command::Ztf { tiles, bands, out } => ztf_files(&tiles, &bands, &out),
     }
 }

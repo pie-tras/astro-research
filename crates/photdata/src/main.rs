@@ -6,7 +6,7 @@ use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use photdata::matching::{self, Catalog, Options};
 use photdata::schema::Table;
 use photdata::store::{Origin, Store};
-use photdata::{coverage, diffphot, gaia, store};
+use photdata::{column, coverage, diffphot, gaia, store, ztf};
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -44,6 +44,25 @@ enum Command {
         dataset: String,
         #[arg(long)]
         section: String,
+    },
+    /// Convert ZTF's bulk light curve files, as `gaiaphot ztf` or IRSA gives them. One section per file, such as f000600-c01-q1-r
+    ImportZtf {
+        /// With the names that IRSA gave them
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// Save the light curves of only these stars: a parquet file with a column source_id that holds ZTF's objectids.
+        /// All stars go to `sources` anyway
+        #[arg(long)]
+        stars: Option<PathBuf>,
+        /// Leave out stars with fewer points
+        #[arg(long, default_value_t = 20)]
+        min_points: usize,
+        /// Julian year of ZTF's reference images, which gave the positions
+        #[arg(long, default_value_t = 2018.6)]
+        epoch: f64,
+        /// Write no light curves, only the stars and images
+        #[arg(long, conflicts_with = "stars")]
+        no_curves: bool,
     },
     /// Find the same star in two datasets, and write `objects`
     Match {
@@ -125,6 +144,36 @@ fn main() -> Result<()> {
             let place = std::fs::canonicalize(&run).with_context(|| run.display().to_string())?;
             for (t, n) in diffphot::import(&run, &s, &dataset, &section, &place.to_string_lossy())? {
                 eprintln!("{n:>10} {}", t.name());
+            }
+        }
+        Command::ImportZtf { files, stars, min_points, epoch, no_curves } => {
+            let only = match &stars {
+                None => None,
+                Some(p) => {
+                    let mut ids = Vec::new();
+                    for b in load(p, &["source_id"])? {
+                        ids.extend(column::ids(&b, "source_id")?);
+                    }
+                    ids.sort_unstable();
+                    Some(ids)
+                }
+            };
+            let all = files.iter().map(|p| Ok((p, p.to_string_lossy().parse::<ztf::Tile>()?))).collect::<Result<Vec<_>>>()?;
+            for (path, tile) in all {
+                // Every star counts for the images, however few points it has.
+                let mut f = ztf::File::read(tile, std::fs::read(path).with_context(|| path.display().to_string())?.into(), 1)?;
+                let o = Origin { more: vec![("inputs".into(), tile.file_name())], ..origin(ztf::DR24, &tile.to_string()) };
+                s.write(Table::Bands, &Origin { section: "all".into(), more: Vec::new(), ..o.clone() }, &ztf::bands()?)?;
+                let exposures = f.exposures()?;
+                s.write(Table::Exposures, &o, &exposures)?;
+                f.keep(min_points);
+                s.write(Table::Sources, &o, &f.sources(epoch)?)?;
+                let rows = if no_curves { 0 } else {
+                    let m = f.measurements(only.as_deref())?;
+                    s.write(Table::Measurements, &o, &m)?;
+                    m.num_rows()
+                };
+                eprintln!("{tile}: {} stars, {} images, {rows} measurements saved", f.len(), exposures.num_rows());
             }
         }
         Command::Match { anchor, dataset, section, radius, accept } => {

@@ -28,7 +28,7 @@ Status below describes the pinned main tree and documented experiments, not the 
 | Gaia DR4 per-CCD photometry and EpochImageGoldenSample | Pilot | Occultation search and raw-window checks in `python/pixel_check.py`; false dips dominate. Not a viable blind subsecond discovery channel by itself. |
 | Roman WFI L2 ASDF, commissioning programs 1018 / 1083 / 1400 | Core / pilot | `diffphot` image subtraction, LMC variables, ecliptic movers. 1400 source-catalogue linking in `python/roman_movers.py`; sparse per-detector overlap limits existing image pipeline. |
 | Roman source lists and MAST observation metadata | Core / pilot | Catalogue-first TNO detection and injection study. [slow-movers.md](slow-movers.md) documents 20,778 images' catalogues at 65 GB downloaded versus much larger images. |
-| ZTF calibrated science/reference FITS | Pilot | `diffphot` fetcher and AT2019qiz test. No adapter yet for IRSA's bulk Parquet light curves (section 3.1). |
+| ZTF calibrated science/reference FITS | Pilot | `diffphot` fetcher and AT2019qiz test. The bulk Parquet light curves are read by `photdata import-ztf`, tested on 10,000 stars: [ztf.md](ztf.md). |
 | HST ACS/WFC3 per-visit catalogues | Follow-up | `followup` index, cone extraction and period checks; visits combine exposures, suppressing within-visit variability. |
 | JWST time-series light curves | Follow-up | `followup` archive products; wavelength-summed, some without published errors; not an all-sky survey. Image catalogues and full spectra not used here. |
 | TESS selected active-star light curves | Benchmark | `python/lens_known.py tess` validates flare/lens models. General bulk TESS ingestion is planned rather than demonstrated. |
@@ -160,7 +160,7 @@ D = potential primary discovery data, V = verification/context/benchmark, — = 
 | ID | Dataset package | First result | Owner/dependency | Initial cap |
 | --- | --- | --- | --- | --- |
 | D0 | OGLE + VMC | Verified Roman LMC candidate crossmatch, period/colour checks, unresolved list | Existing findings; OGLE lists are reachable, VMC through ESO | All saved candidates + matched controls |
-| D1 | ZTF LC + ASAS-SN | Historical validation and detector comparison of Gaia events | Reader for the bulk Parquet files, flux calibration | 10k ZTF curves; 1k bright ASAS-SN |
+| D1 | ZTF LC + ASAS-SN | Historical validation and detector comparison of Gaia events | ZTF: done, see [ztf.md](ztf.md). ASAS-SN: not started | 10k ZTF curves; 1k bright ASAS-SN |
 | D2 | TESS + Kepler | Transit/flare/asymmetric-dip recovery benchmark | FITS adapter, cadence/quality handling | 10k TESS, 2k Kepler |
 | D3 | Gaia extra products | XP/NSS/RV/scan-angle candidate features | Source flag/data product mapping | 1k sources first, then expand |
 | D4 | VIRAC2 | Roman bulge IR crossmatch, variability and extinction-aware control sample | ESO table access, proper motion | 10k sources in one footprint |

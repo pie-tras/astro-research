@@ -44,6 +44,11 @@ impl Shape {
         self.cosine[0] * (2.0 * std::f64::consts::TAU * (phase - self.cosine[1])).cos()
     }
 
+    /// Magnitudes above the brightest level.
+    pub fn model(&self, phase: f64) -> f64 {
+        self.eclipses(phase) + self.stretch(phase)
+    }
+
     pub fn phase(&self, t: f64) -> f64 {
         ((t - self.reference_time) * self.frequency).rem_euclid(1.0)
     }

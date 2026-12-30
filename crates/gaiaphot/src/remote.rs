@@ -103,6 +103,34 @@ pub fn get_range(url: &str, range: &str) -> Result<(Bytes, u64)> {
     Ok((body.into(), total.with_context(|| format!("{url}: no Content-Range"))?))
 }
 
+fn part(url: &str, a: u64, b: u64) -> Result<Bytes> {
+    wait_turn(b - a);
+    let body = get_range(url, &format!("{a}-{}", b - 1))?.0;
+    ensure!(body.len() as u64 == b - a, "{url}: short read");
+    Ok(body)
+}
+
+/// Bytes `r` of a file, in parts side by side when there are many.
+fn parts(url: &str, r: Range<u64>) -> Result<Bytes> {
+    const PART: u64 = 8 << 20;
+    if r.end - r.start <= PART {
+        return part(url, r.start, r.end);
+    }
+    let n = (r.end - r.start).div_ceil(PART);
+    let parts = (0..n)
+        .into_par_iter()
+        .map(|i| part(url, r.start + i * PART, (r.start + (i + 1) * PART).min(r.end)))
+        .collect::<Result<Vec<_>>>()?;
+    Ok(parts.concat().into())
+}
+
+/// A whole file over eight connections. A public server such as IRSA is slow on each, and should not get more at once.
+pub fn get_whole(url: &str) -> Result<Bytes> {
+    static P: OnceLock<rayon::ThreadPool> = OnceLock::new();
+    let size = get_range(url, "0-0")?.1;
+    P.get_or_init(|| rayon::ThreadPoolBuilder::new().num_threads(8).build().expect("start I/O threads")).install(|| parts(url, 0..size))
+}
+
 /// The parts of a remote file that were downloaded, readable as if it were the whole file.
 #[derive(Clone)]
 struct Sparse {
@@ -292,21 +320,6 @@ impl RemoteParquet {
     }
 
     fn fetch(&self, r: Range<u64>) -> Result<Bytes> {
-        const PART: u64 = 8 << 20;
-        let one = |a: u64, b: u64| -> Result<Bytes> {
-            wait_turn(b - a);
-            let body = get_range(&self.url, &format!("{a}-{}", b - 1))?.0;
-            ensure!(body.len() as u64 == b - a, "{}: short read", self.url);
-            Ok(body)
-        };
-        if r.end - r.start <= PART {
-            return one(r.start, r.end);
-        }
-        let n = (r.end - r.start).div_ceil(PART);
-        let parts = (0..n)
-            .into_par_iter()
-            .map(|i| one(r.start + i * PART, (r.start + (i + 1) * PART).min(r.end)))
-            .collect::<Result<Vec<_>>>()?;
-        Ok(parts.concat().into())
+        parts(&self.url, r)
     }
 }
