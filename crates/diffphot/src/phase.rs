@@ -349,6 +349,25 @@ fn mad_good(out: &[f32], good: &[bool], kept: usize, n: usize, dev: &mut Vec<u32
     f32::from_bits(*dev.select_nth_unstable(m).1)
 }
 
+/// Share of the dropped frames that must have another dropped frame right before or after them.
+const FOLLOWING: f64 = 0.6;
+
+/// Whether the dropped frames look like an event, which covers frames that follow each other. Where the polynomial
+/// misses one of the dither positions that the telescope cycles through, the dropped frames alternate with kept ones,
+/// and leaving them out would give a steady star a step for as long as that pattern lasts. Expects frames in time order.
+fn drops_follow_each_other(good: &[bool], y: &[f32]) -> bool {
+    let (mut dropped, mut following) = (0usize, 0usize);
+    // Whether the last finite frame was dropped, and whether it already counts as following.
+    let (mut last, mut last_counted) = (false, false);
+    for (&g, _) in good.iter().zip(y).filter(|(_, v)| v.is_finite()) {
+        let follows = !g && last;
+        dropped += usize::from(!g);
+        following += usize::from(follows) + usize::from(follows && !last_counted);
+        (last, last_counted) = (!g, follows);
+    }
+    following as f64 >= FOLLOWING * dropped as f64
+}
+
 #[inline(always)]
 fn fit_pixel_core<const FMA: bool>(
     fit: &Fit, y: &[f32], floor: f32, w: &mut Work, out: &mut [f32],
@@ -416,7 +435,8 @@ fn fit_pixel_core<const FMA: bool>(
     // bends into the event and inflates MAD enough to mask sigma-clipping (leaving a baseline step on
     // other visits to the same dither locus). If standard clipping still leaves scatter well above the
     // noise floor, test two one-sided trimmed seeds (dropping the lowest or highest third of residuals)
-    // and adopt a seed only if it retains >= 55% of finite frames and cuts inlier MAD by > 15%.
+    // and adopt a seed only if it retains >= 55% of finite frames, cuts inlier MAD by > 15%, and the
+    // dropped frames follow each other in time (`drops_follow_each_other`).
     let mad_std = if have_mad { last_mad } else { mad_good(out, &w.good, kept, n, &mut w.dev) };
     if 1.4826 * mad_std <= 1.5 * floor || n_finite < 2 * (k + 3) {
         return Some(coef);
@@ -481,7 +501,7 @@ fn fit_pixel_core<const FMA: bool>(
                 break;
             }
         }
-        if ok && s_kept >= min_keep && s_mad < 0.85 * best_mad {
+        if ok && s_kept >= min_keep && s_mad < 0.85 * best_mad && drops_follow_each_other(&w.good, y) {
             best_coef = s_coef;
             best_mad = s_mad;
         }
@@ -858,6 +878,48 @@ mod tests {
         assert!((c_fl - 100.0).abs() < 0.3, "flare reference biased: {c_fl}");
         let flare_step = (mean(&out[108..162]) - mean(&out[54..108])).abs();
         assert!(flare_step < 0.2, "flare baseline step obs3-obs2 too large: {flare_step}");
+    }
+
+    #[test]
+    fn dither_position_the_model_misses_is_not_taken_for_an_event() {
+        // Obs 2 (54..108) cycles through three dither positions. One of them (every third frame) falls on a feature of
+        // the pixel response that the polynomial cannot follow. Nothing changes in time.
+        let spots = [(0.05, -0.05), (0.05, -0.38), (-0.25, 0.25)];
+        let walk = |i: usize, k: f64| 0.12 * ((i as f64 * k).fract() - 0.5);
+        let off: Vec<(f64, f64)> = (0..162)
+            .map(|i| match i / 54 {
+                1 => (spots[i % 3].0 + walk(i, 0.618), spots[i % 3].1 + walk(i, 0.755)),
+                _ => ([0.2, 0.3, 0.42][i % 3] + walk(i, 0.618), ((i % 54) as f64 * 0.755).fract() - 0.5),
+            })
+            .collect();
+        let fit = Fit::new(&off, 4);
+        let y: Vec<f32> = off
+            .iter()
+            .enumerate()
+            .map(|(i, &(fx, fy))| {
+                let feature = if i / 54 == 1 && i % 3 == 0 { 12.0 } else { 0.0 };
+                (100.0 + 18.0 * fx - 14.0 * fy + feature + 0.4 * ((i as f64 * 12.9898).sin() * 43758.5453).fract()) as f32
+            })
+            .collect();
+        let mut out = vec![0f32; 162];
+        fit.pixel(&y, 0.2, &mut Work::default(), &mut out);
+        let spot: Vec<f32> = (54..108).filter(|i| i % 3 == 0).map(|i| out[i]).collect();
+        let mean = spot.iter().sum::<f32>() / spot.len() as f32;
+        assert!(mean.abs() < 5.0, "one dither position was dropped as if it were an event: {mean}");
+    }
+
+    #[test]
+    fn dropped_frames_must_follow_each_other() {
+        let y = [1.0f32; 30];
+        let good = |f: &dyn Fn(usize) -> bool| (0..30).map(|i| !f(i)).collect::<Vec<bool>>();
+        assert!(drops_follow_each_other(&good(&|_| false), &y));
+        assert!(drops_follow_each_other(&good(&|i| (5..15).contains(&i)), &y));
+        assert!(drops_follow_each_other(&good(&|i| (5..15).contains(&i) || i == 20 || i == 25), &y));
+        assert!(!drops_follow_each_other(&good(&|i| i % 3 == 2), &y));
+        // A masked frame inside an event does not split it.
+        let mut masked = y;
+        masked[6] = f32::NAN;
+        assert!(drops_follow_each_other(&good(&|i| i == 5 || i == 7), &masked));
     }
 
     #[test]

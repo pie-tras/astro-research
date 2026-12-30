@@ -199,7 +199,10 @@ def run_common_checks(d, e, sci_path, ref_path, rng, crop_snr, crop_ker, n_stars
                     if np.array_equal(snew, sg):
                         break
                     sg = snew
-                if ok and sg.sum() >= min_keep and smad < 0.85 * best_mad:
+                # Dropped frames of an event follow each other in time; those of one dither position alternate.
+                out = np.pad(~sg[finite], 1)
+                following = (out[1:-1] & (out[:-2] | out[2:])).sum() >= 0.6 * out.sum()
+                if ok and sg.sum() >= min_keep and smad < 0.85 * best_mad and following:
                     best_q, best_z, best_mad = sq, sz, smad
             q, z = best_q, best_z
         wr[i], wres[i] = q[0], z
