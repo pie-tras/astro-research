@@ -6,27 +6,34 @@ what others had published by then. Most were already listed by someone else.
 | File | What it holds |
 | --- | --- |
 | [ranked.csv](ranked.csv) | All 554, strongest evidence first, with position, both ratings, other people's names for it and the reasons |
-| [unlisted.csv](unlisted.csv) | The two that no list contains and we have not posted: RXL0158 and RXL0214 |
-| [skydex/](skydex/findings/roman-xmm-lss-nine-distant.md) | Our Skydex entry for nine movers, as posted on 29 December 2026: [skydex.org/roman-xmm-lss-nine-distant](https://skydex.org/roman-xmm-lss-nine-distant). Changes go to Skydex by pull request, so change both |
+| [unlisted.csv](unlisted.csv) | The 26 that no list contains and we have not posted: the movers RXL0158 and RXL0214, and 24 events in the LMC |
+| [skydex/](skydex/findings) | Our Skydex entries as posted: [nine movers](skydex/findings/roman-xmm-lss-nine-distant.md), 29 December 2026, [live](https://skydex.org/roman-xmm-lss-nine-distant), and [19 variable stars](skydex/findings/roman-lmc-nineteen-variable-stars.md), 30 December 2026 UTC, [live](https://skydex.org/roman-lmc-nineteen-variable-stars). Changes go to Skydex by pull request, so change both |
 | [visuals/](visuals) | Our own page for each finding, with moving images, maps and how it was found. **[See them live](https://pie-tras.github.io/astro-research/findings/visuals/)**, or read them here: [the 11 movers](visuals/roman-xmm-lss-unlisted/README.md), [four known objects seen again](visuals/roman-xmm-lss-known/README.md) with their orbits, and [a variable star](visuals/roman-lmc-variable/README.md). Made by [python/visuals](../docs/visuals.md) |
 | [rank.py](rank.py), [input/](input) | The rules as code, and the measurements they use. `python3 findings/rank.py` rewrites both lists, and [match_ogle.py](match_ogle.py) repeats the comparison with OGLE |
 
 ## What came out
 
-| Search | Candidates | Known before | Published by others | In no list before we posted | Not fully checked |
+| Search | Candidates | Known before | Published by others | In no list before we posted | Open: unvetted lists, or not fully checked |
 | --- | --- | --- | --- | --- | --- |
 | Distant movers, Roman program 1400 (XMM-LSS) | 232 | 7 | 214 | **11** | 0 |
 | Distant movers, Roman program 1083 (ecliptic) | 4 | 0 | 4 | 0 | 0 |
 | Asteroids in the same ecliptic images | 13 | 5 | 8 | 0 | 0 |
-| Variable stars and brief events, Roman program 1018 (LMC) | 300 | 106 | 107 | 0 | 87 |
+| Variable stars and brief events, Roman program 1018 (LMC) | 300 | 106 | 107 | **43** | 44 |
 | Variables, ZTF field 354 | 5 | 1 | 0 | 0 | 4 |
 
 * **Nine of the 11 are on Skydex as candidates.** They also show in images that the search did not use. RXL0158 has no such image outside
   F213, and for RXL0214 the test settles nothing, so those two are not posted.
-* **The variable stars are leads, not finds.** 87 are open: 34 are in lists that nobody has vetted, and 53 are in no list we could read. One more list
-  from the same images, by vishnu597 on Hugging Face, was not read. It holds about 8% of the stars that other searches found and the lists we did read lack, so expect it to have about 4 of the 53. The list holds only the 300 strongest events, from the version of `diffphot` before its fix for slow variables.
+* **The variable stars are leads, not finds.** 87 are open: 44 are only in lists that nobody has vetted, and 43 were in no list we know of: 19 rated strong, 13 good, 2 fair and 9 weak. We posted the 19 on Skydex as candidates.
+  Gaia DR4 marks 7 of the 44 as variable without naming a type. It does so for a third of the stars of their brightness here, so that says little.
+  Another list, 4,076 stars by vishnu597 on Hugging Face, has 170 of our 300, and only 3 that no other list had: RLMC-160777322053368, RLMC-161338902053284 and RLMC-161239822050635.
+  The list holds only the 300 strongest events, from the version of `diffphot` before its fix for slow variables.
 * **OGLE already knew 42 more of them.** They lie within 0.5 arcsec of a star in OGLE's lists; by chance 0.2 would. For 16 the period is short enough to test
   in our 21 hours of images, and 15 follow OGLE's period. The other 26 match in position only. Two of the 42, RLMC-161380402051326 and RLMC-161380282051325, are one star.
+* **Most of the open leads do vary.** We measured all 300 again in 130 images of the same night that the search did not use ([repeat_lmc.py](repeat_lmc.py)).
+  Of the 25 best leads that were in no list before we read the one on Hugging Face, 23 change in the same way there, and by the same amount. None of the 25 turned out to be an artifact: in the images each change is a point, centred on the star.
+  RLMC-161216822050645 has few good images, but both sets give a period of 3.6 hours. RLMC-160766302047095 sits beside a saturated star and could not be measured again.
+  RLMC-160777322053368 is 0.53 arcsec from a known RR Lyrae star, but does not follow its brightness.
+* **12 weak leads are probably artifacts.** They do not repeat in the unused images. They stay in the list, rated weak. RLMC-161282302054041 was weak as well, but repeats, and looks like two stars that eclipse each other every 11.5 hours.
 * **VMC, the infrared survey of this field, settles nothing.** None of the open leads is within 0.5 arcsec of one of its variable stars, but neither are 105 of the 106 known ones:
   most of these stars are too faint or too crowded for it. The lists of others who searched the same Roman images say more. They hold 32 of the 85 leads that OGLE left in no list.
 * **No Gaia or lensing candidates.** The Gaia pilots saved rates, not events, and the full Gaia search has not run.
@@ -38,13 +45,17 @@ One score would hide the difference between "surely there" and "nobody has seen 
 | `real` | Distant movers | Variable stars |
 | --- | --- | --- |
 | confirmed | A known object, or found by another telescope where the path leads | Not used: for most stars we compared places, not periods |
-| strong | Mover grade A, or grade B that others also linked | Known, or vetted by others and coherent here |
+| strong | Mover grade A, or grade B that others also linked | Known, or vetted by others and coherent here, or good and repeats in unused images |
 | good | Grade B, or a weaker one that others also linked | Coherence 0.8 or more, not from three points or a straight drift |
 | fair | Grade C, or a clear source with a short record | Coherence 0.5 or more, or listed by others |
 | weak | The rest | The rest |
 
 **What raises a mover:** showing up in images that the search did not use lifts it one step. **What would lower it:** being absent from
 clean images that should show it.
+
+**The same holds for a variable star:** a correlation of 0.8 or more between its brightness in the unused images and in ours lifts it one step, and under 0.3 makes it weak.
+Of 5,233 ordinary stars, 0.5% reach 0.8, and some of those may really vary. The unused images are from the same night and detector, so an instrument effect
+that lasts for hours could repeat too. Periods in `evidence` come from 21 hours of images and a search up to 12 hours, and can be off by a factor of two.
 
 * **Mover grades** (set with the [search](../docs/slow-movers.md)). C: 3 or more UTC days and 3 or more days of arc. B: also 8 or more detections, seen in half of the
   images outside F213, stacked signal-to-noise of 5 and chi-squared per degree of freedom under 4. A: also 10 detections, seen in 60%, and F146 26.6 or brighter. D: the rest.
@@ -59,9 +70,9 @@ clean images that should show it.
 | known | In a catalogue, or an orbit was published before Roman took the images |
 | published | Another person listed it from the same or later images |
 | unvetted list | Only in a list that was not vetted, or that rejected it |
-| not checked | In no list we could read, but one that matters could not be reached: one list from the same images for the LMC stars, Gaia for the ZTF ones |
-| unlisted | Not in Skydex, JPL's distant orbits, or the Minor Planet Center's orbits and isolated tracklets (nine also passed MPChecker, which covers all asteroids). **Not the same as new** |
-| posted by us | Unlisted until we posted it on Skydex on 29 December 2026 |
+| not checked | In no list we could read, but one that matters could not be reached: Gaia for the ZTF stars |
+| unlisted | Not in Skydex, JPL's distant orbits, or the Minor Planet Center's orbits and isolated tracklets (nine also passed MPChecker, which covers all asteroids). For the LMC stars: in none of the lists named below. **Not the same as new** |
+| posted by us | Unlisted until we posted it on Skydex, on 29 December (movers) or 30 December 2026 UTC (LMC stars) |
 
 ## Before anything is published
 
@@ -76,8 +87,9 @@ clean images that should show it.
 The Skydex repository on 29 December 2026 (tables CC BY 4.0). For program 1400: `roman-1400-xmm-lss-tnos` by @lbillings-pixel and its follow-ups by @guillochon and
 @VictorLiwentao, `sfjc-roman-xmm-lss-tnos` by @sfjc, `98au-object` by @WoshuaJolk, `roman-1400-j0225409m044643` by @obergnick, and `xmm35b`, `xmm38a` and
 `xmm40d` by @OortCloudd. For program 1083: entries by @Belzedar94, @twobitapps and @lbillings-pixel, and R. Pinho's list as quoted in them. For the LMC: mainly
-`roman-lmc-short-period-variable-candidates` by @pmcao and colleagues, Gaia DR4, and the variable star lists of [OGLE-IV](https://www.astrouw.edu.pl/ogle/ogle4/OCVS/) and
+`roman-lmc-short-period-variable-candidates` by @pmcao and colleagues, Gaia DR4 (its variability flag, within 0.1 arcsec), and the variable star lists of [OGLE-IV](https://www.astrouw.edu.pl/ogle/ogle4/OCVS/) and
 OGLE-III (Soszynski and colleagues), compared by [match_ogle.py](match_ogle.py) with the result in [input/ogle_matches.csv](input/ogle_matches.csv).
 Also for the LMC: the follow-up `independent-lists-compared` by @praz88 and the newest versions of its star lists on [Zenodo](https://doi.org/10.5281/zenodo.25661008),
 the eclipsing candidates of [N. Hernandez](https://doi.org/10.5281/zenodo.25522371), the labels of [scope-ml](https://github.com/scope-ml/roman) (Agrawal and colleagues, in preparation; preliminary, given by an AI from plots),
+[vishnu597's candidates](https://huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables) from the same images (rough classes, not vetted one by one),
 and the variable star tables of VMC data release 7 in the ESO archive. These were matched within 0.3 arcsec, VMC within 0.5. The match per mover is in [input/published_matches.csv](input/published_matches.csv).
