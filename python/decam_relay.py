@@ -12,7 +12,7 @@ import argparse, bisect, collections, concurrent.futures as cf, csv, datetime as
 import urllib.request
 
 ARCHIVE = os.environ.get("DECAM_ARCHIVE", "https://astroarchive.noirlab.edu")
-PATHS = "https://raw.githubusercontent.com/pie-tras/astro-research/claude/project-thread-vc07wg/python/decam_paths.json.gz"
+PATHS = "https://raw.githubusercontent.com/pie-tras/astro-research/refs/heads/claude/project-thread-vc07wg/python/decam_paths.json.gz"
 SEASONS = [("2024-06-01", "2024-08-31"), ("2024-09-01", "2024-10-31"), ("2024-11-01", "2025-03-31"),
            ("2025-06-01", "2025-08-31"), ("2025-09-01", "2025-10-31"), ("2025-11-01", "2026-03-31"), ("2026-06-01", "2026-12-30")]
 FIELDS = ["md5sum", "dateobs_center", "caldat", "ifilter", "exposure", "proposal", "archive_filename", "release_date", "depth", "seeing",
