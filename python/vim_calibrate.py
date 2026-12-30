@@ -46,22 +46,25 @@ def prepare(ast, phot, source, ref_flux, flags=None, event_ids=()):
     weights use published centroid errors (not single-star excess noise);
     conservative visit sigma does not
     improve as sqrt(N_CCD). This is not the NSS internal weighting recipe.
+
+    ref_flux None uses the mean G flux of the visits kept. That is what the
+    published solutions use; their ref_flux_g column is the median flux.
     """
-    if not np.isfinite(ref_flux) or ref_flux <= 0:
+    if ref_flux is not None and (not np.isfinite(ref_flux) or ref_flux <= 0):
         raise ValueError('positive reference G flux required')
     a, p = by_transit(ast, source), by_transit(phot, source)
     f = by_transit([r for r in flags if 'solution_type' not in r or r['solution_type'] in ('VIMF', b'VIMF')], source) if flags is not None else None
     events = set(map(int, event_ids))
-    rows, ys, errors, ids, fluxes, affected = [], [], [], [], [], []
+    rows, ys, errors, ids, fluxes, flux_errors = [], [], [], [], [], []
     skipped = {'no_photometry': 0, 'nss_not_used': 0, 'bad_photometry': 0,
-               'no_good_ccd': 0}
+               'no_position': 0, 'no_good_ccd': 0}
     tangent = None
     for tid, r in a.items():
         if tid not in p:
             skipped['no_photometry'] += 1
             continue
-        if f is not None and (tid not in f or not bool(scalar(f[tid], 'al_used'))
-                              or not bool(scalar(f[tid], 'g_used'))):
+        # g_used is false in every VIMF row seen so far, so it cannot select visits.
+        if f is not None and (tid not in f or not bool(scalar(f[tid], 'al_used'))):
             skipped['nss_not_used'] += 1
             continue
         ph = p[tid]
@@ -77,6 +80,11 @@ def prepare(ast, phot, source, ref_flux, flags=None, event_ids=()):
         if 'rejected_by_photometry' in ph.keys() and bool(scalar(ph, 'rejected_by_photometry')):
             skipped['bad_photometry'] += 1
             continue
+        # Visits without any position have an empty barycentric correction.
+        corr = np.ma.asarray(r['obs_time_bary_corr'], dtype=float).filled(np.nan)
+        if not np.isfinite(corr):
+            skipped['no_position'] += 1
+            continue
         # DR4 native LPC (mas), scan PA east of north, ns TCB since J2010.
         point = np.array([scalar(r, 'ra0'), scalar(r, 'dec0')], dtype=float)
         if not np.isfinite(point).all():
@@ -86,7 +94,7 @@ def prepare(ast, phot, source, ref_flux, flags=None, event_ids=()):
         tangent = point
         w, se = array(r, 'centroid_pos_al'), array(r, 'centroid_pos_error_al')
         angle = np.deg2rad(array(r, 'scan_pos_angle'))
-        t = (array(r, 'obs_time_tcb') + float(scalar(r, 'obs_time_bary_corr')) - TREF) / NS_YEAR
+        t = (array(r, 'obs_time_tcb') + float(corr) - TREF) / NS_YEAR
         ck = -array(r, 'colour_factor_al')  # correction to assumed colour
         pf = float(scalar(r, 'parallax_factor_al'))
         extra = float(scalar(r, 'agis_source_excess_noise'))
@@ -94,12 +102,9 @@ def prepare(ast, phot, source, ref_flux, flags=None, event_ids=()):
             raise ValueError('invalid AGIS excess noise')
         sig = se  # excess noise may contain the VIM signal itself
         east, north = np.sin(angle), np.cos(angle)
-        g = ref_flux / flux - 1.0  # published D = reference photocentre - variable position
-        event = tid in events if events else abs(flux-ref_flux) > max(3*fe, .02*ref_flux)
-        # Event indicator is a fitted colour proxy, not measured delta nu_eff.
+        # The last three columns are scaled below, once the reference flux is known.
         X = np.column_stack([east, north, np.full(10, pf), t*east, t*north,
-                             ck, np.cos(3*angle), np.sin(3*angle), ck*event,
-                             g*east, g*north])
+                             ck, np.cos(3*angle), np.sin(3*angle), ck, east, north])
         used = array(f[tid], 'al_ccd_used') if f is not None else array(r, 'used_by_agis_al')
         good = ((used == 1) & np.isfinite(X).all(axis=1)
                 & np.isfinite(w) & np.isfinite(sig) & (se > 0) & (abs(w) < 1e6))
@@ -111,11 +116,17 @@ def prepare(ast, phot, source, ref_flux, flags=None, event_ids=()):
         weight /= weight.sum()
         rows.append(weight @ X[good]); ys.append(weight @ w[good])
         errors.append(np.sqrt(weight @ sig[good]**2))
-        ids.append(tid); fluxes.append(flux); affected.append(event)
+        ids.append(tid); fluxes.append(flux); flux_errors.append(fe)
     if not rows:
-        raise ValueError('no usable matched transits')
-    return (np.array(rows), np.array(ys), np.array(errors), np.array(ids, dtype=np.int64),
-            np.array(fluxes), np.array(affected), skipped)
+        raise ValueError(f'no usable matched transits: {skipped}')
+    X, flux, fe = np.array(rows), np.array(fluxes), np.array(flux_errors)
+    ref = flux.mean() if ref_flux is None else ref_flux
+    # Event indicator is a fitted colour proxy, not measured delta nu_eff.
+    affected = (np.array([tid in events for tid in ids]) if events
+                else abs(flux-ref) > np.maximum(3*fe, .02*ref))
+    X[:, 8] *= affected
+    X[:, 9:] *= (ref/flux - 1.0)[:, None]  # published D = reference photocentre - variable position
+    return X, np.array(ys), np.array(errors), np.array(ids, dtype=np.int64), flux, affected, skipped
 
 
 def fit(X, y, sigma):
@@ -205,7 +216,11 @@ def read_table(path):
         return json.loads(path.read_text())
     from astropy.table import Table  # optional: only needed for downloaded native files
     t = Table.read(path)
-    return [{name: row[name] for name in t.colnames} for row in t]
+    # DataLink files keep values shared by all rows in the header.
+    shared = {name: kind(t.meta[key]) for name, key, kind in
+              (('source_id', 'SOURCEID', int), ('ra0', 'RA0', float), ('dec0', 'DEC0', float))
+              if name not in t.colnames and key in t.meta}
+    return [{**shared, **{name: row[name] for name in t.colnames}} for row in t]
 
 
 def run(manifest, output):
@@ -234,7 +249,7 @@ def run(manifest, output):
                 raise ValueError('published calibration requires NSS flags and reference')
             a, p = (read_table(manifest.parent/i[k]) for k in ('astrometry','photometry'))
             f = read_table(manifest.parent/i['flags']) if i.get('flags') else None
-            result.update(evaluate(*prepare(a, p, int(i['source_id']), float(i['ref_flux_g']), f,
+            result.update(evaluate(*prepare(a, p, int(i['source_id']), float(i['ref_flux_g']) if i.get('ref_flux_g') is not None else None, f,
                                            i.get('event_transit_ids', []))))
             for name in ('fixed_vim', 'joint_vim'):
                 model = result['models'].get(name, {})

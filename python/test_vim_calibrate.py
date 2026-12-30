@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 import numpy as np
-from vim_calibrate import NS_YEAR, TREF, prepare, evaluate, run
+from vim_calibrate import NS_YEAR, TREF, prepare, evaluate, read_table, run
 
 
 def fixture(mode='offset', seed=913):
@@ -28,7 +28,7 @@ def fixture(mode='offset', seed=913):
                  agis_source_excess_noise=3., used_by_agis_al=[0]*10)
         ast.append(a)
         phot.append(dict(source_id=123,transit_id=tid,g_flux=900 if event else 1000,g_flux_error=2.,g_n_obs=9))
-        flags.append(dict(source_id=123,transit_id=tid,al_used=k!=79,g_used=True,al_ccd_used=[True]*10))
+        flags.append(dict(source_id=123,transit_id=tid,al_used=k!=79,g_used=False,al_ccd_used=[True]*10))
         if event: events.append(tid)
     return ast,phot,flags,events
 
@@ -53,6 +53,34 @@ class TestVIM(unittest.TestCase):
 
     def test_single(self):
         self.assertIn('fewer than three',self.check('single')['abstain'])
+
+    def test_visit_without_position(self):
+        a,p,f,e=fixture()
+        a[30].update(obs_time_bary_corr=np.ma.masked,centroid_pos_al=[float('nan')]*10)
+        r=evaluate(*prepare(a,p,123,1000,f,e))
+        self.assertEqual((r['n_visits'],r['skipped']['no_position']),(78,1))
+
+    def test_mean_flux_is_the_default_reference(self):
+        a,p,f,e=fixture()
+        mean=np.mean([q['g_flux'] for q in p[:79]])
+        np.testing.assert_allclose(prepare(a,p,123,None,f,e)[0],prepare(a,p,123,mean,f,e)[0])
+
+    def test_datalink_fits(self):
+        # Real files: shared values as text in the header, one row per visit.
+        try:
+            from astropy.table import Table
+        except ImportError:
+            self.skipTest('astropy not installed')
+        a,p,f,e=fixture()
+        with tempfile.TemporaryDirectory() as tmp:
+            read=[]
+            for name,rows in (('a',a),('p',p),('f',f)):
+                head={'source_id':'SOURCEID','ra0':'RA0','dec0':'DEC0'}
+                t=Table({k:[r[k] for r in rows] for k in rows[0] if k not in head})
+                t.meta.update({v:str(rows[0][k]) for k,v in head.items() if k in rows[0]})
+                t.write(Path(tmp)/(name+'.fits'))
+                read.append(read_table(Path(tmp)/(name+'.fits')))
+        np.testing.assert_allclose(prepare(read[0],read[1],123,1000,read[2],e)[0],prepare(a,p,123,1000,f,e)[0])
 
     def test_duplicate(self):
         a,p,f,e=fixture()
