@@ -1,10 +1,13 @@
 """Checks that need no download: python python/visuals/test_visuals.py"""
+import json
+
 import numpy as np
 import pandas as pd
 from astropy.coordinates import get_body_barycentric
 from astropy.time import Time
 
 import cut
+import methods
 import space
 from spec import slug
 
@@ -43,4 +46,7 @@ for power in (0, 20):
         many.append(cut.snr(np.kron(s, np.ones((2, 2))), 60.5, 60.5) * 1.5)  # no interpolation here, so no loss of noise
     assert abs(np.mean(many) - power) < 0.1 * power + 1, (power, np.mean(many))
 assert slug("2015 TP362") == "2015-TP362"
+
+named = [i for f in methods.HERE.glob("specs/*.json") for s in json.loads(f.read_text())["flow"] for i in s.get("methods", [])]
+assert named and methods.named(named), "every link to a method must have a section"
 print("all checks pass")

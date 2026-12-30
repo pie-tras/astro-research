@@ -3,7 +3,7 @@
 Four catalogued objects that the search found without being told. Where Roman's images put them agrees with their published orbits, which tests both the search and these pictures.
 
 * [The interactive page](https://pie-tras.github.io/astro-research/findings/visuals/roman-xmm-lss-known/), with maps that turn and zoom
-* [All findings](https://pie-tras.github.io/astro-research/findings/visuals/)
+* [All findings](https://pie-tras.github.io/astro-research/findings/visuals/) and [how we search](https://pie-tras.github.io/astro-research/findings/visuals/methods.html), explained without jargon
 
 ## In the images
 
@@ -62,12 +62,12 @@ Distance errors are formal.
 
 ![Data sources, steps and what was left after each](flow.webp)
 
-| Step | Tool | Left |
-| --- | --- | --- |
-| Pick the survey field | `roman_movers.py list` | 20,778 images |
-| Read the source list of every image | `roman_movers.py fetch` | 138 million measured sources |
-| Drop everything that stays put | `roman_movers.py filter` | 868,328 sources seen once |
-| Link sightings that fit one orbit | `roman_movers.py link, crates/correlate` | 232 slow movers |
-| Compare with known orbits | `roman_movers.py known` | 4 known objects, found without being told |
+| Step | Tool | Left | How it works |
+| --- | --- | --- | --- |
+| Pick the survey field | `roman_movers.py list` | 20,778 images | [Telescope data that anyone can download](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#data) |
+| Read the source list of every image | `roman_movers.py fetch` | 138 million measured sources | [Lists instead of pictures](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#source-lists) |
+| Drop everything that stays put | `roman_movers.py filter` | 868,328 sources seen once | [Whatever stays put goes](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#moving) |
+| Link sightings that fit one orbit | `roman_movers.py link, crates/correlate` | 232 slow movers | [Joining the dots](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#linking), [Near things seem to move faster](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#distance), [Shuffled data, to see what luck can do](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#chance) |
+| Compare with known orbits | `roman_movers.py known` | 4 known objects, found without being told | [Finding known objects without being told](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#known) |
 
 Made by `python python/visuals python/visuals/specs/roman-xmm-lss-known.json --repo findings/visuals`, see [visuals.md](../../../docs/visuals.md). Do not edit by hand.

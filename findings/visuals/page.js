@@ -142,6 +142,7 @@ else for (const s of F.flow) {
   const li = el('li'), from = el('div'), step = el('div', '', 'step'), out = el('div');
   for (const x of s.from || []) from.append(el('div', x, 'from'));
   step.append(el('h3', s.step), el('p', s.text)); if (s.tool) step.append(el('code', s.tool));
+  if (s.methods?.length) { const p = el('p', 'How this works: ', 'methods'); s.methods.forEach((m, i) => { const a = el('a', m.title); a.href = `${F.methods}#${m.id}`; p.append(i ? ', ' : '', a); }); step.append(p); }
   if (s.count) { const d = el('div', '', 'left'); d.append(el('b', s.count), s.unit); step.append(d); }
   for (const x of s.out) out.append(el('div', `${x.count} ${x.why}`.trim(), 'out'));
   li.append(from, step, out); $('steps').append(li);

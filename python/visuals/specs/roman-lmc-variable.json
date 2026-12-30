@@ -17,6 +17,7 @@
  "flow": [
   {
    "step": "Download the calibrated images",
+   "methods": ["data"],
    "text": "Repeated images of one crowded field with one detector and one filter.",
    "tool": "diffphot (fetch)",
    "from": [
@@ -29,6 +30,7 @@
   },
   {
    "step": "Subtract a reference",
+   "methods": ["difference"],
    "text": "Build a reference from the images and take it away from each, so that only change remains.",
    "tool": "diffphot (pipeline)",
    "count": {
@@ -38,6 +40,7 @@
   },
   {
    "step": "Find what changed",
+   "methods": ["light-curves"],
    "text": "Group changes at one place and measure the brightness there in every image.",
    "tool": "diffphot (events)",
    "count": {
@@ -52,6 +55,7 @@
   },
   {
    "step": "Take the strongest",
+   "methods": ["published"],
    "text": "The event with the highest signal to noise. OGLE already lists it as an eclipsing pair of stars, OGLE-LMC-ECL-13722.",
    "count": 1,
    "unit": "star, on this page"
