@@ -46,7 +46,7 @@ function solar() {
   }
   spots(o => to(o.at));
   const orbits = S.objects.filter(o => o.orbit);
-  $('says').textContent = (orbits.length ? 'Blue: published orbits.' + (orbits.some(o => o.rough) ? ' Dashed: still rough.' : '') : 'No orbit is known yet, so none is drawn. Direction and distance are measured.') + ' Grey dots: known distant bodies on the same day.';
+  $('says').textContent = (orbits.length ? 'Blue: published orbits.' + (orbits.some(o => o.rough) ? ' Dashed: still rough.' : '') + (orbits.length < S.objects.length ? ' For the others only direction and distance are known.' : '') : 'No orbit is known yet, so none is drawn. Direction and distance are measured.') + ' Grey dots: known distant bodies on the same day.';
 }
 
 function sky() {
