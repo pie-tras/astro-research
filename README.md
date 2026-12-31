@@ -6,7 +6,7 @@ Fast science tools in Rust for high-volume survey data.
   kernel is checked against astropy.
 * `diffphot` subtracts repeated images from the Roman Space Telescope or ZTF, finds what changed and
   measures light curves that `gaiaphot` can read. See [Difference images](#difference-images).
-* `photdata` holds the tables shared by all telescopes, converts Gaia and `diffphot` output to them, and finds the
+* `photdata` holds the tables shared by all telescopes, converts Gaia, [ZTF](docs/ztf.md) and `diffphot` output to them, and finds the
   same star in both. See [Common tables](#common-tables-and-star-matching).
 * `correlate` links events that one object caused: slow movers, dips along an orbit, and one lens seen from two
   places. See [Linking events](docs/correlation.md).
@@ -237,6 +237,9 @@ the Large Magellanic Cloud and 4 cores:
 | 1,513,715 pairs within 5 arcsec | search_around_sky | same pairs, 3e-11 arcsec | 647 ms | 29 ms (22x) |
 
 The astropy times are its usual calls, which run on one core.
+
+**ZTF light curves:** a file of 32,781 stars and 4.9 million points is read and converted in 0.17 s, against 2.22 s with pyarrow and astropy (13x), with the same
+numbers and times within 0.013 s. [How to use it, and what a pilot of 10,000 stars found](docs/ztf.md).
 
 **Gaia against Roman** in that field: 32,747 of the 39,326 Gaia sources in the field have a Roman match, half of them within 0.026 arcsec, in
 0.2 s. About 1% are expected to be wrong. [How that was checked](docs/science.md#the-same-star-in-two-catalogues).

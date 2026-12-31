@@ -67,6 +67,11 @@ are already listed on Skydex as supernovae or other transients. **Nothing here i
 **What it means:** at 95% confidence, fewer than about 400 of the 1.8 million pairs that can be tested in the whole sky stopped eclipsing between the halves. A full run finds them if there are a few.
 For vanished stars, fewer than roughly 1 in a million did so in 5.5 years, for stars without a close neighbour.
 
+## Other surveys
+
+`changes tables --dataset ztf_dr24` runs the same three searches on the [common tables](photometry-format.md). Lasting changes are judged on monthly medians, and the column `filters` tells how
+many filters show a change. Trust only those in two. Results for ZTF: [ztf.md](ztf.md).
+
 ## Limits
 
 * **Crowded fields:** around our candidates 59% of all stars have a neighbour that would explain them away, since most candidates lie towards the centre of the Milky Way. A star that truly vanished there is
