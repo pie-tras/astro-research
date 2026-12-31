@@ -22,3 +22,9 @@ are left out. DES DR2 sources brighter than 24.8 are masked.
 * **Not found:** anything else. 20 artificial bodies at r 25.46 and 20 at 25.16 (in case it is brighter, as RXL0182 was) say what a miss is worth.
 
 All outcomes are reported. Nothing is posted without Alex's yes.
+
+## Settings, fixed on 31 December 2026 before the score of the real sky was computed
+* All 1,175 images arrived and were calibrated. 0.4 arcsec per map pixel, 0.8 arcsec between paths, threshold 4.0 in 2025, at most 2,000 paths followed into 2024.
+* Added to the masks: every pixel where the other nights of the season together show something above 3 sigma that would give more than 0.7 sigma in that image. This removes stars and galaxies that DES DR2 lacks.
+  On shifted skies it cut the scores above 4 of one season from 735 to 50 per million, for 2% of the signal.
+* Trial on 10 shifted skies: best joint score 6.57. Of 10 artificial bodies at r 25.46, 10 were found, with scores of 7.5 to 9.9.
