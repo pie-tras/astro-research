@@ -84,8 +84,16 @@ We have 258 stars that Gaia saw dim once ([how they were found](rare-events.md))
 | Steady since, so still a one-time dip | **2**, one of them with little data |
 | Cannot tell | 121: 70 are too faint or crowded for so shallow a dip, 51 have too few nights |
 
-**One dip stands out.** Gaia DR4 2162674848567999872 (G = 13.1) lost 12% of its light for 112 to 198 days in late 2016, and has been steady to about 1% in 7.5 years of ZTF. That fits a single passage of a dust cloud
-or a very long orbit. It does not prove either, and only Gaia saw the dip itself.
+**The best one-time dip belongs to a star that is already known.** Gaia DR4 2162674848567999872 (G = 13.1) lost 12% of its light for 112 to 198 days in late 2016, and has been steady to about 1% in 7.5 years of ZTF.
+Hα surveys listed it as an emission-line star in 1973 (UHA 104) and 1997 (HBHA 4204-25). [Vioque et al. 2020](https://doi.org/10.1051/0004-6361/202037731) list it as a young or Be star, and ASAS-SN as a slow variable. We found no report of the 2016 dip itself.
+
+The dip most likely comes from material around the star, not from something passing in front of it:
+
+* Gaia DR4 gives 21,000 K and emission lines: Be star 59%, young Herbig star 39%. The star has much hot dust.
+* NEOWISE saw it brighten in the infrared from 2014 on, before the dip. It was brightest during the dip, about 8% above its level of 2014 to 2015.
+* When the disc of a Be star is seen edge-on, new material can [dim the visible light and brighten the infrared](https://arxiv.org/abs/1310.3962). A spectrum could test this.
+
+![Visible light of the star dips by 12% in late 2016 while its infrared light is at its brightest.](assets/ztf-best-star-infrared.png)
 
 ![Three light curves over eleven years: one star dimmed once and stayed steady, one faded almost completely twice, one fades irregularly.](assets/ztf-long-dips.png)
 
@@ -110,7 +118,9 @@ Two of them are in other surveys' lists with the same period: OGLE has 5.955224 
 It disagrees on two others: 22.963 days for 4295747197696924416 and 30.76 days for 2085701539882527232.
 
 **Stars that fade irregularly:** 6804398115891931648 lost over 95% of its light in 2016 and again in 2022. 2007422604125045632, 3106745012811882368 and 2018023064470208128 fade slowly every few years. 4109661795381819264 is a known red variable.
-2007422604125045632 and 3106745012811882368 are in neither [VSX](https://vsx.aavso.org) nor ZTF's own list of variables. **None is ready to publish:** SIMBAD was offline, and Skydex and newer lists were not searched.
+2007422604125045632 is a listed young star candidate (Vioque et al. 2020), and 3106745012811882368 a listed Hα source ([Witham et al. 2008](https://doi.org/10.1111/j.1365-2966.2007.12774.x)). Neither is in [VSX](https://vsx.aavso.org).
+
+**None is ready to publish.** Before calling a star unlisted, search VizieR for all catalogues at its position, not only lists of variables. When the main site is down, the mirror `vizier.idia.ac.za` works. SIMBAD was offline on 30 and 31 December 2026.
 
 **What this says about the search:** 25 stars are measured well enough by ZTF for a dip half as deep as Gaia's to stand out. Of these, 21 dim again. One of the rest, 535278239346789632, is a
 [known pair](rare-events.md) that ZTF hit too rarely. So a one-time dip in Gaia alone is weak evidence: check it in a second survey first.
