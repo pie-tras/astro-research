@@ -57,7 +57,9 @@ what to do when something is wrong. `create` prints its address, and `scripts/gc
 machine runs, and saves a copy of the page in `data/`, in case the address does not open.
 
 * **It works while the machine is off.** The page is one file in a Cloud Storage bucket. The machine replaces it every 5 minutes, and once more when Google
-  takes the machine back. If no report comes for 20 minutes, the page says so by itself and shows the command that starts the machine again. It cannot start the machine or send a message.
+  takes the machine back. If no report comes for 20 minutes, the page says so by itself and shows the command that starts the machine again. The page cannot start the machine or send a message;
+  [automatic restart](#automatic-restart) can start it.
+* **Bookmark the address that `create` printed.** After sign-in, Google swaps it for a temporary one, and reloading that later gives an error such as "Locked Domain Expired". Open the original address again.
 * **Only you can open it**, on any device where you are signed in to Google with the account that ran `create`. The bucket is set so that it cannot be made public. Its name holds a
   hash instead of the project's name, and no port is opened on the machine.
 * **It costs almost nothing:** about 300 small uploads a day, a few cents for the whole run. Each report takes under a second of one thread, at the lowest priority, and about 90 MB of memory for a
@@ -67,6 +69,34 @@ machine runs, and saves a copy of the page in `data/`, in case the address does 
 * `delete` keeps the page. Remove it with `gcloud storage rm -r gs://gaia-progress-...`, with the name from the address.
 
 To see the page of any run folder: `python3 scripts/gcp_progress.py --mount FOLDER --out page.html`, where `FOLDER/run` is the run folder.
+
+## Automatic restart
+
+Google can take a Spot machine back at any time, and then leaves it stopped. This starts it again, also while your own computer is off, and for a machine that already runs:
+
+```sh
+scripts/gcp_gaia_run.sh auto-restart on       # Add --name and --zone if you changed them
+scripts/gcp_gaia_run.sh auto-restart status   # On or off, the last looks, and what it would do now
+scripts/gcp_gaia_run.sh auto-restart off
+```
+
+Every 5 minutes, a small workflow in your Google Cloud project ([gcp_auto_restart.yaml](../scripts/gcp_auto_restart.yaml)) looks at the machine. If Google has no room at that moment, the next look tries again.
+
+| The machine is off because | What happens |
+| --- | --- |
+| Google took it back, or its hardware failed | It is started, and the search goes on after the last finished file |
+| The run ended, or failed for good, and switched it off | It stays off |
+| You stopped it, with `stop` or on Google's website | It stays off until you start it |
+| Its hard stop time has come, or comes within 10 minutes | It stays off |
+| It has no hard stop time (`--max-hours 0`) | It stays off |
+
+* **It cannot move the hard stop time.** It reads the time from the machine, and works from an account that can only look at machines and start them.
+* **How it tells the cases apart:** by the machine's last stop in Google Cloud's own list of operations. It does not see the halt marker on the disk. So if Google takes back a finished machine that you
+  started again to copy results, it comes back on. Turn automatic restart off, or `stop` the machine, when you are done.
+* **If Google has no room for very long**, it can give up. Google promises to keep the list of operations for only an hour, though usually keeps it for days. Once the stop has left that list, start the machine yourself.
+* **It stays on for a new machine with the same name**, so `delete` and `create` need nothing extra. `delete --delete-disk` turns it off.
+* **Cost:** a few cents for a whole run. The schedule is free if you have at most three, and the workflow takes about 35,000 steps a month at $0.01 per 1,000.
+* `off` removes the schedule. The workflow and its account `gaia-auto-restart` stay, do nothing and cost nothing.
 
 ## Step-by-step workflow
 
@@ -110,7 +140,7 @@ scripts/gcp_gaia_run.sh create --mode full \
     --gcs-bucket gs://YOUR-EUROPE-NORTH1-BUCKET/gaia-dr4
 ```
 
-* **If Spot preempts the VM:** GCP stops the instance (`--instance-termination-action=STOP`) and leaves the 800 GB data disk intact. A standalone Spot VM does **not** restart itself automatically after preemption — run `scripts/gcp_gaia_run.sh start` to boot it back up, after which `gaia-survey.service` automatically resumes on boot from the last completed section.
+* **If Spot preempts the VM:** GCP stops the instance (`--instance-termination-action=STOP`) and leaves the 800 GB data disk intact. A standalone Spot VM does **not** restart itself after preemption. Turn on [automatic restart](#automatic-restart), or run `scripts/gcp_gaia_run.sh start` to boot it back up, after which `gaia-survey.service` automatically resumes on boot from the last completed section.
 * **Parallelizing across multiple Spot VMs:** Pass `--name gaia-1 --share 1/2` and `--name gaia-2 --share 2/2` to cut wall time in half (about 3 days on two `e2-highcpu-16` VMs for the same total compute cost). See the bright-star note below for combining multi-VM shares.
 * **Soft time caps:** Passing `--hours H` tells `survey` to stop cleanly after `H` hours (exit `3`), sync to GCS, write `.runner-halt`, and power off.
 
