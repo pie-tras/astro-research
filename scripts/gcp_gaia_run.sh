@@ -1046,6 +1046,8 @@ STARTUP_BODY_EOF
             write_progress_setup
         fi
         cat <<'STARTUP_BODY_EOF'
+APT_DIR="/etc/apt"
+
 # One failed step ends the setup and switches the machine off for good. So every step that needs the network, or a lock
 # that Ubuntu's own updates hold right after boot, is tried for about 10 minutes.
 retry() {
@@ -1068,6 +1070,17 @@ install_packages() {
         apt-get -o DPkg::Lock::Timeout=600 install -y -qq \
             build-essential pkg-config libssl-dev git curl ca-certificates python3 python3-venv util-linux
 }
+# Google's images take packages from a mirror in their own region, REGION.gce.archive.ubuntu.com. If that is down, use
+# Ubuntu's main servers, which have the same packages with the same signatures.
+install_packages_from_anywhere() {
+    if install_packages; then
+        return 0
+    fi
+    echo "Switching to Ubuntu's main package servers." >&2
+    grep -rlE '[a-z0-9.-]+[.]gce[.]archive[.]ubuntu[.]com' "$APT_DIR" |
+        xargs -r -d '\n' sed -i -E 's/[a-z0-9.-]+[.]gce[.]archive[.]ubuntu[.]com/archive.ubuntu.com/g' || true
+    install_packages
+}
 install_rust() {
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
 }
@@ -1079,7 +1092,7 @@ clone_repo() {
 # 2. Install OS packages and Rust toolchain once
 # `cargo --version` fails if an earlier setup was cut off in the middle, and dpkg may then have work left over.
 if ! PATH="/root/.cargo/bin:$PATH" cargo --version >/dev/null 2>&1; then
-    retry install_packages
+    retry install_packages_from_anywhere
     retry install_rust
 fi
 export PATH="/root/.cargo/bin:$PATH"
