@@ -189,7 +189,7 @@ Program 1006 looked at this field on 9–10 November, 20.5 days before the image
 - **Wrong star.** In `159950482069383` and `159872842070991` the light change comes from a close neighbor, 0.24 and 0.15 arcsec away.
 - **Held back is not the same as false.** Several long-period stars had no dip during the third visit. Others sit beside bright stars.
 
-The draft Skydex entry with the 40 is [here](../findings/skydex/findings/roman-lmc-wfi06-wfi08-faint-eclipsing-binaries.md), not posted yet. Its `verify.py` repeats the test. [measure_third_visit.py](../python/roman_wfi06_wfi08/measure_third_visit.py) makes the measurements.
+The 40 are [on Skydex](https://skydex.org/roman-lmc-wfi06-wfi08-faint-eclipsing-binaries) since 31 December 2026 UTC ([our copy](../findings/skydex/findings/roman-lmc-wfi06-wfi08-faint-eclipsing-binaries.md)). The `verify.py` there repeats the test. [measure_third_visit.py](../python/roman_wfi06_wfi08/measure_third_visit.py) makes the measurements.
 
 ---
 
