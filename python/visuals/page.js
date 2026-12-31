@@ -167,7 +167,7 @@ canvas.onkeydown = e => { const k = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], 
 const SAYS = {
   blink: S.planets ? 'Three visits, first plain and then with circles at the predicted places. The stars stay put.'  : F.kind === 'periodic' ? 'Images of one night, in the order of the cycle. The line on the light curve marks the one on show.' : 'Images in time order. The ring on the light curve marks the one on show.',
   track: 'All visits along the path. The close-up follows the object, and the median beside it builds up the light that moves with it.',
-  curve: F.kind === 'periodic' ? 'Brightness on every visit, laid over one cycle.' : 'Brightness in every image.' };
+  curve: F.kind === 'periodic' ? 'Brightness on every visit, laid over one cycle.' + (F.leveled ? ' The average level of each visit is fitted to the others, its shape and timing are not.' : '') : 'Brightness in every image.' };
 function choose(name) {
   chosen = name; years = 0;
   for (const b of $('names').children) b.setAttribute('aria-pressed', b.textContent === name);
