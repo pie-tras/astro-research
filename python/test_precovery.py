@@ -35,7 +35,7 @@ def season(maps, weight=2.0):
     """A Season of one image per night, 200 pixels wide, without files."""
     s = object.__new__(p.Season)
     n, size = len(maps), maps[0].shape[0]
-    s.centre, s.year = (35.8, -6.45), 2025
+    s.centre, s.year, s.px = (35.8, -6.45), 2025, 0.25
     s.maps = np.concatenate([np.rint(m * 10).astype("i1").ravel() for m in maps])
     s.meta = np.array([(-size // 2, -size // 2, size, size, k * size * size) for k in range(n)], np.int64)
     s.weight, s.fwhm = np.full(n, weight, "f4"), [1.0] * n
@@ -129,7 +129,7 @@ class Files(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             w = Path(d) / "work"
             arc(0.007)[0].assign(object="X").to_csv(Path(d) / "a.csv", index=False)
-            p.start(w, Namespace(positions=Path(d) / "a.csv", object="X", mag=24.5))
+            p.start(w, Namespace(positions=Path(d) / "a.csv", object="X", mag=24.5, pixel=0.25))
             p.paths(w, p.Body(pd.read_csv(w / "positions.csv")), Namespace(first="2025-06-01", last="2025-07-01", frozen=False))
             self.assertTrue((w / "paths.json.gz").exists())
 
