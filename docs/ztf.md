@@ -118,7 +118,7 @@ Two of them are in other surveys' lists with the same period: OGLE has 5.955224 
 It disagrees on two others: 22.963 days for 4295747197696924416 and 30.76 days for 2085701539882527232.
 
 **Stars that fade irregularly:** 6804398115891931648 lost over 95% of its light in 2016 and again in 2022. 2007422604125045632, 3106745012811882368 and 2018023064470208128 fade slowly every few years. 4109661795381819264 is a known red variable.
-2007422604125045632 is a listed young star candidate (Vioque et al. 2020), and 3106745012811882368 a listed Hα source ([Witham et al. 2008](https://doi.org/10.1111/j.1365-2966.2007.12774.x)). Neither is in [VSX](https://vsx.aavso.org).
+2007422604125045632 is a listed young star candidate (Vioque et al. 2020), and 3106745012811882368 a listed Hα source ([Witham et al. 2008](https://arxiv.org/abs/0712.0988)). Neither is in [VSX](https://vsx.aavso.org).
 
 **None is ready to publish.** Before calling a star unlisted, search VizieR for all catalogues at its position, not only lists of variables. When the main site is down, the mirror `vizier.idia.ac.za` works. SIMBAD was offline on 30 and 31 December 2026.
 
