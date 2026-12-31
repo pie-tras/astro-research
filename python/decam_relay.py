@@ -7,6 +7,7 @@ Safe to stop and run again: what is already copied is skipped.
 
   python3 decam_relay.py paths.json.gz --list      only count images, creates nothing
   python3 decam_relay.py paths.json.gz             copy them, 8 GB at most
+  python3 decam_relay.py paths.json.gz --keep 0.95 leave out the shallowest exposures, which together hold 5% of the information
 
 paths.json.gz comes from `precovery.py WORK paths`: where the possible orbits are, every five days.
 """
@@ -17,6 +18,7 @@ ARCHIVE = os.environ.get("DECAM_ARCHIVE", "https://astroarchive.noirlab.edu")
 FIELDS = ["md5sum", "dateobs_center", "caldat", "ifilter", "exposure", "proposal", "archive_filename", "release_date", "depth", "seeing",
           "hdu:hdu_idx", "hdu:ra_min", "hdu:ra_max", "hdu:dec_min", "hdu:dec_max"]
 MARGIN = 0.004  # degrees
+COLOUR = dict(g=0.65, r=0.0, i=-0.2, z=-0.3)  # magnitude minus r, typical of distant bodies
 
 
 def http(url, data=None, tries=4, timeout=120):
@@ -60,7 +62,7 @@ def listing(name, grid, path, season):
     ask = {"outfields": FIELDS, "search": [
         ["instrument", "decam"], ["proc_type", "instcal"], ["prod_type", "image"], ["caldat", lo, hi],
         ["hdu:ra_center", min(ra) - .18, max(ra) + .18], ["hdu:dec_center", min(dec) - .1, max(dec) + .1]]}
-    rows = json.loads(http(f"{ARCHIVE}/api/adv_search/find/?rectype=hdu&limit=100000", json.dumps(ask).encode()))[1:]
+    rows = json.loads(http(f"{ARCHIVE}/api/adv_search/find/?rectype=hdu&limit=100000", json.dumps(ask).encode(), timeout=300))[1:]
     if len(rows) >= 99999:
         sys.exit(f"{name} {lo}: the archive cut the list off")
     # Reprocessed images are listed once per version: keep the newest.
@@ -82,6 +84,32 @@ def listing(name, grid, path, season):
         if share >= 0.003:
             out.append({"object": name, "mjd": f"{mjd(when):.6f}", "band": band, "share": f"{share:.3f}", "file": f"{r['md5sum']}_{r['hdu:hdu_idx']}.fits",
                         **{f.replace("hdu:", ""): r[f] for f in FIELDS}})
+    return out
+
+
+def deepest(rows, keep):
+    """Without the shallowest exposures of each year. An image counts by the square of the signal-to-noise it gives: 0.4 magnitudes deeper is twice as much."""
+    known = collections.defaultdict(list)
+    for r in rows:
+        if r["depth"] is not None:
+            known[r["band"]].append(float(r["depth"]))
+    usual = {b: sorted(v)[len(v) // 2] for b, v in known.items()}
+    out = []
+    for year in sorted({r["caldat"][:4] for r in rows}):
+        each = {}
+        for r in rows:
+            if r["caldat"][:4] == year:
+                # Some images have no measured depth; they get the middle one of their band.
+                depth = float(r["depth"]) if r["depth"] is not None else usual.get(r["band"], 22.0)
+                each.setdefault(r["mjd"], []).append(10 ** (0.8 * (depth - COLOUR[r["band"]])))
+        gain = {m: sum(v) / len(v) for m, v in each.items()}
+        spare = (1 - keep) * sum(gain.values())
+        for m in sorted(gain, key=gain.get):
+            spare -= gain[m]
+            if spare < 0:
+                break
+            del each[m]
+        out += [r for r in rows if r["caldat"][:4] == year and r["mjd"] in each]
     return out
 
 
@@ -115,25 +143,39 @@ def main():
     p.add_argument("paths", help="the file made by precovery.py")
     p.add_argument("--list", action="store_true", help="only count the images")
     p.add_argument("--max-gb", type=float, default=8, help="stop after this much (default 8)")
+    p.add_argument("--keep", type=float, default=1, help="share of the information to keep; 0.95 can halve the number of images (default 1)")
     a = p.parse_args()
+    if not 0 < a.keep <= 1:
+        p.error("--keep must be above 0 and at most 1")
     d = json.loads(gzip.decompress(pathlib.Path(a.paths).read_bytes()))
     print("Asking the DECam archive which images cover the possible paths ...", flush=True)
     jobs = [(n, d["mjd"], q, s) for n, q in d["paths"].items() for s in seasons(d["mjd"])]
+    print(f"This takes {len(jobs)} questions of up to a few minutes each.", flush=True)
+    rows, begun = [], time.time()
     with cf.ThreadPoolExecutor(3) as ex:
-        rows = [r for f in [ex.submit(listing, *j) for j in jobs] for r in f.result()]
+        asked = {ex.submit(listing, *j): j for j in jobs}
+        for n, f in enumerate(cf.as_completed(asked), 1):
+            name, *_, (lo, hi) = asked[f]
+            rows += f.result()
+            print(f"  {n} of {len(jobs)} answered after {(time.time() - begun) / 60:.0f} min: {name} {lo} to {hi}, {len(f.result())} images", flush=True)
     rows.sort(key=lambda r: (r["object"], r["mjd"]))
+    if a.keep < 1:
+        everything = len(rows)
+        rows = sorted((r for n in d["paths"] for r in deepest([r for r in rows if r["object"] == n], a.keep)), key=lambda r: (r["object"], r["mjd"]))
+        print(f"Keeping {len(rows)} of {everything} images, those of the deeper exposures")
     for n in d["paths"]:
         q = [r for r in rows if r["object"] == n]
         print(f"{n}: {len(q)} detector images, {len({r['mjd'] for r in q})} exposures, {len({r['caldat'] for r in q})} nights,",
               dict(collections.Counter(r["band"] for r in q)))
     files = {r["file"]: r for r in rows}
+    print(f"About {len(files) * 0.0052:.1f} GB in all")
     if a.list or not files:
         return
     to = bucket()
     here = {u.rsplit("/", 1)[1] for u in gcloud("storage", "ls", f"{to}/images/", ok=True).split() if u.endswith(".fits")}
     todo = [r for f, r in files.items() if f not in here]
     print(f"{len(files) - len(todo)} already copied, {len(todo)} to go", flush=True)
-    size, done, lost, lock = 0, 0, [], threading.Lock()
+    size, done, lost, lock, begun = 0, 0, [], threading.Lock(), time.time()
     with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
         table = pathlib.Path(tmp, f"images_{'_'.join(d['paths'])}_{int(d['mjd'][0])}_{int(d['mjd'][-1])}.csv")
         with table.open("w", newline="") as f:
@@ -171,7 +213,8 @@ def main():
                     for f in got:
                         f.unlink()
                 done += len(got)
-                print(f"{done} of {len(todo)} copied, {size / 1e9:.2f} GB", flush=True)
+                left = (time.time() - begun) / (k + 40) * max(0, len(todo) - k - 40) / 60
+                print(f"{done} of {len(todo)} copied, {size / 1e9:.2f} GB, about {left:.0f} min to go", flush=True)
                 if size > a.max_gb * 1e9:
                     print(f"Stopped at --max-gb {a.max_gb:g}")
                     break

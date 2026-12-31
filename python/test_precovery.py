@@ -102,6 +102,12 @@ class Relay(unittest.TestCase):
         self.assertTrue(all(a <= b for a, b in s))
         self.assertTrue(all(decam_relay.mjd(b) + 1 == decam_relay.mjd(c) for (_, b), (c, _) in zip(s, s[1:])))
 
+    def test_shallow_exposures_are_left_out(self):
+        rows = [dict(caldat="2025-10-01", mjd=str(k), band="r", depth=d) for k, d in enumerate([24.0, 24.0, 24.0, 21.0, None])]
+        kept = [r["mjd"] for r in decam_relay.deepest(rows, 0.95)]
+        self.assertEqual(kept, ["0", "1", "2", "4"])
+        self.assertEqual(len(decam_relay.deepest(rows, 1)), 5)
+
     def test_listing_keeps_what_covers_the_path(self):
         def row(ra, version=1, exposure=90, band="r", md5="a"):
             return {"md5sum": md5, "dateobs_center": "2025-09-10T05:00:00.5Z", "caldat": "2025-09-09", "ifilter": f"{band} DECam", "exposure": exposure, "proposal": "x",
