@@ -288,9 +288,9 @@ function status(now) {
   }
   if (d.state === "stopping" || d.state === "interrupted") {
     const why = d.taken ? "Google took the machine back" : over ? "The machine reached its time limit" : "The machine was told to stop";
-    return ["critical", "Stopped", `${why} at ${when(d.now)}. Nothing restarts it by itself, and finished files are safe. To go on:`, start(now)];
+    return ["critical", "Stopped", `${why} at ${when(d.now)}. Finished files are safe. If automatic restart is on, it comes back by itself within minutes. To start it by hand:`, start(now)];
   }
-  if (quiet) return ["critical", "No report from the machine", `The last one came ${span(age)} ago. The machine is most likely off, and nothing restarts it by itself. Finished files are safe. To go on:`, start(now)];
+  if (quiet) return ["critical", "No report from the machine", `The last one came ${span(age)} ago. The machine is most likely off. Finished files are safe. If automatic restart is on, it comes back by itself within minutes. To start it by hand:`, start(now)];
   if (d.state === "retrying") return ["warning", "Restarting after a crash", `Crash ${d.failures} in a row. It gives up after five.`];
   if (d.state === "running") {
     const still = d.now - Math.max(d.last ?? 0, d.since ?? 0);

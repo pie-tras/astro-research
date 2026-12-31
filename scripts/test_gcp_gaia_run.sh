@@ -130,6 +130,18 @@ case "${1:-} ${2:-} ${3:-}" in
         fi
         exit 0
         ;;
+    "scheduler jobs describe")
+        exit "${STUB_JOB_EXISTS_RC:-1}"
+        ;;
+    "projects describe "*)
+        echo 123456
+        ;;
+    "config get-value project")
+        echo example-project
+        ;;
+    "workflows run "*)
+        printf '%s\n' "${STUB_WORKFLOW_OUT-SUCCEEDED|\"The machine is RUNNING. It has never been stopped.\"}"
+        ;;
     "compute instances describe")
         if [[ "${STUB_VM_EXISTS:-1}" == "0" ]]; then
             exit 1
@@ -501,6 +513,65 @@ PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_VM_STATUS="RUNNING" GAIA_STAT
     "$SCRIPT" status --name test-vm --zone europe-north1-a >/dev/null
 assert_contains "$(cat "$sb/calls.log")" "git -c safe.directory=/mnt/gaia/astro-research -C /mnt/gaia/astro-research rev-parse --short HEAD" \
     "status passes safe.directory so non-root SSH user reads root-owned repo commit"
+
+echo "=== 16. Automatic restart: when the workflow starts the machine ==="
+if python3 -c 'import yaml' 2>/dev/null; then
+    python3 -I "$ROOT/scripts/test_gcp_auto_restart.py" && pass "the workflow decides right in every case" || fail "the workflow decides right in every case"
+else
+    echo "SKIP: needs PyYAML"
+fi
+
+echo "=== 17. Automatic restart: on, off and setup ==="
+sb="$(make_sandbox auto_restart)"
+auto() {
+    : >"$sb/calls.log"
+    PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" GAIA_STATE_DIR="$sb/state" GAIA_CLOUD_RETRY_SLEEP=0 \
+        "$SCRIPT" "$@" --name test-vm --zone europe-north1-b 2>&1
+}
+out="$(auto auto-restart on)"
+log="$(cat "$sb/calls.log")"
+assert_contains "$out" "Check: The machine is RUNNING. It has never been stopped." "on shows what the check says"
+assert_contains "$log" "--permissions=compute.instances.get,compute.instances.start,compute.zoneOperations.list" "its account can only look and start"
+assert_contains "$log" 'scheduler jobs create http test-vm-auto-restart' "on creates the schedule"
+body="$(sed -n 's/.*--message-body=\(.*\) --oauth.*/\1/p' <<<"$log")"
+assert_eq "$(python3 -c 'import json,sys; a=json.loads(json.loads(sys.argv[1])["argument"]); print(a["vm"], a["zone"], len(a))' "$body")" \
+    "test-vm europe-north1-b 2" "the schedule names the machine and its zone"
+assert_not_contains "$log" "termination-time" "on does not touch the hard stop time"
+assert_not_contains "$log" "compute instances start" "on does not start the machine"
+STUB_JOB_EXISTS_RC=0 auto auto-restart on >/dev/null
+assert_contains "$(cat "$sb/calls.log")" "scheduler jobs update http test-vm-auto-restart" "on again updates the schedule"
+set +e
+out="$(STUB_WORKFLOW_OUT="FAILED|" auto auto-restart on)"
+rc=$?
+set -e
+assert_eq "$rc" "1" "on fails when its check fails"
+assert_contains "$out" "NOT on" "a failed check says so"
+assert_not_contains "$(cat "$sb/calls.log")" "scheduler jobs" "nothing is scheduled after a failed check"
+STUB_JOB_EXISTS_RC=0 auto auto-restart off >/dev/null
+assert_contains "$(cat "$sb/calls.log")" "scheduler jobs delete test-vm-auto-restart" "off removes the schedule"
+STUB_JOB_EXISTS_RC=0 auto delete >/dev/null
+assert_not_contains "$(cat "$sb/calls.log")" "scheduler jobs delete" "delete alone keeps it, for a new machine with the same name"
+STUB_JOB_EXISTS_RC=0 auto delete --delete-disk --force >/dev/null
+assert_contains "$(cat "$sb/calls.log")" "scheduler jobs delete test-vm-auto-restart" "delete --delete-disk turns it off"
+assert_contains "$(auto auto-restart status)" "off for 'test-vm'" "status says that it is off"
+
+# Google takes the machine back during setup: the real error handler, with a step that fails while the system stops.
+for system in stopping running; do
+    sb="$(make_sandbox "setup_$system")"
+    printf '#!/usr/bin/env bash\n[[ "$1" == is-system-running ]] && echo %s || echo "systemctl $*" >>"$STUB_LOG"\n' "$system" >"$sb/bin/systemctl"
+    printf '#!/usr/bin/env bash\nexit 0\n' >"$sb/bin/mountpoint"
+    chmod +x "$sb/bin/mountpoint"
+    {
+        printf '#!/usr/bin/env bash\nset -eEuo pipefail\nMOUNT_DIR=%q\nSTOP_ON_DONE=1\n' "$sb/mnt"
+        sed -n "/^on_setup_error() {/,/^trap 'on_setup_error/p" "$TMP_ROOT/startup-syntax.sh"
+        echo false
+    } >"$sb/setup.sh"
+    PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" bash "$sb/setup.sh" >/dev/null 2>&1 || true
+done
+assert_file_absent "$TMP_ROOT/setup_stopping/mnt/.runner-halt" "setup cut off by Google leaves no halt marker"
+assert_not_contains "$(cat "$TMP_ROOT/setup_stopping/calls.log")" "poweroff" "setup cut off by Google does not count as a failure"
+assert_file_exists "$TMP_ROOT/setup_running/mnt/.runner-halt" "a real setup failure still halts"
+assert_contains "$(cat "$TMP_ROOT/setup_running/calls.log")" "poweroff" "a real setup failure still powers off"
 
 echo ""
 printf 'Summary: %d passed, %d failed\n' "$PASS" "$FAIL"
