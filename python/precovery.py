@@ -667,17 +667,19 @@ def joint(work, body, a):
         score, orbit, *rest = done[name]
         return (score, None if orbit is None else np.array(orbit), *rest)
 
-    real = [s.maps for s in seasons]
-    blank, won = real, None
+    won = None
     if not a.blind:
-        won = once("real", lambda: sky(real))
+        won = once("real", lambda: sky([s.maps for s in seasons]))
         print(f"best joint score {won[0]:.2f}; " + ", ".join(f"{s.year} {v:.2f}" for s, v in zip(seasons, won[2])) + f"; {won[3]} paths followed; {time.time() - start:.0f} s", flush=True)
         true = [body.path(won[1], s)[0] for s in seasons]
         table = pd.DataFrame([x for s, p in zip(seasons, true) for x in s.values(p)])
         for n, q in (("g", table[table.band == "g"]), ("riz", table[table.band != "g"])):
             print(f"  {n} alone {(q.snr * q.expected).sum() / np.sqrt((q.expected**2).sum()):.2f} from {len(q)} images")
         table.round(4).to_csv(work / "joint_images.csv", index=False)
-        blank = [s.masked(p) for s, p in zip(seasons, true)]
+        save(work, "joint", dict(score=won[0], each=won[2], orbit=won[1], seasons=a.season))
+        for s, p in zip(seasons, true):  # from here on without the best path, so that it cannot be found again
+            s.maps = s.masked(p)
+    blank = [s.maps for s in seasons]
     rng, control = np.random.default_rng(3), []
     for n in range(a.controls):
         r, h = rng.uniform(15, 90), rng.uniform(0, 2 * np.pi)
@@ -778,8 +780,8 @@ def fit(work, body, a):
         p = ratio(sum(x.score(body.path(q, x)) for x in seasons)).clip(0) ** 2 / 2 - body.chi2(q) / 2
         q, cov = q[p.argmax()], np.cov(old["cloud"].T) * 0.3**2
     else:
-        s = next(x for x in seasons if (work / f"search_{x.year}.pkl").exists())
-        q, cov = join(body, s, load(work, f"search_{s.year}")["path"])
+        s = next((x for x in seasons if (work / f"search_{x.year}.pkl").exists()), seasons[0])
+        q, cov = join(body, s, body.path(load(work, "joint")["orbit"], s)[0] if (work / "joint.pkl").exists() else load(work, f"search_{s.year}")["path"])
     q0, q = q, jitter(q, cov, 200, rng)
     for n in range(3):  # the straight lines start again from the best orbit each time
         cloud, q, q0 = walk(Posterior(body, seasons, q0), q, a.steps, n)
