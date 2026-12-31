@@ -91,7 +91,11 @@ def step(body, names, http):
             return step(case, names, http)
     for pair in body.get("assign", []):
         for k, v in pair.items():
-            names[k] = value(v, names)
+            *path, last = k.split(".")
+            target = names
+            for part in path:
+                target = target[part]
+            target[last] = value(v, names)
     if "call" in body:
         assert body["args"]["auth"] == {"type": "OAuth2"}
         names[body.get("result", "_")] = Map(body=wrap(http(body["call"], value(body["args"], names))))
@@ -104,7 +108,7 @@ def stamp(seconds):
     return datetime.fromtimestamp(seconds, datetime.fromisoformat("2027-01-01T00:00:00-08:00").tzinfo).isoformat(timespec="milliseconds")
 
 
-def case(stops, started, status="TERMINATED", deadline=NOW + 86400, check=False, code=None, start_code=None, says=""):
+def case(stops, started, status="TERMINATED", deadline=NOW + 86400, check=False, boot=None, code=None, start_code=None, says=""):
     """stops: (operation type, seconds before now[, machine id]), in any order. They come back one per page."""
     calls = []
 
@@ -118,10 +122,12 @@ def case(stops, started, status="TERMINATED", deadline=NOW + 86400, check=False,
         if args["url"] == VM:
             if code:
                 raise HttpError(code)
-            return {"id": "7", "status": status, "selfLink": VM, "scheduling": {"terminationTime": stamp(deadline)} if deadline else {}}
+            start = {"lastStartTimestamp": stamp(NOW - boot)} if boot else {}
+            return start | {"id": "7", "status": status, "selfLink": VM, "scheduling": {"terminationTime": stamp(deadline)} if deadline else {}}
         assert args["url"].endswith("/zones/z/operations")
         assert args["query"]["filter"] == f'targetLink="{VM}" AND operationType!="start"'
-        page = int(args["query"]["pageToken"] or 0)
+        page = int(args["query"].get("pageToken", 0))
+        assert args["query"].get("pageToken") != ""
         out = {"nextPageToken": str(page + 1)} if page < len(stops) else {}
         if page:  # The first page is empty, as filtered lists can be.
             kind, ago, *vm = stops[page - 1]
@@ -148,10 +154,13 @@ case([(ITSELF, 5000), (GOOGLE, 60)], True)
 case([(GOOGLE, 60), (ITSELF, 40)], True)  # Shutting down for Google, noted twice.
 case([(GOOGLE, 60), (ITSELF, 70)], True)
 case([(GOOGLE, 5000), (ITSELF, 60)], False, says="run ended or failed")
+case([(GOOGLE, 250), (ITSELF, 60)], False, boot=200, says="run ended or failed")  # Started, and finished within minutes.
+case([(GOOGLE, 100), (ITSELF, 90)], True, boot=9000)
+case([(GOOGLE, 100), (ITSELF, 90)], True, boot=30)  # A start that failed, if Google notes those too.
 case([(GOOGLE, 5000), (OWNER, 60)], False, says="not by Google")
 case([(GOOGLE, 60), (OWNER, 30)], False)  # `stop`, after Google already had the machine.
 case([(GOOGLE, 5000), ("compute.instances.somethingNew", 60)], False)
-case([], False, says="never been stopped")
+case([], False, says="shows no stop")
 case([(GOOGLE, 60, "6")], False)  # An earlier machine with the same name.
 # The hard stop time.
 case([(GOOGLE, 60)], False, deadline=NOW - 1, says="has come")

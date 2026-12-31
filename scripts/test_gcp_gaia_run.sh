@@ -198,7 +198,7 @@ startup_txt="$(cat "$TMP_ROOT/startup-syntax.sh")"
 assert_contains "$startup_txt" "export HOME=/root" "startup sets HOME=/root"
 assert_contains "$startup_txt" "DPkg::Lock::Timeout=600" "startup uses apt DPkg lock timeout"
 assert_contains "$startup_txt" "trap 'on_setup_error \$LINENO' ERR" "startup traps setup errors to poweroff"
-assert_contains "$startup_txt" 'git clone "$REPO_URL" "$REPO_DIR"' "startup uses full git clone for commit SHA --ref support"
+assert_contains "$startup_txt" 'git clone "$REPO_URL" "$REPO_DIR.new"' "startup uses full git clone for commit SHA --ref support"
 assert_not_contains "$startup_txt" "--single-branch" "startup does not restrict clone with --single-branch"
 assert_contains "$startup_txt" "numpy pyarrow" "startup pre-installs numpy and pyarrow"
 assert_contains "$startup_txt" "gaia-sync.timer" "startup installs periodic GCS sync timer"
@@ -515,11 +515,26 @@ assert_contains "$(cat "$sb/calls.log")" "git -c safe.directory=/mnt/gaia/astro-
     "status passes safe.directory so non-root SSH user reads root-owned repo commit"
 
 echo "=== 16. Automatic restart: when the workflow starts the machine ==="
-if python3 -c 'import yaml' 2>/dev/null; then
-    python3 -I "$ROOT/scripts/test_gcp_auto_restart.py" && pass "the workflow decides right in every case" || fail "the workflow decides right in every case"
+py=python3
+"$py" -c 'import yaml' 2>/dev/null || py="$ROOT/.venv/bin/python"
+if "$py" -c 'import yaml' 2>/dev/null; then
+    "$py" -I "$ROOT/scripts/test_gcp_auto_restart.py" && pass "the workflow decides right in every case" || fail "the workflow decides right in every case"
 else
     echo "SKIP: needs PyYAML"
 fi
+
+# Its lock is taken at first, as right after the first boot of Ubuntu.
+sb="$(make_sandbox dpkg_lock)"
+printf '#!/usr/bin/env bash\necho "dpkg $*" >>"$STUB_LOG"\n[[ $(grep -c ^dpkg "$STUB_LOG") -ge 3 ]]\n' >"$sb/bin/dpkg"
+printf '#!/usr/bin/env bash\nexit 0\n' >"$sb/bin/sleep"
+chmod +x "$sb/bin/dpkg" "$sb/bin/sleep"
+{
+    printf 'set -eEuo pipefail\ntrap "echo setup-error >>\\"\$STUB_LOG\\"" ERR\n'
+    sed -n '/^    for _ in .(seq 60)/,/^    done/p' "$TMP_ROOT/startup-syntax.sh"
+} >"$sb/dpkg.sh"
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" bash "$sb/dpkg.sh"
+assert_eq "$(grep -c '^dpkg' "$sb/calls.log")" "3" "setup waits for the package lock"
+assert_not_contains "$(cat "$sb/calls.log")" "setup-error" "a taken package lock is no setup failure"
 
 echo "=== 17. Automatic restart: on, off and setup ==="
 sb="$(make_sandbox auto_restart)"

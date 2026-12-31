@@ -19,7 +19,10 @@ main:
           - google: 0
           - itself: 0
           - other: 0
-          - page: ""
+          - query:
+              # A workflow has little memory, so ask only for what is used.
+              maxResults: 200
+              fields: "items(operationType,insertTime,targetId),nextPageToken"
     - get_vm:
         try:
           call: http.get
@@ -28,7 +31,7 @@ main:
             auth:
               type: OAuth2
             query:
-              fields: "id,status,selfLink,scheduling/terminationTime"
+              fields: "id,status,selfLink,lastStartTimestamp,scheduling/terminationTime"
           result: vm
         except:
           as: e
@@ -43,6 +46,8 @@ main:
         assign:
           - vm: ${vm.body}
           - stopped: ${vm.status == "TERMINATED" or vm.status == "STOPPED"}
+          - started: ${time.parse(default(map.get(vm, "lastStartTimestamp"), "1970-01-01T00:00:00Z"))}
+          - query.filter: ${"targetLink=\"" + vm.selfLink + "\" AND operationType!=\"start\""}
           - deadline: ${default(map.get(vm, ["scheduling", "terminationTime"]), "")}
     - usual_case:
         switch:
@@ -55,12 +60,7 @@ main:
           url: ${api + "/operations"}
           auth:
             type: OAuth2
-          query:
-            filter: ${"targetLink=\"" + vm.selfLink + "\" AND operationType!=\"start\""}
-            pageToken: ${page}
-            # A workflow has little memory, so ask only for what is used.
-            maxResults: 200
-            fields: "items(operationType,insertTime,targetId),nextPageToken"
+          query: ${query}
         result: operations
     - read_operations:
         for:
@@ -84,25 +84,25 @@ main:
                   - condition: ${op.operationType in by_owner or text.match_regex(op.operationType, "^compute[.]instances[.]")}
                     assign:
                       - other: ${math.max(other, time.parse(op.insertTime))}
-    - next_page:
-        assign:
-          - page: ${default(map.get(operations.body, "nextPageToken"), "")}
     - more_pages:
         switch:
-          - condition: ${page != ""}
+          - condition: ${default(map.get(operations.body, "nextPageToken"), "") != ""}
+            assign:
+              - query.pageToken: ${operations.body.nextPageToken}
             next: get_operations
     - decide:
         switch:
           - condition: ${google == 0 and itself == 0 and other == 0}
             assign:
               - go: false
-              - why: "It has never been stopped."
+              - why: "Google Cloud's list of operations shows no stop of it, or no longer does."
           - condition: ${other >= google and other >= itself}
             assign:
               - go: false
               - why: ${"The last stop (" + time.format(other) + ") was not by Google taking it back, so it stays off until you start it."}
-          # Shutting down for Google might also be noted as the machine switching itself off, moments later.
-          - condition: ${itself > google + 300}
+          # Shutting down for Google might also be noted as the machine switching itself off, moments later. It is the
+          # run that ended if the machine was started in between, however short that was.
+          - condition: ${itself > google + 300 or (itself > started and started > google)}
             assign:
               - go: false
               - why: ${"It switched itself off (" + time.format(itself) + "), because the run ended or failed, so it stays off until you start it."}
@@ -134,5 +134,5 @@ main:
           url: ${api + "/instances/" + args.vm + "/start"}
           auth:
             type: OAuth2
-    - started:
+    - done:
         return: ${"Starting the machine. " + why}

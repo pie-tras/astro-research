@@ -93,6 +93,7 @@ Every 5 minutes, a small workflow in your Google Cloud project ([gcp_auto_restar
 * **It cannot move the hard stop time.** It reads the time from the machine, and works from an account that can only look at machines and start them.
 * **How it tells the cases apart:** by the machine's last stop in Google Cloud's own list of operations. It does not see the halt marker on the disk. So if Google takes back a finished machine that you
   started again to copy results, it comes back on. Turn automatic restart off, or `stop` the machine, when you are done.
+* **If Google has no room for very long**, it can give up. Google promises to keep the list of operations for only an hour, though usually keeps it for days. Once the stop has left that list, start the machine yourself.
 * **It stays on for a new machine with the same name**, so `delete` and `create` need nothing extra. `delete --delete-disk` turns it off.
 * **Cost:** a few cents for a whole run. The schedule is free if you have at most three, and the workflow takes about 35,000 steps a month at $0.01 per 1,000.
 * `off` removes the schedule. The workflow and its account `gaia-auto-restart` stay, do nothing and cost nothing.

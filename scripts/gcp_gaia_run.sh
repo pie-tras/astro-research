@@ -489,6 +489,7 @@ auto_restart_status() {
     # An empty error code means that the last look was started without a problem.
     run_cmd "${GCLOUD_BASE[@]}" scheduler jobs describe "${VM_NAME}-auto-restart" --location="$AUTO_RESTART_REGION" \
         --format="table[box](state,lastAttemptTime:label=LAST_LOOK,status.code:label=ERROR_CODE)"
+    echo "Last looks, at all machines with automatic restart:"
     run_cmd "${GCLOUD_BASE[@]}" workflows executions list "$AUTO_RESTART_WORKFLOW" --location="$AUTO_RESTART_REGION" --limit=5 \
         --format="table(startTime,state)"
     if [[ "$DRY_RUN" -eq 0 ]]; then
@@ -1026,8 +1027,11 @@ if [[ "$PREV_LAUNCH" == "$LAUNCH_ID" ]]; then
     fi
     if [[ -x /usr/local/bin/gaia-survey-runner.sh && -f /etc/systemd/system/gaia-survey.service ]]; then
         echo "VM already provisioned for launch $LAUNCH_ID; letting systemd manage gaia-survey.service."
-        # Does nothing, unless an earlier setup was cut off just before its last line.
+        # Does nothing, unless an earlier setup was cut off just before its last lines.
         systemctl daemon-reload
+        if [[ -f /etc/systemd/system/gaia-sync.timer ]]; then
+            systemctl enable --now gaia-sync.timer
+        fi
         systemctl enable --now gaia-survey.service
         exit 0
     fi
@@ -1045,7 +1049,11 @@ STARTUP_BODY_EOF
 # 2. Install OS packages and Rust toolchain once (wait up to 10m for unattended-upgrades lock)
 # `cargo --version` fails if an earlier setup was cut off in the middle, and dpkg may then have work left over.
 if ! PATH="/root/.cargo/bin:$PATH" cargo --version >/dev/null 2>&1; then
-    dpkg --configure -a
+    # Unlike apt-get, dpkg does not wait for Ubuntu's own updates, which hold its lock right after boot.
+    for _ in $(seq 60); do
+        dpkg --configure -a && break
+        sleep 10
+    done
     apt-get -o DPkg::Lock::Timeout=600 update -qq
     apt-get -o DPkg::Lock::Timeout=600 install -y -qq \
         build-essential pkg-config libssl-dev git curl ca-certificates python3 python3-venv util-linux
@@ -1056,7 +1064,11 @@ export PATH="/root/.cargo/bin:$PATH"
 # 3. Clone or inspect repo on persistent disk (supports branch, tag, or commit SHA)
 REPO_DIR="$MOUNT_DIR/astro-research"
 if [[ ! -d "$REPO_DIR/.git" ]]; then
-    git clone "$REPO_URL" "$REPO_DIR"
+    # Under another name until it is complete, in case Google takes the machine back halfway.
+    rm -rf "$REPO_DIR.new"
+    git clone "$REPO_URL" "$REPO_DIR.new"
+    rm -rf "$REPO_DIR"
+    mv "$REPO_DIR.new" "$REPO_DIR"
     git -C "$REPO_DIR" fetch --quiet origin "$REPO_REF" 2>/dev/null || true
     git -C "$REPO_DIR" checkout "$REPO_REF"
 else
@@ -1099,29 +1111,6 @@ STARTUP_BODY_EOF
 GAIA_RUNNER_EOF
 chmod +x /usr/local/bin/gaia-survey-runner.sh
 
-cat >/etc/systemd/system/gaia-survey.service <<'SVCEOF'
-[Unit]
-Description=Gaia DR4 astro-research runner (resumes on boot unless halted)
-After=network-online.target
-Wants=network-online.target
-RequiresMountsFor=/mnt/gaia
-StartLimitIntervalSec=0
-
-[Service]
-Type=simple
-ExecStart=/usr/local/bin/gaia-survey-runner.sh
-Restart=on-failure
-RestartSec=30
-TimeoutStopSec=120
-KillMode=mixed
-KillSignal=SIGTERM
-StandardOutput=journal
-StandardError=journal
-
-[Install]
-WantedBy=multi-user.target
-SVCEOF
-
 if [[ -n "$GCS_BUCKET" && "$SYNC_HOURS" -gt 0 ]]; then
     cat >/etc/systemd/system/gaia-sync.service <<'SYNCSVC'
 [Unit]
@@ -1149,6 +1138,30 @@ Persistent=false
 WantedBy=timers.target
 SYNCTMR
 fi
+
+# Last, because the next boot takes this file as the sign that setup got here.
+cat >/etc/systemd/system/gaia-survey.service <<'SVCEOF'
+[Unit]
+Description=Gaia DR4 astro-research runner (resumes on boot unless halted)
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/mnt/gaia
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/gaia-survey-runner.sh
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=120
+KillMode=mixed
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+SVCEOF
 
 systemctl daemon-reload
 if [[ -n "$GCS_BUCKET" && "$SYNC_HOURS" -gt 0 ]]; then
