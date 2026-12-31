@@ -1,22 +1,19 @@
 #!/usr/bin/env python3
-"""Copies the DECam detector images that can show our Roman movers from NOIRLab's public archive to a Google Cloud bucket.
+"""Copies the DECam detector images that can show a mover from NOIRLab's public archive to a Google Cloud bucket. See docs/precovery.md.
 
 For Google Cloud Shell; needs only Python and gcloud. NOIRLab's archive does not answer our Claude cloud sessions, Google's storage does.
 The bucket is readable by anyone who knows its name (everything in it is public data) and deletes its files after 30 days.
 Safe to stop and run again: what is already copied is skipped.
 
-  python3 decam_relay.py --list      only count images, creates nothing
-  python3 decam_relay.py             copy them, 8 GB at most
-  python3 decam_relay.py --older     the same for RXL0182 in images from 2012 to May 2024
+  python3 decam_relay.py paths.json.gz --list      only count images, creates nothing
+  python3 decam_relay.py paths.json.gz             copy them, 8 GB at most
+
+paths.json.gz comes from `precovery.py WORK paths`: where the possible orbits are, every five days.
 """
-import argparse, bisect, collections, concurrent.futures as cf, csv, datetime as dt, gzip, io, json, os, pathlib, re, secrets, subprocess, sys, tempfile, threading, time
+import argparse, bisect, collections, concurrent.futures as cf, csv, datetime as dt, gzip, json, os, pathlib, re, secrets, subprocess, sys, tempfile, threading, time
 import urllib.request
 
 ARCHIVE = os.environ.get("DECAM_ARCHIVE", "https://astroarchive.noirlab.edu")
-PATHS = "https://raw.githubusercontent.com/pie-tras/astro-research/refs/heads/claude/project-thread-vc07wg/python/decam_paths.json.gz"
-SEASONS = [("2024-06-01", "2024-08-31"), ("2024-09-01", "2024-10-31"), ("2024-11-01", "2025-03-31"),
-           ("2025-06-01", "2025-08-31"), ("2025-09-01", "2025-10-31"), ("2025-11-01", "2026-03-31"), ("2026-06-01", "2026-12-30")]
-OLDER = [(f"{y}-{a}", f"{y + (b < a)}-{b}") for y in range(2012, 2024) for a, b in (("06-01", "08-31"), ("09-01", "10-31"), ("11-01", "03-31"))]
 FIELDS = ["md5sum", "dateobs_center", "caldat", "ifilter", "exposure", "proposal", "archive_filename", "release_date", "depth", "seeing",
           "hdu:hdu_idx", "hdu:ra_min", "hdu:ra_max", "hdu:dec_min", "hdu:dec_max"]
 MARGIN = 0.004  # degrees
@@ -46,6 +43,14 @@ def places(grid, path, m):
     return [[a + f * (b - a) for a, b in zip(path[c][k], path[c][k + 1])] for c in ("ra", "dec")]
 
 
+def seasons(grid):
+    """Three pieces a year, so that the box around the path stays small. The dates themselves are kept by `places`."""
+    day = [dt.date(1858, 11, 17) + dt.timedelta(int(g)) for g in (grid[0], grid[-1])]
+    parts = [(f"{y}-{a}", f"{y + (b < a)}-{b}") for y in range(day[0].year - 1, day[1].year + 1)
+             for a, b in (("04-01", "08-31"), ("09-01", "10-31"), ("11-01", "03-31"))]
+    return [(max(a, str(day[0])), min(b, str(day[1]))) for a, b in parts if a <= str(day[1]) and b >= str(day[0])]
+
+
 def listing(name, grid, path, season):
     lo, hi = season
     k = [i for i, g in enumerate(grid) if mjd(lo) - 5 <= g <= mjd(hi) + 5]
@@ -67,7 +72,7 @@ def listing(name, grid, path, season):
     for r in rows:
         when = r["dateobs_center"]
         band = r["ifilter"].split()[0]
-        if newest[when][1] != r["md5sum"] or band not in ("g", "r", "i", "z", "VR") or float(r["exposure"]) < 30 or r["release_date"][:10] > today:
+        if newest[when][1] != r["md5sum"] or band not in ("g", "r", "i", "z") or float(r["exposure"]) < 30 or r["release_date"][:10] > today:
             continue
         if when not in where:
             where[when] = places(grid, path, mjd(when))
@@ -107,14 +112,13 @@ def bucket():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("paths", help="the file made by precovery.py")
     p.add_argument("--list", action="store_true", help="only count the images")
     p.add_argument("--max-gb", type=float, default=8, help="stop after this much (default 8)")
-    p.add_argument("--older", action="store_true", help="RXL0182 from 2012 to May 2024")
-    p.add_argument("--paths", help="a local copy of the orbit file")
     a = p.parse_args()
-    d = json.loads(gzip.decompress(pathlib.Path(a.paths).read_bytes() if a.paths else http(PATHS.replace(".json", "_older.json") if a.older else PATHS)))
+    d = json.loads(gzip.decompress(pathlib.Path(a.paths).read_bytes()))
     print("Asking the DECam archive which images cover the possible paths ...", flush=True)
-    jobs = [(n, d["mjd"], q, s) for n, q in d["paths"].items() for s in (OLDER if a.older else SEASONS)]
+    jobs = [(n, d["mjd"], q, s) for n, q in d["paths"].items() for s in seasons(d["mjd"])]
     with cf.ThreadPoolExecutor(3) as ex:
         rows = [r for f in [ex.submit(listing, *j) for j in jobs] for r in f.result()]
     rows.sort(key=lambda r: (r["object"], r["mjd"]))
@@ -131,7 +135,7 @@ def main():
     print(f"{len(files) - len(todo)} already copied, {len(todo)} to go", flush=True)
     size, done, lost, lock = 0, 0, [], threading.Lock()
     with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
-        table = pathlib.Path(tmp, "images_older.csv" if a.older else "images.csv")
+        table = pathlib.Path(tmp, f"images_{'_'.join(d['paths'])}_{int(d['mjd'][0])}_{int(d['mjd'][-1])}.csv")
         with table.open("w", newline="") as f:
             w = csv.DictWriter(f, rows[0].keys())
             w.writeheader()
@@ -175,7 +179,7 @@ def main():
         print("Missed", x)
     if done < len(todo):
         print(f"{len(todo) - done} not copied. Run the same command again to fetch the rest.")
-    print(f"\nDone. Paste this line to Claude:\n{to}")
+    print(f"\nDone. Give this name to precovery.py fetch:\n{to}")
 
 
 if __name__ == "__main__":
