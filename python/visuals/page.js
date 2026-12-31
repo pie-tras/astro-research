@@ -9,44 +9,75 @@ const canvas = $('view'), c = canvas.getContext('2d'), still = matchMedia('(pref
 const far = S.planets ? S.objects.reduce((a, o) => [a[0] + o.at[0], a[1] + o.at[1]], [0, 0]) : [1, 0];
 const start = Math.atan2(far[1], far[0]) / rad - 90;
 let chosen = F.lead, mode = S.planets ? 'solar' : 'sky', turning = !still, hits = [], W = 0, H = 0;
-const at = { solar: { a: start, h: 30, z: 1 }, sky: { a: S.centre[0], h: S.centre[1], z: 1 } };
+const at = { solar: { a: start, h: 30, z: 1 }, orbits: { a: start, h: 42, z: 1 }, sky: { a: S.center[0], h: S.center[1], z: 1 } };
+const withOrbit = S.objects.filter(o => o.orbit);
+let fit = 0, years = 0, playing = false;  // fit: 0 shows where the objects are today, 1 a whole orbit
 $('summary').textContent = F.summary;
 for (const x of F.links || []) { const a = el('a', x.text); a.href = x.url; $('links').append(a); }
 $('how').textContent = F.flow_title;
 if (!S.planets) $('solar').remove();
+if (!withOrbit.length) $('orbits').remove(); else if (withOrbit.length > 1) $('orbits').textContent = 'Whole orbits';
 
-function line(points, colour, width, dash) {
+function line(points, color, width, dash) {
   c.beginPath();
   let down = false;
   for (const p of points) { if (!p) { down = false; continue; } down ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); down = true; }
-  c.strokeStyle = colour; c.lineWidth = width; c.setLineDash(dash || []); c.stroke(); c.setLineDash([]);
+  c.strokeStyle = color; c.lineWidth = width; c.setLineDash(dash || []); c.stroke(); c.setLineDash([]);
 }
-function disc(p, r, colour, edge) { c.beginPath(); c.arc(p[0], p[1], r, 0, 7); c.fillStyle = colour; c.fill(); if (edge) { c.strokeStyle = edge; c.lineWidth = 2; c.stroke(); } }
-function word(text, p, dx, dy, colour, size = 13, weight = 400) { c.font = `${weight} ${size}px "Schibsted Grotesk",system-ui,sans-serif`; c.fillStyle = colour; c.fillText(text, p[0] + dx, p[1] + dy); }
+function disc(p, r, color, edge) { c.beginPath(); c.arc(p[0], p[1], r, 0, 7); c.fillStyle = color; c.fill(); if (edge) { c.strokeStyle = edge; c.lineWidth = 2; c.stroke(); } }
+function word(text, p, dx, dy, color, size = 13, weight = 400) { c.font = `${weight} ${size}px "Schibsted Grotesk",system-ui,sans-serif`; c.fillStyle = color; c.fillText(text, p[0] + dx, p[1] + dy); }
+
+// Where a body is, so many years after the day of the images. Only the Sun pulls on it here.
+function along([a, e, i, node, peri, mean], after) {
+  const m = ((mean + after * 360 / a ** 1.5) % 360 + 360) % 360 * rad;
+  let x = m + e * Math.sin(m);
+  for (let n = 0; n < 30; n++) x -= (x - e * Math.sin(x) - m) / (1 - e * Math.cos(x));
+  const p = a * (Math.cos(x) - e), q = a * Math.sqrt(1 - e * e) * Math.sin(x), w = peri * rad, o = node * rad, t = i * rad;
+  const u = p * Math.cos(w) - q * Math.sin(w), s = p * Math.sin(w) + q * Math.cos(w);
+  return [u * Math.cos(o) - s * Math.sin(o) * Math.cos(t), u * Math.sin(o) + s * Math.cos(o) * Math.cos(t), s * Math.sin(t)];
+}
+const cycle = o => o.elements ? o.elements[0] ** 1.5 : 1;  // years
+// The middle and the size of an orbit, to fill the view with it.
+function extent(o) {
+  const mid = [0, 1, 2].map(i => { const x = o.orbit.map(p => p[i]); return (Math.min(...x) + Math.max(...x)) / 2; });
+  return [mid, Math.max(...o.orbit.map(p => Math.hypot(p[0] - mid[0], p[1] - mid[1], p[2] - mid[2])))];
+}
 
 function solar() {
-  const v = at.solar, a = v.a * rad, h = v.h * rad, reach = Math.max(62, ...S.objects.map(o => o.au));
-  const k = Math.min(W / 2.3, H / 1.35) / reach * v.z;
+  const v = at[mode], a = v.a * rad, h = v.h * rad, near = Math.max(62, ...S.objects.map(o => o.au));
+  const now = S.objects.find(o => o.name === chosen), [mid, size] = now.orbit ? extent(now) : [[0, 0, 0], near];
+  const mix = (x, y) => x + (y - x) * fit, reach = mix(near, size), eye = mix(260, Math.max(260, size * 4));
+  const k = Math.min(W / 2.3, H / mix(1.35, 2.1)) / reach * v.z, later = years > 0;
   const right = [-Math.sin(a), Math.cos(a), 0], back = [Math.cos(h) * Math.cos(a), Math.cos(h) * Math.sin(a), Math.sin(h)];
   const up = [back[1] * right[2] - back[2] * right[1], back[2] * right[0] - back[0] * right[2], back[0] * right[1] - back[1] * right[0]];
-  const to = p => { const d = dot(p, back); if (d > 250) return null; const z = 260 / (260 - d); return [W / 2 + dot(p, right) * z * k, H / 2 - dot(p, up) * z * k, d]; };
-  for (const b of S.bodies) { const p = to(b); if (p) { c.fillStyle = p[2] > 0 ? '#9ea4b2a0' : '#7c828f70'; c.fillRect(p[0], p[1], 1.6, 1.6); } }
+  const to = g => { const p = [g[0] - mid[0] * fit, g[1] - mid[1] * fit, g[2] - mid[2] * fit], d = dot(p, back); if (d > eye * 0.96) return null; const z = eye / (eye - d); return [W / 2 + dot(p, right) * z * k, H / 2 - dot(p, up) * z * k + fit * 14, d]; };
+  if (!later) for (const b of S.bodies) { const p = to(b); if (p) { c.fillStyle = p[2] > 0 ? '#9ea4b2a0' : '#7c828f70'; c.fillRect(p[0], p[1], 1.6, 1.6); } }
   for (const p of S.planets) {
     line(p.orbit.map(to), '#6d7382', 1.2);
-    const q = to(p.at); if (!q) continue;
-    disc(q, 3.5, '#c3c7d1'); if (!['Earth', 'Jupiter'].includes(p.name) || v.z > 2.5) word(p.name, q, 7, 15, SOFT);
+    // The inner planets go round too fast to follow while centuries pass.
+    if (later && !['Uranus', 'Neptune'].includes(p.name)) continue;
+    const q = to(later ? along(p.elements, years) : p.at); if (!q) continue;
+    disc(q, 3.5, '#c3c7d1'); if ((fit > 0.5 ? p.name === 'Neptune' : !['Earth', 'Jupiter'].includes(p.name)) || v.z > 2.5) word(p.name, q, 7, 15, SOFT);
   }
   const sun = to([0, 0, 0]); disc(sun, 5, '#fff3cf'); word('Sun', sun, -30, -6, INK);
+  const place = o => later ? o.elements && along(o.elements, years) : o.at;
   for (const o of S.objects) {
-    const p = to(o.at); if (!p) continue;
+    const g = place(o), p = g && to(g); if (!p) continue;
     const on = o.name === chosen;
-    line([to(S.here), p], on ? '#ff7a52b0' : '#ff7a5238', on ? 1.6 : 1); line([p, to([o.at[0], o.at[1], 0])], '#5a5f6c', 1);
+    if (!later) line([to(S.here), p], on ? '#ff7a52b0' : '#ff7a5238', on ? 1.6 : 1);
+    line([p, to([g[0], g[1], 0])], '#5a5f6c', 1);
     if (o.orbit) line(o.orbit.map(to), on ? KNOWN : '#5fa8e870', on ? 2.2 : 1.3, o.rough && [7, 5]);
-    line([to(o.near), to(o.far)], FIND, 3);
+    if (!later) line([to(o.near), to(o.far)], FIND, 3);
+    if (on && o.orbit && fit > 0.6) for (const [i, text] of [[0, `Closest: ${o.reach[0].toFixed(0)} au`], [180, `Farthest: ${o.reach[1].toFixed(0)} au`]]) {
+      const q = to(o.orbit[i]); if (!q) continue;
+      disc(q, 3.5, '#0c0d10', KNOWN); c.font = '400 14px "Schibsted Grotesk",system-ui,sans-serif';
+      const wide = c.measureText(text).width; word(text, q, q[0] + wide + 14 > W ? -wide - 10 : 10, i ? 20 : -10, '#a9d0f2', 14);
+    }
   }
-  spots(o => to(o.at));
-  const orbits = S.objects.filter(o => o.orbit);
-  $('says').textContent = (orbits.length ? 'Blue: published orbits.' + (orbits.some(o => o.rough) ? ' Dashed: still rough.' : '') : 'No orbit is known yet, so none is drawn. Direction and distance are measured.') + ' Grey dots: known distant bodies on the same day.';
+  spots(o => { const g = place(o); return g && to(g); }, later);
+  const orbits = withOrbit;
+  if (later) { $('says').textContent = 'Only the Sun pulls on them here, so centuries ahead is approximate.' + (orbits.length < S.objects.length ? ' Bodies without an orbit are left out.' : '') + ' The planets inside Uranus are too fast to show.'; return; }
+  $('says').textContent = (orbits.length ? 'Blue: published orbits.' + (orbits.some(o => o.rough) ? ' Dashed: still rough.' : '') + (orbits.length < S.objects.length ? ' For the others only direction and distance are known.' : '') : 'No orbit is known yet, so none is drawn. Direction and distance are measured.') + ' Gray dots: known distant bodies on the same day.';
 }
 
 function sky() {
@@ -61,18 +92,18 @@ function sky() {
   line(ring, '#c9b77ca0', 1.2);
   for (const s of S.field || []) line(s.map(to), FIND, 1.5);
   spots(o => to([o.ra, o.dec]));
-  if (v.z < 6) { const p = to(S.centre); if (p) { const r = Math.max(24, 0.05 * k); c.beginPath(); c.arc(p[0], p[1], r, 0, 7); c.strokeStyle = FIND; c.lineWidth = 2; c.stroke(); word(F.field, p, r + 8, -r * 0.6, INK, 16, 700); } }
+  if (v.z < 6) { const p = to(S.center); if (p) { const r = Math.max(24, 0.05 * k); c.beginPath(); c.arc(p[0], p[1], r, 0, 7); c.strokeStyle = FIND; c.lineWidth = 2; c.stroke(); word(F.field, p, r + 8, -r * 0.6, INK, 16, 700); } }
   $('says').textContent = `In the constellation ${S.place}. Yellow line: the plane of the planets. Zoom in for the objects.`;
 }
 
-function spots(where) {
+function spots(where, later) {
   hits = [];
   for (const o of S.objects) { const p = where(o); if (p) hits.push([o, p]); }
-  const close = mode === 'solar' || at.sky.z >= 6;
+  const close = mode !== 'sky' || at.sky.z >= 6;
   for (const [o, p] of hits) if (o.name !== chosen) disc(p, close ? 5 : 1.8, FIND, close && '#0c0d10');
   for (const [o, p] of hits) if (o.name === chosen) {
     disc(p, close ? 7.5 : 3, FIND, close && INK); if (!close) continue;
-    const text = o.name + (o.au ? `, ${o.au.toFixed(0)} au` : '');
+    const text = o.name + (o.au && !later ? `, ${o.au.toFixed(0)} au` : '');
     c.font = '700 16px "Schibsted Grotesk",system-ui,sans-serif';
     const wide = c.measureText(text).width, fits = p[0] + wide + 20 < W;
     word(text, p, fits ? 13 : Math.max(8 - p[0], -wide - 13), fits ? 5 : 26, INK, 16, 700);
@@ -83,20 +114,43 @@ function draw() {
   const d = devicePixelRatio || 1; W = canvas.clientWidth; H = canvas.clientHeight;
   if (canvas.width !== Math.round(W * d) || canvas.height !== Math.round(H * d)) { canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); }
   c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H);
-  mode === 'solar' ? solar() : sky();
+  mode === 'sky' ? sky() : solar();
+}
+function clock() {
+  const o = S.objects.find(x => x.name === chosen);
+  $('when').value = years / cycle(o) * 1000; $('year').textContent = years ? `Year ${Math.floor(2000 + (S.mjd - 51544) / 365.25 + years)}` : 'Today';
+  $('play').textContent = playing ? 'Pause' : 'Play';
 }
 let seen = true, last = 0;
 new IntersectionObserver(e => { seen = e[0].isIntersecting; }).observe(canvas);
-function tick(t) { if (turning && seen && mode === 'solar') { at.solar.a += Math.min(t - last, 50) * 0.004; draw(); } last = t; requestAnimationFrame(tick); }
+function tick(t) {
+  const past = Math.min(t - last, 50), want = mode === 'orbits' ? 1 : 0;
+  let moved = false;
+  if (turning && seen && mode === 'solar') { at.solar.a += past * 0.004; moved = true; }
+  if (mode !== 'sky' && fit !== want) { fit = still || Math.abs(want - fit) < 0.004 ? want : fit + (want - fit) * Math.min(1, past / 160); moved = true; }
+  // One whole orbit takes 24 seconds.
+  if (playing && seen) { const whole = cycle(S.objects.find(o => o.name === chosen)); years = (years + whole * past / 24000) % whole; clock(); moved = true; }
+  if (moved) draw();
+  last = t; requestAnimationFrame(tick);
+}
 new ResizeObserver(draw).observe(canvas);
-function show(m) { mode = m; for (const k of ['solar', 'sky']) if ($(k)) $(k).setAttribute('aria-pressed', k === m); draw(); }
+function show(m) {
+  if (m === 'orbits' && !S.objects.find(o => o.name === chosen).orbit) choose(withOrbit[0].name);
+  if (m !== 'orbits') { playing = false; years = 0; }
+  mode = m; $('time').hidden = m !== 'orbits';
+  for (const k of ['solar', 'orbits', 'sky']) if ($(k)) $(k).setAttribute('aria-pressed', k === m);
+  clock(); draw();
+}
 function zoom(f) { const v = at[mode]; v.z = Math.min(mode === 'sky' ? 60 : 12, Math.max(0.5, v.z * f)); draw(); }
 function turn(dx, dy) {
-  turning = false; const v = at[mode], s = mode === 'solar' ? 0.35 : 70 / Math.min(W, H * 1.6) / v.z;
-  v.a += (mode === 'solar' ? -dx : dx / Math.max(0.2, Math.cos(v.h * rad))) * s; v.h = Math.min(89, Math.max(-89, v.h + dy * s)); draw();
+  turning = false; const v = at[mode], s = mode !== 'sky' ? 0.35 : 70 / Math.min(W, H * 1.6) / v.z;
+  v.a += (mode !== 'sky' ? -dx : dx / Math.max(0.2, Math.cos(v.h * rad))) * s; v.h = Math.min(89, Math.max(-89, v.h + dy * s)); draw();
 }
 if ($('solar')) $('solar').onclick = () => show('solar');
+if ($('orbits')) $('orbits').onclick = () => show('orbits');
 $('sky').onclick = () => show('sky');
+$('play').onclick = () => { playing = !playing; clock(); };
+$('when').oninput = e => { playing = false; years = e.target.value / 1000 * cycle(S.objects.find(o => o.name === chosen)); clock(); draw(); };
 $('near').onclick = () => zoom(1.5); $('wide').onclick = () => zoom(1 / 1.5);
 let held = null;
 canvas.onpointerdown = e => { held = [e.clientX, e.clientY, 0]; canvas.setPointerCapture(e.pointerId); };
@@ -115,13 +169,14 @@ const SAYS = {
   track: 'All visits along the path. The close-up follows the object, and the median beside it builds up the light that moves with it.',
   curve: F.kind === 'periodic' ? 'Brightness on every visit, laid over one cycle.' : 'Brightness in every image.' };
 function choose(name) {
-  chosen = name;
+  chosen = name; years = 0;
   for (const b of $('names').children) b.setAttribute('aria-pressed', b.textContent === name);
   const o = S.objects.find(x => x.name === name), facts = $('facts');
   facts.replaceChildren();
   const fact = (big, small) => { const d = el('div'); d.append(el('b', big), small); facts.append(d); };
   if (o.au) fact(`${o.au.toFixed(1)} ± ${o.err < 0.1 ? o.err.toFixed(2) : o.err.toFixed(1)} au`, 'from the Sun, formal error');
   fact(`${o.ra.toFixed(4)}°, ${o.dec.toFixed(4)}°`, 'right ascension, declination');
+  if (o.reach) fact(`${o.reach[0].toFixed(0)} to ${o.reach[1].toFixed(0)} au`, `closest and farthest, one orbit in about ${(Math.round(o.reach[2] / 10) * 10).toLocaleString('en-US')} years${o.rough ? ', still rough' : ''}`);
   if (o.path) { const [p, q] = [o.path[0], o.path.at(-1)], m = Math.hypot((q[0] - p[0]) * Math.cos(p[1] * rad), q[1] - p[1]) * 3600; fact(`${m.toFixed(0)} arcsec`, 'moved during the survey'); }
   if (o.note) { const [big, ...rest] = o.note.split(': '); fact(big, rest.join(': ') || 'status'); };
   const shots = $('shots'); shots.replaceChildren();
@@ -133,9 +188,10 @@ function choose(name) {
     if (m.tagName === 'VIDEO') m.onerror = () => { const g = el('img'); g.alt = `${name}: ${SAYS[k]}`; g.src = file.replace('.mp4', '.gif'); m.replaceWith(g); };
     m.src = file; f.append(m, el('figcaption', SAYS[k])); shots.append(f);
   }
-  draw();
+  if (mode === 'orbits' && !o.orbit) return show('solar');
+  clock(); draw();
 }
-for (const o of S.objects) { const b = el('button', o.name); b.onclick = () => choose(o.name); $('names').append(b); }
+for (const o of S.objects) { const b = el('button', o.name); b.onclick = () => { choose(o.name); history.replaceState(null, '', '#' + encodeURIComponent(o.name)); }; $('names').append(b); }
 if (S.objects.length < 2) $('names').hidden = true;
 if (!F.meaning) $('meaning').remove();
 else {
@@ -160,6 +216,16 @@ else for (const s of F.flow) {
   for (const x of s.out) out.append(el('div', `${x.count} ${x.why}`.trim(), 'out'));
   li.append(from, step, out); $('steps').append(li);
 }
-show(mode); choose(chosen); requestAnimationFrame(tick);
+if (!F.log?.length) $('updates').remove();
+else {
+  const day = d => new Date(d + 'Z').toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const log = [...F.log].sort((x, y) => y.when.localeCompare(x.when)), a = el('a', 'What changed'); a.href = '#updates';
+  $('updated').append(`Last updated ${day(log[0].when)}. `, a);
+  for (const x of log) $('updates').querySelector('dl').append(el('dt', day(x.when)), el('dd', x.text));
+}
+// A link can name the object to open with.
+const asked = () => { const n = decodeURIComponent(location.hash.slice(1)); return S.objects.some(o => o.name === n) && n; };
+onhashchange = () => { if (asked()) choose(asked()); };
+show(mode); choose(asked() || chosen); requestAnimationFrame(tick);
 document.fonts?.ready.then(draw);
 }

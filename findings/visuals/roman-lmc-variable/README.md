@@ -52,4 +52,10 @@ Sources: [OGLE's list of eclipsing pairs in this galaxy](https://www.astrouw.edu
 | Find what changed | `diffphot (events)` | 300 events | [Following the brightness](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#light-curves) |
 | Take the strongest |  | 1 star, on this page | [Did somebody else find it first?](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#published) |
 
+## Updates to this page
+
+* December 30, 2026: Added what it is, the other explanations, and what would settle it.
+* December 29, 2026: Found the star in OGLE's lists. It is a known pair of stars, not a discovery.
+* December 29, 2026: First version.
+
 Made by `python python/visuals python/visuals/specs/roman-lmc-variable.json --repo findings/visuals`, see [visuals.md](../../../docs/visuals.md). Do not edit by hand.

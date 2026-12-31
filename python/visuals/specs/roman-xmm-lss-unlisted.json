@@ -13,7 +13,7 @@
   {
    "id": 182,
    "name": "RXL0182",
-   "note": "Posted on Skydex"
+   "note": "Posted on Skydex, with an orbit from images back to 2014"
   },
   {
    "id": 200,
@@ -28,7 +28,7 @@
   {
    "id": 204,
    "name": "RXL0204",
-   "note": "Posted on Skydex"
+   "note": "Posted on Skydex. Orbit by Devanshi Singh, from images back to 2014"
   },
   {
    "id": 217,
@@ -71,17 +71,21 @@
    "F213"
   ]
  },
- "orbits": null,
+ "orbits": "roman-xmm-lss-unlisted-orbits.csv",
  "meaning": {
-  "probably": "Icy bodies of the Kuiper Belt, the ring of leftovers from the birth of the planets that lies beyond Neptune. We know how far away they are, but not their orbits, so the finer types below are guesses.",
+  "probably": "Icy bodies of the Kuiper Belt, the ring of leftovers from the birth of the planets that lies beyond Neptune. We know how far away they are. Only two have orbits so far, so for the other nine the finer types below are guesses.",
   "groups": [
    {
+    "what": "RXL0182 and RXL0204, on long stretched orbits",
+    "why": "RXL0182 comes in to 38 au and goes out to 140 au, once in about 840 years. RXL0204 goes from 36 to 196 au in about 1,250 years. Both come close enough to Neptune for its gravity to have thrown them outward long ago. Astronomers call such bodies the scattered disk."
+   },
+   {
     "what": "9 at 39 to 58 au",
-    "why": "In the main Kuiper Belt or just outside it, where most known bodies of this kind are."
+    "why": "In the main Kuiper Belt or just outside it, where most known bodies of this kind are. The two with orbits are among them: they are only passing through."
    },
    {
     "what": "RXL0226, at 69 au",
-    "why": "Farther out than the main belt. It is probably on a long, stretched orbit, like bodies that Neptune once threw outwards."
+    "why": "Farther out than the main belt. It is probably on a long, stretched orbit, like bodies that Neptune once threw outward."
    },
    {
     "what": "RXL0224, at 27 au",
@@ -89,7 +93,7 @@
    },
    {
     "what": "How big they are",
-    "why": "Most are probably some tens of kilometres across, the largest up to about 200. This is our own rough estimate from their brightness. A dark surface would mean a bigger body."
+    "why": "Most are probably some tens of kilometers across, the largest up to about 200. This is our own rough estimate from their brightness. A dark surface would mean a bigger body."
    }
   ],
   "others": [
@@ -106,25 +110,25 @@
    {
     "what": "Chance, or a fault in the images",
     "verdict": "Unlikely for 9, open for 2",
-    "why": "Shuffled data gave no false body, and nine also show in images that the search did not use. For RXL0158 and RXL0214 that test could not decide."
+    "why": "Shuffled data gave no false body, and nine also show in images that the search did not use. For RXL0158 and RXL0214 that test could not decide. RXL0182 and RXL0204 also show in images taken years earlier, which settles it for them."
    },
    {
     "what": "A known body on a poor orbit",
     "verdict": "Possible",
-    "why": "If somebody saw one of them years ago for a short time, its predicted place could be far off today. We compared with the known orbits, and nine of them also with short sightings that have no orbit yet."
+    "why": "If somebody saw one of them years ago for a short time, its predicted place could be far off today. We compared with the known orbits, and nine of them also with short sightings that have no orbit yet. For RXL0182 and RXL0204 the whole path since 2010 or earlier was compared, and nothing matches."
    }
   ],
   "next": [
    {
     "what": "Seeing them again within months.",
-    "why": "That is what turns a distance into an orbit. The longer we wait, the larger the area where each one could be. They are very faint, so it takes a large telescope, or Roman itself."
+    "why": "That is what turns a distance into an orbit for the nine that have none. The longer we wait, the larger the area where each one could be. They are very faint, so it takes a large telescope, or Roman itself."
    },
    {
-    "what": "Older images.",
-    "why": "If one of them shows in an image taken years ago, its orbit is settled almost at once."
+    "what": "Older images of the other nine.",
+    "why": "This worked for RXL0182 and RXL0204. RXL0158, RXL0181 and RXL0214 are worth trying. The other six are probably too faint for the public images we can reach."
    },
    {
-    "what": "Colours.",
+    "what": "Colors.",
     "why": "Bodies formed in different places have different surfaces. Comparing filters could tell which of them belong together."
    }
   ],
@@ -146,7 +150,7 @@
    "methods": [
     "data"
    ],
-   "text": "The deep part of program 1400 in the XMM-LSS field, scanned 12 times from 23 to 28 December 2026.",
+   "text": "The deep part of program 1400 in the XMM-LSS field, scanned 12 times from December 23 to 28, 2026.",
    "tool": "roman_movers.py list",
    "from": [
     "MAST archive, Roman Space Telescope program 1400: times, outlines and telescope positions of 30,924 images"
@@ -219,7 +223,7 @@
    "text": "Predict where every known distant object was, and match place and motion.",
    "tool": "roman_movers.py known",
    "from": [
-    "Orbit catalogues of JPL and the Minor Planet Center"
+    "Orbit catalogs of JPL and the Minor Planet Center"
    ],
    "count": {
     "rows": "roman-1400/full-field/movers.csv",
@@ -241,7 +245,7 @@
    "methods": [
     "published"
    ],
-   "text": "Match against every list we could find for the same field, on 29 December 2026.",
+   "text": "Match against every list we could find for the same field, on December 29, 2026.",
    "from": [
     "Skydex entries and other public candidate lists"
    ],
@@ -265,20 +269,62 @@
     "MAST images, 82 MB of each"
    ],
    "count": 9,
-   "unit": "pass, as candidates without orbits",
+   "unit": "pass, as candidates",
    "out": [
     {
      "count": 2,
      "why": "undecided: RXL0158 and RXL0214"
     }
    ]
+  },
+  {
+   "step": "Look for them in older images",
+   "methods": [
+    "older-images"
+   ],
+   "text": "Add up public images from 2014 to 2025 along every orbit that is still possible, and compare with the same search on shifted sky.",
+   "tool": "precovery.py, decam_relay.py",
+   "from": [
+    "Dark Energy Camera images, NOIRLab archive",
+    "Devanshi Singh's follow-up on Skydex, for RXL0204"
+   ],
+   "count": 2,
+   "unit": "have an orbit: RXL0182 and RXL0204",
+   "out": [
+    {
+     "count": 7,
+     "why": "too faint, or not tried yet"
+    }
+   ]
   }
  ],
- "summary": "11 faint bodies that creep across the sky as things beyond Neptune do. None was in the lists we checked on 29 December 2026. Nine also show in images the search did not use, and we posted those on Skydex that day. They are candidates: a few days of images fix the distance, but not the orbit.",
+ "summary": "11 faint bodies that creep across the sky as things beyond Neptune do. None was in the lists we checked on December 29, 2026. Nine also show in images the search did not use, and we posted those on Skydex that day. Two of them now have orbits, because they also show in images from as early as 2014: RXL0182, which we traced back ourselves, and RXL0204, traced back by Devanshi Singh. The others are candidates: a few days of images fix the distance, but not the orbit.",
  "links": [
   {
    "text": "The nine on Skydex",
    "url": "https://skydex.org/roman-xmm-lss-nine-distant"
+  },
+  {
+   "text": "Our follow-up: the orbit of RXL0182",
+   "url": "https://skydex.org/roman-xmm-lss-nine-distant#followup-rxl0182-12-year-orbit"
+  },
+  {
+   "text": "Devanshi Singh's follow-up: the orbit of RXL0204",
+   "url": "https://skydex.org/roman-xmm-lss-nine-distant#followup-rxl0204-12-year-orbit"
+  }
+ ],
+ "log": [
+  {
+   "when": "2026-12-29T10:44",
+   "text": "First version, with 11 movers. Nine of them had been posted on Skydex the same day."
+  },
+  {
+   "when": "2026-12-30T01:57",
+   "text": "Added what they probably are, the other explanations, and what would settle it."
+  },
+  {
+   "when": "2026-12-31T04:19",
+   "text": "Added two orbits: RXL0182, which we traced back to 2014, and RXL0204, traced back by Devanshi Singh."
   }
  ]
 }

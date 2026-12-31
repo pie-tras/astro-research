@@ -22,10 +22,11 @@ needed for checking and benchmarks.
 | `python/validate.py` | Compares every kernel with astropy; exits non-zero on a mismatch |
 | `python/bench.py` | Times every kernel against astropy |
 | `python/lens_validate.py`, `lens_known.py`, `lens_bench.py` | Check and time the [microlensing fit](microlensing.md) |
-| `python/ztf_validate.py`, `python/ztf_dips.py` | Checks and times the ZTF reader; tests whether Gaia dips repeat in [ZTF](ztf.md) |
+| `python/ztf_validate.py`, `python/ztf_stars.py`, `python/ztf_dips.py` | Checks and times the ZTF reader; fetches single stars; tests whether Gaia dips repeat in [ZTF](ztf.md) |
 | `python/photdata_validate.py` | Compares `photdata` with astropy and times both |
 | `python/quiet_dips.py`, `quiet_dips_check.py` | Find [single dips of quiet stars](rare-events.md#3-shallow-or-short-dips) in the results of a run, and test that |
 | `python/vet_check.py`, `pixel_check.py`, `diffphot_residuals.py` | Tests of the [event filter](event-filter.md) |
+| `python/precovery.py`, `decam_relay.py`, `test_precovery.py` | Find a mover in [years of older images](precovery.md); copy those images; test both |
 | `python/visuals/` | Makes [every picture of a finding](visuals.md) from one description of it |
 | `python/common.py` | Inputs shared by the two scripts |
 | `python/diffphot_validate.py`, `diffphot_bench.py` | The same two jobs for `diffphot` |

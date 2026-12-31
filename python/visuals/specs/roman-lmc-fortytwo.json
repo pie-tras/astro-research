@@ -3,7 +3,7 @@
  "title": "Forty-two more faint stars that keep time for weeks",
  "field": "These stars",
  "lead": 160881002024982,
- "summary": "Faint stars beside the field of our eighteen, toward the Large Magellanic Cloud. They dim by 18 to 63% every 5 to 17 hours, in step on three visits of the Roman telescope over 20 days. Most are probably pairs of stars that almost touch. We posted them on Skydex on 30 December 2026, as candidates that are in none of the 23 lists we compared.",
+ "summary": "Faint stars beside the field of our eighteen, toward the Large Magellanic Cloud. They dim by 18 to 63% every 5 to 17 hours, in step on three visits of the Roman telescope over 20 days. Most are probably pairs of stars that almost touch. We posted them on Skydex on December 30, 2026, as candidates that are in none of the 23 lists we compared.",
  "links": [
   {
    "text": "The 42 on Skydex",
@@ -252,7 +252,7 @@
    },
    {
     "what": "What kind of stars they are",
-    "why": "We do not know yet. Their colours come from one to three images each, taken at an unknown point of the cycle, and that is too few to tell."
+    "why": "We do not know yet. Their colors come from one to three images each, taken at an unknown point of the cycle, and that is too few to tell."
    }
   ],
   "others": [
@@ -288,8 +288,8 @@
     "why": "Another 23 stars look the same, but the earliest visit covered their dips too poorly, or their position or period was less sure. More images of this field would settle them."
    },
    {
-    "what": "Colours through a whole orbit.",
-    "why": "A pulsating star changes colour as it heats and cools. A pair of similar stars hardly does. The images in eight filters taken so far are too few for that."
+    "what": "Colors through a whole orbit.",
+    "why": "A pulsating star changes color as it heats and cools. A pair of similar stars hardly does. The images in eight filters taken so far are too few for that."
    },
    {
     "what": "A model of each pair.",
@@ -333,7 +333,7 @@
    "text": "Images of two crowded fields over 21 hours, with two detectors and one filter: 162 from each.",
    "tool": "diffphot (fetch)",
    "from": [
-    "Public Roman images, program 1018, 29-30 November 2026"
+    "Public Roman images, program 1018, November 29-30, 2026"
    ],
    "count": 324,
    "unit": "images"
@@ -357,8 +357,8 @@
    "text": "Search each star for dips that repeat. Then ask whether the light curve predicts what the star did 12 and 20 days earlier, at other angles.",
    "tool": "gaiaphot lightcurves, fast_fold",
    "from": [
-    "108 images of 17 November 2026",
-    "106 images of 9-10 November 2026"
+    "108 images of November 17, 2026",
+    "106 images of November 9-10, 2026"
    ],
    "count": 95,
    "unit": "stars that keep time"
@@ -368,7 +368,7 @@
    "methods": [
     "published"
    ],
-   "text": "Match against 23 lists from the ground, Gaia, Hubble, JWST and other people who search the Roman images, on 30 December 2026.",
+   "text": "Match against 23 lists from the ground, Gaia, Hubble, JWST and other people who search the Roman images, on December 30, 2026.",
    "from": [
     "OGLE, VMC, Gaia, Hubble, JWST, Skydex, Zenodo, Hugging Face and others"
    ],
@@ -403,6 +403,12 @@
      "why": "held back, less certain"
     }
    ]
+  }
+ ],
+ "log": [
+  {
+   "when": "2026-12-30T06:02",
+   "text": "First version, on the day the 42 were posted on Skydex."
   }
  ]
 }

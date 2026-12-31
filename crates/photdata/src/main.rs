@@ -63,6 +63,9 @@ enum Command {
         /// Write no light curves, only the stars and images
         #[arg(long, conflicts_with = "stars")]
         no_curves: bool,
+        /// Write no images. For files that hold only a few stars, from `python/ztf_stars.py`: the images cannot be recovered from those
+        #[arg(long)]
+        no_images: bool,
     },
     /// Find the same star in two datasets, and write `objects`
     Match {
@@ -146,7 +149,7 @@ fn main() -> Result<()> {
                 eprintln!("{n:>10} {}", t.name());
             }
         }
-        Command::ImportZtf { files, stars, min_points, epoch, no_curves } => {
+        Command::ImportZtf { files, stars, min_points, epoch, no_curves, no_images } => {
             let only = match &stars {
                 None => None,
                 Some(p) => {
@@ -164,16 +167,23 @@ fn main() -> Result<()> {
                 let mut f = ztf::File::read(tile, std::fs::read(path).with_context(|| path.display().to_string())?.into(), 1)?;
                 let o = Origin { more: vec![("inputs".into(), tile.file_name())], ..origin(ztf::DR24, &tile.to_string()) };
                 s.write(Table::Bands, &Origin { section: "all".into(), more: Vec::new(), ..o.clone() }, &ztf::bands()?)?;
-                let exposures = f.exposures()?;
-                s.write(Table::Exposures, &o, &exposures)?;
+                let images = if no_images { 0 } else {
+                    let exposures = f.exposures()?;
+                    s.write(Table::Exposures, &o, &exposures)?;
+                    exposures.num_rows()
+                };
                 f.keep(min_points);
+                if f.is_empty() {
+                    eprintln!("{tile}: no star has {min_points} points");
+                    continue;
+                }
                 s.write(Table::Sources, &o, &f.sources(epoch)?)?;
                 let rows = if no_curves { 0 } else {
                     let m = f.measurements(only.as_deref())?;
                     s.write(Table::Measurements, &o, &m)?;
                     m.num_rows()
                 };
-                eprintln!("{tile}: {} stars, {} images, {rows} measurements saved", f.len(), exposures.num_rows());
+                eprintln!("{tile}: {} stars, {images} images, {rows} measurements saved", f.len());
             }
         }
         Command::Match { anchor, dataset, section, radius, accept } => {

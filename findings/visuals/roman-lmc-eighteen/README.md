@@ -1,6 +1,6 @@
 # Eighteen faint stars that keep time for weeks
 
-Faint stars toward the Large Magellanic Cloud that dim by 18 to 42% every 5 to 14.5 hours. They do so in step on three visits of the Roman telescope over 20 days. Most are probably pairs of stars that almost touch. We posted them on Skydex on 30 December 2026, as candidates that are in no list we could check.
+Faint stars toward the Large Magellanic Cloud that dim by 18 to 42% every 5 to 14.5 hours. They do so in step on three visits of the Roman telescope over 20 days. Most are probably pairs of stars that almost touch. We posted them on Skydex on December 30, 2026, as candidates that are in no list we could check.
 
 * [The 18 on Skydex](https://skydex.org/roman-lmc-wfi01-faint-eclipsing-binaries)
 * [The interactive page](https://pie-tras.github.io/astro-research/findings/visuals/roman-lmc-eighteen/), with maps that turn and zoom
@@ -184,7 +184,7 @@ Two stars that circle each other closely, so that each passes in front of the ot
 * **15 very close pairs:** Their light changes all the time, as it does when two stars almost touch and pull each other out of shape. One orbit takes 5 to 8.4 hours. The two fastest, at 5.0 and 5.2 hours, are close to the shortest orbits known for such pairs.
 * **1 pair of unequal stars:** J052226.96-692915.0 has a deep and a shallow dip in each orbit of 14.5 hours. The deep one is probably the cooler star covering the hotter one.
 * **2 with one narrow dip per cycle:** J052202.20-692634.1 and J052205.00-692627.5 are steady between dips, so their stars have more room. If both stars look alike, every second dip is the other star's, and the orbit is twice as long as the cycle.
-* **What kind of stars they are:** If they are as far away as the Large Magellanic Cloud, about 160,000 light years, their brightness and colours fit ordinary stars like the Sun or smaller and cooler ones.
+* **What kind of stars they are:** If they are as far away as the Large Magellanic Cloud, about 160,000 light years, their brightness and colors fit ordinary stars like the Sun or smaller and cooler ones.
 
 | Other explanation | How likely | Why |
 | --- | --- | --- |
@@ -196,7 +196,7 @@ Two stars that circle each other closely, so that each passes in front of the ot
 
 **What would settle it**
 
-* **Colours through a whole orbit.** A pulsating star changes colour as it heats and cools. A pair of similar stars hardly does. The images in eight filters taken so far are too few for that.
+* **Colors through a whole orbit.** A pulsating star changes color as it heats and cools. A pair of similar stars hardly does. The images in eight filters taken so far are too few for that.
 * **A model of each pair.** The shape of the dips gives the relative sizes and temperatures of the two stars, and whether they touch.
 * **Spectra.** They would show the two stars moving back and forth, which is proof. At this faintness, in such a crowded field, that is hard even for the largest telescopes.
 
@@ -213,5 +213,10 @@ Sources: [Periods of contact binaries (Rucinski 2007)](https://arxiv.org/abs/070
 | Look for a rhythm, and check it on another night | `gaiaphot lightcurves, fast_fold` | 84 stars that keep time | [Following the brightness](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#light-curves), [Pictures the search never saw](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#unused) |
 | Compare with what others published |  | 29 in none of them | [Did somebody else find it first?](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#published) |
 | Ask for a third visit | `verify.py, beside the Skydex entry` | 18 pass, posted on Skydex | [Pictures the search never saw](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#unused), [A candidate is not a discovery](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#candidates) |
+
+## Updates to this page
+
+* December 30, 2026: Compared with the DECam list, which could not be read before. None of the 18 is in it.
+* December 30, 2026: First version, on the day the 18 were posted on Skydex.
 
 Made by `python python/visuals python/visuals/specs/roman-lmc-eighteen.json --repo findings/visuals`, see [visuals.md](../../../docs/visuals.md). Do not edit by hand.

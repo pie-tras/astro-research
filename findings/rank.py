@@ -13,6 +13,9 @@ STATUS = ["unlisted", "posted by us", "not checked", "unvetted list", "published
 # Our own Skydex entries: https://skydex.org/roman-xmm-lss-nine-distant, https://skydex.org/roman-lmc-nineteen-variable-stars,
 # https://skydex.org/roman-lmc-wfi01-faint-eclipsing-binaries and https://skydex.org/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries
 POSTED = {f"RXL{i:04d}" for i in (181, 182, 200, 201, 204, 217, 224, 226, 230)}
+# Followed back to 2014 in DECam images, see docs/precovery.md. Both are follow-ups to our entry.
+ORBITS = {"RXL0182": "found by us in DECam images of 2014-2025, orbit of 12.4 years: a 89.16 au, e 0.575, i 20.04 deg (Skydex follow-up rxl0182-12-year-orbit)",
+          "RXL0204": "found by Devanshi Singh (@devanshi-s04) in Rubin alerts of 2026 and DECam images of 2014-2024, orbit of 12.3 years: a 115.8 au, e 0.692, i 23.46 deg (Skydex follow-up rxl0204-12-year-orbit)"}
 POSTED_LMC = set(pd.read_csv(HERE / "skydex/findings/code/roman-lmc-nineteen-variable-stars/objects.csv").id)
 
 
@@ -75,6 +78,8 @@ def movers():
     for r in rows:
         if r["id"] in POSTED and r["status"] == "unlisted":
             r.update(status="posted by us", published_as="roman-xmm-lss-nine-distant (ours)")
+        if r["id"] in ORBITS:
+            r.update(real="confirmed", evidence=f"{ORBITS[r['id']]}; {r['evidence']}")
     return rows
 
 

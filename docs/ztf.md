@@ -56,28 +56,7 @@ so these are not average numbers for the sky.
 | Lensing | 38 s | 20 single-filter candidates, **none in both filters** |
 | Changes | 19 s | **0** lasting changes, **0** vanished stars, 5 changed eclipses in one filter only, so none confirmed |
 
-**Nothing here is new enough to publish.** The useful result is about dips from Gaia.
-
-### Four Gaia dips are ordinary eclipsing pairs
-
-16 of our 258 [Gaia dip candidates](rare-events.md) lie in the pilot tiles. `python/ztf_dips.py` looks for a period in ZTF alone, and then tests whether both of Gaia's dips fall into an eclipse.
-For a wrong period that happens to fewer than 1 star in 100.
-
-| Gaia DR4 | Period | Faint nights in ZTF that it explains |
-| --- | --- | --- |
-| 3354511570054883200 | 6.2485 days | 18 of 19 |
-| 3449184645105760000 | 11.845 days, or half that | 24 of 27 |
-| 1815826586942050688 | 13.143 days | 10 of 11 |
-| 3443678978068838656 | 18.215 days, the least certain | 8 of 9 |
-
-![Light curves of the four stars, folded with their periods. The points of Gaia fall into the eclipses that ZTF sees.](assets/ztf-gaia-dips.png)
-
-Take these four off the list of candidates. Gaia's own table of pairs has two of them, with wrong periods (0.4386 days for 1815826586942050688 and 3.226 days for 3449184645105760000).
-A fifth star, 1902478960884785280, dims repeatedly in ZTF, but no period explains both telescopes. The other 11 have too few faint nights in ZTF to tell: a rare or shallow dip can be missed.
-
-```sh
-python python/ztf_dips.py dips.csv --store data/store --curves gaia-lightcurves.parquet --plot dips.png
-```
+**Nothing here is new enough to publish.** The most useful result is about [dips from Gaia](#do-the-gaia-dips-repeat).
 
 ### What would we miss?
 
@@ -93,6 +72,70 @@ python python/ztf_dips.py dips.csv --store data/store --curves gaia-lightcurves.
 
 The dip numbers count only dips with at least five red points. **That is 42% of them**: most stars cannot be seen for months each year, and bad weather takes more.
 
+## Do the Gaia dips repeat?
+
+We have 258 stars that Gaia saw dim once ([how they were found](rare-events.md)). On 30 December 2026 all that ZTF can see were checked: 159 lie north of -31 degrees with a catalogue entry, and 129 of these have a ZTF light curve.
+
+| Result | Stars |
+| --- | --- |
+| Ordinary eclipsing pair | **22** |
+| Dims again, period not settled | 9 |
+| Fades irregularly | 5 |
+| Steady since, so still a one-time dip | **2**, one of them with little data |
+| Cannot tell | 121: 70 are too faint or crowded for so shallow a dip, 51 have too few nights |
+
+**The best one-time dip belongs to a star that is already known.** Gaia DR4 2162674848567999872 (G = 13.1) lost 12% of its light for 112 to 198 days in late 2016, and has been steady to about 1% in 7.5 years of ZTF.
+Hα surveys listed it as an emission-line star in 1973 (UHA 104) and 1997 (HBHA 4204-25). [Vioque et al. 2020](https://doi.org/10.1051/0004-6361/202037731) list it as a young or Be star, and ASAS-SN as a slow variable. We found no report of the 2016 dip itself.
+
+The dip most likely comes from material around the star, not from something passing in front of it:
+
+* Gaia DR4 gives 21,000 K and emission lines: Be star 59%, young Herbig star 39%. The star has much hot dust.
+* NEOWISE saw it brighten in the infrared from 2014 on, before the dip. It was brightest during the dip, about 8% above its level of 2014 to 2015.
+* When the disc of a Be star is seen edge-on, new material can [dim the visible light and brighten the infrared](https://arxiv.org/abs/1310.3962). A spectrum could test this.
+
+![Visible light of the star dips by 12% in late 2016 while its infrared light is at its brightest.](assets/ztf-best-star-infrared.png)
+
+![Three light curves over eleven years: one star dimmed once and stayed steady, one faded almost completely twice, one fades irregularly.](assets/ztf-long-dips.png)
+
+**The eclipsing pairs.** For 14 stars the period comes from ZTF alone, and Gaia's two dips both fall where the folded light curve is faint. Random times would give 0.1 such stars. The other 8 are marked *: their eclipses are clear in the
+folded curve, but the automatic test missed them, mostly because a Gaia time falls on the edge of an eclipse.
+
+| Gaia DR4 | Period, days | Gaia DR4 | Period, days |
+| --- | --- | --- | --- |
+| 4195014615230674560 * | 1.0080 | 2085701539882527232 * | 10.0447 |
+| 6874536787265208576 | 1.1958 | 2026576955696513408 | 11.1436 |
+| 4085165359142115072 | 1.6403 | 3449184645105760000 | 11.8443, or half |
+| 2183804781980284800 | 2.2412 | 1815826586942050688 | 13.1427 |
+| 228342627786505728 | 2.5285 | 2064076177686425472 | 13.6606 |
+| 2082580133755457280 * | 4.3096 | 4103896093842820864 * | 13.7204 |
+| 4090764557761168768 * | 5.9552 | 4295747197696924416 | 15.2829 |
+| 3354511570054883200 | 6.2486 | 3443678978068838656 * | 18.2148 |
+| 2130402189406571776 * | 7.5152 | 1837102579316165248 | 21.4847 |
+| 4104043870707082496 * | 7.787 | 2055169068375387136 | 45.715 |
+| 2160867698104296064 | 10.0117 | 234155917561107840 | 56.183 |
+
+Two of them are in other surveys' lists with the same period: OGLE has 5.955224 days for 4090764557761168768, and Kepler 7.515132 days for 2130402189406571776. Gaia DR3 has 2.52801 days for 228342627786505728.
+It disagrees on two others: 22.963 days for 4295747197696924416 and 30.76 days for 2085701539882527232.
+
+**Stars that fade irregularly:** 6804398115891931648 lost over 95% of its light in 2016 and again in 2022. 2007422604125045632, 3106745012811882368 and 2018023064470208128 fade slowly every few years. 4109661795381819264 is a known red variable.
+2007422604125045632 is a listed young star candidate (Vioque et al. 2020), and 3106745012811882368 a listed Hα source ([Witham et al. 2008](https://arxiv.org/abs/0712.0988)). Neither is in [VSX](https://vsx.aavso.org).
+
+**None is ready to publish.** Before calling a star unlisted, search VizieR for all catalogues at its position, not only lists of variables. When the main site is down, the mirror `vizier.idia.ac.za` works. SIMBAD was offline on 30 and 31 December 2026.
+
+**What this says about the search:** 25 stars are measured well enough by ZTF for a dip half as deep as Gaia's to stand out. Of these, 21 dim again. One of the rest, 535278239346789632, is a
+[known pair](rare-events.md) that ZTF hit too rarely. So a one-time dip in Gaia alone is weak evidence: check it in a second survey first.
+
+### Look up single stars
+
+`python/ztf_stars.py` fetches the light curves of chosen stars without downloading whole files. It reads the list of stars in each file and then only the pages with their points: 5.4 GB instead of 127 GB here, in 8 minutes.
+On 11 light curves in 6 files it gave exactly the points of the full files.
+
+```sh
+python python/ztf_stars.py stars.csv --out data/ztf-stars          # columns source_id, ra, dec
+photdata import-ztf --no-images data/ztf-stars/*.parquet           # images cannot be recovered from a few stars
+python python/ztf_dips.py dips.csv --store data/store --matches data/ztf-stars/matches.csv --curves gaia-lightcurves.parquet --plot dips.png
+```
+
 ## Traps
 
 * **Require both filters.** They are separate images, so chance errors rarely agree. Bad nights still make many stars in one tile brighten or dim together.
@@ -107,4 +150,5 @@ The dip numbers count only dips with at least five red points. **That is 42% of 
 ## How long would all of it take?
 
 Estimated from the pilot, not tried. IRSA sent 14 MB/s over 8 connections, so 8.3 TB takes about 7 days. Computing is not the limit: reading a file takes under a second. Run it on a cloud machine, not over a
-home connection, and only g and r. Better first step: the Gaia dip candidates that ZTF can see, about 147 of 258. That needs a few hundred files, some tens of GB.
+home connection, and only g and r.
+For chosen stars, use `python/ztf_stars.py` instead: about 3 seconds and 40 MB per star.
