@@ -1046,27 +1046,48 @@ STARTUP_BODY_EOF
             write_progress_setup
         fi
         cat <<'STARTUP_BODY_EOF'
-# 2. Install OS packages and Rust toolchain once (wait up to 10m for unattended-upgrades lock)
+# One failed step ends the setup and switches the machine off for good. So every step that needs the network, or a lock
+# that Ubuntu's own updates hold right after boot, is tried for about 10 minutes.
+retry() {
+    local attempt
+    for attempt in $(seq 20); do
+        if "$@"; then
+            return 0
+        fi
+        echo "Attempt $attempt of 20 failed: $*" >&2
+        if [[ "$attempt" -lt 20 ]]; then
+            sleep 30
+        fi
+    done
+    return 1
+}
+# DPkg::Lock::Timeout covers only the lock for installing. `update` takes another one, and fails at once if it is held.
+install_packages() {
+    dpkg --configure -a &&
+        apt-get -o DPkg::Lock::Timeout=600 update -qq &&
+        apt-get -o DPkg::Lock::Timeout=600 install -y -qq \
+            build-essential pkg-config libssl-dev git curl ca-certificates python3 python3-venv util-linux
+}
+install_rust() {
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+}
+clone_repo() {
+    # Under another name until it is complete, in case Google takes the machine back halfway.
+    rm -rf "$REPO_DIR.new" && git clone "$REPO_URL" "$REPO_DIR.new"
+}
+
+# 2. Install OS packages and Rust toolchain once
 # `cargo --version` fails if an earlier setup was cut off in the middle, and dpkg may then have work left over.
 if ! PATH="/root/.cargo/bin:$PATH" cargo --version >/dev/null 2>&1; then
-    # Unlike apt-get, dpkg does not wait for Ubuntu's own updates, which hold its lock right after boot.
-    for _ in $(seq 60); do
-        dpkg --configure -a && break
-        sleep 10
-    done
-    apt-get -o DPkg::Lock::Timeout=600 update -qq
-    apt-get -o DPkg::Lock::Timeout=600 install -y -qq \
-        build-essential pkg-config libssl-dev git curl ca-certificates python3 python3-venv util-linux
-    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+    retry install_packages
+    retry install_rust
 fi
 export PATH="/root/.cargo/bin:$PATH"
 
 # 3. Clone or inspect repo on persistent disk (supports branch, tag, or commit SHA)
 REPO_DIR="$MOUNT_DIR/astro-research"
 if [[ ! -d "$REPO_DIR/.git" ]]; then
-    # Under another name until it is complete, in case Google takes the machine back halfway.
-    rm -rf "$REPO_DIR.new"
-    git clone "$REPO_URL" "$REPO_DIR.new"
+    retry clone_repo
     rm -rf "$REPO_DIR"
     mv "$REPO_DIR.new" "$REPO_DIR"
     git -C "$REPO_DIR" fetch --quiet origin "$REPO_REF" 2>/dev/null || true
@@ -1082,7 +1103,7 @@ else
             fi
         fi
     else
-        git -C "$REPO_DIR" fetch --quiet --tags origin
+        retry git -C "$REPO_DIR" fetch --quiet --tags origin
         git -C "$REPO_DIR" fetch --quiet origin "$REPO_REF" 2>/dev/null || true
         if ! git -C "$REPO_DIR" checkout "$REPO_REF" 2>/dev/null; then
             git -C "$REPO_DIR" checkout -B "$REPO_REF" "origin/$REPO_REF" 2>/dev/null || git -C "$REPO_DIR" checkout --detach "origin/$REPO_REF"
@@ -1097,10 +1118,11 @@ echo "Using astro-research commit: $ACTIVE_COMMIT ($(git -C "$REPO_DIR" rev-pars
 # 4. Pre-install Python venv packages needed by bright_stars.py and share_gaia.sh
 if [[ ! -x "$REPO_DIR/.venv/bin/python" ]] || ! "$REPO_DIR/.venv/bin/python" -c 'import numpy, pyarrow' 2>/dev/null; then
     python3 -m venv "$REPO_DIR/.venv"
-    "$REPO_DIR/.venv/bin/python" -m pip install --quiet numpy pyarrow
+    retry "$REPO_DIR/.venv/bin/python" -m pip install --quiet numpy pyarrow
 fi
 
 # 5. Build release binaries (reuses cached target/ on persistent disk across VM recreations)
+retry cargo fetch --manifest-path "$REPO_DIR/Cargo.toml"
 cargo build --release -p survey -p changes --manifest-path "$REPO_DIR/Cargo.toml"
 
 # 6. Install runner wrapper + systemd service (+ optional periodic GCS sync timer)
