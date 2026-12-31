@@ -129,7 +129,7 @@ class Files(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             w = Path(d) / "work"
             arc(0.007)[0].assign(object="X").to_csv(Path(d) / "a.csv", index=False)
-            p.start(w, Namespace(positions=Path(d) / "a.csv", object="X", mag=24.5, pixel=0.25))
+            p.start(w, Namespace(positions=Path(d) / "a.csv", object="X", mag=24.5, pixel=0.25, still=False))
             p.paths(w, p.Body(pd.read_csv(w / "positions.csv")), Namespace(first="2025-06-01", last="2025-07-01", frozen=False))
             self.assertTrue((w / "paths.json.gz").exists())
 

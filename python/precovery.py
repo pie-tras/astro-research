@@ -27,6 +27,9 @@ import urllib.request
 import warnings
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # its threads and numba's get in each other's way, five times slower
 
 import numba as nb
 import numpy as np
@@ -112,13 +115,14 @@ class Body:
         """Unit vectors to every orbit at one time."""
         r, v = self.state(q)
         far = np.linalg.norm(r - self.where.mean(0), axis=1)
-        dt = np.full(len(r), mjd - self.t0)
+        dt = np.zeros(len(r)) + mjd - self.t0
         x = kepler(r, v, dt) - observer
         x = kepler(r, v, dt - (np.linalg.norm(x, axis=1) - far) / LIGHT) - observer
         return x / np.linalg.norm(x, axis=1)[:, None]
 
     def arc(self, q):
-        p = np.array([self.direction(q, self.t0 + d, o) @ self.axes.T for d, o in zip(self.dt, self.where)])
+        n, m = len(np.atleast_2d(q)), len(self.dt)
+        p = self.direction(np.tile(q, (m, 1)), self.t0 + np.repeat(self.dt, n), np.repeat(self.where, n, 0)).reshape(m, n, 3) @ self.axes.T
         return np.concatenate([p[:, :, 0] / p[:, :, 2], p[:, :, 1] / p[:, :, 2]]).T
 
     def chi2(self, q):
@@ -130,7 +134,12 @@ class Body:
 
     def path(self, q, s):
         """Places in the maps of one season: (orbits, 2 x exposures) in arcsec."""
-        return np.array([tangent(*self.sky(q, t, o), s.centre) for t, o in zip(s.t, s.observer)]).reshape(-1, len(np.atleast_2d(q))).T
+        q, m = np.atleast_2d(q), len(s.t)
+        if len(q) < 100:  # all at once is faster for a few orbits
+            n = len(q)
+            x = tangent(*self.sky(np.tile(q, (m, 1)), np.repeat(s.t, n), np.repeat(s.observer, n, 0)), s.centre)
+            return x.reshape(2, m, n).transpose(2, 1, 0).reshape(n, -1)
+        return np.array([tangent(*self.sky(q, t, o), s.centre) for t, o in zip(s.t, s.observer)]).reshape(-1, len(q)).T
 
     def sample(self, n, seed=1):
         """Bound orbits that the arc allows. The radial velocity, which it hardly limits, runs on a grid; the rest is Gaussian at each step."""
@@ -331,7 +340,7 @@ class Season:
             meta.append((lo[0], lo[1], m.shape[1], m.shape[0], at))
             at += m.size
             weight.append(5 * 10 ** (-0.4 * (expect + COLOUR[r.band] - limit + 2.5 * np.log10(max(s, 1)))))
-            rows.append(r)
+            rows.append(SimpleNamespace(**r._asdict()))
             fwhm.append(width)
         self.maps, self.meta, self.weight, self.fwhm, self.rows = np.concatenate(maps), np.array(meta, np.int64), np.array(weight, "f4"), fwhm, rows
         mjd = np.array([r.mjd for r in rows])
@@ -339,6 +348,20 @@ class Season:
         self.first = np.r_[np.searchsorted(mjd, self.t), len(mjd)]
         self.night = np.unique([rows[k].caldat for k in self.first[:-1]], return_inverse=True)[1]
         self.observer = blanco(self.t)
+        if config(work).get("still"):
+            self.maps = without_still(self.maps, self.meta, self.weight, np.repeat(self.night, np.diff(self.first)))
+
+    @staticmethod
+    def load(work, year):
+        """From a copy on disk if there is one: masking takes minutes for large seasons."""
+        f, made = work / f"season_{year}.pkl", (config(work), len(list((work / "map").glob("*.npz"))))
+        if f.exists():
+            was, s = pickle.loads(f.read_bytes())
+            if was == made:
+                return s
+        s = Season(work, year)
+        f.write_bytes(pickle.dumps((made, s), 4))
+        return s
 
     def score(self, path, maps=None):
         """Signal and weight, added over nights: the score is u / sqrt(w)."""
@@ -387,6 +410,32 @@ class Season:
             old = m[where].astype(float)
             m[where] = np.where(old == MASKED, MASKED, np.clip(np.rint(old + star * 10), -80, 120))
         return m
+
+
+@nb.njit(parallel=True, fastmath=True, cache=True)
+def without_still(maps, meta, weight, night, sure=3.0, least=0.7):
+    """Masks what also shows on other nights: stars and galaxies that no catalogue has. A pixel goes when the other nights together see something
+    there (above `sure` sigma) that would give more than `least` sigma in this image."""
+    out, n = maps.copy(), len(meta)
+    for k in nb.prange(n):
+        ax, ay, nx, ny, at = meta[k]
+        total, wsum = np.zeros(nx * ny, np.float32), np.zeros(nx * ny, np.float32)
+        for j in range(n):
+            if night[j] == night[k]:
+                continue
+            bx, by, mx, my, start = meta[j]
+            w = weight[j]
+            for y in range(max(ay, by), min(ay + ny, by + my)):
+                here, there = (y - ay) * nx - ax, start + (y - by) * mx - bx
+                for x in range(max(ax, bx), min(ax + nx, bx + mx)):
+                    v = maps[there + x]
+                    if v != MASKED:
+                        total[here + x] += min(v, 60) * 0.1 * w
+                        wsum[here + x] += w * w
+        for i in range(nx * ny):
+            if wsum[i] > 0 and total[i] > sure * np.sqrt(wsum[i]) and total[i] * weight[k] > least * wsum[i]:
+                out[at + i] = MASKED
+    return out
 
 
 @nb.njit(parallel=True, fastmath=True, cache=True)
@@ -499,7 +548,7 @@ def scan(grid, side, mean, shape, maps, meta, weight, first, night, floor):
 
 
 def search(work, body, a):
-    s, start = Season(work, a.season), time.time()
+    s, start = Season.load(work, a.season), time.time()
     f = Family(body, s)
     print(f"{len(s.rows)} images, {len(s.t)} exposures, {s.night.max() + 1} nights", flush=True)
     best, arg = f.scan(s, a.floor)
@@ -553,7 +602,7 @@ class Follower:
             q = q + step
         return q, step, np.linalg.pinv(j @ j.T), model
 
-    def best(self, path, maps, shift=(0, 0), n=3000, rounds=4, seed=0):
+    def best(self, path, maps, shift=(0, 0), many=(1000, 1000, 3000, 3000), seed=0):
         """Best score of both seasons together among the orbits near a path."""
         rng = np.random.default_rng(seed)
         found, top = self.orbit(path), (-9.0, None, None)
@@ -561,7 +610,7 @@ class Follower:
             return top
         q, step, cov, model = found
         middle = step
-        for k in range(rounds):
+        for k, n in enumerate(many):
             d = jitter(np.tile(middle, (n, 1)), cov * 4 * 0.2**k, n, rng)
             d[0] = middle
             u = [s.score(p + d @ j + np.tile(shift, len(s.t)), m) for s, m, (p, j) in zip(self.seasons, maps, model[1:])]
@@ -585,7 +634,7 @@ def rows_apart(path, apart):
 
 
 def joint(work, body, a):
-    seasons, start = [Season(work, y) for y in a.season], time.time()
+    seasons, start = [Season.load(work, y) for y in a.season], time.time()
     f = Family(body, seasons[0], step=a.spacing)
     follow = Follower(body, seasons, f)
     follow.limit = body.chi2(follow.q[:5000]).min() + 25
@@ -599,7 +648,7 @@ def joint(work, body, a):
     def sky(maps, shift=(0, 0), only=None):
         b, g = f.scan(seasons[0], a.floor, maps[0], shift)
         k = np.where(b > a.threshold)[0]
-        k = k[np.argsort(-b[k])][:4000]
+        k = k[np.argsort(-b[k])][:6000]
         p = np.array([f.path(i, g[i]) for i in k]).reshape(len(k), -1)
         k = rows_apart(p, 1.5)[: a.most]
         found = [follow.best(p[i], maps, shift) for i in k]
@@ -626,13 +675,15 @@ def joint(work, body, a):
     high = max((c[0] for c in control), default=0)
     if won:
         print(f"{sum(c[0] >= won[0] for c in control)} of {len(control)} shifted skies as high, best {high:.2f}", flush=True)
+    aside = (0, 100) if a.blind else (0, 0)  # so that the real sky stays unseen
     for brighter in (0, 0.3):
         got = []
         for q in follow.q[rng.choice(len(follow.q), a.plants)]:
             true = [body.path(q, s)[0] for s in seasons]
-            x = sky([s.planted(p, -brighter, m) for s, p, m in zip(seasons, true, blank)])
+            there = [p + np.tile(aside, len(s.t)) for s, p in zip(seasons, true)]
+            x = sky([s.planted(p, -brighter, m) for s, p, m in zip(seasons, there, blank)], aside)
             near = x[1] is not None and np.median(abs(body.path(x[1], seasons[0])[0] - true[0])) < 2
-            got.append((round(x[0], 1), bool(near and x[0] > high), round(float(np.sqrt(sum(s.score(p[None])[0, 1] for s, p in zip(seasons, true)))), 1)))
+            got.append((round(x[0], 1), bool(near and x[0] > high), round(float(np.sqrt(sum(s.score(p[None])[0, 1] for s, p in zip(seasons, there)))), 1)))
         if got:
             print(f"planted at r {config(work)['mag'] - brighter:.2f}: {sum(g[1] for g in got)} of {len(got)} found; (score, found, expected): {got}; {time.time() - start:.0f} s", flush=True)
     if won:
@@ -705,7 +756,7 @@ def join(body, season, path):
 
 
 def fit(work, body, a):
-    seasons = [Season(work, y) for y in a.season]
+    seasons = [Season.load(work, y) for y in a.season]
     rng = np.random.default_rng(1)
     if (work / "orbit.pkl").exists() and not a.restart:
         old = load(work, "orbit")
@@ -751,7 +802,7 @@ def test(work, body, a):
     orbit, start = load(work, "orbit"), time.time()
     if set(a.season) & set(orbit["seasons"]):
         sys.exit(f"The orbit was fitted to {orbit['seasons']}; test it on other seasons.")
-    seasons, q = [Season(work, y) for y in a.season], doubled(orbit["cloud"], a.orbits)
+    seasons, q = [Season.load(work, y) for y in a.season], doubled(orbit["cloud"], a.orbits)
     paths = [body.path(q, s) for s in seasons]
     for s, p in zip(seasons, paths):
         print(f"  {s.year}: {len(s.rows)} images, orbits spread over {p.std(0).max():.1f} arcsec (1 sigma, doubled)")
@@ -823,7 +874,7 @@ def start(work, a):
     for d in ("img", "map"):
         (work / d).mkdir(parents=True, exist_ok=True)
     t.to_csv(work / "positions.csv", index=False)
-    (work / "config.json").write_text(json.dumps(dict(object=a.object or t.object.iloc[0], mag=a.mag, pixel=a.pixel)))
+    (work / "config.json").write_text(json.dumps(dict(object=a.object or t.object.iloc[0], mag=a.mag, pixel=a.pixel, still=a.still)))
     body = Body(t)
     q = body.sample(20000)
     print(f"{len(t)} positions over {np.ptp(body.dt):.1f} days; best chi2 {body.chi2(q).min():.1f} for {2 * len(t) - 6} degrees of freedom")
@@ -936,6 +987,7 @@ def main():
     s.add_argument("--object")
     s.add_argument("--mag", type=float, required=True, help="expected r magnitude; F106 + 0.4 for distant bodies")
     s.add_argument("--pixel", type=float, default=0.25, help="arcsec per map pixel; 0.4 for more than about 500 images a season")
+    s.add_argument("--still", action="store_true", help="also mask what shows on other nights at the same place; needs many nights a season")
     s = sub.add_parser("paths")
     s.add_argument("--from", dest="first", default="2024-06-01")
     s.add_argument("--to", dest="last", default="2026-12-31")
