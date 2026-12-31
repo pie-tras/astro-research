@@ -41,7 +41,7 @@ All rates are indicative December 2026 GCP Spot/Standard rates; verify current r
 2. **Terminal power-off, bounded retries, and halt marker:**
    * `survey` exit codes **`0`** (done), **`3`** (`--hours` reached or `< 20 GB` free disk), **`4`** (finished with failed sections), and **`5`** (unusual self-check results) run post-processing, upload to GCS (if configured), write `/mnt/gaia/.runner-halt`, and run `systemctl poweroff`.
    * Unexpected crashes (e.g. exit **`1`**) retry up to **5** times (`RestartSec=30`), then perform a best-effort GCS sync, write `/mnt/gaia/.runner-halt`, and power off.
-   * First-boot setup sets `HOME=/root`, tries every step that needs the network or Ubuntu's package locks for about 10 minutes, and powers off if one still fails.
+   * First-boot setup sets `HOME=/root`, tries every step that needs the network or Ubuntu's package locks for about 10 minutes, switches to Ubuntu's main package servers if Google's regional mirror fails, and powers off if a step still fails.
    * Signal stops (`SIGINT`/`SIGTERM` on Spot preemption or `stop`) exit cleanly **without** writing `.runner-halt`, so the run remains resumable.
    * Because `/mnt/gaia/.runner-halt` tells `gaia-survey-runner.sh` to exit `0` **without powering off**, booting a finished VM with `scripts/gcp_gaia_run.sh start` leaves it quietly up while you run `status`, `export`, or `upload-gcs`. To continue an incomplete run after fixing an issue (e.g. after `--hours`), run `scripts/gcp_gaia_run.sh resume`.
 3. **Same-region GCS guard, periodic backups, and protected disk deletion:**

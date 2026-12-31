@@ -530,20 +530,26 @@ for tool in dpkg apt-get curl git; do
 done
 printf '#!/usr/bin/env bash\nexit 0\n' | tee "$sb/bin/sleep" >"$sb/bin/sh"
 chmod +x "$sb/bin/"*
+mkdir -p "$sb/apt/sources.list.d"
+printf 'Types: deb\nURIs: http://europe-north1.gce.archive.ubuntu.com/ubuntu/\nSuites: noble\n\nURIs: http://security.ubuntu.com/ubuntu\n' \
+    >"$sb/apt/sources.list.d/ubuntu.sources"
 {
     printf 'set -eEuo pipefail\ntrap "echo setup-error >>\\"\$STUB_LOG\\"" ERR\nREPO_URL=url\nREPO_DIR=%q\n' "$sb/repo"
     sed -n '/^retry() {/,/^# 2\. /p' "$TMP_ROOT/startup-syntax.sh"
-    printf 'retry install_packages\nretry install_rust\nretry clone_repo\n'
+    printf 'APT_DIR=%q\n' "$sb/apt"
+    printf 'retry install_packages_from_anywhere\nretry install_rust\nretry clone_repo\n'
 } >"$sb/setup.sh"
 rc=0
 PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" bash "$sb/setup.sh" >/dev/null 2>&1 || rc=$?
 assert_eq "$rc" "0" "setup gets through when each step fails twice"
 assert_not_contains "$(cat "$sb/calls.log")" "setup-error" "a step that works later is no setup failure"
+assert_eq "$(grep '^URIs' "$sb/apt/sources.list.d/ubuntu.sources" | tr '\n' ' ')" \
+    "URIs: http://archive.ubuntu.com/ubuntu/ URIs: http://security.ubuntu.com/ubuntu " "a failing regional mirror is replaced by Ubuntu's main servers"
 assert_eq "$(grep -c '^git clone' "$sb/calls.log")" "3" "the clone is tried again"
 : >"$sb/calls.log"
 rc=0
 PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_FAILURES=99 bash "$sb/setup.sh" >/dev/null 2>&1 || rc=$?
-assert_eq "$rc $(grep -c '^dpkg' "$sb/calls.log")" "1 20" "setup gives up after 20 tries"
+assert_eq "$rc $(grep -c '^dpkg' "$sb/calls.log")" "1 40" "setup gives up after 20 tries"
 assert_contains "$(cat "$sb/calls.log")" "setup-error" "a step that never works is a setup failure"
 
 echo "=== 17. Automatic restart: on, off and setup ==="
