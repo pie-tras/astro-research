@@ -27,7 +27,7 @@ what others had published by then. Most were already listed by someone else.
 
 * **Nine of the 11 XMM-LSS movers are on Skydex as candidates.** They also show in images that the search did not use. RXL0158 has no such image outside
   F213, and for RXL0214 the test settles nothing, so those two are not posted.
-* **Two of the nine now have orbits.** We found RXL0182 in public DECam images back to 2014 ([how](../docs/precovery.md)). It circles the barycentre at 89.2 au on average, between 37.9 and 140 au.
+* **Two of the nine now have orbits.** We found RXL0182 in public DECam images back to 2014 ([how](../docs/precovery.md)). It circles the barycenter at 89.2 au on average, between 37.9 and 140 au.
   Devanshi Singh (@devanshi-s04) [did the same for RXL0204](https://skydex.org/roman-xmm-lss-nine-distant#followup-rxl0204-12-year-orbit), with public Rubin alerts and DECam images: 115.8 au, between 35.6 and 196 au. Our own search for RXL0204 had found nothing.
 * **The variable stars are leads, not finds.** 78 are open: 40 are only in lists that nobody has vetted, and 38 are in no list we know of: 16 rated strong, 12 good, 2 fair and 8 weak. We posted the 16 on Skydex as candidates, with three more that turned out to be known.
   Gaia DR4 marks 7 of the 40 as variable without naming a type. It does so for a third of the stars of their brightness here, so that says little.
@@ -36,12 +36,12 @@ what others had published by then. Most were already listed by someone else.
 * **JWST knew 13 of the variable stars that OGLE and Gaia do not name.** [Wang et al. (2025)](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=J/ApJS/279/56) list 304 periodic stars in part of this field, 25 of them among our 300. We compared with it only after posting, so three stars of our Skydex entry were not new.
 * **OGLE already knew 43 more of them.** 42 lie within 0.5 arcsec of a star in OGLE's lists; by chance 0.2 would. The other, RLMC-161012782054292, is 0.6 arcsec away and has the same period. For 16 the period is short enough to test
   in our 21 hours of images, and 15 follow OGLE's period. The other 26 match in position only. Two of the 42, RLMC-161380402051326 and RLMC-161380282051325, are one star.
-* **We compared the 300 with 18 catalogues and public lists.** They are named below. The Hubble Catalog of Variables (Bonanos et al. 2019, `J/A+A/630/A92`) was added later: it has 21 of the 300, all of them already known or published. The comparison, a new search of 350,491 stars and a check in three visits
+* **We compared the 300 with 18 catalogs and public lists.** They are named below. The Hubble Catalog of Variables (Bonanos et al. 2019, `J/A+A/630/A92`) was added later: it has 21 of the 300, all of them already known or published. The comparison, a new search of 350,491 stars and a check in three visits
   are in [roman-lmc-search.md](../docs/roman-lmc-search.md). That new search found 84 variables. 25 of them are also among the 300, and the other 59 have their own line in the table above.
 * **18 of those 59 are on Skydex too.** Each repeats on 17 November and on 9 and 10 November 2026, the second time on other detectors. The 10 others in no list repeat on 17 November, but did not pass the stricter test on the third visit.
-* **42 of the 65 on the two other detectors are on Skydex.** The other 23 are held back: the match with one visit is weaker, the period is less certain, the change is less well centred on the star, or a listed star is close. One of them, Roman J052220.68-692258.3, does not repeat in the third visit.
+* **42 of the 65 on the two other detectors are on Skydex.** The other 23 are held back: the match with one visit is weaker, the period is less certain, the change is less well centered on the star, or a listed star is close. One of them, Roman J052220.68-692258.3, does not repeat in the third visit.
 * **Most of the open leads do vary.** We measured all 300 again in 130 images of the same night that the search did not use ([repeat_lmc.py](repeat_lmc.py)).
-  Of the 25 best leads that were in no list before we read the one on Hugging Face, 23 change in the same way there, and by the same amount. None of the 25 turned out to be an artifact: in the images each change is a point, centred on the star.
+  Of the 25 best leads that were in no list before we read the one on Hugging Face, 23 change in the same way there, and by the same amount. None of the 25 turned out to be an artifact: in the images each change is a point, centered on the star.
   RLMC-161216822050645 has few good images, but both sets give a period of 3.6 hours. RLMC-160766302047095 sits beside a saturated star and could not be measured again.
   RLMC-160777322053368 is 0.53 arcsec from a known RR Lyrae star, but does not follow its brightness.
 * **12 weak leads are probably artifacts.** They do not repeat in the unused images. They stay in the list, rated weak. RLMC-161282302054041 was weak as well, but repeats, and looks like two stars that eclipse each other every 11.5 hours.
@@ -56,7 +56,7 @@ One score would hide the difference between "surely there" and "nobody has seen 
 | `real` | Distant movers | Variable stars |
 | --- | --- | --- |
 | confirmed | A known object, or found by another telescope where the path leads | Not used: for most stars we compared places, not periods |
-| strong | Mover grade A, or grade B that others also linked | Known, or vetted by others and coherent here, or good and repeats in unused images. From the search of all stars: seen in all three visits and past the stricter test, or in a catalogue or vetted list |
+| strong | Mover grade A, or grade B that others also linked | Known, or vetted by others and coherent here, or good and repeats in unused images. From the search of all stars: seen in all three visits and past the stricter test, or in a catalog or vetted list |
 | good | Grade B, or a weaker one that others also linked | Coherence 0.8 or more, not from three points or a straight drift. From the search of all stars: seen in two visits, or in three but held back |
 | fair | Grade C, or a clear source with a short record | Coherence 0.5 or more, or listed by others |
 | weak | The rest | The rest |
@@ -78,7 +78,7 @@ that lasts for hours could repeat too. Periods in `evidence` come from 21 hours 
 
 | `status` | Meaning |
 | --- | --- |
-| known | In a catalogue, or an orbit was published before Roman took the images |
+| known | In a catalog, or an orbit was published before Roman took the images |
 | published | Another person listed it from the same or later images |
 | unvetted list | Only in a list that was not vetted, or that rejected it |
 | not checked | In no list we could read, but one that matters could not be reached: Gaia for the ZTF stars |
@@ -104,7 +104,7 @@ Also for the LMC: the JWST periodic variables of Wang and colleagues (2025, ApJS
 the eclipsing candidates of [N. Hernandez](https://doi.org/10.5281/zenodo.25522371), the labels of [scope-ml](https://github.com/scope-ml/roman) (Agrawal and colleagues, in preparation; preliminary, given by an AI from plots),
 [vishnu597's candidates](https://huggingface.co/datasets/vishnu597/roman-wfi-lmc-timeseries-variables) from the same images (rough classes, not vetted one by one),
 and the variable star tables of VMC data release 7 in the ESO archive. These were matched within 0.3 arcsec, VMC within 0.5.
-More catalogues for the LMC, matched within 0.5 arcsec: ESO VMC DR7 (`varCat_V3` plus typed RR Lyrae, Cepheid, AGB and QSO tables; Muraveva et al. `J/MNRAS/443/432`), Gaia DR3 (`I/358/vclassre`,
+More catalogs for the LMC, matched within 0.5 arcsec: ESO VMC DR7 (`varCat_V3` plus typed RR Lyrae, Cepheid, AGB and QSO tables; Muraveva et al. `J/MNRAS/443/432`), Gaia DR3 (`I/358/vclassre`,
 `I/358/veb`, `I/357/tbooc`, `I/355/gaiadr3`), AAVSO VSX (live API and VizieR `B/vsx/vsx`), SIMBAD (IDIA TAP mirror), MACHO (`II/247/machovar`), EROS-2 (`J/A+A/536/A60`, `J/A+A/566/A43`) and NED (`NEDTAP.objdir`).
 More public lists: on Skydex `roman-lmc-three-visits` by @palvimaki, `roman-lmc-rr-lyrae-eight-filter-pl`, `roman-lmc-short-brightening-event-search`, `roman-lmc-wfi01-shallow-dips` by @rubind and the
 individual `roman-lmc-j052*` entries; on Zenodo Cao et al. (`25146633`, `25148215`), Prashanth BN (`25322565`, `25406915`, `25474319`, `25249155`, `25276047`) and N. M. Kamat (`25114896`); on GitHub `nichher/roman-lmc-eclipses`.

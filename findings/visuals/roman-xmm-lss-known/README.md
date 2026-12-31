@@ -1,6 +1,6 @@
 # Known distant objects that Roman saw again
 
-Four catalogued objects that the search found without being told. Where Roman's images put them agrees with their published orbits, which tests both the search and these pictures.
+Four cataloged objects that the search found without being told. Where Roman's images put them agrees with their published orbits, which tests both the search and these pictures.
 
 * [The interactive page](https://pie-tras.github.io/astro-research/findings/visuals/roman-xmm-lss-known/), with maps that turn and zoom
 * [All findings](https://pie-tras.github.io/astro-research/findings/visuals/) and [how we search](https://pie-tras.github.io/astro-research/findings/visuals/methods.html), explained without jargon
@@ -87,5 +87,10 @@ Sources: [The Kuiper Belt (NASA)](https://science.nasa.gov/solar-system/kuiper-b
 | Drop everything that stays put | `roman_movers.py filter` | 868,328 sources seen once | [Whatever stays put goes](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#moving) |
 | Link sightings that fit one orbit | `roman_movers.py link, crates/correlate` | 232 slow movers | [Joining the dots](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#linking), [Near things seem to move faster](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#distance), [Shuffled data, to see what luck can do](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#chance) |
 | Compare with known orbits | `roman_movers.py known` | 4 known objects, found without being told | [Finding known objects without being told](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#known) |
+
+## Updates to this page
+
+* December 30, 2026: Added what they are, the other explanations, and what would settle it.
+* December 29, 2026: First version, with four known objects and their published orbits.
 
 Made by `python python/visuals python/visuals/specs/roman-xmm-lss-known.json --repo findings/visuals`, see [visuals.md](../../../docs/visuals.md). Do not edit by hand.

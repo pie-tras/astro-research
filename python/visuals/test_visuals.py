@@ -1,5 +1,7 @@
 """Checks that need no download: python python/visuals/test_visuals.py"""
 import json
+import re
+from datetime import datetime
 
 import numpy as np
 import pandas as pd
@@ -53,4 +55,13 @@ for f in methods.HERE.glob("specs/*.json"):
     m = json.loads(f.read_text())["meaning"]
     assert m["probably"] and m["others"] and m["next"], f"{f.name} must say what it probably is, what else it could be and what would settle it"
     assert all(x["what"] and x["why"] and x.get("verdict") for x in m["others"]) and all(x["what"] and x["why"] for x in m["next"]), f.name
+    log = json.loads(f.read_text())["log"]
+    assert log and all(x["text"] and datetime.fromisoformat(x["when"]) for x in log), f"{f.name} must log its updates"
+british = re.compile(r"colour|grey|centre|metres?\b|neighbour|catalogue|favour|behaviour|labelled|licence|(?:out|in|to)wards\b", re.I)
+for f in [*methods.HERE.glob("specs/*.json"), *methods.HERE.glob("*.html"), methods.HERE / "page.js"]:
+    assert not (m := british.search(f.read_text())), f"{f.name}: {m[0]} should have the US spelling"
+
+p = space.PLANETS["Neptune"]
+e = space.elements(p[0], p[1], p[2], p[5], p[4] - p[5], p[3] - p[4] + p[6] * (mjd - 51544.5) / 36525)
+assert np.allclose(space.on_ellipse(*e[:5], space.eccentric(np.radians(e[5]), e[1])), space.planet("Neptune", mjd), atol=1e-3)
 print("all checks pass")

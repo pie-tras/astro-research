@@ -54,8 +54,8 @@ def run(spec, out, skydex):
     def box(x, w, h, edge, face):
         ax.add_patch(FancyBboxPatch((x + 0.08, y - h + 0.08), w - 0.16, h - 0.16, boxstyle="round,pad=0.08,rounding_size=0.09", ec=edge, fc=face, lw=1.2, zorder=2))
 
-    def arrow(a, b, colour):
-        ax.add_patch(FancyArrowPatch(a, b, arrowstyle="-|>", mutation_scale=12, color=colour, lw=1.3, shrinkA=0, shrinkB=0, zorder=1))
+    def arrow(a, b, color):
+        ax.add_patch(FancyArrowPatch(a, b, arrowstyle="-|>", mutation_scale=12, color=color, lw=1.3, shrinkA=0, shrinkB=0, zorder=1))
 
     for k, (s, text, tool, left, right, h) in enumerate(rows):
         last = k == len(rows) - 1

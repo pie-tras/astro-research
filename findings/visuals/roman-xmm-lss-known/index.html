@@ -21,6 +21,8 @@ a{color:var(--known)}#links{display:flex;flex-wrap:wrap;gap:4px 20px}#links:empt
 canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:pan-y}
 #bar{position:absolute;left:max(20px,calc(50% - 600px));top:16px;display:flex;gap:8px;flex-wrap:wrap}
 #says{position:absolute;left:max(20px,calc(50% - 600px));right:20px;bottom:10px;font-size:14px;margin:0;pointer-events:none;text-shadow:0 0 4px var(--bg),0 0 4px var(--bg),0 0 8px var(--bg)}
+#time{display:flex;align-items:center;gap:12px;flex-basis:100%}#time[hidden]{display:none}#time button{min-width:84px}#when{width:min(300px,38vw);accent-color:var(--find);min-height:44px}#year{min-width:9ch;font-size:15px;text-shadow:0 0 6px var(--bg)}
+#updated{font-size:15px;margin:12px 0 0}#updates{padding-bottom:64px}#updates dl{display:grid;grid-template-columns:minmax(0,170px) minmax(0,68ch);gap:0 32px;margin:0}#updates dt,#updates dd{margin:0;padding:12px 0;border-top:1px solid var(--line)}#updates dd{color:#d3d4d6}
 #names{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
 #facts{display:flex;flex-wrap:wrap;gap:8px 36px;margin:0 0 18px}#facts div{font-size:15px;color:var(--soft)}#facts b{display:block;font-size:26px;line-height:1.2;color:var(--ink)}
 figure{margin:0 0 24px}figure video,figure img{display:block;width:100%;height:auto;background:#000;border-radius:6px}
@@ -28,7 +30,7 @@ figcaption{font-size:14px;color:var(--soft);margin-top:8px}
 #shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:0 24px;align-items:start}
 #meaning h3{font-size:20px;margin:32px 0 6px}#meaning .main{font-size:20px;line-height:1.5;color:var(--ink);max-width:56ch}
 #meaning dl{display:grid;grid-template-columns:minmax(0,270px) minmax(0,68ch);gap:0 32px;margin:0}#meaning dt,#meaning dd{margin:0;padding:12px 0;border-top:1px solid var(--line)}#meaning dt{font-weight:700}#meaning dt span{display:block;font-weight:400;font-size:15px;color:var(--find)}#meaning dd{color:#d3d4d6}#meaning .from-where{font-size:14px;margin-top:20px;max-width:none}
-ol{list-style:none;margin:0;padding:0 0 64px}
+ol{list-style:none;margin:0;padding:0 0 12px}
 li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:center;position:relative;padding-bottom:34px}
 li:not(:last-child)::after{content:"";position:absolute;left:50%;bottom:8px;width:9px;height:9px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg)}
 .from{border:1px solid var(--known);border-radius:8px;padding:10px 14px;font-size:15px}
@@ -36,14 +38,16 @@ li:not(:last-child)::after{content:"";position:absolute;left:50%;bottom:8px;widt
 .step h3{margin:0 0 4px;font-size:18px}.step p{margin:0 0 6px;font-size:15px;color:var(--ink)}.step .methods{font-size:14px;margin:6px 0 0;color:var(--soft)}code{font-size:13px;color:var(--soft);overflow-wrap:anywhere}
 .left{font-size:15px;color:var(--soft);margin-top:4px}.left b{font-size:26px;color:var(--ink);margin-right:8px}li:last-child .left b{color:var(--find)}
 .out{font-size:15px;color:var(--soft)}.out::before{content:"Set aside: "}
-@media(max-width:760px){#meaning dl{grid-template-columns:1fr}#meaning dt{padding-bottom:0}#meaning dd{border:0;padding-top:4px}li{grid-template-columns:1fr;gap:10px}#names{gap:6px}#names button{padding:0 8px;font-size:13px}}
+@media(max-width:760px){#updates dl{grid-template-columns:1fr}#updates dt{padding-bottom:0;color:var(--soft)}#updates dd{border:0;padding-top:4px}#bar{gap:6px}#bar button{padding:0 11px}#meaning dl{grid-template-columns:1fr}#meaning dt{padding-bottom:0}#meaning dd{border:0;padding-top:4px}li{grid-template-columns:1fr;gap:10px}#names{gap:6px}#names button{padding:0 8px;font-size:13px}}
 </style></head><body>
-<header><p><a href="../index.html">All findings</a> · <a href="../methods.html">How we search</a></p><h1 id="title">Known distant objects that Roman saw again</h1><p id="summary"></p><p id="links"></p></header>
+<header><p><a href="../index.html">All findings</a> · <a href="../methods.html">How we search</a></p><h1 id="title">Known distant objects that Roman saw again</h1><p id="summary"></p><p id="links"></p><p id="updated"></p></header>
 <div id="stage"><canvas id="view" tabindex="0" aria-label="Map that turns. Drag it, or use the arrow keys, plus and minus."></canvas>
-<div id="bar"><button id="solar" aria-pressed="true">Solar system</button><button id="sky" aria-pressed="false">Night sky</button><button id="near" aria-label="Zoom in">+</button><button id="wide" aria-label="Zoom out">−</button></div>
+<div id="bar"><button id="solar" aria-pressed="true">Solar system</button><button id="orbits" aria-pressed="false">Whole orbit</button><button id="sky" aria-pressed="false">Night sky</button><button id="near" aria-label="Zoom in">+</button><button id="wide" aria-label="Zoom out">−</button>
+<div id="time" hidden><button id="play">Play</button><input id="when" type="range" min="0" max="1000" value="0" aria-label="Years from now"><output id="year"></output></div></div>
 <p id="says"></p></div>
 <section><h2 id="head">In the images</h2><div id="names"></div><div id="facts"></div><div id="shots"></div></section>
 <section id="meaning"><h2>What this probably is</h2></section>
 <section id="flow"><h2 id="how"></h2><ol id="steps"></ol></section>
+<section id="updates"><h2>Updates to this page</h2><dl></dl></section>
 <script src="finding.js"></script><script src="../sky.js"></script><script src="../page.js"></script>
 </body></html>

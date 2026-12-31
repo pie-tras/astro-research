@@ -57,7 +57,7 @@ def lens():
     s += f'<circle cx="52" cy="75" r="15" fill="#fff3cf"/><circle cx="210" cy="75" r="10" fill="{FIND}"/>'
     s += f'<rect x="364" y="64" width="26" height="22" rx="3" fill="{KNOWN}"/>'
     s += "".join(f'<text class="ink" x="{x}" y="138" text-anchor="middle">{t}</text>' for x, t in ((58, "Distant star"), (210, "Planet"), (372, "Telescope")))
-    return picture(420, 154, s, "Light from a distant star passes on both sides of a planet, which bends it towards the telescope")
+    return picture(420, 154, s, "Light from a distant star passes on both sides of a planet, which bends it toward the telescope")
 
 
 def curves():

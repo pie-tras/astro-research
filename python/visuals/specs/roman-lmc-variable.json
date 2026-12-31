@@ -106,5 +106,19 @@
    "unit": "star, on this page"
   }
  ],
- "summary": "The event with the highest signal to noise in 130 Roman images of one crowded field. It is a known star, not a discovery: OGLE lists it as OGLE-LMC-ECL-13722, two stars that eclipse each other every 3.8 days. The images span 21 hours, so they show part of one orbit."
+ "summary": "The event with the highest signal to noise in 130 Roman images of one crowded field. It is a known star, not a discovery: OGLE lists it as OGLE-LMC-ECL-13722, two stars that eclipse each other every 3.8 days. The images span 21 hours, so they show part of one orbit.",
+ "log": [
+  {
+   "when": "2026-12-29T10:44",
+   "text": "First version."
+  },
+  {
+   "when": "2026-12-29T13:19",
+   "text": "Found the star in OGLE's lists. It is a known pair of stars, not a discovery."
+  },
+  {
+   "when": "2026-12-30T01:57",
+   "text": "Added what it is, the other explanations, and what would settle it."
+  }
+ ]
 }

@@ -1,6 +1,6 @@
 # Forty-two more faint stars that keep time for weeks
 
-Faint stars beside the field of our eighteen, toward the Large Magellanic Cloud. They dim by 18 to 63% every 5 to 17 hours, in step on three visits of the Roman telescope over 20 days. Most are probably pairs of stars that almost touch. We posted them on Skydex on 30 December 2026, as candidates that are in none of the 23 lists we compared.
+Faint stars beside the field of our eighteen, toward the Large Magellanic Cloud. They dim by 18 to 63% every 5 to 17 hours, in step on three visits of the Roman telescope over 20 days. Most are probably pairs of stars that almost touch. We posted them on Skydex on December 30, 2026, as candidates that are in none of the 23 lists we compared.
 
 * [The 42 on Skydex](https://skydex.org/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries)
 * [The interactive page](https://pie-tras.github.io/astro-research/findings/visuals/roman-lmc-fortytwo/), with maps that turn and zoom
@@ -400,7 +400,7 @@ Two stars that circle each other closely, so that each passes in front of the ot
 * **32 very close pairs:** Their light changes all the time, as it does when two stars almost touch and pull each other out of shape. One orbit takes 4.9 to 8.4 hours. In 7 of them the two dips of an orbit are clearly unequal, so one star is probably hotter than the other. The fastest, J052255.57-692135.0, is also the faintest of the 42, and its orbit is close to the shortest known for such pairs.
 * **5 pairs of unequal stars:** They have a deep and a shallow dip in each orbit of 8.8 to 17 hours, and seem to have more room between them. The deep dip is probably the cooler star covering the hotter one.
 * **5 with one narrow dip per cycle:** They are steady between dips, so their stars have more room. If both stars look alike, every second dip is the other star's, and the orbit is twice as long as the cycle.
-* **What kind of stars they are:** We do not know yet. Their colours come from one to three images each, taken at an unknown point of the cycle, and that is too few to tell.
+* **What kind of stars they are:** We do not know yet. Their colors come from one to three images each, taken at an unknown point of the cycle, and that is too few to tell.
 
 | Other explanation | How likely | Why |
 | --- | --- | --- |
@@ -413,7 +413,7 @@ Two stars that circle each other closely, so that each passes in front of the ot
 **What would settle it**
 
 * **The 23 held back.** Another 23 stars look the same, but the earliest visit covered their dips too poorly, or their position or period was less sure. More images of this field would settle them.
-* **Colours through a whole orbit.** A pulsating star changes colour as it heats and cools. A pair of similar stars hardly does. The images in eight filters taken so far are too few for that.
+* **Colors through a whole orbit.** A pulsating star changes color as it heats and cools. A pair of similar stars hardly does. The images in eight filters taken so far are too few for that.
 * **A model of each pair.** The shape of the dips gives the relative sizes and temperatures of the two stars, and whether they touch.
 * **Spectra.** They would show the two stars moving back and forth, which is proof. At this faintness, in such a crowded field, that is hard even for the largest telescopes.
 
@@ -430,5 +430,9 @@ Sources: [Periods of contact binaries (Rucinski 2007)](https://arxiv.org/abs/070
 | Look for a rhythm, and check it on two other visits | `gaiaphot lightcurves, fast_fold` | 95 stars that keep time | [Following the brightness](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#light-curves), [Pictures the search never saw](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#unused) |
 | Compare with what others published |  | 66 in none of them | [Did somebody else find it first?](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#published) |
 | Keep only the clearest | `verify.py, beside the Skydex entry` | 42 pass, posted on Skydex | [Pictures the search never saw](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#unused), [A candidate is not a discovery](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#candidates) |
+
+## Updates to this page
+
+* December 30, 2026: First version, on the day the 42 were posted on Skydex.
 
 Made by `python python/visuals python/visuals/specs/roman-lmc-fortytwo.json --repo findings/visuals`, see [visuals.md](../../../docs/visuals.md). Do not edit by hand.

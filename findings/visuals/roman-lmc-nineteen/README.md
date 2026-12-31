@@ -1,6 +1,6 @@
 # Nineteen faint stars that dim within hours
 
-Faint stars toward the Large Magellanic Cloud that fade and recover within hours. Most are probably pairs of stars that eclipse each other. We posted them on Skydex on 30 December 2026. A JWST survey had already listed three of them, and eight have since shown the same rhythm on another night.
+Faint stars toward the Large Magellanic Cloud that fade and recover within hours. Most are probably pairs of stars that eclipse each other. We posted them on Skydex on December 30, 2026. A JWST survey had already listed three of them, and eight have since shown the same rhythm on another night.
 
 * [The 19 on Skydex](https://skydex.org/roman-lmc-nineteen-variable-stars)
 * [The JWST survey that listed three of them first](https://arxiv.org/abs/2506.21971)
@@ -208,8 +208,8 @@ Two stars that circle each other closely. The light drops each time one passes i
 **What would settle it**
 
 * **Other nights for the other 11.** The dips of eight stars returned on time, so their rhythm is real. For the rest we have not shown that yet. The five that dipped once need images over several days.
-* **Several colours.** A pulsating star changes colour as it heats and cools. Two similar stars that eclipse each other hardly do. Roman has already taken images of this field in eight filters.
-* **A model of each pair.** With a full orbit in two colours, the shape of the dips gives the relative sizes and temperatures of the two stars.
+* **Several colors.** A pulsating star changes color as it heats and cools. Two similar stars that eclipse each other hardly do. Roman has already taken images of this field in eight filters.
+* **A model of each pair.** With a full orbit in two colors, the shape of the dips gives the relative sizes and temperatures of the two stars.
 * **Spectra.** They would show the two stars moving back and forth, which is proof. At this faintness, in such a crowded field, that is hard even for the largest telescopes.
 
 Sources: [Periods of contact binaries (Rucinski 2007)](https://arxiv.org/abs/0708.3020), [The JWST survey (Wang and colleagues 2025)](https://arxiv.org/abs/2506.21971), [Dust dips of young stars (Ansdell and colleagues 2016)](https://arxiv.org/abs/1510.08853), [Transit depths (University of Nebraska)](https://astro.unl.edu/newRTs/Transits/background/Transit1.html), [Why stars pulsate](https://en.wikipedia.org/wiki/Asteroseismology), [The check on other nights](https://github.com/pie-tras/astro-research/blob/main/docs/roman-lmc-search.md).
@@ -227,5 +227,10 @@ Sources: [Periods of contact binaries (Rucinski 2007)](https://arxiv.org/abs/070
 | Test on images the search did not use | `findings/repeat_lmc.py` | 19 pass, posted on Skydex | [Pictures the search never saw](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#unused), [A candidate is not a discovery](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#candidates) |
 | Compare with one more list |  | 16 still in no list we know of | [Did somebody else find it first?](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#published) |
 | Look at other nights | `docs/roman-lmc-search.md` | 8 of the 19 kept the same rhythm | [Pictures the search never saw](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#unused) |
+
+## Updates to this page
+
+* December 30, 2026: Added that eight of the stars kept their rhythm on another night, November 17.
+* December 30, 2026: First version, on the day the 19 were posted on Skydex. It already says that three of them were known from the James Webb Space Telescope, which our Skydex entry had missed at first.
 
 Made by `python python/visuals python/visuals/specs/roman-lmc-nineteen.json --repo findings/visuals`, see [visuals.md](../../../docs/visuals.md). Do not edit by hand.
