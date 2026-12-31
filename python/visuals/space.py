@@ -345,7 +345,9 @@ def run(spec, work, out, skydex, turning=True):
     far = [q["au"] for q in s["objects"]]
     span = f"{min(far):.0f} to {max(far):.0f} au" if len(far) > 1 else f"{far[0]:.0f} au"
     if drawn:
-        text = "Blue: orbits from the catalogue. Dashed: the catalogue gives no error, so the orbit is rough." if any(q["rough"] for q in drawn) else "Blue: orbits from the catalogue."
+        text = "Blue: published orbits. Dashed: published without an error, so the orbit is rough." if any(q["rough"] for q in drawn) else "Blue: published orbits."
+        if len(drawn) < len(s["objects"]):
+            text += " For the others only direction and distance are known."
     else:
         text = "Only direction and distance are measured. The orbits are not known, so none are drawn."
     head(fig, 0.47, 0.97, f"How far: {span} from the Sun", text + "\nGrey dots: known distant bodies on the same day. Thin upright lines: from each object to the planets' plane.")

@@ -10,6 +10,7 @@
 | [photometry-format.md](photometry-format.md) | What are the tables that every telescope's data is turned into? |
 | [correlation.md](correlation.md) | How are events of one object linked, what works, and what did it find? |
 | [slow-movers.md](slow-movers.md) | How do we find distant solar system bodies in Roman's source lists, and which are missed? |
+| [precovery.md](precovery.md) | How do we find such a body in years of older images, and so get its orbit? |
 | [visuals.md](visuals.md) | How do I make the animations, sky maps and flow chart of a finding? |
 | [ztf.md](ztf.md) | How do I search ZTF's seven years of light curves, how far can they be trusted, and what did the pilot find? |
 | [followup.md](followup.md) | What did Hubble and JWST measure at a place, and how far can it be trusted? |
