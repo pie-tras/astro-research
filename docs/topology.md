@@ -31,6 +31,7 @@ needed for checking and benchmarks.
 | `python/common.py` | Inputs shared by the two scripts |
 | `python/diffphot_validate.py`, `diffphot_bench.py` | The same two jobs for `diffphot` |
 | `python/diffphot_recovery.py` | Adds artificial stars and counts how many come back |
+| `python/roman_wfi06_wfi08/` | Direct Nov 17 L2 GWCS scanner, synthetic FFP recovery & attenuation benchmark, brightening diagnostics, and joint two-visit EB period fitter ([report](roman-lmc-wfi06-wfi08-brightenings.md)) |
 
 ### `gaiaphot`
 
