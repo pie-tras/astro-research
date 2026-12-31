@@ -71,7 +71,7 @@ The first command wants a flat star with one dip of 8% or more in all colours, o
 | 20%, 200 days | 71% / 70% | 73% / 71% | 69% / 68% | 58% / 57% |
 | 30%, 30 days | 7% / 0% | 8% / 0% | 8% / 0% | 7% / 0% |
 
-* **So Gaia cannot settle dips under about 100 days alone.** For those, another telescope must look at the two-visit list. From 100 days on, three visits are common and the list is nearly free of false alarms.
+* **So Gaia cannot settle dips under about 100 days alone.** For those, another telescope must look at the two-visit list. [ZTF did that](ztf.md#do-the-gaia-dips-repeat) for 21% of the sky, and most dips it could judge repeat. From 100 days on, three visits are common and the list is nearly free of false alarms.
 * **Not covered:** dips that touch the first or last visit of the star, and fakes with soft edges. A real dip of 95% over about 100 days, already on Skydex, passes as strong; the published four-month eclipse is missed because it runs into the end of the data.
 
 ### 4. The same star magnified twice

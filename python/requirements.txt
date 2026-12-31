@@ -9,3 +9,4 @@ asdf
 astroquery
 fsspec
 gwcs
+requests
