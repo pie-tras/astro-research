@@ -28,3 +28,10 @@ All outcomes are reported. Nothing is posted without Alex's yes.
 * Added to the masks: every pixel where the other nights of the season together show something above 3 sigma that would give more than 0.7 sigma in that image. This removes stars and galaxies that DES DR2 lacks.
   On shifted skies it cut the scores above 4 of one season from 735 to 50 per million, for 2% of the signal.
 * Trial on 10 shifted skies: best joint score 6.57. Of 10 artificial bodies at r 25.46, 10 were found, with scores of 7.5 to 9.9.
+
+## Result of the search, 31 December 2026: CANDIDATE
+* Joint score 8.25 (2025: 6.48, 2024: 5.13; g alone 3.36, r and i 7.78). Best of 100 shifted skies 6.79, usual 6.20. All three conditions for a candidate hold.
+* Artificial bodies: 16 of 20 found at r 25.46, 20 of 20 at r 25.16.
+* Orbit fitted to Roman, 2025 and 2024 (barycentric, formal errors): a 45.606 +- 0.009 au, e 0.147, q 38.90, i 23.03, node 161.21, peri 39.8. Chi2 of the Roman arc 11.0 for 12 degrees of freedom.
+* No body on such an orbit at JPL, and nothing within 126 arcsec in the Minor Planet Center's unlinked file.
+* The orbit was frozen and its path of 2012 to 2024 committed (c92b0d7) before any older image was listed. The final test waits for those images.
