@@ -23,9 +23,19 @@ def phases(t, y, period, bins=40):
     return lambda s: (np.asarray(s) / period - low + 0.25) % 1
 
 
+def level(c, period, harmonics):
+    """The brightness with one level for every visit. A visit that saw little but the dip has a low average, which would lift it above the others."""
+    visits = list(dict.fromkeys(c.sort_values("t_bary", ascending=False).visit))
+    a = 2 * np.pi * c.t_bary.values / period
+    own = np.column_stack([c.visit == v for v in visits]).astype(float)
+    waves = [f(k * a) for k in range(1, harmonics + 1) for f in (np.cos, np.sin)]
+    fit = np.linalg.lstsq(np.column_stack([own, *waves]), c.rel_flux_pct.values, rcond=None)[0][: len(visits)]
+    return c.assign(rel_flux_pct=c.rel_flux_pct - own @ (fit - fit[0]))
+
+
 def run(spec, work, out, skydex, threads=8):
     src = spec.source
-    stars, light, e = spec.table(src["stars"]).set_index("source_id"), spec.table(src["photometry"]), spec.table(src["exposures"])
+    stars, light, e = spec.renamed(src["stars"]).set_index("source_id"), spec.renamed(src["photometry"]), spec.table(src["exposures"])
     e = e.iloc[np.unique(np.linspace(0, len(e) - 1, src.get("frames", 60)).round().astype(int))]
     names = [n.removesuffix("_cal.asdf") for n in e.name]
     # Every detector takes the same exposures, so one table does for stars on several of them.
@@ -45,6 +55,9 @@ def run(spec, work, out, skydex, threads=8):
     for i in spec.ids:
         name, period = spec.labels[i], stars.period_d[i]
         c = light[light.source_id == i]
+        if "level" in src:
+            fitted, waves = (stars[k][i] for k in src["level"])
+            c = level(c, fitted, int(waves))
         phase = phases(c.t_bary.values, c.rel_flux_pct.values, period)
         cube = np.stack([np.load(f) for f in files[i]])
         cube -= np.nanmedian(cube, axis=(1, 2), keepdims=True)
