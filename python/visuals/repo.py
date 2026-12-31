@@ -2,6 +2,7 @@
 import html
 import json
 import shutil
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -31,6 +32,15 @@ def lighter(source, target, wide, quality):
 
 def cell(text):
     return str(text).replace("|", "\\|")
+
+
+def newest(log):
+    return sorted(log, key=lambda x: x["when"], reverse=True)
+
+
+def day(when):
+    t = datetime.fromisoformat(when)
+    return f"{t:%B} {t.day}, {t.year}"
 
 
 def readme(spec, scene, steps, media):
@@ -63,6 +73,8 @@ def readme(spec, scene, steps, media):
                   "| Step | Tool | Left | How it works |", "| --- | --- | --- | --- |"]
         lines += [f"| {cell(s['step'])} | {'`' + cell(s['tool']) + '`' if s.get('tool') else ''} | {(str(s['count']) + ' ' + cell(s['unit'])) if 'count' in s else ''} | {', '.join(f"[{cell(m['title'])}]({SITE}methods.html#{m['id']})" for m in s['methods'])} |" for s in steps]
         lines += [""]
+    if log := newest(spec.raw.get("log", [])):
+        lines += ["## Updates to this page", ""] + [f"* {day(x['when'])}: {x['text']}" for x in log] + [""]
     lines += [f"Made by `python python/visuals {spec.path.as_posix()} --repo findings/visuals`, see [visuals.md](../../../docs/visuals.md). Do not edit by hand.", ""]
     return "\n".join(lines)
 
@@ -70,17 +82,22 @@ def readme(spec, scene, steps, media):
 def landing(repo):
     """The list of every finding that has a folder here. Each folder's own data says what to show, so nothing is listed by hand."""
     cards = []
-    for f in sorted(repo.glob("*/finding.js")):
+    for f in repo.glob("*/finding.js"):
         d = json.loads(f.read_text().removeprefix("window.FINDING=").replace("<\\/", "</"))
         text, here = html.escape, f.parent.name
         picture = d["media"][d["lead"]].get("blink") or "where.webp"
         more = "".join(f'<a href="{text(x["url"])}">{text(x["text"])}</a>' for x in d.get("links", []))
-        n = len(d["scene"]["objects"])
-        # The finding with the most objects first.
-        cards.append((-n, here, f'''<article><a href="{here}/index.html" tabindex="-1" aria-hidden="true"><img src="{here}/{text(picture)}" alt="" loading="lazy"></a>
+        names = [q["name"] for q in d["scene"]["objects"]]
+        n, log = len(names), newest(d["log"])
+        tags = ["bodies" if d["kind"] == "movers" else "stars"]
+        tags += ["skydex"] if any("skydex.org" in x["url"] for x in d.get("links", [])) else []
+        tags += ["orbits"] if any("orbit" in q for q in d["scene"]["objects"]) else []
+        cards.append((log[0]["when"], f'''<article data-tags="{" ".join(tags)}" data-updated="{log[0]["when"]}" data-added="{log[-1]["when"]}" data-count="{n}" data-names="{text("|".join(names))}"><a href="{here}/index.html" tabindex="-1" aria-hidden="true"><img src="{here}/{text(picture)}" alt="" loading="lazy"></a>
 <div><h2><a href="{here}/index.html">{text(d["title"])}</a></h2><p>{text(d["summary"])}</p>
-<div class="links"><span>{n} object{"s" if n > 1 else ""}</span>{more}</div></div></article>'''))
-    (repo / "index.html").write_text((HERE / "index.html").read_text().replace("CARDS", "\n".join(c[-1] for c in sorted(cards))))
+<p class="new"><b>Updated {day(log[0]["when"])}.</b> {text(log[0]["text"])}</p>
+<div class="links"><span>{n} object{"s" if n > 1 else ""}</span>{more}</div><div class="hits"></div></div></article>'''))
+    # The latest update first, as the page's own menu does.
+    (repo / "index.html").write_text((HERE / "index.html").read_text().replace("CARDS", "\n".join(c[-1] for c in sorted(cards, reverse=True))))
     methods.write(repo)
 
 

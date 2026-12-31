@@ -12,7 +12,7 @@ from spec import slug
 from style import FAINT, FIND, INK, NIGHT_RGB, SOFT, save
 
 WIDE, PIXELS = 3.6, 66  # arcsec, and half a Roman pixel for each of ours
-COLOURS = (INK, *("#%02x%02x%02x" % c for c in NIGHT_RGB))
+COLORS = (INK, *("#%02x%02x%02x" % c for c in NIGHT_RGB))
 
 
 def phases(t, y, period, bins=40):
@@ -49,9 +49,9 @@ def run(spec, work, out, skydex, threads=8):
         cube = np.stack([np.load(f) for f in files[i]])
         cube -= np.nanmedian(cube, axis=(1, 2), keepdims=True)
         cube = gaussian_filter(np.nan_to_num(cube), (0, 0.8, 0.8))
-        # The contrast suits the star itself, which its neighbours would hide.
+        # The contrast suits the star itself, which its neighbors would hide.
         core, middle = (slice(PIXELS // 2 - k, PIXELS // 2 + k) for k in (5, 2))
-        # A change larger than the whole star is not the star's: at some pointings a bright neighbour's glare lands on it.
+        # A change larger than the whole star is not the star's: at some pointings a bright neighbor's glare lands on it.
         usual = np.median(cube, 0)
         good = abs(cube - usual)[:, core, core].max((1, 2)) < usual[middle, middle].max()
         cube, seen = cube[good], e[good]
@@ -60,10 +60,10 @@ def run(spec, work, out, skydex, threads=8):
         see = lambda f: np.arcsinh(np.clip(f / top, 0, 1) * 4) / np.arcsinh(4)
 
         def curve(ax):
-            for (visit, label), colour in zip(src["visits"].items(), COLOURS):
+            for (visit, label), color in zip(src["visits"].items(), COLORS):
                 v = c[c.visit == visit]
                 few = len(v) < 30
-                ax.plot(phase(v.t_bary) * period * 24, 1 + v.rel_flux_pct / 100, "o", c=colour, ms=7 if few else 3.5, mew=0, label=label, zorder=3 if few else 2)
+                ax.plot(phase(v.t_bary) * period * 24, 1 + v.rel_flux_pct / 100, "o", c=color, ms=7 if few else 3.5, mew=0, label=label, zorder=3 if few else 2)
             ax.set(xlabel=f"Hours within one cycle of {period * 24:.1f} hours", ylabel="Brightness", xlim=(0, period * 24))
             ax.grid(color=FAINT, lw=0.5)
             ax.tick_params(length=0)

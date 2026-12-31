@@ -41,6 +41,10 @@ It then rewrites `findings/visuals/index.html`, which lists every finding that h
 The animations there are WebP, about a tenth the size of the GIFs: 8 MB for 11 objects, 3 MB for four. Git keeps every version, so commit them when a finding changes and not after every run.
 The folder of the finding is replaced each time. Do not edit it by hand.
 
+The list of findings can be filtered, searched by object name, and sorted by latest update, age or number of objects. A link such as `roman-xmm-lss-unlisted/index.html#RXL0182` opens a page at that object.
+
+Everything on the site is in US spelling, which the tests check.
+
 ## The methods page
 
 [How we search](https://pie-tras.github.io/astro-research/findings/visuals/methods.html) explains each method to people who know no astronomy. Its text is
@@ -60,7 +64,8 @@ A JSON file. Paths are looked up beside it first, then under `--data`, then in t
 | `links` | Optional list of `text` and `url`, such as the Skydex entry |
 | `objects`, `lead` | `id`, `name` and an optional `note` of each object, and which one the page opens with |
 | `source.kind` | `movers`, from `roman_movers.py`: give `exposures`, `places`, `movers`, `sightings` and `skip_bands`. `diffphot`, for a star that changed: give `run`, a [run directory](diffphot-format.md), and `frames`, the most images in each animation (60 by default). `periodic`, for stars that repeat over several nights: give `stars` (with `source_id, ra_deg, dec_deg, period_d`), `photometry` (with `source_id, visit, t_bary, rel_flux_pct`), `exposures` of one night, `frames`, and `visits` with the label of each night. If the stars lie on several detectors, `detector` names the column of `stars` that says which (`wfi13`). It fetches 82 MB for each frame and detector |
-| `orbits` | A CSV with `name, a, e, i, om, w, ma, epoch, a_error`, or null. Leave `a_error` empty for a rough orbit |
+| `orbits` | A CSV with `name, a, e, i, om, w, ma, epoch, a_error`, or null. Leave `a_error` empty for a rough orbit. `closest_au`, `farthest_au` and `years` are optional: what the page says of the orbit, if a better value than the one from `a` and `e` is known, such as one about the barycenter |
+| `log` | Updates to the finding, each with `when` (UTC, such as `2026-12-31T04:19`) and `text`. **Add a line whenever a finding changes.** The page shows them, and the list of findings sorts by the newest. The tests require it |
 | `meaning` | What the finding probably is, for people who know no astronomy. `probably` is the opening. `groups`, `others` and `next` are lists of `what` and `why`: the parts of the finding, the other explanations (each with a `verdict`, such as "Unlikely"), and what would settle it. `sources` has `text` and `url`. The tests require it for every finding |
 | `flow_title`, `flow` | The steps, in order: `step`, `text`, `tool`, `from`, `count`, `unit`, `out` for what was set aside, and `methods` for the [sections](#the-methods-page) that explain it |
 
@@ -73,6 +78,9 @@ Six descriptions are in `python/visuals/specs/`: the unlisted slow movers, the f
 An orbit is drawn only if `orbits` gives one. An arc of a few days fixes the distance and hardly anything else, so the `axis_au` and `e` that the linker writes are never drawn. Without an
 orbit the map shows the line of sight, the distance and its formal error.
 
+On the page, "Whole orbit" fills the view with the orbit of the chosen body, marks its closest and farthest points, and lets time run along it. Only the Sun pulls on the bodies there, so it shows the shape
+of the motion and not a prediction.
+
 ## How it was checked
 
 * The planets agree with astropy's to within 1% of their distance from the Sun.
@@ -84,9 +92,9 @@ orbit the map shows the line of sight, the distance and its formal error.
 ## Traps
 
 * **Exposures of one visit are averaged only when the best one is too faint** (below 7 times the noise). Averaging on the object doubles the stars.
-* **Frames with a neighbour's glare on a repeating star are left out**, so its animation can be shorter. The rule is a change larger than the star's own light. It drops 8 of 20 frames of J052223.55-692257.7 and 4 of
+* **Frames with a neighbor's glare on a repeating star are left out**, so its animation can be shorter. The rule is a change larger than the star's own light. It drops 8 of 20 frames of J052223.55-692257.7 and 4 of
   J052230.62-692424.8, and none of the other 58 stars of the two pages.
 * **The circle is the predicted place**, not a measured one.
-* Clumps in the grey dots are where surveys have looked, not where more bodies are.
+* Clumps in the gray dots are where surveys have looked, not where more bodies are.
 * A moving event of a `diffphot` run is refused. It has to be described as a mover.
-* The stars and constellation lines come from [d3-celestial](https://github.com/ofrohn/d3-celestial) (BSD 3-Clause, licence beside the file).
+* The stars and constellation lines come from [d3-celestial](https://github.com/ofrohn/d3-celestial) (BSD 3-Clause, license beside the file).

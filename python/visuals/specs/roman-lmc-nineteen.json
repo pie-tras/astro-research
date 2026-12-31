@@ -3,7 +3,7 @@
  "title": "Nineteen faint stars that dim within hours",
  "field": "These stars",
  "lead": 161102902047015,
- "summary": "Faint stars toward the Large Magellanic Cloud that fade and recover within hours. Most are probably pairs of stars that eclipse each other. We posted them on Skydex on 30 December 2026. A JWST survey had already listed three of them, and eight have since shown the same rhythm on another night.",
+ "summary": "Faint stars toward the Large Magellanic Cloud that fade and recover within hours. Most are probably pairs of stars that eclipse each other. We posted them on Skydex on December 30, 2026. A JWST survey had already listed three of them, and eight have since shown the same rhythm on another night.",
  "links": [
   {
    "text": "The 19 on Skydex",
@@ -38,7 +38,7 @@
   {
    "id": 160841242048338,
    "name": "RLMC-160841242048338",
-   "note": "Very close pair, probably: orbit 8.5 hours. JWST listed it first. Seen again on 17 November"
+   "note": "Very close pair, probably: orbit 8.5 hours. JWST listed it first. Seen again on November 17"
   },
   {
    "id": 160983362052887,
@@ -48,12 +48,12 @@
   {
    "id": 161058222045408,
    "name": "RLMC-161058222045408",
-   "note": "Very close pair, probably: orbit 8.2 hours, if both dips are alike. Seen again on 17 November"
+   "note": "Very close pair, probably: orbit 8.2 hours, if both dips are alike. Seen again on November 17"
   },
   {
    "id": 161252082044850,
    "name": "RLMC-161252082044850",
-   "note": "Very close pair, probably: orbit 8.0 hours, if both dips are alike. Seen again on 17 November"
+   "note": "Very close pair, probably: orbit 8.0 hours, if both dips are alike. Seen again on November 17"
   },
   {
    "id": 161157062054787,
@@ -63,7 +63,7 @@
   {
    "id": 160668342046303,
    "name": "RLMC-160668342046303",
-   "note": "Very close pair, probably: orbit 8.6 hours. Seen again on 17 November"
+   "note": "Very close pair, probably: orbit 8.6 hours. Seen again on November 17"
   },
   {
    "id": 160622802046005,
@@ -73,7 +73,7 @@
   {
    "id": 160990862055694,
    "name": "RLMC-160990862055694",
-   "note": "Pair with some room, probably: orbit 12.5 hours, if both dips are alike. Seen again on 17 November"
+   "note": "Pair with some room, probably: orbit 12.5 hours, if both dips are alike. Seen again on November 17"
   },
   {
    "id": 160985342050332,
@@ -93,12 +93,12 @@
   {
    "id": 161004502054487,
    "name": "RLMC-161004502054487",
-   "note": "Pair with some room, probably: orbit 13.9 hours. Seen again on 17 November"
+   "note": "Pair with some room, probably: orbit 13.9 hours. Seen again on November 17"
   },
   {
    "id": 161102902047015,
    "name": "RLMC-161102902047015",
-   "note": "Pair with some room, probably: orbit 20.0 hours, if both dips are alike. Seen again on 17 November"
+   "note": "Pair with some room, probably: orbit 20.0 hours, if both dips are alike. Seen again on November 17"
   },
   {
    "id": 160901662049040,
@@ -108,7 +108,7 @@
   {
    "id": 161044822054403,
    "name": "RLMC-161044822054403",
-   "note": "Pair with some room, probably: orbit 23.8 hours. Seen again on 17 November"
+   "note": "Pair with some room, probably: orbit 23.8 hours. Seen again on November 17"
   }
  ],
  "source": {
@@ -174,12 +174,12 @@
     "why": "The dips of eight stars returned on time, so their rhythm is real. For the rest we have not shown that yet. The five that dipped once need images over several days."
    },
    {
-    "what": "Several colours.",
-    "why": "A pulsating star changes colour as it heats and cools. Two similar stars that eclipse each other hardly do. Roman has already taken images of this field in eight filters."
+    "what": "Several colors.",
+    "why": "A pulsating star changes color as it heats and cools. Two similar stars that eclipse each other hardly do. Roman has already taken images of this field in eight filters."
    },
    {
     "what": "A model of each pair.",
-    "why": "With a full orbit in two colours, the shape of the dips gives the relative sizes and temperatures of the two stars."
+    "why": "With a full orbit in two colors, the shape of the dips gives the relative sizes and temperatures of the two stars."
    },
    {
     "what": "Spectra.",
@@ -264,7 +264,7 @@
    "methods": [
     "published"
    ],
-   "text": "Match against the catalogues of variable stars and every public list we knew for this field, by 30 December 2026.",
+   "text": "Match against the catalogs of variable stars and every public list we knew for this field, by December 30, 2026.",
    "tool": "findings/match_ogle.py, rank.py",
    "from": [
     "OGLE, Gaia, VMC, VSX, and lists on Skydex, Zenodo and Hugging Face"
@@ -318,10 +318,10 @@
    "methods": [
     "unused"
    ],
-   "text": "A larger search of the same field measured these stars on 17 November as well, 12 days before.",
+   "text": "A larger search of the same field measured these stars on November 17 as well, 12 days before.",
    "tool": "docs/roman-lmc-search.md",
    "from": [
-    "108 Roman images of 17 November 2026"
+    "108 Roman images of November 17, 2026"
    ],
    "count": 8,
    "unit": "of the 19 kept the same rhythm",
@@ -331,6 +331,16 @@
      "why": "not shown yet"
     }
    ]
+  }
+ ],
+ "log": [
+  {
+   "when": "2026-12-30T01:57",
+   "text": "First version, on the day the 19 were posted on Skydex. It already says that three of them were known from the James Webb Space Telescope, which our Skydex entry had missed at first."
+  },
+  {
+   "when": "2026-12-30T02:42",
+   "text": "Added that eight of the stars kept their rhythm on another night, November 17."
   }
  ]
 }

@@ -67,6 +67,11 @@ def planet(name, mjd):
     return on_ellipse(a, e, i, node, peri - node, eccentric(m, e))
 
 
+def elements(a, e, i, node, peri, mean):
+    """An orbit for the page, which lets time run along it: au and degrees, with the mean anomaly on the day of the scene."""
+    return [round(float(v), 6) for v in (a, e, i, node, peri, mean % 360)]
+
+
 def ellipse(a, e, i, node, peri, points=181):
     return on_ellipse(a, e, i, node, peri, np.linspace(0, 2 * np.pi, points))
 
@@ -78,7 +83,7 @@ def solve_distance(observer, direction, r):
 
 
 def known_bodies(work, mjd):
-    """Every catalogued distant object within 110 au, on the day, for the backdrop. Downloaded whole, so our places stay here."""
+    """Every cataloged distant object within 110 au, on the day, for the backdrop. Downloaded whole, so our places stay here."""
     f = work / "known-bodies.parquet"
     if not f.exists():
         sys.path.insert(0, str(HERE.parent))
@@ -101,7 +106,7 @@ def scene(spec, work):
     middle = unit(o.ra.values, o.dec.values).mean(0)
     middle /= np.linalg.norm(middle)
     ra, dec = np.degrees(np.arctan2(middle[1], middle[0])) % 360, np.degrees(np.arcsin(middle[2]))
-    s = {"title": spec.title, "mjd": float(o.mjd.median()), "centre": [ra, dec], "place": place_name(ra, dec),
+    s = {"title": spec.title, "mjd": float(o.mjd.median()), "center": [ra, dec], "place": place_name(ra, dec),
          "objects": [{"name": t.name, "ra": t.ra, "dec": t.dec, "note": t.note} for t in o.itertuples(index=False)]}
     if spec.source["kind"] == "movers":
         e, v = spec.table(spec.source["exposures"]), spec.table(spec.source["places"])
@@ -113,8 +118,8 @@ def scene(spec, work):
     if o.distance_au.isna().any():
         return s
     day = s["mjd"]
-    s["planets"] = [{"name": n, "at": planet(n, day).round(4).tolist(), "orbit": ellipse(p[0], p[1], p[2], p[5], p[4] - p[5]).round(3).tolist()}
-                    for n, p in PLANETS.items()]
+    s["planets"] = [{"name": n, "at": planet(n, day).round(4).tolist(), "orbit": ellipse(p[0], p[1], p[2], p[5], p[4] - p[5]).round(3).tolist(),
+                     "elements": elements(p[0], p[1], p[2], p[5], p[4] - p[5], p[3] - p[4] + p[6] * (day - 51544.5) / 36525)} for n, p in PLANETS.items()]
     here = planet("Earth", day)
     s["here"] = here.round(4).tolist()
     for q, t in zip(s["objects"], o.itertuples()):
@@ -128,9 +133,13 @@ def scene(spec, work):
             if q["name"] in k.index:
                 w = k.loc[q["name"]]
                 q["orbit"] = ellipse(w.a, w.e, w.i, w.om, w.w, 361).round(3).tolist()
-                # Without an error the catalogue itself calls the orbit unsettled.
+                # Without an error the catalog itself calls the orbit unsettled.
                 q["rough"] = bool(pd.isna(w.get("a_error", np.nan)))
                 m = np.radians(w.ma) + 0.01720209895 / w.a**1.5 * (day + 2400000.5 - w.epoch)
+                q["elements"] = elements(w.a, w.e, w.i, w.om, w.w, np.degrees(m))
+                # What the text says of the orbit, where a table gives it. Otherwise straight from the elements.
+                own = lambda c, value: float(w[c]) if c in w and pd.notna(w[c]) else float(value)
+                q["reach"] = [round(own("closest_au", w.a * (1 - w.e)), 1), round(own("farthest_au", w.a * (1 + w.e)), 1), round(own("years", w.a**1.5))]
                 q["orbit_at"] = on_ellipse(w.a, w.e, w.i, w.om, w.w, eccentric(m, w.e)).round(3).tolist()
     s["bodies"] = known_bodies(work, day).round(1).tolist()
     return s
@@ -168,7 +177,7 @@ def place_name(ra, dec):
 
 
 class Camera:
-    """Looks at the Sun from a direction. x to the right, y up, depth towards the viewer."""
+    """Looks at the Sun from a direction. x to the right, y up, depth toward the viewer."""
 
     def __init__(self, azimuth, height):
         a, h = np.radians([azimuth, height])
@@ -256,7 +265,7 @@ def view_from_inside(ra, dec, ra0, dec0):
 
 def draw_sky(ax, s, wide=52, tall=36):
     sky = json.loads((HERE / "sky/sky.json").read_text())
-    ra0, dec0 = s["centre"]
+    ra0, dec0 = s["center"]
     to = lambda p: view_from_inside(*np.asarray(p, float).T, ra0, dec0)
     inside = lambda p: abs(p[0]) < wide and abs(p[1]) < tall
     ax.add_collection(LineCollection([to(line) for c in sky["constellations"] for line in c["lines"]], colors="#4d5363", lw=0.8, zorder=1))
@@ -290,7 +299,7 @@ def draw_sky(ax, s, wide=52, tall=36):
 
 def draw_field(ax, s):
     """The survey field, with each object where it was. The paths are too short to see at this scale, so arrows show which way."""
-    ra0, dec0 = s["centre"]
+    ra0, dec0 = s["center"]
     c = np.cos(np.radians(dec0))
     ax.add_collection(LineCollection(s["field"], colors="#8990a0", lw=1.1, zorder=1))
     corner = np.array(s["field"]).reshape(-1, 2)
@@ -350,7 +359,7 @@ def run(spec, work, out, skydex, turning=True):
             text += " For the others only direction and distance are known."
     else:
         text = "Only direction and distance are measured. The orbits are not known, so none are drawn."
-    head(fig, 0.47, 0.97, f"How far: {span} from the Sun", text + "\nGrey dots: known distant bodies on the same day. Thin upright lines: from each object to the planets' plane.")
+    head(fig, 0.47, 0.97, f"How far: {span} from the Sun", text + "\nGray dots: known distant bodies on the same day. Thin upright lines: from each object to the planets' plane.")
     ax = fig.add_axes([0.46, 0.0, 0.54, 0.87])
     flat = solar(ax, s, side_on(s), 33)
     reach = max(62, max(far) * 1.0)

@@ -35,7 +35,7 @@ def smooth(s, width=1.2):
     return g
 
 
-def grey(s, high=14):
+def gray(s, high=14):
     v = np.arcsinh(np.clip(s, -2, 400) / 3)
     low = np.arcsinh(-1.2 / 3)
     v = (v - low) / (np.arcsinh(high / 3) - low)
@@ -143,7 +143,7 @@ def blink(name, vs, path, wide=880, top=54):
         left, right = max(x0, 0), min(x0 + w, nx)
         o[:, left - x0 : right - x0] = s[y0 : y0 + h, left:right]
         c = Image.new("RGB", (wide, high + top))
-        c.paste(grey(o).resize((wide, high), Image.BICUBIC).convert("RGB"), (0, top))
+        c.paste(gray(o).resize((wide, high), Image.BICUBIC).convert("RGB"), (0, top))
         d = ImageDraw.Draw(c)
         d.text((10, 6), name, font=font(19), fill=WHITE)
         d.text((10, 31), title, font=font(15), fill=(200, 200, 200))
@@ -171,7 +171,7 @@ def track(name, vs, path, wide=1400, box=364):
     for k, v in enumerate(vs):
         c = Image.new("RGB", (wide, high + box + 100))
         d = ImageDraw.Draw(c)
-        c.paste(grey(v["s"], 9).resize((wide, high), Image.LANCZOS), (0, 40))
+        c.paste(gray(v["s"], 9).resize((wide, high), Image.LANCZOS), (0, 40))
         for q in vs[: k + 1]:
             ring(d, (q["a"] + 0.5) * z, 40 + (ny - q["b"] - 0.5) * z, 9 if q is v else 3, 2 if q is v else 1)
         d.text((10, 8), f"{name}   {when(v['mjd'])}, {v['band']}   day {v['mjd'] - vs[0]['mjd']:.2f}", font=font(19), fill=WHITE)
@@ -189,7 +189,7 @@ def track(name, vs, path, wide=1400, box=364):
             stack = np.nanmedian(close, 0) * np.sqrt(len(close)) if close else u * np.nan
         for m, (im, text) in enumerate(((u, "Following the predicted path"), (stack, f"Median so far ({len(close)} visits)"))):
             at = 250 + m * 500
-            c.paste(grey(im).resize((box, box), Image.BICUBIC), (at, high + 90))
+            c.paste(gray(im).resize((box, box), Image.BICUBIC), (at, high + 90))
             d.text((at, high + 62), text, font=font(17), fill=(220, 220, 220))
         frames.append(c)
     animate(frames, [900] * (len(frames) - 1) + [2500], path)
@@ -202,12 +202,12 @@ def stills(label, still, rows, out):
         s = np.load(t.file)
         x, y = still.pixel(t.ra, t.dec)
         # Smooth by the same angle as the animations.
-        im = grey(smooth(s, 1.2 * PX * still.pixels / still.size), 14).convert("RGB")
+        im = gray(smooth(s, 1.2 * PX * still.pixels / still.size), 14).convert("RGB")
         f = out / f"{slug(label)}-epoch{k}.webp"
         small_webp(im, f)
         listed.append({"src": f.name, "label": f"{label} · Roman {t.band}, {when(t.mjd)}",
                        "crosshair": [round((x + 0.5) / still.pixels, 4), round(1 - (y + 0.5) / still.pixels, 4)], "exposure": t.exposure})
-    return {"fov_arcsec": still.size, "north": "up", "east": "left", "centre": [round(still.ra0, 7), round(still.dec0, 7)], "cutouts": listed}
+    return {"fov_arcsec": still.size, "north": "up", "east": "left", "center": [round(still.ra0, 7), round(still.dec0, 7)], "cutouts": listed}
 
 
 def make(job):
