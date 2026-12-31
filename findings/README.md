@@ -1,7 +1,7 @@
 # Potential findings
 
 **Everything here is a candidate, not a confirmed discovery.** The list holds the 746 candidates our searches have saved, checked on 29–31 December 2026 against
-what others had published by then. Many were already listed by someone else.
+what others had published by then. Most were already listed by someone else.
 
 | File | What it holds |
 | --- | --- |
