@@ -179,7 +179,17 @@ Using our Nov 29–30 `diffphot` light curves and Nov 17 direct L2 forced-apertu
 
 ![Eight showcase unlisted faint eclipsing binaries folded on jointly-fitted two-visit periods with Nov 17 predicted from the Nov 29–30 shape; the periods use both dates](assets/roman_wfi06_wfi08_bonus_ebs.png)
 
-> **Recommended follow-up before any Skydex posting:** Unlike our `wfi01` and `wfi13`/`wfi04` Skydex entries ([roman-lmc-multi-sca.md](roman-lmc-multi-sca.md)), these 68 bonus `wfi06`/`wfi08` EBs have **two-visit** confirmation (Nov 17 + Nov 29–30) and have not yet undergone third-visit Program 1006 `F146` cross-checking or individual `REF`/`DIFF` cutout inspection by eye. Both checks should be completed—holding `p_joint_d` (and each discrete cycle alias in `alias_periods_d`) fixed when predicting Program 1006—before publishing any subset on Skydex.
+### 6.1 Third visit: 40 of the 68 hold up (31 December 2026)
+
+Program 1006 looked at this field on 9–10 November, 20.5 days before the images of the search. We measured all 68 stars in its 288 `F146` images that cover them (43 to 60 usable measurements each, on 7 to 13 detectors), and looked at images of the changing light. **40 stars pass, 28 are held back.** All are in [roman_lmc_wfi06_wfi08_three_visit.csv](../findings/roman_lmc_wfi06_wfi08_three_visit.csv), which replaces the periods of the two-visit table.
+
+- **The test.** Shape and depth come from the first two dates, which also leave a short list of possible periods. On 9–10 November only the average level is free. A star passes with a correlation of at least 0.85 on 17 November, at least 0.75 and a chi-squared gain of 28 on 9–10 November, a next-best period worse by 30, scatter of at most 3 per point, a change centered within 0.35 pixel, and the same result with both aperture sizes.
+- **Ordinary stars.** None of 240 tests on 228 stars of like brightness passes, although they may use any period that the first two dates allow.
+- **Periods.** Three of the 40 needed another of their possible periods: `159550562065517`, `159812002070837` and `161073122077753`.
+- **Wrong star.** In `159950482069383` and `159872842070991` the light change comes from a close neighbor, 0.24 and 0.15 arcsec away.
+- **Held back is not the same as false.** Several long-period stars had no dip during the third visit. Others sit beside bright stars.
+
+The draft Skydex entry with the 40 is [here](../findings/skydex/findings/roman-lmc-wfi06-wfi08-faint-eclipsing-binaries.md), not posted yet. Its `verify.py` repeats the test. [measure_third_visit.py](../python/roman_wfi06_wfi08/measure_third_visit.py) makes the measurements.
 
 ---
 
