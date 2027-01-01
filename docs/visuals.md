@@ -93,7 +93,7 @@ of the motion and not a prediction.
 
 * **Exposures of one visit are averaged only when the best one is too faint** (below 7 times the noise). Averaging on the object doubles the stars.
 * **Frames with a neighbor's glare on a repeating star are left out**, so its animation can be shorter. The rule is a change larger than the star's own light. It drops 8 of 20 frames of J052223.55-692257.7 and 4 of
-  J052230.62-692424.8, and none of the other 58 stars of the two pages.
+  J052230.62-692424.8, and none of the other 98 stars of the three periodic pages.
 * **The circle is the predicted place**, not a measured one.
 * Clumps in the gray dots are where surveys have looked, not where more bodies are.
 * A moving event of a `diffphot` run is refused. It has to be described as a mover.

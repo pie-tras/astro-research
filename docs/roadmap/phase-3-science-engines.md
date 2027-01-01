@@ -15,6 +15,9 @@ This lands **ahead of** faster dense BLS/FFA because transit and event searches 
 - **1D Gaussian Process (Celerite-style):** Exact $O(N)$ semi-separable SHO / Matérn-3/2 GP solver for active/spotted host stars where sliding filters distort multi-hour transits.
 
 ### 2. 15–50x Faster Dense Transit Search (BLS Overhaul + Fast Folding Algorithm)
+
+> **Status (1 Jan 2027): CPU kernels merged in PR #28 (`crates/gaiaphot/src/bls.rs`, `src/ffa.rs`).** Fused single-pass SIMD dense BLS and CPU AVX-512/AVX2 Fast Folding Algorithm (`>50×` `astropy`) are live. Rust detrending (`P3.1.1`), GPU FFA, TLS, transit CLI, and TESS/Kepler planet recovery benchmark remain open.
+
 Currently `gaiaphot::bls` is 18x faster than `astropy` on sparse Gaia curves, but only **1.0x `astropy` on 1 core** on dense 5,000-epoch Roman-like light curves (~152 ms/star -> ~1,400 core-hours for 33M bulge stars at only 5,000 periods, and real Roman 72-day seasons need 30k–100k trial periods).
 
 - **Fused dense BLS kernel (arbitrary cadences):**
@@ -45,6 +48,8 @@ Currently `gaiaphot::bls` is 18x faster than `astropy` on sparse Gaia curves, bu
 
 ## P3.2 — Free-Floating Planets (FFPs) & Microlensing Engine (Extending PR #11 & PR #12)
 
+> **Status (1 Jan 2027):** Real-image `--inject` attenuation calibration, 7,200-event Paczyński recovery, and the 7-mode Roman brightening artifact guide merged in **PR #65** ([roman-lmc-wfi06-wfi08-brightenings.md](../roman-lmc-wfi06-wfi08-brightenings.md)). Offline `2L1S` caustic & `mass_drop_lens` screening (`gaiaphot::anomalous_lens`) is ready in open **PR #77** (isolated from `survey`, holding for the GCP Gaia DR4 run). Rust ensemble coincidence filtering and real spacecraft parallax remain open.
+
 PR #11 (`crates/gaiaphot/src/lens.rs`) already provides an impressive Rust PSPL/FSPL + flare fitter (70 ms/star on 4,761 points vs 18.2 s in `MulensModel`, recovering MOA `t_E` to `7e-6` median error and both known FFP candidates). PR #12 adds `correlate lenses` for two-site mass/distance on simulations. To make this Roman-ready, close the exact failure modes identified in PR #11, PR #12, and this audit:
 
 1. **Cross-star simultaneous-brightening & slow-variable vetting (PR #11's #1 failure mode):**
@@ -64,6 +69,8 @@ PR #11 (`crates/gaiaphot/src/lens.rs`) already provides an impressive Rust PSPL/
 ---
 
 ## P3.3 — TNOs, KBOs & Outer Solar System Engine (Extending PR #12)
+
+> **Status (1 Jan 2027):** Catalogue-first wide-field Roman L4 linking (`python/roman_movers.py`, `232` XMM-LSS movers, [slow-movers.md](../slow-movers.md)) and multi-season DECam shift-and-stack orbit precovery (`python/precovery.py`, `decam_relay.py`, `RXL0182` 12.4-yr orbit posted, `RXL0158` 13.3-yr orbit in open PR #79, [precovery.md](../precovery.md)) are live. Dedicated GPU L2 shift-and-stack (`crates/shiftstack`) and Roman L1 ramp occultations remain open.
 
 PR #12 demonstrates 4 slow-mover detections in Roman program 1083 (~14 hr baseline) and shows that blind occultation dip linking at 42 AU is nearly ruled out on single-epoch exposures while known-track stacking works down to ~50 km. Real Roman TNO discovery at 40–100+ AU requires going below single-frame detection limits and handling curved multi-day/multi-season trajectories:
 
@@ -88,6 +95,8 @@ PR #12 demonstrates 4 slow-mover detections in Roman program 1083 (~14 hr baseli
 ---
 
 ## P3.4 — General Time-Series, Multi-Band Variability & NUFFT Speedups
+
+> **Status (1 Jan 2027):** `wgpu` batched GPU Lomb–Scargle (`crates/gaiaphot/src/ls_gpu.rs`, `--gpu auto`) **merged in PR #22**; shared Kaiser–Bessel `(wy, w)` NUFFT spreading and `Prepared`/`fine_table` scratch reuse **merged in PR #28**. CUDA backend, flux-space/multi-harmonic/multi-band LS, `SpuriousSignal` join, and variability summary features remain open.
 
 1. **GPU & CPU Lomb–Scargle / NUFFT Optimizations (`ls.rs`, `ls_gpu.rs`, `nufft.rs`, `lightcurve.rs`):**
    - **Batched GPU Lomb–Scargle (`ls_gpu.rs`, `wgpu` WGSL + optional CUDA backend for Colab):** Compute exact `u32` fixed-point coarse phase increments on CPU in `f64` (zero `f32` phase-wrap error over 5.5-year+ baselines), run the `FINE = 4` rotation/accumulation inner loop and top-4 peak reduction in `f32` on GPU (targeting ~15–30x Lomb–Scargle speedup on RTX 3080 / Colab L4), and refine the top-4 peaks + low-frequency bins (`k < 16`) in exact `f64` on CPU so `Peak { freq, power, fap }` matches `astropy` identically. Overlap `events::find` and dense high-epoch (`n > 256`) NUFFT stars on CPU while the GPU processes the bulk.

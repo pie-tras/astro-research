@@ -4,6 +4,8 @@
 
 Baseline: [main at 76ad7614](https://github.com/pie-tras/astro-research/tree/76ad7614a9d38da6bebdd54d0086755d8de852af). Companion to [PR #30: discovery techniques](https://github.com/pie-tras/astro-research/pull/30) (merged since) and [PR #31: rare Gaia events](https://github.com/pie-tras/astro-research/pull/31) (still open). This note is about **data products**, not another detector architecture plan. It inventories the products the repository actually consumes, identifies underused products from the same missions, and recommends new surveys for independent discovery and validation. Public documentation and published release papers were checked; no archive credentials, API queries, downloads, throughput measurements or candidate searches were performed for the first draft. A review on the same day probed some archives; its results are marked as such. Release and access status must be reconfirmed before execution.
 
+**Update (2027-01-01):** PRs #29 (streaming Roman `diffphot`) and #31 (rare Gaia events) have since merged, the 19–23-catalogue LMC audits are complete across 5 detectors (`WFI01`, `WFI13`, `WFI04`, `WFI06`, `WFI08`), and [findings/](../findings/README.md) now tracks 746 ranked candidates (125 unique posted on Skydex across 5 entries plus `RXL0182`'s 12.4-yr orbit follow-up). Historical 29 December 2026 baseline text below is preserved.
+
 ## 1. Recommended decisions
 
 Keep Gaia and Roman as the main discovery programmes. Expand around them rather than abandoning the current survey. The best next integrations are:

@@ -6,6 +6,8 @@
 
 ## P2.1 — Streaming Reference-Then-Subtract Engine in `diffphot`
 
+> **Status (1 Jan 2027): Mostly done — merged in PR #29 (`crates/diffphot/src/streaming.rs`).** `diffphot build-ref` and `diffphot subtract` (unbounded catalog, tiled phase polynomial, bounded RAM batches, slow-mover refit, and `PERPLANE` moving cutouts) are live and proven across 5 Roman LMC detectors (`1.62M` stars). Still open from this package: root `[profile.release]` thin-LTO tuning.
+
 ### Problem Being Solved
 Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season, sweeps 4,088 rows across all `3N` files (severe page-cache thrashing), buffers `161 GB` of light curves in RAM (`pipeline.rs:579-604`), materializes a single `~100 GB` Arrow `RecordBatch` for `flux.parquet` (`output.rs:45-56`), and writes multi-GB full-track bounding-box cutouts for fast movers (`pipeline.rs:1186-1219`).
 
@@ -35,6 +37,8 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
 ---
 
 ## P2.2 — Joined Seasons, Multi-SCA & Crowded-Field Roman Photometry
+
+> **Status (1 Jan 2027):** Commissioning data showed **intra-visit smooth roll drift** (`0.233°` / `8–11 px` over 6.9 h on Nov 17), causing `diffphot build-ref` to reject `107/108` exposures. A working Python degree-5 GWCS forced-aperture scanner (`python/roman_wfi06_wfi08/scan_nov17_direct.py`, `< 0.0034 px`) bridges rolling visits today; Rust crowded-field ePSF, ZOGY, and 18-SCA orchestration remain open.
 
 ### Problem Being Solved
 - `roman_stack` rejects any frame with `spread > 0.1 px` (`pipeline.rs:201`)—just ~10 arcsec of roll. The bulge survey keeps one orientation within a season and turns by 180 deg between spring and autumn, so this blocks joining seasons, not a season. Real frames of one season must still be checked for small roll errors.
@@ -110,6 +114,8 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
 ---
 
 ## P2.5 — Cloud-Ready Generic `survey` Orchestrator
+
+> **Status (1 Jan 2027): Gaia GCP Spot orchestration live; generic Rust `SectionPipeline` open.** `scripts/gcp_gaia_run.sh`, private GCS progress page (`scripts/gcp_progress.py`), and Cloud Workflows preemption auto-restart (`scripts/gcp_auto_restart.yaml`) landed in PRs #51, #58, and #69–#72 ([gcp-gaia.md](../gcp-gaia.md)).
 
 ### Problem Being Solved
 `crates/survey` is currently tightly coupled to Gaia DR4 light-curve files on local disk with static modulo `--part k/N` sharding and `O(5N)` startup stat calls.

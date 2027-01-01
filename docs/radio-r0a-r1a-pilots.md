@@ -12,7 +12,7 @@
 | R1a published-label recovery | **PASS (conditional)** | 30/30 published positives pass the original two-statistic cut; 20/20 *catalogue-selected* stable controls do not. No independent classification or false-alert estimate. |
 | R1a forced fit | **PASS, one-source scope** | Real corrected 11-plane FITS, all nine forced epochs present, all nine within 0.242× released measurement error (zero-offset fit); outer-annulus comparison also within 1×. Not a population calibration. |
 | R1a gain diagnostics | **PASS as diagnostic** | 236 separately selected bright compact calibrators; 270 paired observation/image peak and integrated ratios; one-sided peak deficits, six of seven integrated ratios near unity; smearing diagnostic, no fitted correction applied. |
-| R1b-cat / R1b-forced | **NOT STARTED** | R1b-cat still requires eligible optical sample and frozen independent timing/held-out design. R1b-forced additionally requires authenticated arbitrary-coordinate cutout preflight, real local masks/noise, and other §4 gates. |
+| R1b-cat / R1b-forced | **STOPPED (R1b-cat) / BLOCKED (R1b-forced)** | `R1b-cat` stopped at the optical timing/power gate (`0` eligible bright-state targets across 29 frozen SRSC stars; PR #63, [radio-r1b-cat-feasibility.md](radio-r1b-cat-feasibility.md)). `R1b-forced` remains blocked on authenticated arbitrary-coordinate cutout preflight, real local masks/noise, and other §4 gates. |
 
 ## Archive proof (R0a)
 
