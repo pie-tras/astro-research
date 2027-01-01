@@ -1,0 +1,196 @@
+{
+  "note": "Toy maps and imposed pulse train; no astrophysical strain or event",
+  "timing": [
+    {
+      "family": "power",
+      "n": 4,
+      "gap": 0.13533528323661267,
+      "redshift": 0.27067056647322535,
+      "gap_log_slope": 0.5,
+      "redshift_log_slope": 0.3267132048600137,
+      "adjacent_interval_ratio": 0.6065306597126338
+    },
+    {
+      "family": "power",
+      "n": 8,
+      "gap": 0.018315638888734182,
+      "redshift": 0.036631277777468364,
+      "gap_log_slope": 0.5,
+      "redshift_log_slope": 0.4133566024300068,
+      "adjacent_interval_ratio": 0.6065306597126335
+    },
+    {
+      "family": "power",
+      "n": 16,
+      "gap": 0.00033546262790251185,
+      "redshift": 0.0006709252558050237,
+      "gap_log_slope": 0.5,
+      "redshift_log_slope": 0.4566783012150034,
+      "adjacent_interval_ratio": 0.6065306597126332
+    },
+    {
+      "family": "power",
+      "n": 32,
+      "gap": 1.1253517471925912e-07,
+      "redshift": 2.2507034943851823e-07,
+      "gap_log_slope": 0.5,
+      "redshift_log_slope": 0.4783391506075017,
+      "adjacent_interval_ratio": 0.6065306597126334
+    },
+    {
+      "family": "power",
+      "n": 64,
+      "gap": 1.2664165549094176e-14,
+      "redshift": 2.532833109818835e-14,
+      "gap_log_slope": 0.5,
+      "redshift_log_slope": 0.4891695753037509,
+      "adjacent_interval_ratio": 0.6065306597126335
+    },
+    {
+      "family": "inverse_log",
+      "n": 4,
+      "gap": 0.2,
+      "redshift": 0.45789097221835445,
+      "gap_log_slope": 0.40235947810852507,
+      "redshift_log_slope": 0.19528104378294983,
+      "adjacent_interval_ratio": 0.7142857142857139
+    },
+    {
+      "family": "inverse_log",
+      "n": 8,
+      "gap": 0.1111111111111111,
+      "redshift": 0.02717247286010346,
+      "gap_log_slope": 0.27465307216702745,
+      "redshift_log_slope": 0.45069385566594516,
+      "adjacent_interval_ratio": 0.8181818181818193
+    },
+    {
+      "family": "inverse_log",
+      "n": 16,
+      "gap": 0.058823529411764705,
+      "redshift": 3.2522665493865884e-05,
+      "gap_log_slope": 0.1770758340035135,
+      "redshift_log_slope": 0.645848331992973,
+      "adjacent_interval_ratio": 0.8947368421052625
+    },
+    {
+      "family": "inverse_log",
+      "n": 32,
+      "gap": 0.030303030303030304,
+      "redshift": 1.3791276282963558e-11,
+      "gap_log_slope": 0.10926586129582751,
+      "redshift_log_slope": 0.781468277408345,
+      "adjacent_interval_ratio": 0.9428571428571421
+    },
+    {
+      "family": "inverse_log",
+      "n": 64,
+      "gap": 0.015384615384615385,
+      "redshift": 6.7761010125679955e-25,
+      "gap_log_slope": 0.06522480109211932,
+      "redshift_log_slope": 0.8695503978157614,
+      "adjacent_interval_ratio": 0.9701492537313445
+    },
+    {
+      "family": "stretched_log",
+      "n": 4,
+      "gap": 0.2905243231860233,
+      "redshift": 0.28193862157506694,
+      "gap_log_slope": 0.30901699437494745,
+      "redshift_log_slope": 0.3165164714308037,
+      "adjacent_interval_ratio": 0.7490448527858957
+    },
+    {
+      "family": "stretched_log",
+      "n": 8,
+      "gap": 0.1353352832366127,
+      "redshift": 0.014872513059998151,
+      "gap_log_slope": 0.25,
+      "redshift_log_slope": 0.5260300663464931,
+      "adjacent_interval_ratio": 0.8117834687844726
+    },
+    {
+      "family": "stretched_log",
+      "n": 16,
+      "gap": 0.044020245511941045,
+      "redshift": 2.1080955209074393e-05,
+      "gap_log_slope": 0.1951941016011038,
+      "redshift_log_slope": 0.6729462826121428,
+      "adjacent_interval_ratio": 0.8643958025248446
+    },
+    {
+      "family": "stretched_log",
+      "n": 32,
+      "gap": 0.008698865652974248,
+      "redshift": 1.6726340022972082e-11,
+      "gap_log_slope": 0.1482675827043134,
+      "redshift_log_slope": 0.7754386372552745,
+      "adjacent_interval_ratio": 0.9044067136706737
+    },
+    {
+      "family": "stretched_log",
+      "n": 64,
+      "gap": 0.0008568413763270113,
+      "redshift": 3.0181401450427908e-24,
+      "gap_log_slope": 0.11034777731716483,
+      "redshift_log_slope": 0.8462093974405264,
+      "adjacent_interval_ratio": 0.9332090667185817
+    }
+  ],
+  "fluence": [
+    {
+      "alpha": 0,
+      "q": 0.5,
+      "n": 4,
+      "relative_fluence": 15.0
+    },
+    {
+      "alpha": 0,
+      "q": 0.5,
+      "n": 8,
+      "relative_fluence": 255.0
+    },
+    {
+      "alpha": 0,
+      "q": 0.5,
+      "n": 16,
+      "relative_fluence": 65535.0
+    },
+    {
+      "alpha": 0.5,
+      "q": 0.5,
+      "n": 4,
+      "relative_fluence": 4.0
+    },
+    {
+      "alpha": 0.5,
+      "q": 0.5,
+      "n": 8,
+      "relative_fluence": 8.0
+    },
+    {
+      "alpha": 0.5,
+      "q": 0.5,
+      "n": 16,
+      "relative_fluence": 16.0
+    },
+    {
+      "alpha": 1,
+      "q": 0.5,
+      "n": 4,
+      "relative_fluence": 1.875
+    },
+    {
+      "alpha": 1,
+      "q": 0.5,
+      "n": 8,
+      "relative_fluence": 1.9921875
+    },
+    {
+      "alpha": 1,
+      "q": 0.5,
+      "n": 16,
+      "relative_fluence": 1.999969482421875
+    }
+  ]
+}
