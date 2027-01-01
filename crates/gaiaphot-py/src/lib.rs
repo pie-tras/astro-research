@@ -1,5 +1,5 @@
 //! Thin bindings: the same numpy arrays go to astropy and to these functions.
-use ::gaiaphot::{bls, catalog, clip, events, ffa, lens, lightcurve, ls, mag, vet};
+use ::gaiaphot::{anomalous_lens, bls, catalog, clip, events, ffa, lens, lightcurve, ls, mag, vet};
 use numpy::{IntoPyArray, PyArray1, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -315,6 +315,117 @@ fn separation<'py>(py: Python<'py>, ra0: f64, dec0: f64, ra: In, dec: In) -> PyR
     Ok(out.into_pyarray(py))
 }
 
+/// Magnification of a time-varying-mass point lens whose mass drops smoothly from 1 to `f_rem`.
+#[pyfunction]
+#[pyo3(signature = (t, t0, te, u0, t_drop, tau_drop, f_rem=0.0, parallel=true))]
+#[allow(clippy::too_many_arguments)]
+fn mass_drop_magnification<'py>(
+    py: Python<'py>, t: In, t0: f64, te: f64, u0: f64, t_drop: f64, tau_drop: f64, f_rem: f64, parallel: bool,
+) -> PyResult<Vec64<'py>> {
+    let ts = t.as_slice()?;
+    let f = |&ti: &f64| anomalous_lens::mass_drop_magnification(ti, t0, te, u0, t_drop, tau_drop, f_rem);
+    let out: Vec<f64> = if parallel { ts.par_iter().map(f).collect() } else { ts.iter().map(f).collect() };
+    Ok(out.into_pyarray(py))
+}
+
+/// Second-stage anomalous microlensing screening (binary/planetary caustics, mass-drop/truncated
+/// lenses, and multi-peak flares separated from single lenses and variables).
+#[pyfunction]
+#[pyo3(signature = (t, flux, err, bands, stars, gamma=0.0, parallel=true, difference_flux=false, anomaly_margin=25.0, max_flare_rise=3.5))]
+#[allow(clippy::too_many_arguments)]
+fn anomalous_microlens<'py>(
+    py: Python<'py>, t: In, flux: In, err: In, bands: PyReadonlyArray1<i64>, stars: PyReadonlyArray1<i64>,
+    gamma: f64, parallel: bool, difference_flux: bool, anomaly_margin: f64, max_flare_rise: f64,
+) -> PyResult<Vec<Option<Bound<'py, PyDict>>>> {
+    let (t, f, e) = (t.as_slice()?, flux.as_slice()?, err.as_slice()?);
+    same_len(&[t.len(), f.len(), e.len()])?;
+    let bands = bounds(bands.as_slice()?, t.len())?;
+    let stars = bounds(stars.as_slice()?, bands.len().saturating_sub(1))?;
+    let curves: Vec<Vec<lens::Band>> = stars
+        .windows(2)
+        .map(|s| {
+            bands[s[0]..=s[1]]
+                .windows(2)
+                .map(|b| lens::Band { time: &t[b[0]..b[1]], flux: &f[b[0]..b[1]], err: &e[b[0]..b[1]] })
+                .collect()
+        })
+        .collect();
+    let mut opt = anomalous_lens::Options {
+        base: lens::Options { gamma, ..Default::default() },
+        anomaly_margin,
+        max_flare_rise,
+        ..Default::default()
+    };
+    if difference_flux {
+        opt.base.max_source = f64::INFINITY;
+    }
+    let run = || anomalous_lens::classify_all(&curves, opt);
+    let out = if parallel { run() } else { rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap().install(run) };
+    out.iter()
+        .map(|r| {
+            let Some(r) = r else { return Ok(None) };
+            let d = PyDict::new(py);
+            d.set_item("verdict", r.verdict.name())?;
+            d.set_item("base_verdict", r.base.verdict.name())?;
+            d.set_item("quiet_outside", r.quiet_outside)?;
+            d.set_item("whole", r.base.whole)?;
+            d.set_item("noise", r.base.noise)?;
+            d.set_item("misfit", r.base.misfit)?;
+            d.set_item("elsewhere", r.base.elsewhere)?;
+            d.set_item("base_preference", r.base.preference)?;
+            d.set_item("lens_bic", r.lens_bic)?;
+            d.set_item("flare_bic", r.flare_bic)?;
+            d.set_item("mass_drop_bic", r.mass_drop_bic)?;
+            d.set_item("caustic_bic", r.caustic_bic)?;
+            d.set_item("anomaly_preference", r.anomaly_preference)?;
+            d.set_item("anomaly_gain", r.anomaly_gain)?;
+            d.set_item("physical_flare_chi2", r.physical_flare_chi2)?;
+            if let Some(md) = &r.mass_drop {
+                let m = PyDict::new(py);
+                m.set_item("t0", md.t0)?;
+                m.set_item("te", md.te)?;
+                m.set_item("u0", md.u0)?;
+                m.set_item("t_drop", md.t_drop)?;
+                m.set_item("tau_drop", md.tau_drop)?;
+                m.set_item("f_rem", md.f_rem)?;
+                m.set_item("chi2", md.chi2)?;
+                d.set_item("mass_drop", m)?;
+            } else {
+                d.set_item("mass_drop", py.None())?;
+            }
+            if let Some(c) = &r.caustic {
+                let m = PyDict::new(py);
+                m.set_item("t0", c.t0)?;
+                m.set_item("te", c.te)?;
+                m.set_item("u0", c.u0)?;
+                m.set_item("t1", c.t1)?;
+                m.set_item("w1", c.w1)?;
+                m.set_item("t2", c.t2)?;
+                m.set_item("w2", c.w2)?;
+                m.set_item("chi2", c.chi2)?;
+                m.set_item("double_horn", c.double_horn)?;
+                d.set_item("caustic", m)?;
+            } else {
+                d.set_item("caustic", py.None())?;
+            }
+            if let Some(df) = &r.double_flare {
+                let m = PyDict::new(py);
+                m.set_item("peak1", df.peak1)?;
+                m.set_item("width1", df.width1)?;
+                m.set_item("rise1", df.rise1)?;
+                m.set_item("peak2", df.peak2)?;
+                m.set_item("width2", df.width2)?;
+                m.set_item("rise2", df.rise2)?;
+                m.set_item("chi2", df.chi2)?;
+                d.set_item("double_flare", m)?;
+            } else {
+                d.set_item("double_flare", py.None())?;
+            }
+            Ok(Some(d))
+        })
+        .collect()
+}
+
 #[pymodule]
 fn gaiaphot(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(flux_to_mag, m)?)?;
@@ -326,6 +437,8 @@ fn gaiaphot(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(single_events, m)?)?;
     m.add_function(wrap_pyfunction!(lens_magnification, m)?)?;
     m.add_function(wrap_pyfunction!(microlens, m)?)?;
+    m.add_function(wrap_pyfunction!(mass_drop_magnification, m)?)?;
+    m.add_function(wrap_pyfunction!(anomalous_microlens, m)?)?;
     m.add_function(wrap_pyfunction!(vetted_events, m)?)?;
     m.add_function(wrap_pyfunction!(separation, m)?)
 }

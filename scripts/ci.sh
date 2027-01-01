@@ -140,15 +140,17 @@ MSG
         export PYTHONPATH="$TMP_PY:$ROOT/python${PYTHONPATH:+:$PYTHONPATH}"
         echo "    Using Python: $PYTHON_BIN"
 
-        echo "    [1/5] python/validate.py --synthetic"
+        echo "    [1/6] python/validate.py --synthetic"
         "$PYTHON_BIN" "$ROOT/python/validate.py" --synthetic
-        echo "    [2/5] python/photdata_validate.py --synthetic"
+        echo "    [2/6] python/photdata_validate.py --synthetic"
         "$PYTHON_BIN" "$ROOT/python/photdata_validate.py" --synthetic
-        echo "    [3/5] python/diffphot_validate.py --synthetic"
+        echo "    [3/6] python/diffphot_validate.py --synthetic"
         "$PYTHON_BIN" "$ROOT/python/diffphot_validate.py" --synthetic
-        echo "    [4/5] python/lens_validate.py --fast"
+        echo "    [4/6] python/lens_validate.py --fast"
         "$PYTHON_BIN" "$ROOT/python/lens_validate.py" --fast
-        echo "    [5/5] python/visuals/test_visuals.py"
+        echo "    [5/6] python/anomalous_lens_sim.py --verify"
+        "$PYTHON_BIN" "$ROOT/python/anomalous_lens_sim.py" --verify
+        echo "    [6/6] python/visuals/test_visuals.py"
         "$PYTHON_BIN" "$ROOT/python/visuals/test_visuals.py"
 
         printf '    ok (%ds)\n' "$((SECONDS - t0))"
