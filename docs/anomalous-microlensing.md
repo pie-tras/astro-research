@@ -62,7 +62,7 @@ A lens brightens all colors by the same factor. `--color-bands` fits the same sh
 | `differs` | They do not, or by another factor. Mostly false, but 8 to 18% of faint real lenses end up here because of light from neighbors |
 | `unknown` | The other bands are too noisy to tell |
 
-For Gaia, start with `agrees`.
+For Gaia, start with `agrees`. The comparison needs the star's own light in the flux, so difference images always give `unknown`.
 
 ### Verdicts
 
