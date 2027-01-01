@@ -106,12 +106,12 @@ regions, then everything. Decide the thresholds on the 1% and do not change them
 Agreed on 1 January 2027. Two dates set the order: the end of the Gaia run and the start of Roman's first bulge season.
 
 * **The first bulge season is planned for 12 February to 24 April 2027** ([STScI, subject to change](https://roman-docs.stsci.edu/roman-community-defined-surveys/roman-observations-in-the-first-two-years-of-science-operations)). Images are planned to be [public within 48 hours](https://conference.ipac.caltech.edu/roman2026/files/McEnery_Roman_overview.pdf).
-* **Bulge images to practice on are public now:** program 1054 (`roman/public/1054/L2` in the `stpubdata` bucket) took six bulge fields on 15 and 30 September 2026. Three have 45 `F146` images per detector (counted for `wfi05`). That is too few to find events, but enough to test crowded fields.
+* **Bulge images to practice on are public now:** program 1054 (`roman/public/1054/L2` in the `stpubdata` bucket) took six bulge fields on 15 and 29 September 2026, with 45 `F146` images per detector in each (counted for `wfi05`). That is too few to find events, but enough to test crowded fields.
 
 | | Work | When |
 | --- | --- | --- |
 | 1 | Let the [Gaia run](gcp-gaia.md) finish. Change nothing in `survey` | To about 10 January; its time limit ends on 18 January |
-| 2 | **Roman bulge rehearsal** on the public images of program 1054. Do `diffphot` and the lens searches hold up in crowded fields, and how many false alarms do they give? Can run beside Gaia | Now to 12 February |
+| 2 | **Roman bulge rehearsal: [first results](roman-bulge.md).** `diffphot` and the lens searches hold up in crowded fields. `diffphot follow` measures new images as they appear. Still to build: comparing with known variable stars, and a faster lens search | Now to 12 February |
 | 3 | After Gaia: export, bright-star step, rank the events. Then the [`changes`](changes.md) pass: eclipses that stop, stars that vanish | Mid-January |
 | 4 | Merge PR #77 (binary lenses) when the Gaia run has ended and step 2 gives a believable false-alarm rate. Use it on Roman first | Before 12 February |
 | 5 | Follow Roman's first bulge season as its images appear, starting with a few detectors | From 12 February |
@@ -121,7 +121,7 @@ Agreed on 1 January 2027. Two dates set the order: the end of the Gaia run and t
 
 Why Roman's bulge comes before transits: short lensing events and lenses made of two bodies are what this project is after, and the bulge is where they are. Many teams already search for transits.
 
-A full season is about 190 TB, so it will not be searched whole. What one detector costs is to be measured in step 2.
+A full season is about 190 TB, so it will not be searched whole. One detector in one field takes an estimated 0.9 TB of downloads and 13 hours on 4 cores ([measured on 35 images](roman-bulge.md#what-a-season-costs)).
 
 ## State of the earlier steps
 
@@ -139,4 +139,4 @@ The order of 29 December 2026, with what has been done. Each step is useful by i
 ## Open questions
 
 * **Is there Rubin data-rights access?** Without it, only alerts and published orbits are usable.
-* **What does one Roman bulge detector cost at scale?** To be measured during the program 1054 bulge rehearsal (step 2 above) before the 12 February 2027 season starts.
+* **How do the tools behave over weeks?** The bulge rehearsal covers 5 hours. Stars that vary all the time, and the cost of a whole season, are only estimated.

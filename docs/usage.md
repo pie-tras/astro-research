@@ -94,6 +94,20 @@ per-CCD search are in the [main README](../README.md#difference-images).
 `diffphot run` measures at most 50,000 stars and saves at most 500 stationary events by default. Raise
 `--max-stars` and `--max-events` for crowded fields.
 
+To follow one Roman field while its images appear, run this again and again, for example every hour:
+
+```sh
+diffphot follow --program 1054 --detector wfi05 --near 268.036,-29.701 --ref-images 35 --out data/follow/wfi05
+diffphot join data/follow/wfi05                            # one set of light curves of everything so far
+gaiaphot microlens data/follow/wfi05/flux.parquet --only-events --out lenses.parquet
+```
+
+It builds the reference from the first `--ref-images` images that point the same way, then measures new ones in batches and deletes them. Only the
+images of one batch are on disk, 5 GB with the default of 50, and at first those of the reference, 13 GB for 120. It can be
+stopped at any time. `--near` is the middle of the detector; when no image is near, the command names the closest field. Each
+`batches/` directory is a run that `eventview` opens. Events are searched for in each batch alone, so a slow one has to be found
+in the joined light curves. Do not run two at once on the same `--out`.
+
 For long Roman seasons (hundreds to thousands of exposures), use the two-stage streaming pipeline instead of
 `diffphot run` to avoid full-stack scratch disk and keep memory bounded:
 

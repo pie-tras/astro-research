@@ -22,7 +22,8 @@ to the run directory.
   the SIP terms too: without them the corners of a Roman frame are several pixels off. North and east follow from the
   CD matrix. `reference.fits` has the image in the primary HDU.
 * Roman images are placed on the reference grid by whole pixels, never resampled, so a star sits up to half a pixel away
-  from its reference position. The x and y in `event_epochs` include that offset. ZTF images are resampled, so there it is
+  from its reference position. The offset is measured from the stars and changes slightly over the field; the WCS of saved
+  frames has its value in the middle. The x and y in `event_epochs` include that offset. ZTF images are resampled, so there it is
   zero.
 * `time` is barycentric (TDB) days since JD 2455197.5, the same epoch as Gaia (which uses TCB, 20 s different).
   It is computed once per

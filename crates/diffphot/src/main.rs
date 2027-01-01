@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, bail, ensure};
 use clap::{Args, Parser, Subcommand};
 use diffphot::aperture::Radii;
-use diffphot::{fetch, pipeline, streaming};
+use diffphot::{fetch, follow, pipeline, streaming};
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -64,6 +64,43 @@ enum Command {
     BuildRef(BuildRef),
     /// Stream Roman exposures against a persisted reference model with bounded memory and zero full-frame scratch
     Subtract(Subtract),
+    /// Fetch the new images of one Roman field and detector, measure them and delete them. Run it again for the next ones
+    Follow(Follow),
+    /// Join everything `follow` has measured into one set of light curves
+    Join {
+        /// The directory given to `follow`
+        dir: PathBuf,
+    },
+}
+
+#[derive(Args)]
+struct Follow {
+    #[arg(long)]
+    program: String,
+    /// Start of the file names. In a large program this keeps the listing short
+    #[arg(long, default_value = "")]
+    prefix: String,
+    #[arg(long)]
+    detector: String,
+    #[arg(long, default_value = "f146")]
+    filter: String,
+    /// Chooses the field: RA and Dec near the middle of the detector
+    #[arg(long, value_delimiter = ',', allow_negative_numbers = true, required = true)]
+    near: Vec<f64>,
+    #[arg(long)]
+    out: PathBuf,
+    /// Wait for this many images, then build the reference from them
+    #[arg(long, default_value_t = 120)]
+    ref_images: usize,
+    /// Images on disk at a time, about 105 MB each. At first it is the images of the reference
+    #[arg(long, default_value_t = 50)]
+    batch: usize,
+    /// Measure at most this many images now
+    #[arg(long, default_value_t = usize::MAX)]
+    limit: usize,
+    /// Most stationary events to save from each batch. Each saves its cutouts
+    #[arg(long, default_value_t = 500)]
+    max_events: usize,
 }
 
 #[derive(Args)]
@@ -234,6 +271,26 @@ fn main() -> Result<()> {
         Command::FetchZtf { ra, dec, filter, max_seeing, every, dense, out } => {
             let (r, f) = fetch::ztf(ra, dec, &filter, max_seeing, every, pair(&dense, "--dense")?, &out)?;
             eprintln!("{} images and reference {} after {:.1?}", f.len(), r.display(), start.elapsed());
+        }
+        Command::Follow(a) => {
+            let &[ra, dec] = &a.near[..] else { bail!("--near needs RA and Dec") };
+            let n = follow::follow(&follow::FollowConfig {
+                program: a.program,
+                prefix: a.prefix,
+                detector: a.detector,
+                filter: a.filter,
+                near: (ra, dec),
+                out: a.out,
+                ref_images: a.ref_images,
+                batch: a.batch,
+                limit: a.limit,
+                max_events: a.max_events,
+            })?;
+            eprintln!("{n} images measured in {:.1?}", start.elapsed());
+        }
+        Command::Join { dir } => {
+            let (stars, images) = follow::join(&dir)?;
+            eprintln!("{stars} stars x {images} images in {} after {:.1?}", dir.join("flux.parquet").display(), start.elapsed());
         }
         Command::Run(a) => {
             let radii = parse_radii(&a.radii)?;

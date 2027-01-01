@@ -60,7 +60,7 @@ pub struct RomanMeta {
     pub version: Option<String>,
 }
 
-fn roman_meta_from_tree(tree: &asdf::Node, name: String) -> Result<RomanMeta> {
+pub(crate) fn roman_meta_from_tree(tree: &asdf::Node, name: String) -> Result<RomanMeta> {
     let shape = tree.at("roman.data.shape")?.seq()?;
     ensure!(shape.len() == 2, "roman.data is not 2-D");
     let (ny, nx) = (shape[0].f64()? as usize, shape[1].f64()? as usize);
