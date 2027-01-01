@@ -1,6 +1,8 @@
 """Offline tests of precovery.py and decam_relay.py: python python/test_precovery.py"""
+import io
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 import numpy as np
@@ -194,11 +196,14 @@ class Files(unittest.TestCase):
             w = Path(d)
             old_load = p.Season.load
             p.Season.load = staticmethod(lambda _work, y: seasons[y])
+            buf = io.StringIO()
             try:
                 args = Namespace(season=[2025, 2024], threshold=99.0, most=5, spacing=2.0, controls=0, plants=0, floor=0.0, blind=False)
-                p.joint(w, b, args)
+                with redirect_stdout(buf):
+                    p.joint(w, b, args)
             finally:
                 p.Season.load = old_load
+            self.assertIn("best joint score -9.00; 0 paths followed", buf.getvalue())
             self.assertTrue(p.joint_memo(w, args).exists())
             self.assertFalse((w / "joint.pkl").exists())
             self.assertFalse((w / "joint_images.csv").exists())

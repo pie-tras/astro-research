@@ -36,6 +36,11 @@ while [[ $# -gt 0 ]]; do
         --no-python) RUN_PYTHON=0 ;;
         --require-python) REQUIRE_PYTHON="true" ;;
         --venv)
+            if [[ $# -lt 2 ]]; then
+                echo "Missing path for --venv" >&2
+                usage >&2
+                exit 2
+            fi
             shift
             PYTHON_BIN="$1/bin/python"
             ;;
@@ -122,8 +127,10 @@ if [[ "$RUN_PYTHON" -eq 1 ]]; then
     MISSING_PY=""
     if [[ -z "$PYTHON_BIN" ]]; then
         MISSING_PY="python3"
+    elif [[ ! -x "$PYTHON_BIN" ]]; then
+        MISSING_PY="${PYTHON_BIN} (not executable)"
     else
-        MISSING_PY="$("$PYTHON_BIN" - <<'PY' || true
+        if ! MISSING_PY="$("$PYTHON_BIN" -P - <<'PY'
 import importlib.util
 mods = [
     "numpy", "scipy", "astropy", "astropy_healpix", "photutils",
@@ -133,7 +140,9 @@ missing = [m for m in mods if importlib.util.find_spec(m) is None]
 if missing:
     print(", ".join(missing))
 PY
-)"
+)"; then
+            MISSING_PY="python probe failed (${PYTHON_BIN})"
+        fi
     fi
 
     if [[ -n "$MISSING_PY" ]]; then
@@ -189,24 +198,22 @@ PY
         "$PYTHON_BIN" -P "$ROOT/python/lens_validate.py" --fast
 
         echo "    [visuals] python/visuals/test_visuals.py"
-        PYTHONPATH="$TMP_PY:$ROOT/python/visuals:$ROOT/python${PYTHONPATH:+:$PYTHONPATH}" \
+        PYTHONPATH="$TMP_PY:$ROOT/python/visuals:$PYTHONPATH" \
             "$PYTHON_BIN" -P "$ROOT/python/visuals/test_visuals.py"
 
         echo "    [workflow] scripts/test_gcp_auto_restart.py"
-        "$PYTHON_BIN" -I "$ROOT/scripts/test_gcp_auto_restart.py"
+        "$PYTHON_BIN" -P "$ROOT/scripts/test_gcp_auto_restart.py"
 
-        UNIT_TESTS=(
-            test_bright_stars
-            test_quiet_dips
-            test_precovery
-            test_vim_calibrate
-            test_research_vast
-            test_research_vast_r1b
-            test_collapse_pilot
-            test_collapse_signals
-            test_research_collapse_transfer_toy
-            test_collapse_bursts
-        )
+        UNIT_TESTS=()
+        shopt -s nullglob
+        for f in "$ROOT"/python/test_*.py; do
+            UNIT_TESTS+=("$(basename "$f" .py)")
+        done
+        shopt -u nullglob
+        if [[ ${#UNIT_TESTS[@]} -eq 0 ]]; then
+            echo "    No python/test_*.py files found" >&2
+            exit 1
+        fi
         echo "    [unit] ${UNIT_TESTS[*]}"
         "$PYTHON_BIN" -P -m unittest "${UNIT_TESTS[@]}"
 

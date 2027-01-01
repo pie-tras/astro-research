@@ -151,6 +151,8 @@ def main():
     a = p.parse_args()
     if not a.synthetic and a.file is None:
         p.error("pass FILE.parquet or --synthetic")
+    if a.synthetic and a.file is not None:
+        p.error("pass FILE.parquet or --synthetic, not both")
 
     palomar = EarthLocation.from_geodetic(-116.8597 * u.deg, 33.3573 * u.deg, 1712 * u.m)
     epoch = Time(2455197.5, 0, format="jd", scale="tdb")
