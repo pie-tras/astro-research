@@ -136,7 +136,7 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
    - Commit a section's multi-table outputs under a deterministic generation/checksum recorded in the manifest; downstream readers (`photdata`) consult committed manifest entries so crashes during `--redo` never expose half-written sections.
 5. **Prebuilt `x86_64` binaries & regional Spot placement:**
    - Upload prebuilt `x86_64-unknown-linux-gnu` release binaries (and Python wheels for Colab) to GCS (`gs://<bucket>/bin/`), keeping runtime SIMD dispatch (`AVX-512` / `AVX2` / scalar) enabled rather than `-C target-cpu=native`, so GCP Spot VMs (`c3`/`c3d`/`c4`) and Colab GPUs start in seconds instead of spending 3–5 minutes compiling Rust on every boot or GPU session.
-   - Prefer `x86_64` AVX-512 Spot instances (`c3`/`c3d`/`c4`) in `us-east4` (next to AWS `us-east-1`, free GCP ingress) for Roman test and multi-SCA runs and `europe-west4` for cloud Gaia DR4 bursts/re-runs (baseline Gaia DR4 runs locally on RTX 3080 via `gaiaphot::ls_gpu` for \$0); reserve AWS `us-east-1` Spot EC2 / Roman Research Nexus for full 190 TB/season bulge ingestion.
+   - Prefer `x86_64` AVX-512 Spot instances (`c3`/`c3d`/`c4`) in `us-east4` (next to AWS `us-east-1`, free GCP ingress) for Roman test and multi-SCA runs and `europe-west4` for cloud Gaia DR4 bursts/re-runs (active full Gaia DR4 runs on a Spot VM in `europe-north1-a` via [gcp-gaia.md](../gcp-gaia.md)); reserve AWS `us-east-1` Spot EC2 / Roman Research Nexus for full 190 TB/season bulge ingestion.
 
 ---
 

@@ -22,7 +22,7 @@ Distributed audit across codebase/CI, live GCP Spot VM Gaia runner, project plan
 This check failed in the audit's environment. **It passes on `main` with a freshly built library**, with its own random seed and with six others (1 January 2027). So the third point below, an old library in `python/`, is the likely cause. The first two are real differences between the Rust and Python code, but they are not shown to cause a failure, so `phase.rs` needs no change for this.
 
 1. **Algorithmic divergence (`fast_exit` skips trimmed-seed rescue in Rust, not Python):** [`fit_pixel_core`](../crates/diffphot/src/phase.rs) (`lines 409–432`) returns immediately after round 0 when all finite frames lie within `4.5 * floor`, **bypassing** PR #52's trimmed-seed rescue block (`lines 440–509`). [python/diffphot_validate.py](../python/diffphot_validate.py) (`lines 165–177`) has no `fast_exit` guard and still enters rescue whenever `1.4826 * mad_std > 1.5`.
-2. **`f32`/FMA vs `f64`/SVD hard-gate branching:** Rust casts fitted coefficients to `f32` in `predict_body` (`phase.rs:246-253`) before evaluating boolean clipping/rescue thresholds, whereas NumPy runs SVD least-squares and all gates in `f64`, causing `~15`-count jumps on boundary pixels against a `2e-4` tolerance.
+2. **`f32`/FMA vs `f64`/SVD hard-gate branching:** Rust casts fitted coefficients to `f32` in `predict_body` (`phase.rs:246-253`) before evaluating boolean clipping/rescue thresholds, whereas NumPy runs SVD least-squares and all gates in `f64`, which could in principle cause jumps on boundary pixels against a `2e-4` tolerance (not observed in fresh-build checks).
 3. **`sys.path[0]` stale `.so` shadowing:** [setup-python](../setup-python) (`lines 48–51`) copies `.so` libraries directly into `python/`, which Python inserts at `sys.path[0]` *ahead* of `$TMP_PY` in [scripts/ci.sh](../scripts/ci.sh) (`lines 136–152`) because `PYTHONSAFEPATH=1` (`python -P`) is not set.
 
 ### 3. CI, dependency & Python layer gaps
@@ -69,7 +69,7 @@ Key failure modes to monitor during the multi-day Spot run (full recovery comman
 - **PR notes (written at `54c0be7`):**
   - **PR #77 (`anomalous_lens`):** Isolated offline post-run screen (`~4–5 ms/star`, `5.7×` gain on real MOA-II `2L1S` binaries, fixes `u == 0.0` `NaN` in `lens.rs`); safely held until the GCP Gaia DR4 run finishes.
   - **PR #78 (`NSI` indirect triggers):** Not pursued; reasons in PR #81.
-  - **PR #79 (`RXL0158` 13.3-yr orbit + `precovery.py joint`):** Science verified (`6.28` vs `0/1,000` shifted skies on held-out `2013–2023`, `a = 45.608 ± 0.004 au`). Merged since, with these small points still open in `python/precovery.py`: guard `if won[1] is not None:` on null real-sky `joint()` runs, and include `--most`/`--spacing`/`--floor` in the `memo` resume-cache filename in `python/precovery.py`. The follow-up is [live on Skydex](https://skydex.org/roman-1400-xmm-lss-tnos#followup-e1-rxl0158-13-year-orbit).
+  - **PR #79 (`RXL0158` 13.3-yr orbit + `precovery.py joint`):** Science verified (`6.28` vs `0/1,000` shifted skies on held-out `2013–2023`, `a = 45.608 ± 0.004 au`). Merged since, with these small points still open: guard `if won[1] is not None:` on null real-sky `joint()` runs, include `--most`/`--spacing`/`--floor` in the `memo` resume-cache filename in `python/precovery.py`, and convert CRLF endings in `findings/rxl0158/orbit.csv`. The follow-up is [live on Skydex](https://skydex.org/roman-1400-xmm-lss-tnos#followup-e1-rxl0158-13-year-orbit).
 
 ---
 

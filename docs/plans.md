@@ -138,7 +138,5 @@ The order of 29 December 2026, with what has been done. Each step is useful by i
 
 ## Open questions
 
-* **How fast is the home connection?** The full Gaia run needs about 6 MB/s on average to finish in 8 days, and 4.7 TB may exceed a data cap.
-* **Which target leads?** Gaia first favours variable stars and a proof of scale. Free-floating planets
-  and TNOs need Roman, so they favour moving steps 6 and 7, and the cloud, up.
 * **Is there Rubin data-rights access?** Without it, only alerts and published orbits are usable.
+* **What does one Roman bulge detector cost at scale?** To be measured during the program 1054 bulge rehearsal (step 2 above) before the 12 February 2027 season starts.
