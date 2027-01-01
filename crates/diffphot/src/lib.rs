@@ -1,4 +1,5 @@
 //! Difference image photometry: read calibrated images, subtract a reference, measure and find what changed.
+pub mod align;
 pub mod aperture;
 pub mod asdf;
 pub mod clip;

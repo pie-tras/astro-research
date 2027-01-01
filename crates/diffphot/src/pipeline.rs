@@ -1,5 +1,6 @@
 //! From image files to the run directory: subtract, find, measure, save.
 
+use crate::align::{self, Offset};
 use crate::aperture::{self, Phot, Radii};
 use crate::detect::{self, Detection};
 use crate::events::{self, Hit, Track};
@@ -80,17 +81,56 @@ pub struct Fake {
 
 /// Add Gaussian stars, integrated over each pixel, before anything else touches the image.
 pub(crate) fn inject(f: &mut Frame, fakes: &[Fake], fwhm: f64) {
-    let k = 2.3548200450309493 / (fwhm * std::f64::consts::SQRT_2);
-    let (nx, ny) = (f.image.nx as i64, f.image.ny as i64);
+    let (nx, ny) = (f.image.nx, f.image.ny);
     for s in fakes.iter().filter(|s| (s.start..=s.end).contains(&f.mjd_utc)) {
         let Some((x, y)) = f.wcs.to_pixel(s.ra, s.dec, (nx as f64 / 2.0, ny as f64 / 2.0)) else { continue };
-        let share = |p: i64, c: f64| 0.5 * (libm::erf((p as f64 + 0.5 - c) * k) - libm::erf((p as f64 - 0.5 - c) * k));
-        let r = (3.0 * fwhm).ceil() as i64;
-        for j in (y as i64 - r).max(0)..=(y as i64 + r).min(ny - 1) {
-            for i in (x as i64 - r).max(0)..=(x as i64 + r).min(nx - 1) {
-                f.image.data[(j * nx + i) as usize] += (s.flux / f.ujy * share(i, x) * share(j, y)) as f32;
-            }
+        stamp(x, y, fwhm, s.flux / f.ujy, (nx, ny), |i, v| f.image.data[i] += v);
+    }
+}
+
+/// Add artificial stars to an image whose pixels are `shift` away from the reference grid, where its stars really are.
+/// The header's position would put them off by its error.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn fakes_on_grid(fakes: &[Fake], wcs: &Wcs, mjd_utc: f64, shift: (i32, i32), offset: &Offset, fwhm: f64, ujy: f64, (nx, ny): (usize, usize), mut add: impl FnMut(usize, f32)) {
+    for s in fakes.iter().filter(|s| (s.start..=s.end).contains(&mjd_utc)) {
+        let Some((x, y)) = wcs.to_pixel(s.ra, s.dec, (nx as f64 / 2.0, ny as f64 / 2.0)) else { continue };
+        let (x, y) = offset.place(x, y);
+        stamp(x + shift.0 as f64, y + shift.1 as f64, fwhm, s.flux / ujy, (nx, ny), &mut add);
+    }
+}
+
+/// The light of a round star in each pixel near it.
+fn stamp(x: f64, y: f64, fwhm: f64, flux: f64, (nx, ny): (usize, usize), mut add: impl FnMut(usize, f32)) {
+    let k = 2.3548200450309493 / (fwhm * std::f64::consts::SQRT_2);
+    let share = |p: i64, c: f64| 0.5 * (libm::erf((p as f64 + 0.5 - c) * k) - libm::erf((p as f64 - 0.5 - c) * k));
+    let r = (3.0 * fwhm).ceil() as i64;
+    for j in (y as i64 - r).max(0)..=(y as i64 + r).min(ny as i64 - 1) {
+        for i in (x as i64 - r).max(0)..=(x as i64 + r).min(nx as i64 - 1) {
+            add(j as usize * nx + i as usize, (flux * share(i, x) * share(j, y)) as f32);
         }
+    }
+}
+
+/// Phase fit for one tile, with the offsets that the images have there.
+pub(crate) fn tile_fit(offsets: &[Offset], degree: usize, (x0, y0, w, h): (usize, usize, usize, usize)) -> phase::Fit {
+    let (x, y) = (x0 as f64 + w as f64 / 2.0, y0 as f64 + h as f64 / 2.0);
+    phase::Fit::new(&offsets.iter().map(|o| o.at(x, y)).collect::<Vec<_>>(), degree)
+}
+
+/// Phase fits for scattered pixels, one for each cell of `CELL` pixels.
+pub(crate) struct CellFits(std::collections::HashMap<(usize, usize), phase::Fit>);
+
+const CELL: usize = 128;
+
+impl CellFits {
+    /// `pixels` are (y, x).
+    pub(crate) fn new(offsets: &[Offset], degree: usize, pixels: impl Iterator<Item = (usize, usize)>) -> CellFits {
+        let cells: std::collections::HashSet<(usize, usize)> = pixels.map(|(y, x)| (y / CELL, x / CELL)).collect();
+        CellFits(cells.into_iter().map(|(j, i)| ((j, i), tile_fit(offsets, degree, (i * CELL, j * CELL, CELL, CELL)))).collect())
+    }
+
+    pub(crate) fn at(&self, y: usize, x: usize) -> &phase::Fit {
+        &self.0[&(y / CELL, x / CELL)]
     }
 }
 
@@ -121,6 +161,10 @@ impl Plane {
     }
     pub(crate) fn set(&mut self, i: usize, v: f32) {
         self.0[2 * i..2 * i + 2].copy_from_slice(&f16::from_f32(v).to_bits().to_ne_bytes());
+    }
+    pub(crate) fn add(&mut self, i: usize, v: f32) {
+        let old = self.half()[i].to_f32();
+        self.set(i, old + v);
     }
     pub(crate) fn full(&self) -> Vec<f32> {
         let h = self.half();
@@ -187,7 +231,7 @@ struct Epoch {
     fwhm: Option<f64>,
     /// Whole-pixel shift from reference to detector, and the sub-pixel rest.
     shift: (i32, i32),
-    offset: (f64, f64),
+    offset: Offset,
     /// Outline on the sky: RA and Dec of each corner in turn.
     corners: Vec<f64>,
     /// Barycentric position of the telescope, km.
@@ -205,6 +249,7 @@ struct Planes {
     science: Plane,
     sigma: Plane,
     diff: Plane,
+    diff_path: PathBuf,
 }
 
 struct Stack {
@@ -254,11 +299,11 @@ pub(crate) fn alignment_points(nx: usize, ny: usize) -> [(f64, f64); 5] {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Alignment {
     pub(crate) shift: (i32, i32),
-    pub(crate) offset: (f64, f64),
+    pub(crate) offset: Offset,
     pub(crate) spread: f64,
 }
 
-/// Whole-pixel shift, sub-pixel dither offset, and max corner spread (px) relative to `points`/`sky`.
+/// Whole-pixel shift, sub-pixel dither offset with its slope over the field, and max corner spread (px) relative to `points`/`sky`.
 pub(crate) fn align_wcs(wcs: &Wcs, points: [(f64, f64); 5], sky: [(f64, f64); 5], name: &str) -> Result<Alignment> {
     let mut d = [(0.0, 0.0); 5];
     for ((d, p), s) in d.iter_mut().zip(points).zip(sky) {
@@ -268,8 +313,18 @@ pub(crate) fn align_wcs(wcs: &Wcs, points: [(f64, f64); 5], sky: [(f64, f64); 5]
     let m = (d.iter().map(|d| d.0).sum::<f64>() / 5.0, d.iter().map(|d| d.1).sum::<f64>() / 5.0);
     let spread = d.iter().map(|d| (d.0 - m.0).hypot(d.1 - m.1)).fold(0.0, f64::max);
     let shift = (m.0.round() as i32, m.1.round() as i32);
-    Ok(Alignment { shift, offset: (m.0 - shift.0 as f64, m.1 - shift.1 as f64), spread })
+    // The first point is the middle of the field and the others lie around it symmetrically.
+    let (nx, ny) = (2.0 * points[0].0, 2.0 * points[0].1);
+    let mut offset = Offset::new((m.0 - shift.0 as f64, m.1 - shift.1 as f64), nx as usize, ny as usize);
+    let uv = points.map(|p| (2.0 * p.0 / nx - 1.0, 2.0 * p.1 / ny - 1.0));
+    let slope = |u: &dyn Fn(usize) -> f64, v: &dyn Fn(usize) -> f64| (0..5).map(|i| u(i) * v(i)).sum::<f64>() / (0..5).map(|i| u(i) * u(i)).sum::<f64>();
+    offset.slope = [slope(&|i| uv[i].0, &|i| d[i].0), slope(&|i| uv[i].1, &|i| d[i].0), slope(&|i| uv[i].0, &|i| d[i].1), slope(&|i| uv[i].1, &|i| d[i].1)];
+    Ok(Alignment { shift, offset, spread })
 }
+
+/// Largest change of the offset over the field, pixels. It is followed across the field, but the whole-pixel shift is
+/// the same everywhere, so the phase model must still hold where the offset reaches beyond half a pixel.
+pub(crate) const MAX_SPREAD: f64 = 0.2;
 
 fn roman_stack(c: &Config) -> Result<Stack> {
     let first = frame::roman(&c.inputs[typical_pointing(&c.inputs)?])?;
@@ -277,13 +332,12 @@ fn roman_stack(c: &Config) -> Result<Stack> {
     let points = alignment_points(nx, ny);
     let sky = points.map(|(x, y)| first.wcs.to_world(x, y));
     let load = |(i, path): (usize, &PathBuf)| -> Result<Epoch> {
-        let mut f = frame::roman(path)?;
-        inject(&mut f, &c.inject, frame::roman_fwhm(&first.filter));
+        let f = frame::roman(path)?;
         ensure!((f.image.nx, f.image.ny) == (nx, ny) && f.filter == first.filter && f.instrument == first.instrument, "{}: another size, filter or detector", f.name);
         let Alignment { shift, offset, spread } = align_wcs(&f.wcs, points, sky, &f.name)?;
         let mut e = epoch(&f, sky[0], shift, offset);
-        let mx = (shift.0 as f64 + offset.0).abs().max((shift.1 as f64 + offset.1).abs());
-        if spread > 0.1 || mx > nx as f64 / 2.0 {
+        let mx = (shift.0 as f64 + offset.mid.0).abs().max((shift.1 as f64 + offset.mid.1).abs());
+        if spread > MAX_SPREAD || mx > nx as f64 / 2.0 {
             eprintln!("{}: left out, it is rotated or far away from the others", f.name);
             return Ok(e);
         }
@@ -291,27 +345,50 @@ fn roman_stack(c: &Config) -> Result<Stack> {
         let sigma = shifted(&f.sigma, nx, shift, 0.0);
         let at = |k: &str| c.work.join(format!("{i:05}.{k}"));
         std::fs::File::create(at("diff"))?.set_len((nx * ny * 2) as u64)?;
-        e.planes = Some(Planes { science: Plane::save(&at("sci"), &science)?, sigma: Plane::save(&at("err"), &sigma)?, diff: Plane::open(&at("diff"))? });
+        e.planes = Some(Planes { science: Plane::save(&at("sci"), &science)?, sigma: Plane::save(&at("err"), &sigma)?, diff: Plane::open(&at("diff"))?, diff_path: at("diff") });
         Ok(e)
     };
     let mut epochs = c.inputs.par_iter().enumerate().map(load).collect::<Result<Vec<_>>>()?;
+    let (wcs, worst) = Tan::fit(&first.wcs, nx, ny)?;
+    eprintln!("TAN-SIP fit to the Roman WCS: largest error {worst:.1e} px");
+    let fwhm = frame::roman_fwhm(&first.filter);
+    // In time order, which the phase model expects.
+    epochs.sort_by(|a, b| a.time.total_cmp(&b.time));
+    let degree = {
+        let planes: Vec<(&[f16], &[f16])> = epochs.iter().filter_map(|e| e.planes.as_ref()).map(|p| (p.science.half(), p.sigma.half())).collect();
+        let (sci, sig): (Vec<_>, Vec<_>) = planes.into_iter().unzip();
+        let mut offsets: Vec<Offset> = epochs.iter().filter(|e| e.planes.is_some()).map(|e| e.offset).collect();
+        let n = offsets.len();
+        ensure!(n >= 5, "only {n} images line up");
+        let degree = c.degree.unwrap_or_else(|| phase::auto_degree(&offsets.iter().map(|o| o.mid).collect::<Vec<_>>()));
+        ensure!(degree <= 5 && phase::terms(degree) + 3 <= n, "degree {degree} needs more images");
+        eprintln!("reference: degree {degree} in the dither phase, {} terms, {n} images", phase::terms(degree));
+        let t = Instant::now();
+        let moved = align::refine(&sci, &sig, nx, ny, &mut offsets, degree);
+        eprintln!("positions corrected by up to {moved:.3} px in {:.1?}", t.elapsed());
+        epochs.iter_mut().filter(|e| e.planes.is_some()).zip(offsets).for_each(|(e, o)| e.offset = o);
+        degree
+    };
+    if !c.inject.is_empty() {
+        let sky = Wcs::Tan(wcs.clone());
+        epochs.par_iter_mut().for_each(|e| {
+            if let Some(p) = &mut e.planes {
+                fakes_on_grid(&c.inject, &sky, e.mjd_utc, (0, 0), &e.offset, fwhm, first.ujy, (nx, ny), |i, v| p.science.add(i, v));
+            }
+        });
+    }
     let (mut offsets, mut sci, mut sig, mut maps) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    for (i, e) in epochs.iter().enumerate() {
+    for e in &epochs {
         if let Some(p) = &e.planes {
             offsets.push(e.offset);
             sci.push(p.science.half());
             sig.push(p.sigma.half());
-            let f = std::fs::File::options().read(true).write(true).open(c.work.join(format!("{i:05}.diff")))?;
+            let f = std::fs::File::options().read(true).write(true).open(&p.diff_path)?;
             // SAFETY: nothing reads the difference planes until this map is dropped.
             maps.push(unsafe { MmapMut::map_mut(&f)? });
         }
     }
     let n = offsets.len();
-    ensure!(n >= 5, "only {n} images line up");
-    let degree = c.degree.unwrap_or_else(|| phase::auto_degree(&offsets));
-    ensure!(degree <= 5 && phase::terms(degree) + 3 <= n, "degree {degree} needs more images");
-    eprintln!("reference: degree {degree} in the dither phase, {} terms, {n} images", phase::terms(degree));
-    let fit = phase::Fit::new(&offsets, degree);
     let out: Vec<Shared> = maps.iter_mut().map(|m| Shared(m.as_mut_ptr().cast(), nx * ny)).collect();
     let mut reference = Image::new(nx, ny, f32::NAN);
     let mut ref_sigma = vec![0f32; nx * ny];
@@ -357,6 +434,7 @@ fn roman_stack(c: &Config) -> Result<Stack> {
                 let good = s.iter().filter(|s| **s > 0.0 && s.is_finite());
                 floors[p] = good.clone().sum::<f32>() / good.count().max(1) as f32;
             }
+            let fit = tile_fit(&offsets, degree, (x0, y0, tw, th));
             fit.fit_batch(val, floors, w, rtile, res);
             for dy in 0..th {
                 let row_off = (y0 + dy) * nx + x0;
@@ -387,20 +465,14 @@ fn roman_stack(c: &Config) -> Result<Stack> {
     drop(out);
     drop(maps);
     // Map the finished planes again: whether an older private map shows what was written since is not specified.
-    for (i, e) in epochs.iter_mut().enumerate() {
-        if let Some(p) = &mut e.planes {
-            p.diff = Plane::open(&c.work.join(format!("{i:05}.diff")))?;
-        }
+    for p in epochs.iter_mut().filter_map(|e| e.planes.as_mut()) {
+        p.diff = Plane::open(&p.diff_path)?;
     }
     // A single defect near the frame's edge can lack a scatter; treat its neighbours normally.
     excess.iter_mut().filter(|v| !v.is_finite()).for_each(|v| *v = 1.0);
-    epochs.sort_by(|a, b| a.time.total_cmp(&b.time));
     let bg = detect::background(&reference.data, nx, 64);
     let flat: Vec<f32> = reference.data.iter().zip(&bg).map(|(a, b)| a - b).collect();
     let residue = residue(&flat, nx, 0.01, 0);
-    let (wcs, worst) = Tan::fit(&first.wcs, nx, ny)?;
-    eprintln!("TAN-SIP fit to the Roman WCS: largest error {worst:.1e} px");
-    let fwhm = frame::roman_fwhm(&first.filter);
     Ok(Stack { instrument: first.instrument, filter: first.filter, nx, ny, reference, ref_sigma, excess, residue, epochs, wcs, ujy: first.ujy, fwhm, degree: Some(degree) })
 }
 
@@ -438,7 +510,7 @@ pub(crate) fn outline(w: &Wcs, nx: usize, ny: usize) -> Vec<f64> {
     [(-0.5, -0.5), (x, -0.5), (x, y), (-0.5, y)].iter().flat_map(|p| <[f64; 2]>::from(w.to_world(p.0, p.1))).collect()
 }
 
-fn epoch(f: &Frame, sky: (f64, f64), shift: (i32, i32), offset: (f64, f64)) -> Epoch {
+fn epoch(f: &Frame, sky: (f64, f64), shift: (i32, i32), offset: Offset) -> Epoch {
     Epoch {
         name: f.name.clone(),
         mjd_utc: f.mjd_utc,
@@ -571,7 +643,7 @@ fn ground_stack(c: &Config) -> Result<Stack> {
             let mut f = frame::ztf(path)?;
             let width = f.fwhm.unwrap_or(ref_fwhm);
             inject(&mut f, &c.inject, width);
-            let mut e = epoch(&f, centre, (0, 0), (0.0, 0.0));
+            let mut e = epoch(&f, centre, (0, 0), Offset::default());
             if c.region.is_some() {
                 e.corners = outline(&to, nx, ny);
             }
@@ -587,7 +659,7 @@ fn ground_stack(c: &Config) -> Result<Stack> {
             let bg = k.kernel(nx as f64 / 2.0, ny as f64 / 2.0).1 as f32;
             let science: Vec<f32> = science.data.iter().zip(&bg_map).map(|(v, r)| (v - bg) / scale - r).collect();
             let at = |k: &str| c.work.join(format!("{i:05}.{k}"));
-            e.planes = Some(Planes { science: Plane::save(&at("sci"), &science)?, sigma: Plane::save(&at("err"), &err)?, diff: Plane::save(&at("diff"), &diff.data)? });
+            e.planes = Some(Planes { science: Plane::save(&at("sci"), &science)?, sigma: Plane::save(&at("err"), &err)?, diff: Plane::save(&at("diff"), &diff.data)?, diff_path: at("diff") });
             Ok((e, f.filter))
         })
         .collect::<Result<_>>()?;
@@ -660,7 +732,7 @@ fn find(s: &mut Stack, c: &Config) -> Vec<Hit> {
             detect::groups(&snr, nx, 3.0, c.threshold as f32, 400)
                 .iter()
                 .filter(|h| star_like(d, nx, ny, h))
-                .map(|h| Hit::new(i, h, e.offset, e.shift))
+                .map(|h| Hit::new(i, h, &e.offset, e.shift))
                 .collect()
         })
         .collect();
@@ -824,15 +896,14 @@ fn without_movers(s: &mut Stack, tracks: &[Track], degree: usize, reach: f64) {
     }
     let (nx, ny) = (s.nx, s.ny);
     let live: Vec<usize> = (0..s.epochs.len()).filter(|&e| s.epochs[e].planes.is_some()).collect();
-    let offsets: Vec<(f64, f64)> = live.iter().map(|&e| s.epochs[e].offset).collect();
-    let fit = phase::Fit::new(&offsets, degree);
+    let offsets: Vec<Offset> = live.iter().map(|&e| s.epochs[e].offset).collect();
     // The object's place in each image, with half its trail added to the reach.
     let spots: Vec<Vec<(f64, f64, f64)>> = live
         .iter()
         .map(|&e| {
             let ep = &s.epochs[e];
             let trail = ep.exposure / 86400.0 / 2.0;
-            tracks.iter().map(|t| (t.at(ep.time), t.vx.hypot(t.vy) * trail)).map(|((x, y), l)| (x + ep.offset.0, y + ep.offset.1, reach + l)).collect()
+            tracks.iter().map(|t| (t.at(ep.time), t.vx.hypot(t.vy) * trail)).map(|((x, y), l)| (ep.offset.place(x, y), reach + l)).map(|((x, y), r)| (x, y, r)).collect()
         })
         .collect();
     let near = |k: usize, x: usize, y: usize| spots[k].iter().any(|p| (x as f64 - p.0).hypot(y as f64 - p.1) <= p.2);
@@ -845,6 +916,7 @@ fn without_movers(s: &mut Stack, tracks: &[Track], degree: usize, reach: f64) {
         }
     }
     let pixels: Vec<(usize, usize)> = pixels.into_iter().collect();
+    let fits = CellFits::new(&offsets, degree, pixels.iter().copied());
     let n = live.len();
     let updates: Vec<(usize, f32, Vec<f32>)> = {
         let sci: Vec<&[f16]> = live.iter().map(|&e| s.epochs[e].planes.as_ref().unwrap().science.half()).collect();
@@ -862,7 +934,7 @@ fn without_movers(s: &mut Stack, tracks: &[Track], degree: usize, reach: f64) {
                         kept[k] = if near(k, x, y) { f32::NAN } else { v };
                         sum_s += sig[k][i].to_f32();
                     }
-                    let c = fit.model(kept, sum_s / n as f32, w, out)?;
+                    let c = fits.at(y, x).model(kept, sum_s / n as f32, w, out)?;
                     let diffs: Vec<f32> = all.iter().zip(out.iter()).map(|(a, m)| a - m).collect();
                     Some((i, c, diffs))
                 },
@@ -905,7 +977,7 @@ fn keep_star_shaped(s: &Stack, found: Vec<Event>, curves: &[Phot], radii: Radii)
             let c = match e.star {
                 Some(i) => &curves[i * m..][..m],
                 None => {
-                    own = light_curves(s, radii, 1, |_, k| (x + s.epochs[k].offset.0, y + s.epochs[k].offset.1));
+                    own = light_curves(s, radii, 1, |_, k| s.epochs[k].offset.place(x, y));
                     &own
                 }
             };
@@ -1001,8 +1073,8 @@ fn measure_and_save(s: &mut Stack, hits: Vec<Hit>, c: &Config, roman: bool) -> R
         .filter(|s| s.flux > 0.0)
         .collect();
     stars.sort_by(|a, b| b.flux.total_cmp(&a.flux));
-    let offsets: Vec<(f64, f64)> = s.epochs.iter().map(|e| e.offset).collect();
-    let mut curves = light_curves(s, radii, stars.len(), |i, e| (stars[i].d.x + offsets[e].0, stars[i].d.y + offsets[e].1));
+    let offsets: Vec<Offset> = s.epochs.iter().map(|e| e.offset).collect();
+    let mut curves = light_curves(s, radii, stars.len(), |i, e| offsets[e].place(stars[i].d.x, stars[i].d.y));
 
     // Differential photometry: divide out changes common to the brightest stars.
     let bright = stars.len().min(2000);
@@ -1042,10 +1114,10 @@ fn measure_and_save(s: &mut Stack, hits: Vec<Hit>, c: &Config, roman: bool) -> R
 
     // Forced photometry of every event at every epoch.
     let spot = |e: &Event, k: usize| match &e.path {
-        Place::Fixed(x, y) => (x + offsets[k].0, y + offsets[k].1),
+        Place::Fixed(x, y) => offsets[k].place(*x, *y),
         Place::Moving(t) => {
             let (x, y) = t.at(times[k]);
-            (x + offsets[k].0, y + offsets[k].1)
+            offsets[k].place(x, y)
         }
     };
     let mut ev_curves = light_curves(s, radii, found.len(), |i, k| spot(&found[i], k));
@@ -1119,7 +1191,7 @@ fn measure_and_save(s: &mut Stack, hits: Vec<Hit>, c: &Config, roman: bool) -> R
         std::fs::create_dir_all(at("frames"))?;
         for (i, e) in s.epochs.iter().enumerate() {
             let Some(p) = &e.planes else { continue };
-            let cards = s.wcs.cards(-e.offset.0, -e.offset.1);
+            let cards = s.wcs.cards(-e.offset.mid.0, -e.offset.mid.1);
             let save = |kind: &str, d: &[f32]| -> Result<Option<String>> {
                 let name = format!("frames/{i:05}_{kind}.fits");
                 let mut b = Vec::new();
@@ -1206,15 +1278,15 @@ pub(crate) fn event_epochs_schema() -> arrow::datatypes::SchemaRef {
 }
 
 pub(crate) fn write_detections_stream(
-    path: &Path, meta: &[(&str, String)], hits: &[Hit], wcs: &Wcs, offset_of: impl Fn(usize) -> (f64, f64) + Sync,
+    path: &Path, meta: &[(&str, String)], hits: &[Hit], wcs: &Wcs, offset_of: impl Fn(usize) -> Offset + Sync,
 ) -> Result<()> {
     let mut w = TableWriter::create(path, meta, detections_schema())?;
     for chunk in hits.chunks(ROW_GROUP_ROWS) {
         let sky: Vec<(f64, f64)> = chunk.par_iter().map(|h| wcs.to_world(h.x, h.y)).collect();
         w.write(vec![
             i32s(chunk.iter().map(|h| h.epoch as i32)),
-            f64s(chunk.iter().map(|h| h.x + offset_of(h.epoch).0)),
-            f64s(chunk.iter().map(|h| h.y + offset_of(h.epoch).1)),
+            f64s(chunk.iter().map(|h| offset_of(h.epoch).place(h.x, h.y).0)),
+            f64s(chunk.iter().map(|h| offset_of(h.epoch).place(h.x, h.y).1)),
             f64s(sky.iter().map(|p| p.0)),
             f64s(sky.iter().map(|p| p.1)),
             f64s(chunk.iter().map(|h| h.snr)),
@@ -1423,7 +1495,9 @@ fn save_events(
     let p = |i: usize, e: usize| &curves[i * m + e];
     let place = |i: usize, e: usize| {
         let (x, y) = spot(&found[i], e);
-        wcs.to_world(x - s.epochs[e].offset.0, y - s.epochs[e].offset.1)
+        // The offset changes so slowly over the field that taking it at the image's position makes no difference.
+        let o = s.epochs[e].offset.at(x, y);
+        wcs.to_world(x - o.0, y - o.1)
     };
     let rf = |i: usize| if refs[i].0 > 0.0 { refs[i].0 } else { f64::NAN };
     let mut ew = TableWriter::create(&c.out.join("event_epochs.parquet"), meta, event_epochs_schema())?;

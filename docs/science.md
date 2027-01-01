@@ -86,7 +86,8 @@ before the search, and nothing here does that yet.
 ## Difference images (`diffphot`)
 
 * **Roman:** each pixel's brightness is fitted against the sub-pixel shift between exposures. Images are not
-  resampled, because Roman's pixels are too coarse for its stars.
+  resampled, because Roman's pixels are too coarse for its stars. The positions in the image headers are off by up
+  to 0.2 pixels, so the shift is measured from the stars ([why it matters](roman-bulge.md#the-repair-where-each-image-points)).
 * **ZTF:** the reference is blurred to match each image and subtracted.
 * **Recovery:** 82% or more of artificial Roman stars above 0.26 µJy, with fluxes 1 to 5% low.
 * **Known objects:** five moving objects match known asteroids, and the outburst AT2019qiz

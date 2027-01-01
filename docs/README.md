@@ -28,6 +28,7 @@
 | [v3-v4-geometry-gates.md](v3-v4-geometry-gates.md) | Why are joint TNO occultation-shadow likelihoods held and blind Gaia astrometric lens-trail searches stopped at Gate 0? |
 | [v5-seeded-periods.md](v5-seeded-periods.md) | Why does seeding period searches from >3σ dip pairs lose weak periodic dippers compared with full-grid BLS/FFA? |
 | [microlensing.md](microlensing.md) | How are microlensing events told apart from flares, and how often does it go wrong? |
+| [roman-bulge.md](roman-bulge.md) | Are the tools ready for Roman's bulge season, and what is missing? |
 | [two-telescopes.md](two-telescopes.md) | Did Gaia and a survey on the ground catch the same free-floating planet, and which pairs could? |
 | [rare-events.md](rare-events.md) | Which rare events can Gaia still show, and who has searched for them already? |
 | [naked-singularities.md](naked-singularities.md) | Could a naked singularity be observed, with which data and filters, and when do we stop? |

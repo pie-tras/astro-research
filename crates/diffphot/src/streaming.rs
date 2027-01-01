@@ -9,6 +9,7 @@
 //! photometry (`flux.parquet` grouped contiguously by `source_id`), streamed Parquet row groups, and
 //! stamp-only event photometry and compact epoch-centered cutouts.
 
+use crate::align::{self, Offset};
 use crate::aperture::{self, Phot, Radii};
 use crate::detect::{self, Detection};
 use crate::events::{Hit, Track};
@@ -16,9 +17,9 @@ use crate::fits::{self, Image};
 use crate::frame::{self, Frame, RomanMeta};
 use crate::output::{self, ROW_GROUP_ROWS, TableWriter, bools, f64s, i32_opt, i32s, i64_opt, i64s, strings};
 use crate::pipeline::{
-    Alignment, Event, Fake, Floor, MAX_STATIC_CUTOUT_SIDE, Place, Plane, SharedF32, Star, TempDir, align_wcs, alignment_points,
-    flux_schema, group_from_scores, inject, outline, residue, scatter_row, shifted, star_drift_score, star_like,
-    temporal, tile_shape, tiles, typical_pointing_meta, write_detections_stream, write_sources_table,
+    Alignment, CellFits, Event, Fake, Floor, MAX_SPREAD, MAX_STATIC_CUTOUT_SIDE, Place, Plane, SharedF32, Star, TempDir, align_wcs, alignment_points,
+    fakes_on_grid, flux_schema, group_from_scores, outline, residue, scatter_row, shifted, star_drift_score, star_like,
+    temporal, tile_fit, tile_shape, tiles, typical_pointing_meta, write_detections_stream, write_sources_table,
 };
 use crate::wcs::{Distortion, Tan, Wcs};
 use crate::phase;
@@ -246,6 +247,13 @@ enum RefPlanes {
 }
 
 impl RefPlanes {
+    fn add(&mut self, slot: usize, i: usize, v: f32) {
+        match self {
+            RefPlanes::InMem(sci, _) => sci[slot][i] = f16::from_f32(sci[slot][i].to_f32() + v),
+            RefPlanes::OnDisk(sci, _) => sci[slot].add(i, v),
+        }
+    }
+
     fn slices(&self) -> (Vec<&[f16]>, Vec<&[f16]>) {
         match self {
             RefPlanes::InMem(sci, sig) => (sci.iter().map(Vec::as_slice).collect(), sig.iter().map(Vec::as_slice).collect()),
@@ -274,8 +282,8 @@ pub fn build_ref(c: &BuildRefConfig) -> Result<RefModelMeta> {
         .map(|(i, m)| -> Result<_> {
             ensure!((m.nx, m.ny) == (nx, ny) && m.filter == first.filter && m.instrument == first.instrument, "{}: another size, filter or detector", m.name);
             let a = align_wcs(&m.wcs, points, sky, &m.name)?;
-            let mx = (a.shift.0 as f64 + a.offset.0).abs().max((a.shift.1 as f64 + a.offset.1).abs());
-            if a.spread > 0.1 || mx > nx as f64 / 2.0 {
+            let mx = (a.shift.0 as f64 + a.offset.mid.0).abs().max((a.shift.1 as f64 + a.offset.mid.1).abs());
+            if a.spread > MAX_SPREAD || mx > nx as f64 / 2.0 {
                 eprintln!("{}: left out of reference, rotated or far from pointing", m.name);
                 return Ok(None);
             }
@@ -285,12 +293,12 @@ pub fn build_ref(c: &BuildRefConfig) -> Result<RefModelMeta> {
     let usable: Vec<(usize, Alignment)> = aligned.into_iter().flatten().collect();
     ensure!(usable.len() >= 5, "only {} images line up", usable.len());
 
-    let stratify_in: Vec<(usize, f64, (f64, f64))> = usable.iter().map(|&(i, a)| (i, metas[i].mjd_utc, a.offset)).collect();
+    let stratify_in: Vec<(usize, f64, (f64, f64))> = usable.iter().map(|&(i, a)| (i, metas[i].mjd_utc, a.offset.mid)).collect();
     let chosen_inputs = select_stratified(&stratify_in, c.max_ref_images);
     let align_by_input: std::collections::HashMap<usize, Alignment> = usable.iter().copied().collect();
-    let offsets: Vec<(f64, f64)> = chosen_inputs.iter().map(|i| align_by_input[i].offset).collect();
+    let mut offsets: Vec<Offset> = chosen_inputs.iter().map(|i| align_by_input[i].offset).collect();
     let n = chosen_inputs.len();
-    let degree = c.degree.unwrap_or_else(|| phase::auto_degree(&offsets));
+    let degree = c.degree.unwrap_or_else(|| phase::auto_degree(&offsets.iter().map(|o| o.mid).collect::<Vec<_>>()));
     ensure!(degree <= 5 && phase::terms(degree) + 3 <= n, "degree {degree} needs more images (got {n})");
     let k = phase::terms(degree);
     let fwhm = frame::roman_fwhm(&first.filter);
@@ -299,12 +307,11 @@ pub fn build_ref(c: &BuildRefConfig) -> Result<RefModelMeta> {
     let work_base = c.work.as_deref().unwrap_or(&c.out);
     let scratch = TempDir::create(work_base, ".diffphot-ref")?;
     let use_mem = n.saturating_mul(nx).saturating_mul(ny).saturating_mul(4) <= IN_MEM_PLANE_LIMIT;
-    let planes = if use_mem {
+    let mut planes = if use_mem {
         let loaded: Vec<(Vec<f16>, Vec<f16>)> = chosen_inputs
             .par_iter()
             .map(|&idx| -> Result<_> {
-                let mut f = frame::roman(&c.inputs[idx])?;
-                inject(&mut f, &c.inject, fwhm);
+                let f = frame::roman(&c.inputs[idx])?;
                 let shift = align_by_input[&idx].shift;
                 let sci = shifted(&f.image.data, nx, shift, f32::NAN);
                 let sig = shifted(&f.sigma, nx, shift, 0.0);
@@ -322,8 +329,7 @@ pub fn build_ref(c: &BuildRefConfig) -> Result<RefModelMeta> {
             .par_iter()
             .enumerate()
             .map(|(slot, &idx)| -> Result<_> {
-                let mut f = frame::roman(&c.inputs[idx])?;
-                inject(&mut f, &c.inject, fwhm);
+                let f = frame::roman(&c.inputs[idx])?;
                 let shift = align_by_input[&idx].shift;
                 let sci = shifted(&f.image.data, nx, shift, f32::NAN);
                 let sig = shifted(&f.sigma, nx, shift, 0.0);
@@ -335,9 +341,22 @@ pub fn build_ref(c: &BuildRefConfig) -> Result<RefModelMeta> {
         let (sci, sig): (Vec<_>, Vec<_>) = loaded.into_iter().unzip();
         RefPlanes::OnDisk(sci, sig)
     };
+    {
+        let (sci, sig) = planes.slices();
+        let t = Instant::now();
+        let moved = align::refine(&sci, &sig, nx, ny, &mut offsets, degree);
+        eprintln!("positions corrected by up to {moved:.3} px in {:.1?}", t.elapsed());
+    }
+    let (tan_wcs, worst) = Tan::fit(&first.wcs, nx, ny)?;
+    eprintln!("TAN-SIP fit to the Roman WCS: largest error {worst:.1e} px");
+    let wcs = Wcs::Tan(tan_wcs.clone());
+    if !c.inject.is_empty() {
+        for (slot, &idx) in chosen_inputs.iter().enumerate() {
+            fakes_on_grid(&c.inject, &wcs, metas[idx].mjd_utc, (0, 0), &offsets[slot], fwhm, metas[idx].ujy, (nx, ny), |i, v| planes.add(slot, i, v));
+        }
+    }
     let (sci, sig) = planes.slices();
 
-    let fit = phase::Fit::new(&offsets, degree);
     let npix = nx * ny;
     let coef_path = c.out.join("coef.f32");
     let coef_file = OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&coef_path).with_context(|| coef_path.display().to_string())?;
@@ -392,6 +411,7 @@ pub fn build_ref(c: &BuildRefConfig) -> Result<RefModelMeta> {
                 let good = s.iter().filter(|s| **s > 0.0 && s.is_finite());
                 floors[p] = good.clone().sum::<f32>() / good.count().max(1) as f32;
             }
+            let fit = tile_fit(&offsets, degree, (x0, y0, tw, th));
             fit.fit_batch_coefs(val, floors, w, rtile, res, ctile);
             for dy in 0..th {
                 let row_off = (y0 + dy) * nx + x0;
@@ -425,9 +445,6 @@ pub fn build_ref(c: &BuildRefConfig) -> Result<RefModelMeta> {
     drop(bg);
     drop(flat64);
 
-    let (tan_wcs, worst) = Tan::fit(&first.wcs, nx, ny)?;
-    eprintln!("TAN-SIP fit to the Roman WCS: largest error {worst:.1e} px");
-    let wcs = Wcs::Tan(tan_wcs.clone());
     let radii = c.radii.unwrap_or(DEFAULT_ROMAN_RADII);
 
     let mut found = detect::stars(&reference.data, |i| ref_sigma[i], nx, fwhm, c.star_threshold as f32);
@@ -830,7 +847,7 @@ struct EpochInfo {
     time: f64,
     exposure: f64,
     shift: (i32, i32),
-    offset: (f64, f64),
+    offset: Offset,
     corners: Vec<f64>,
     observer: [f64; 3],
     version: Option<String>,
@@ -839,6 +856,13 @@ struct EpochInfo {
     scale: f64,
     frame_paths: (Option<String>, Option<String>),
     diff_data_off: Option<u64>,
+}
+
+/// Read an image again and put the artificial stars where pass 1 did.
+fn load_frame(ep: &EpochInfo, model: &RefModelMeta, fakes: &[Fake], wcs: &Wcs) -> Result<Frame> {
+    let mut f = frame::roman(&ep.path)?;
+    fakes_on_grid(fakes, wcs, ep.mjd_utc, ep.shift, &ep.offset, model.fwhm, f.ujy, (model.nx, model.ny), |i, v| f.image.data[i] += v);
+    Ok(f)
 }
 
 /// Sparse row-indexed (CSR) override of dither-phase polynomial coefficients for pixels crossed by moving objects.
@@ -908,7 +932,7 @@ impl CoefOverrides {
 
     /// Patch overridden pixels in a saved full-frame `frames/{e:05}_diff.fits` file.
     fn patch_saved_diff(
-        &self, path: &Path, data_off: u64, (nx, ny): (usize, usize), shift: (i32, i32), basis: &[f32], sci: &[f32],
+        &self, path: &Path, data_off: u64, (nx, ny): (usize, usize), shift: (i32, i32), basis: &dyn Fn(f64, f64) -> Vec<f32>, sci: &[f32],
     ) -> Result<()> {
         if self.is_empty() {
             return Ok(());
@@ -928,6 +952,7 @@ impl CoefOverrides {
             let mut i = start;
             while i < end {
                 let x_start = self.xs[i] as usize;
+                let basis = basis(x_start as f64, y as f64);
                 run_vals.clear();
                 let mut x_prev = x_start;
                 loop {
@@ -963,7 +988,7 @@ impl CoefOverrides {
 /// mover lies within `reach` (plus half its exposure trail), matching `pipeline::without_movers` with bounded memory.
 #[allow(clippy::too_many_arguments)]
 fn refit_without_movers(
-    tracks: &[Track], epochs: &[EpochInfo], live_epochs: &[usize], model: &RefModelMeta, fakes: &[Fake],
+    tracks: &[Track], epochs: &[EpochInfo], live_epochs: &[usize], model: &RefModelMeta, fakes: &[Fake], wcs: &Wcs,
     batch_size: usize, reach: f64, reference_data: &mut [f32],
 ) -> Result<CoefOverrides> {
     let (nx, ny, k) = (model.nx, model.ny, model.n_terms);
@@ -982,7 +1007,7 @@ fn refit_without_movers(
     let fit_epochs: Vec<usize> = if in_ref.len() >= min_needed {
         in_ref
     } else {
-        let items: Vec<(usize, f64, (f64, f64))> = live_epochs.iter().map(|&e| (e, epochs[e].mjd_utc, epochs[e].offset)).collect();
+        let items: Vec<(usize, f64, (f64, f64))> = live_epochs.iter().map(|&e| (e, epochs[e].mjd_utc, epochs[e].offset.mid)).collect();
         select_stratified(&items, model.n_ref.max(200))
     };
     if fit_epochs.len() < min_needed {
@@ -1002,7 +1027,8 @@ fn refit_without_movers(
             .map(|t| {
                 let (x, y) = t.at(ep.time);
                 let l = t.vx.hypot(t.vy) * trail;
-                (x + ep.offset.0, y + ep.offset.1, reach + l)
+                let (x, y) = ep.offset.place(x, y);
+                (x, y, reach + l)
             })
             .collect()
     };
@@ -1036,8 +1062,8 @@ fn refit_without_movers(
     let t0 = Instant::now();
     let n_fit = fit_epochs.len();
     let spots_fit: Vec<Vec<(f64, f64, f64)>> = fit_epochs.iter().map(|&e| track_spots(e)).collect();
-    let fit_offsets: Vec<(f64, f64)> = fit_epochs.iter().map(|&e| epochs[e].offset).collect();
-    let fit = phase::Fit::new(&fit_offsets, model.degree);
+    let fit_offsets: Vec<Offset> = fit_epochs.iter().map(|&e| epochs[e].offset).collect();
+    let fits = CellFits::new(&fit_offsets, model.degree, pixels.iter().copied());
 
     let chunk_px = (REFIT_MEM_LIMIT / (n_fit * 4).max(1)).max(1024);
     let mut updated: Vec<(usize, usize, [f32; phase::MAX_TERMS])> = Vec::with_capacity(pixels.len());
@@ -1055,8 +1081,7 @@ fn refit_without_movers(
                 .map(|fi| -> Result<_> {
                     let e = fit_epochs[fi];
                     let ep = &epochs[e];
-                    let mut f = frame::roman(&ep.path)?;
-                    inject(&mut f, fakes, model.fwhm);
+                    let f = load_frame(ep, model, fakes, wcs)?;
                     let (dx, dy) = (ep.shift.0 as i64, ep.shift.1 as i64);
                     let sp = &spots_fit[fi];
                     let mut v_col = vec![f32::NAN; np];
@@ -1096,7 +1121,7 @@ fn refit_without_movers(
                 |(w, res), p| {
                     let floor = if cnt_sig[p] > 0 { (sum_sig[p] / cnt_sig[p] as f64) as f32 } else { 0.0 };
                     let mut c = [0.0f32; phase::MAX_TERMS];
-                    let c0 = fit.pixel_coefs(&vals[p * n_fit..(p + 1) * n_fit], floor, w, res, &mut c[..k]);
+                    let c0 = fits.at(chunk[p].0, chunk[p].1).pixel_coefs(&vals[p * n_fit..(p + 1) * n_fit], floor, w, res, &mut c[..k]);
                     if c0.is_finite() && c[..k].iter().all(|v| v.is_finite()) {
                         let (y, x) = chunk[p];
                         Some((y, x, c))
@@ -1165,8 +1190,8 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
             let same_setup = (m.nx, m.ny) == (nx, ny) && m.filter == model.filter && m.instrument == model.instrument;
             let (shift, offset, usable) = if same_setup {
                 let a = align_wcs(&m.wcs, model.points, model.sky, &m.name)?;
-                let mx = (a.shift.0 as f64 + a.offset.0).abs().max((a.shift.1 as f64 + a.offset.1).abs());
-                if a.spread > 0.1 || mx > nx as f64 / 2.0 {
+                let mx = (a.shift.0 as f64 + a.offset.mid.0).abs().max((a.shift.1 as f64 + a.offset.mid.1).abs());
+                if a.spread > MAX_SPREAD || mx > nx as f64 / 2.0 {
                     eprintln!("{}: left out, rotated or far from reference", m.name);
                     (a.shift, a.offset, false)
                 } else {
@@ -1174,7 +1199,7 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                 }
             } else {
                 eprintln!("{}: left out, different size, filter or detector", m.name);
-                ((0, 0), (0.0, 0.0), false)
+                ((0, 0), Offset::default(), false)
             };
             Ok(EpochInfo {
                 path: path.clone(),
@@ -1217,6 +1242,7 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
     for batch_start in (0..m).step_by(batch_size) {
         let batch_end = (batch_start + batch_size).min(m);
         struct BatchOut {
+            offset: Offset,
             hits: Vec<Hit>,
             phots: Option<Vec<Phot>>,
             noise: f64,
@@ -1230,6 +1256,7 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                 let ep = &epochs[e];
                 if !ep.usable {
                     return Ok(BatchOut {
+                        offset: ep.offset,
                         hits: Vec::new(),
                         phots: None,
                         noise: 1.0,
@@ -1239,10 +1266,10 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                     });
                 }
                 let mut f = frame::roman(&ep.path)?;
-                inject(&mut f, &c.inject, model.fwhm);
-                let basis_f32: Vec<f32> = phase::basis(ep.offset.0, ep.offset.1, model.degree).into_iter().map(|v| v as f32).collect();
+                let offset = align::locate(coefs, nx, ny, model.degree, &f.image.data, &f.sigma, ep.shift, ep.offset);
+                fakes_on_grid(&c.inject, &wcs, ep.mjd_utc, ep.shift, &offset, model.fwhm, f.ujy, (nx, ny), |i, v| f.image.data[i] += v);
                 let mut diff = vec![0f32; npix];
-                phase::eval_frame(coefs, nx, ny, ep.shift, &basis_f32, &f.image.data, &mut diff);
+                phase::eval_frame(coefs, nx, ny, ep.shift, &|x, y| offset.basis(x, y, model.degree), &f.image.data, &mut diff);
                 let sigma = shifted(&f.sigma, nx, ep.shift, 0.0);
 
                 let mut snr = detect::snr_map(&diff, |i| (sigma[i] * excess[i]).hypot(res_map[i]), nx, model.fwhm);
@@ -1252,7 +1279,7 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                 let hits: Vec<Hit> = detect::groups(&snr, nx, 3.0, c.threshold as f32, 400)
                     .iter()
                     .filter(|h| star_like(&diff, nx, ny, h))
-                    .map(|h| Hit::new(e, h, ep.offset, ep.shift))
+                    .map(|h| Hit::new(e, h, &offset, ep.shift))
                     .collect();
 
                 let noise_mult = noise.max(1.0);
@@ -1260,7 +1287,10 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                     .par_iter()
                     .with_min_len(256)
                     .map_init(aperture::Scratch::default, |w, s| {
-                        let mut q = aperture::measure(nx, ny, |i| diff[i], |i| sigma[i], s.d.x + ep.offset.0, s.d.y + ep.offset.1, radii, w);
+                        let mut q = {
+                            let (x, y) = offset.place(s.d.x, s.d.y);
+                            aperture::measure(nx, ny, |i| diff[i], |i| sigma[i], x, y, radii, w)
+                        };
                         q.err *= noise_mult;
                         q
                     })
@@ -1282,7 +1312,7 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                 }
 
                 let (frame_paths, diff_data_off) = if c.save_frames {
-                    let cards = tan_wcs.cards(-ep.offset.0, -ep.offset.1);
+                    let cards = tan_wcs.cards(-offset.mid.0, -offset.mid.1);
                     let sci_shifted = shifted(&f.image.data, nx, ep.shift, f32::NAN);
                     let mut hdr = Vec::new();
                     fits::hdu_header(&mut hdr, None, &[nx, ny], &cards);
@@ -1299,12 +1329,13 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                     ((None, None), None)
                 };
 
-                Ok(BatchOut { hits, phots: Some(phots), noise, scale, frame_paths, diff_data_off })
+                Ok(BatchOut { offset, hits, phots: Some(phots), noise, scale, frame_paths, diff_data_off })
             })
             .collect::<Result<_>>()?;
 
         for (offset_i, r) in results.into_iter().enumerate() {
             let e = batch_start + offset_i;
+            epochs[e].offset = r.offset;
             epochs[e].noise = r.noise;
             epochs[e].scale = r.scale;
             epochs[e].frame_paths = r.frame_paths;
@@ -1457,7 +1488,7 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
 
     // Refit pixels crossed by moving objects without the exposures that contain them, matching `pipeline::without_movers`.
     let tracks: Vec<Track> = found.iter().filter_map(|e| if let Place::Moving(t) = e.path { Some(t) } else { None }).collect();
-    let coef_overrides = refit_without_movers(&tracks, &epochs, &live_epochs, &model, &c.inject, batch_size, radii.ap + 1.0, &mut reference.data)?;
+    let coef_overrides = refit_without_movers(&tracks, &epochs, &live_epochs, &model, &c.inject, &wcs, batch_size, radii.ap + 1.0, &mut reference.data)?;
     if coef_overrides.is_empty() {
         std::fs::copy(c.ref_model.join("reference.fits"), at("reference.fits"))?;
     } else {
@@ -1467,12 +1498,12 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
     }
 
     // Pass 2a: lightweight stamp-only forced photometry + star-shape vetting.
-    let offsets: Vec<(f64, f64)> = epochs.iter().map(|e| e.offset).collect();
+    let offsets: Vec<Offset> = epochs.iter().map(|e| e.offset).collect();
     let spot = |e: &Event, k: usize| match &e.path {
-        Place::Fixed(x, y) => (x + offsets[k].0, y + offsets[k].1),
+        Place::Fixed(x, y) => offsets[k].place(*x, *y),
         Place::Moving(t) => {
             let (x, y) = t.at(times[k]);
-            (x + offsets[k].0, y + offsets[k].1)
+            offsets[k].place(x, y)
         }
     };
     let n_cand = found.len();
@@ -1523,9 +1554,7 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
             .map(|pidx| -> Result<_> {
                 let e = live_epochs[pidx];
                 let ep = &epochs[e];
-                let mut f = frame::roman(&ep.path)?;
-                inject(&mut f, &c.inject, model.fwhm);
-                let basis_f32: Vec<f32> = phase::basis(ep.offset.0, ep.offset.1, model.degree).into_iter().map(|v| v as f32).collect();
+                let f = load_frame(ep, &model, &c.inject, &wcs)?;
                 let mut bsci = Vec::new();
                 let mut bdiff = Vec::new();
                 let mut bsig = Vec::new();
@@ -1545,8 +1574,9 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                         bsci.resize(bw * bh, 0.0);
                         bdiff.resize(bw * bh, 0.0);
                         bsig.resize(bw * bh, 0.0);
-                        phase::eval_box(coefs, nx, ny, ep.shift, &basis_f32, &f.image.data, &f.sigma, x0, y0, bw, bh, &mut bsci, &mut bdiff, &mut bsig);
-                        coef_overrides.apply_box((x0, y0), (bw, bh), &basis_f32, &bsci, &mut bdiff);
+                        let basis = ep.offset.basis((x0 + bw / 2) as f64, (y0 + bh / 2) as f64, model.degree);
+                        phase::eval_box(coefs, nx, ny, ep.shift, &basis, &f.image.data, &f.sigma, x0, y0, bw, bh, &mut bsci, &mut bdiff, &mut bsig);
+                        coef_overrides.apply_box((x0, y0), (bw, bh), &basis, &bsci, &mut bdiff);
                         if keep_stamps7_in_mem && let (Place::Fixed(fx, fy), Some(fi)) = (&ev.path, fixed_map[ci]) {
                             let (cx, cy) = (fx.round() as i64, fy.round() as i64);
                             if cx >= 3 && cy >= 3 && cx + 3 < nx as i64 && cy + 3 < ny as i64 {
@@ -1658,9 +1688,7 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                 .map(|pidx| -> Result<_> {
                     let e = live_epochs[pidx];
                     let ep = &epochs[e];
-                    let mut f = frame::roman(&ep.path)?;
-                    inject(&mut f, &c.inject, model.fwhm);
-                    let basis_f32: Vec<f32> = phase::basis(ep.offset.0, ep.offset.1, model.degree).into_iter().map(|v| v as f32).collect();
+                    let f = load_frame(ep, &model, &c.inject, &wcs)?;
                     let (mut bsci, mut bdiff, mut bsig) = ([0f32; 49], [0f32; 49], [0f32; 49]);
                     let mut out = Vec::new();
                     for (ci, ev) in found.iter().enumerate() {
@@ -1677,8 +1705,9 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                         let z = (k.flux - mid) / k.err;
                         let w = if z.abs() > 2.0 { z / k.err } else { 0.0 };
                         let (bx0, by0) = ((cx - 3) as usize, (cy - 3) as usize);
-                        phase::eval_box(coefs, nx, ny, ep.shift, &basis_f32, &f.image.data, &f.sigma, bx0, by0, 7, 7, &mut bsci, &mut bdiff, &mut bsig);
-                        coef_overrides.apply_box((bx0, by0), (7, 7), &basis_f32, &bsci, &mut bdiff);
+                        let basis = ep.offset.basis(cx as f64, cy as f64, model.degree);
+                        phase::eval_box(coefs, nx, ny, ep.shift, &basis, &f.image.data, &f.sigma, bx0, by0, 7, 7, &mut bsci, &mut bdiff, &mut bsig);
+                        coef_overrides.apply_box((bx0, by0), (7, 7), &basis, &bsci, &mut bdiff);
                         out.push((ci, w, bdiff));
                     }
                     Ok(out)
@@ -1808,7 +1837,8 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
     let p = |i: usize, e: usize| &kept_curves[i * m + e];
     let place = |i: usize, e: usize| {
         let (x, y) = spot(&found[i], e);
-        wcs.to_world(x - epochs[e].offset.0, y - epochs[e].offset.1)
+        let o = epochs[e].offset.at(x, y);
+        wcs.to_world(x - o.0, y - o.1)
     };
     let rf = |i: usize| if kept_refs[i].0 > 0.0 { kept_refs[i].0 } else { f64::NAN };
     let mut ew = TableWriter::create(&at("event_epochs.parquet"), &pq_meta, crate::pipeline::event_epochs_schema())?;
@@ -1854,18 +1884,16 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
         let batch_end = (batch_start + batch_size).min(n_live);
         let bcount = batch_end - batch_start;
         // Load the batch's frames once, then extract and write cutout planes in bounded event chunks.
-        let loaded: Vec<(usize, Frame, Vec<f32>)> = (batch_start..batch_end)
+        let loaded: Vec<(usize, Frame)> = (batch_start..batch_end)
             .into_par_iter()
             .map(|pidx| -> Result<_> {
                 let e = live_epochs[pidx];
                 let ep = &epochs[e];
-                let mut f = frame::roman(&ep.path)?;
-                inject(&mut f, &c.inject, model.fwhm);
-                let basis_f32: Vec<f32> = phase::basis(ep.offset.0, ep.offset.1, model.degree).into_iter().map(|v| v as f32).collect();
+                let f = load_frame(ep, &model, &c.inject, &wcs)?;
                 if c.save_frames && !coef_overrides.is_empty() && let (Some(diff_rel), Some(diff_off)) = (&ep.frame_paths.1, ep.diff_data_off) {
-                    coef_overrides.patch_saved_diff(&c.out.join(diff_rel), diff_off, (nx, ny), ep.shift, &basis_f32, &f.image.data)?;
+                    coef_overrides.patch_saved_diff(&c.out.join(diff_rel), diff_off, (nx, ny), ep.shift, &|x, y| ep.offset.basis(x, y, model.degree), &f.image.data)?;
                 }
-                Ok((pidx, f, basis_f32))
+                Ok((pidx, f))
             })
             .collect::<Result<_>>()?;
 
@@ -1875,18 +1903,19 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                 let mut sci_buf = vec![0f32; np * bcount];
                 let mut diff_buf = vec![0f32; np * bcount];
                 let mut sig_tmp = vec![0f32; np];
-                for (bi, (pidx, f, basis_f32)) in loaded.iter().enumerate() {
+                for (bi, (pidx, f)) in loaded.iter().enumerate() {
                     let e = live_epochs[*pidx];
                     let (ox, oy) = spec.origin(*pidx);
+                    let basis = epochs[e].offset.basis((ox + spec.w / 2) as f64, (oy + spec.h / 2) as f64, model.degree);
                     phase::eval_box(
-                        coefs, nx, ny, epochs[e].shift, basis_f32, &f.image.data, &f.sigma,
+                        coefs, nx, ny, epochs[e].shift, &basis, &f.image.data, &f.sigma,
                         ox, oy, spec.w, spec.h,
                         &mut sci_buf[bi * np..(bi + 1) * np],
                         &mut diff_buf[bi * np..(bi + 1) * np],
                         &mut sig_tmp,
                     );
                     coef_overrides.apply_box(
-                        (ox, oy), (spec.w, spec.h), basis_f32,
+                        (ox, oy), (spec.w, spec.h), &basis,
                         &sci_buf[bi * np..(bi + 1) * np],
                         &mut diff_buf[bi * np..(bi + 1) * np],
                     );
