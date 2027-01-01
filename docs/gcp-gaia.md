@@ -1,6 +1,6 @@
 # Running the Full Gaia DR4 Survey on Google Cloud (AI Ultra Credits)
 
-> **Important:** Merge **PR #53** (bright-star readout check and updated tables) **before** starting any Gaia run on GCP, including the 1% test. PR #53 changes the event filter and output tables, so sections processed before it would become outdated and have to be recomputed.
+> **Note (1 Jan 2027):** **PR #53** (bright-star readout check and updated tables) is **merged on `main` (`8a04e69`)**. Runs launched from `main` already include it; avoid passing `--ref` to a commit older than `8a04e69`, or processed sections will have to be recomputed.
 
 Searching all of Gaia DR4 (with PR #53) downloads **4.7 TB** from ESA and writes **~630 GB** of processed results ([run-manager.md](run-manager.md)). On a Google Cloud Compute Engine Spot VM, internet **ingress is free ($0.00, unlimited)**, and the full run fits inside a single month of **Google AI Ultra** Google Cloud developer credits (**$40/month** on AI Ultra 5x, **$100/month** on AI Ultra 20x) — provided you copy home only the compact export instead of the raw 630 GB store.
 
@@ -24,7 +24,7 @@ All rates are indicative December 2026 GCP Spot/Standard rates; verify current r
 
 ## Before you launch
 
-1. **Merge PR #53 first** before running even the 1% test.
+1. **Use `main` (or a commit at/after `8a04e69`, PR #53)** so the bright-star readout check is included from the start.
 2. **Claim your Google AI Ultra GCP credits:** Sign in to Google AI Studio (or Google Developer Program *My Benefits*) with your AI Ultra account, link your Cloud Billing account, and check **"Auto-apply future Google Developer Program credits"**. Each monthly grant lasts 12 months.
 3. **On the Free Trial, use 8 vCPUs:** a trial account can run 8 vCPUs at once, has no GPUs and cannot ask for more. Use `--machine e2-highcpu-8 --threads 8`, and raise the
    time limits, because the defaults are for 16 vCPUs: `--max-hours 8` for the 1% test (about 3 hours with setup) and `--max-hours 360` for the full run (about 11 to 14 days, $32-$37 with
@@ -97,6 +97,17 @@ Every 5 minutes, a small workflow in your Google Cloud project ([gcp_auto_restar
 * **It stays on for a new machine with the same name**, so `delete` and `create` need nothing extra. `delete --delete-disk` turns it off.
 * **Cost:** a few cents for a whole run. The schedule is free if you have at most three, and the workflow takes about 35,000 steps a month at $0.01 per 1,000.
 * `off` removes the schedule. The workflow and its account `gaia-auto-restart` stay, do nothing and cost nothing.
+
+## Operational watch-list during a multi-day Spot run
+
+Six operational details worth monitoring while a multi-day Gaia DR4 Spot VM runs (from the [1 Jan 2027 audit](audit.md#full-project-audit-1-january-2027-commit-54c0be7)):
+
+1. **Boot-time 4 s ESA speed probe + non-resetting `/mnt/gaia/.runner-failures` (`HIGH`):** While running, `survey` backs off indefinitely on ESA outages without counting failures. On reboot after a preemption, however, `survey full` first runs `machine::download_speed` (`crates/survey/src/machine.rs:54-78`); if ESA is unreachable at boot, `survey` exits `1`, `systemd` retries 5× in ~2.5 min (`RestartSec=30`), and `/mnt/gaia/.runner-failures` is **never reset on healthy preempted stretches** (only on terminal exits `0|3|4|5`). Five cumulative boot-time failures write `.runner-halt` (`STATE=failed_max_retries`) and call `systemctl poweroff` (`guestTerminate`), which permanently stops `gcp_auto_restart.yaml` from restarting the VM. *Recovery:* if the progress page reports `"Stopped after repeated crashes"`, the machine is off, so run `scripts/gcp_gaia_run.sh start` first. It comes back idle. Then read `scripts/gcp_gaia_run.sh logs`, and continue with `scripts/gcp_gaia_run.sh resume`, which also clears the counter.
+2. **Default `--threads` leaves 1/6 of vCPUs idle (`14` of `16` on `e2-highcpu-16`):** Leaving `--threads` unset calls `Machine::use_threads()`, which reserves `threads / 6` for desktop use. Pass `--threads 16` (or `8` on Free Trial `e2-highcpu-8`) at `create` on dedicated VMs to save up to 12.5% wall time. *The run that started on 31 December already uses 16.*
+3. **Fixed `--termination-time` (default `192h`; the run that started on 31 December has `432h`, to 18 January 05:29 UTC) counts stopped/preempted wall time:** Watch the progress page's deadline warning; if Spot preemptions push completion past `--termination-time`, `stop` the machine, or wait until the limit has stopped it, then run `scripts/gcp_gaia_run.sh start --extend-hours <H>`.
+4. **Prolonged Spot capacity stockouts aging out of `zoneOperations`:** GCP guarantees operation retention for ≥1 hour (usually days). If the progress page shows `"No report from the machine"` for >30–60 min despite `auto-restart on`, run `scripts/gcp_gaia_run.sh auto-restart status` and manually `start` once capacity returns (or snapshot/clone the disk to another zone).
+5. **`800 GiB` disk margin near 95–100%:** The `~630 GB` store estimate combines an early scaling with a `+210 GB` PR #53 delta measured on 30 sections without period search, `survey` halts cleanly at `20 GB` free (`STATE=stopped_early`), and `share_gaia.sh` writes `run-100pct.tar` onto the same `/mnt/gaia` filesystem. `pd-standard` can be resized online (`gcloud compute disks resize <disk> --size 1000GB --zone <zone>` + `sudo resize2fs /dev/disk/by-id/google-gaia-data`), followed by `scripts/gcp_gaia_run.sh resume`.
+6. **3-hour `gcloud storage rsync -r` over ~201,000 files on `pd-standard` & post-run `auto-restart`:** When `--gcs-bucket` is enabled on a low-IOPS `pd-standard` disk, consider `--sync-hours 12` (or `0`, syncing only on exit) if periodic sync crawls compete with `survey`. Always run `scripts/gcp_gaia_run.sh auto-restart off` before booting a finished VM to export results, so a preemption during export cannot leave the VM booted idle on `.runner-halt`.
 
 ## Step-by-step workflow
 

@@ -23,6 +23,10 @@
 | [science.md](science.md) | What does each method compute, how was it checked, and where does it stop being valid? |
 | [discovery-techniques.md](discovery-techniques.md) | Which additional discovery methods are worth testing, in what order, and how will we validate them? |
 | [cross-survey-hypotheses.md](cross-survey-hypotheses.md) | Can combined observables predict independent verification targets? Research hypotheses and a bounded synthetic test. |
+| [v1a-calibration.md](v1a-calibration.md) | Can Gaia DR4's native along-scan astrometry reproduce published VIMF blend offsets without false positives on chromatic pulsators? |
+| [v2-archive-selection.md](v2-archive-selection.md) | When does value-of-information archive cutout selection beat deepest-first under period uncertainty, and why is it parked? |
+| [v3-v4-geometry-gates.md](v3-v4-geometry-gates.md) | Why are joint TNO occultation-shadow likelihoods held and blind Gaia astrometric lens-trail searches stopped at Gate 0? |
+| [v5-seeded-periods.md](v5-seeded-periods.md) | Why does seeding period searches from >3σ dip pairs lose weak periodic dippers compared with full-grid BLS/FFA? |
 | [microlensing.md](microlensing.md) | How are microlensing events told apart from flares, and how often does it go wrong? |
 | [two-telescopes.md](two-telescopes.md) | Did Gaia and a survey on the ground catch the same free-floating planet, and which pairs could? |
 | [rare-events.md](rare-events.md) | Which rare events can Gaia still show, and who has searched for them already? |
@@ -35,7 +39,7 @@
 | [roman-lmc-multi-sca.md](roman-lmc-multi-sca.md) | What did the multi-SCA Roman 1018/1006 search across WFI13 and WFI04 (674,494 stars), 23-source audit, and three-visit check find? |
 | [roman-lmc-wfi06-wfi08-brightenings.md](roman-lmc-wfi06-wfi08-brightenings.md) | What did the Roman 1018 WFI06 & WFI08 short-brightening search (15.4M star-hours), Nov 17 direct-image double-check, real-image attenuation calibration, and bonus EB harvest find? |
 | [../findings/](../findings/README.md) | Which candidates have we found, how strong is each, and who else has listed it? |
-| [audit.md](audit.md) | Codebase audit: verified bugs, Roman-scale bottlenecks, science gaps and test/lint status |
+| [audit.md](audit.md) | Codebase and project audit (incl. 1 Jan 2027 full-project audit of code, CI, GCP Spot runner, science scorecard, and Skydex/findings consistency) |
 | [roadmap/README.md](roadmap/README.md) | Detailed 3-phase engineering plan (foundation fixes, Roman scale, exoplanet/FFP/TNO science engines) |
 
 Benchmark and validation tables stay in the [main README](../README.md), next to the commands that
@@ -43,5 +47,5 @@ reproduce them.
 
 Parts of the design are labelled **Exists** (merged), **Partial** or **Planned** (does not exist).
 
-Status was last checked on 29 December 2026. When a pull request merges, update the stage table in
+Status was last checked on 1 January 2027. When a pull request merges, update the stage table in
 [architecture.md](architecture.md#what-exists).

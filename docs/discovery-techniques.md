@@ -4,6 +4,8 @@
 
 Baseline: [main at 76ad7614](https://github.com/pie-tras/astro-research/tree/76ad7614a9d38da6bebdd54d0086755d8de852af). This is a targeted literature and repository survey, not a systematic literature review or a report of new astronomical detections. No new data downloads, numerical experiments or recovery tests were performed by the author of this note. The revision incorporates separately attributed reviewer probes and reported measurements, and checks the abstracts of three December 2026 binary papers. Costs, priorities and acceptance thresholds below are proposals. References link to papers or official documentation consulted during the survey.
 
+**Update (2027-01-01):** PRs #29 (streaming Roman `diffphot`) and #31 (rare Gaia events) have since merged, the 19–23-catalogue LMC audits are complete across 5 detectors (`WFI01`, `WFI13`, `WFI04`, `WFI06`, `WFI08`), and [findings/](../findings/README.md) now tracks 746 ranked candidates (125 unique posted on Skydex across 5 entries plus `RXL0182`'s 12.4-yr and `RXL0158`'s 13.3-yr orbit follow-ups). Historical 29 December 2026 baseline text below is preserved.
+
 ## 1. Executive decision
 
 The project can already search for periodic flux variations, isolated boxes, point-source difference-image events, and moving objects, and fit several microlensing models. The largest new opportunity is to stop requiring every discovery to resemble one of those signals. Three additional observables are especially useful: **spectral morphology, multi-survey spectral energy distributions (SEDs), and persistent changes/non-detections**. A fourth opportunity is to rank unusual combinations of evidence across these observables.

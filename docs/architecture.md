@@ -27,19 +27,19 @@ additions: image photometry as its own stage, object identity, and a run manager
 
 | Stage | Status | Today | To reach the target |
 | --- | --- | --- | --- |
-| Gaia input | Exists | Cones and lists of sources, DR3 and DR4 | Work through whole files or regions |
-| Roman input | Exists | Level 2 images from the public bucket, one detector and filter per run | Many detectors, sky angles and seasons |
-| ZTF input | Exists | Images around one position | Enough as a long-baseline test |
+| Gaia input | Exists | Cones, lists, and full-sky HTTP-range streaming (DR3 and DR4) | Join `SpuriousSignal` table |
+| Roman input | Exists | Level 2 images from the public bucket, streaming per detector and filter (5 of 18 LMC SCAs searched) | Crowded bulge fields (program 1054 first), multi-roll and multi-season joining |
+| ZTF input | Exists | Images around one position; bulk DR24 Parquet light-curve reader (`photdata import-ztf`, `ztf_stars.py`) | Scale beyond the 10k-star pilot and dip cross-checks |
 | Hubble, JWST input | Exists | `followup`: [catalogues and light curves](followup.md) of the archive | Images, where the catalogues are not enough |
-| Image photometry | Exists | `diffphot` | Remove its size limits (see gap 2) |
-| Common photometry | Exists | `photdata`: [shared tables](photometry-format.md), with converters for Gaia DR4, [ZTF light curves](ztf.md) and `diffphot` | Searches that write their events there |
-| Detection: periodic | Exists | Lomb-Scargle command; box least squares as a library | A command for transits; events as output |
-| Detection: one-time | Exists | Box-shaped dips and brightenings, false-event filter, microlensing and flare fits | Joining events across sections |
-| Detection: in images | Exists | New, variable and moving sources | Linking over more than one run |
-| Event viewer | Exists | `diffphot` runs and simulated events | Events from light curves without images |
+| Image photometry | Exists | `diffphot` including streaming `build-ref` / `subtract` (`streaming.rs`, PR #29) and dither fixes (PR #52, #55) | Crowded-field forced ePSF and native roll-drift handling (currently Python prototype) |
+| Common photometry | Exists | `photdata`: [shared tables](photometry-format.md), with converters for Gaia DR4, [ZTF light curves](ztf.md) and `diffphot` | HATS v3 partitioning, object-store backend |
+| Detection: periodic | Exists | CPU + `wgpu` GPU Lomb–Scargle (`ls_gpu.rs`), SIMD dense BLS and Fast Folding Algorithm (`ffa.rs`, PR #28) | Rust detrending, TLS, transit CLI, events as output |
+| Detection: one-time | Exists | Box-shaped dips and brightenings, false-event + bright-star streak filter (PR #53), microlensing and flare fits | Joining events across sections; binary lens search (PR #77, on hold until the Gaia run ends) |
+| Detection: in images | Exists | New, variable and moving sources; unbounded star catalog in streaming mode | Linking over more than one run; GPU shift-and-stack |
+| Event viewer | Exists | `diffphot` runs, `photdata` v2 stores (also light curves without images), `PERPLANE` cutouts, linked events, and simulated events | Several bands at once; more than 20,000 events; saving verdicts; ASDF direct viewing |
 | Object identity | Exists | `photdata match`: Gaia to one other dataset, one filter at a time | Joining the same star from overlapping detectors and filters |
-| Correlation and its viewer | Exists | `correlate` and the linked events page of `eventview`: [methods and results](correlation.md) | More than one season or field; real lens pairs; Gaia's position |
-| Run manager | Exists | `survey`: all Gaia DR4 light curves, in sections, with stop and restart. See [run-manager.md](run-manager.md) | Other datasets, cloud storage |
+| Correlation and its viewer | Exists | `correlate` + `eventview` link view ([correlation.md](correlation.md)); 232 XMM-LSS movers ([slow-movers.md](slow-movers.md)); multi-season DECam shift-and-stack precovery (`python/precovery.py`, [precovery.md](precovery.md)) | Multi-season curved linking in Rust; real Roman+ground lens pairs; Gaia's position |
+| Run manager | Exists | `survey`: all Gaia DR4 light curves, in sections, with stop/restart ([run-manager.md](run-manager.md)); GCP Spot VM runner, progress page, and auto-restart ([gcp-gaia.md](gcp-gaia.md)) | Other datasets, native cloud object store |
 
 ## What the outline was missing
 
@@ -111,6 +111,7 @@ Rules:
 | `correlate` | Event linking. Object matching is in `photdata` |
 | `followup` | Hubble and JWST measurements of places and events found elsewhere |
 | `survey` | Run manager |
+| `changes` | Standalone secular-variability pass (changing eclipses, vanished stars, lasting steps) across Gaia DR4 and common v2 stores ([changes.md](changes.md)) |
 | `eventview` | Same `EventSource` trait, plus linked events |
 
 The split can wait until a second dataset needs it. The schema cannot, since every later stage reads it.

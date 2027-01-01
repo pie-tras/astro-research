@@ -101,7 +101,7 @@ In total, **48 / 84** two-visit stars matched at least one external Roman, Hubbl
 
 **Added on 30 December, later:** `Roman J052143.62-692845.6`, then the lead star of the draft, is a candidate in the Hubble Catalog of Variables (MatchID 28834872, `0.017"` away), so it left the draft.
 None of our 16 posted stars, nor any unlisted star in [findings/ranked.csv](../findings/ranked.csv), is in that catalogue. The newest versions of the Zenodo lists (`25740149`, `25736734`, `25735643`, `25694611`, `25692374`, `25651786`)
-and the GitHub projects `pmcao/illinisky` and `Aeterna-Data-AI-ML-Research/aeterna-sky-monitor` hold none of the 18. Not compared: the 1,266 new variables from DECam (`arXiv:2304.08133`), whose table could not be reached.
+and the GitHub projects `pmcao/illinisky` and `Aeterna-Data-AI-ML-Research/aeterna-sky-monitor` hold none of the 18. The 1,266 new variables from DECam (`arXiv:2304.08133`) could not be reached initially, but were checked later on 30 December 2026 (`0 / 18` matches; recorded in `python/visuals/specs/roman-lmc-eighteen.json`).
 
 A separate search of all three visits for periods gave the same period for all of the then 19 stars but one: `Roman J052152.65-693201.6` fits better at `0.32301 d` than at `0.33147 d` (`Δχ² = 55`, and `r09` rises from `0.78` to `0.98`).
 

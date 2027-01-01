@@ -2,10 +2,12 @@
 
 **Goal:** Eliminate every verified correctness/soundness bug from the [December 2026 audit](../audit.md), establish automated CI + offline regression tests, turn the Python bindings into safe installable packages, and untangle cross-crate duplication before scaling to full Roman seasons.
 
-**Done with the audit's review:** the phase-zero fix (as `Config::wrap`, off by default), the AVX2 guard, clamped
+**Done with the audit's review and follow-up PRs (updated 1 January 2027):** the phase-zero fix (as `Config::wrap`, off by default), the AVX2 guard, clamped
 Lomb-Scargle power, `--band` self-vetting, TPV export, the opposite-sky guard, difference-plane mapping, hot pixels,
 slow variables, diagonal dithers, the ZTF download, the ephemeris check, `relative` curves without a sources table, the
-Gaia epoch test and the debug viewer test.
+Gaia epoch test, the debug viewer test, **PR #28** (`Local::put` unique `(pid, seq)` temp staging), `vet()` on synthetic dips in `survey`, **PR #52** (clustered-eclipse dither-step fix in `diffphot/src/phase.rs`), **PR #53** (bright-star same-row readout filter), **PR #55** (missed-dither event retention), `./setup-python`, and `py.detach` in `photdata.read_ztf`.
+
+**Newly diagnosed in the [1 Jan 2027 audit](../audit.md#full-project-audit-1-january-2027-commit-54c0be7):** `scripts/ci.sh` can test a stale library left in `python/` instead of the one it just built (`sys.path[0]`), which probably explains a reported failure of `diffphot_validate.py --synthetic` (it passes on a fresh build); 10 existing offline test suites and the critical GCP post-run helpers (`bright_stars.py`, `quiet_dips.py`) are not yet wired into `scripts/ci.sh`.
 
 **Recommended execution order:** `P1.1`, `P1.2`, and `P1.3` can proceed in parallel as focused bug-fix PRs; `P1.4` locks them in with CI; `P1.5` hardens and packages Python bindings; `P1.6` performs structural refactoring (PRs #11 and #12 have landed).
 
