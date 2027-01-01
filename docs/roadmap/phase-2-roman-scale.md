@@ -115,7 +115,7 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
 
 ## P2.5 — Cloud-Ready Generic `survey` Orchestrator
 
-> **Status (1 Jan 2027): Gaia GCP Spot orchestration live; generic Rust `SectionPipeline` open.** `scripts/gcp_gaia_run.sh`, private GCS progress page (`scripts/gcp_progress.py`), and Cloud Workflows preemption auto-restart (`scripts/gcp_auto_restart.yaml`) landed in PRs #51, #58, and #69–#72 ([gcp-gaia.md](../gcp-gaia.md)).
+> **Status (1 Jan 2027): Gaia GCP Spot orchestration live; generic Rust `SectionPipeline` open.** `scripts/gcp_gaia_run.sh`, private GCS progress page (`scripts/gcp_progress.py`), and Cloud Workflows preemption auto-restart (`scripts/gcp_auto_restart.yaml`) landed in PRs #51, #58, #69, #70 and #72 ([gcp-gaia.md](../gcp-gaia.md)).
 
 ### Problem Being Solved
 `crates/survey` is currently tightly coupled to Gaia DR4 light-curve files on local disk with static modulo `--part k/N` sharding and `O(5N)` startup stat calls.

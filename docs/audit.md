@@ -8,18 +8,18 @@ See [roadmap/README.md](roadmap/README.md) for the detailed 3-phase execution pl
 
 ## Full-project audit (1 January 2027, commit `54c0be7`)
 
-Distributed audit across codebase/CI, live GCP Spot VM Gaia runner, project plans/roadmap, science tracks, Skydex/findings consistency, and open PRs #77–#79 on `main` (`54c0be7`).
+Distributed audit across codebase/CI, live GCP Spot VM Gaia runner, project plans/roadmap, science tracks, Skydex/findings consistency, and open PRs #77–#79 on `main` (`54c0be7`). Counts are for that commit. PRs #79, #80 and #83 have merged since; what changed is noted in place.
 
 ### 1. Workspace & live verification snapshot
 
-- **Size:** `31,240` Rust LOC across 11 crates (`119` `.rs` files, `154` `#[test]` functions) + `10,636` Python LOC across `56` `.py` files (`2,670` LOC in `scripts/`).
+- **Size:** `31,240` Rust LOC across 11 crates (`119` `.rs` files, `154` `#[test]` functions) + `11,763` Python LOC across `69` `.py` files in `python/`, and `7` files in `scripts/`.
 - **`cargo clippy --workspace --all-targets -- -D warnings -A clippy::neg_cmp_op_on_partial_ord`:** **PASS** (`0` warnings).
-- **Rust tests (CPU):** **PASS** across `changes`, `correlate`, `diffphot` (`29/29`), `eventview` (`17/17`), `followup` (`6/6`), `photdata` (`14/14`), `gaiaphot` (`36/36` CPU), and `survey` (`11/11` CPU). The 3 `wgpu` shader tests (`ls_gpu` × 2, `survey::steps::process_with_gpu_matches_cpu_including_fakes`) require `mesa-vulkan-drivers` in headless containers.
+- **Rust tests (CPU):** **PASS** across `changes`, `correlate`, `diffphot` (`29/29`), `eventview` (`17/17`), `followup` (`6/6`), `photdata` (`14/14`), `gaiaphot` (`36/36` CPU), and `survey` (`11/11` CPU unit tests; `12` more in `tests/restart.rs`). The 3 `wgpu` shader tests (`ls_gpu` × 2, `survey::steps::process_with_gpu_matches_cpu_including_fakes`) require `mesa-vulkan-drivers` in headless containers.
 - **`scripts/test_gcp_gaia_run.sh`:** **PASS** (`140 / 140`, `1` `PyYAML` skip in `test_gcp_auto_restart.py`).
 
-### 2. Root cause of `python/diffphot_validate.py --synthetic` failure on `main`
+### 2. A reported failure of `python/diffphot_validate.py --synthetic`
 
-Three compounding defects (across `f9ef158`, PR #52 `832a9af`, and PR #55 `904d57d`) explain the pre-existing failure noted in PR #77:
+This check failed in the audit's environment. **It passes on `main` with a freshly built library**, with its own random seed and with six others (1 January 2027). So the third point below, an old library in `python/`, is the likely cause. The first two are real differences between the Rust and Python code, but they are not shown to cause a failure, so `phase.rs` needs no change for this.
 
 1. **Algorithmic divergence (`fast_exit` skips trimmed-seed rescue in Rust, not Python):** [`fit_pixel_core`](../crates/diffphot/src/phase.rs) (`lines 409–432`) returns immediately after round 0 when all finite frames lie within `4.5 * floor`, **bypassing** PR #52's trimmed-seed rescue block (`lines 440–509`). [python/diffphot_validate.py](../python/diffphot_validate.py) (`lines 165–177`) has no `fast_exit` guard and still enters rescue whenever `1.4826 * mad_std > 1.5`.
 2. **`f32`/FMA vs `f64`/SVD hard-gate branching:** Rust casts fitted coefficients to `f32` in `predict_body` (`phase.rs:246-253`) before evaluating boolean clipping/rescue thresholds, whereas NumPy runs SVD least-squares and all gates in `f64`, causing `~15`-count jumps on boundary pixels against a `2e-4` tolerance.
@@ -40,7 +40,7 @@ Three compounding defects (across `f9ef158`, PR #52 `832a9af`, and PR #55 `904d5
   - `python/test_research_collapse_transfer_toy.py` (stdlib only)
   - `python/ztf_validate.py` (`heliocentric_to_tdb`/`utc` + `read_ztf` lack a `--synthetic` mode)
 - **Untested critical GCP post-run helpers:** [python/bright_stars.py](../python/bright_stars.py) (manually duplicates `vet::Limits` constants) and [python/quiet_dips.py](../python/quiet_dips.py) run automatically at `rc == 0` on the Spot VM without offline fixture tests.
-- **Namespace & link-check scope:** `scripts/ci.sh` checks only `README.md` and `docs/**/*.md` (skipping `findings/**/*.md`); top-level `python/` holds 43 ungrouped core, production, and one-off pilot scripts without version pins.
+- **Namespace & link-check scope:** `scripts/ci.sh` checks only `README.md` and `docs/**/*.md` (skipping `findings/**/*.md`); top-level `python/` holds 51 ungrouped core, production, and one-off pilot scripts without version pins.
 
 ### 4. Live GCP Spot Gaia DR4 operational risks
 
@@ -50,7 +50,7 @@ Key failure modes to monitor during the multi-day Spot run (full recovery comman
 - **MEDIUM:** Default `--threads` uses `14` of `16` vCPUs; fixed `192h` `--termination-time` counts stopped/preempted wall time; prolonged Spot stockouts can age out of `zoneOperations`; `800 GiB` disk headroom against extrapolated `~630 GB` store + `run-100pct.tar` + `20 GB` stop floor.
 - **LOW-MEDIUM:** 3-hour `gcloud storage rsync -r` over `~201,000` files on `pd-standard`, and remembering `auto-restart off` before post-completion export.
 
-### 5. Science scorecard, Skydex inventory & `findings/` backlog (deferred until PR #79 merges)
+### 5. Science scorecard, Skydex inventory & `findings/` backlog
 
 - **Skydex inventory (`findings/skydex/`, `77` files, `0` leftover drafts):** **5 live primary entries** + **1 live follow-up** (`125` unique `posted by us` candidates + `3` `(known)` JWST stars = `128` rows; `ranked.csv` has `746` rows and `unlisted.csv` has `85` rows on `main`, `100%` synced with `findings/rank.py`):
   - `roman-xmm-lss-nine-distant` (`9` movers, `2026-12-29`) + `#followup-rxl0182-12-year-orbit` (`2026-12-31`, `verify.py` passing)
@@ -58,18 +58,18 @@ Key failure modes to monitor during the multi-day Spot run (full recovery comman
   - `roman-lmc-wfi01-faint-eclipsing-binaries` (`18` 3-visit EBs, `2026-12-30`)
   - `roman-lmc-wfi13-wfi04-faint-eclipsing-binaries` (`42` 3-visit EBs, `2026-12-30`)
   - `roman-lmc-wfi06-wfi08-faint-eclipsing-binaries` (`40` 3-visit EBs, `2026-12-31`)
-- **Disciplined nulls / stops:** `0` unexplained vanished stars and `0` strong stopped eclipses in 1% Gaia; `84%` (`21/25`) of well-measured northern Gaia 1–2 visit dips repeat in ZTF; `98.8%` (`723/732`) of deep per-CCD dips are cosmic-ray background oversubtraction; `N = 0` high-amplitude short FFP brightenings in `1,754` Roman star-years; `0` Gaia+ground FFP parallax overlaps; Radio `R1b-cat` stopped at optical timing gate (`0` eligible targets); `V4` blind lens trails and `V5` event-seeded periods rejected; vacuum-collapse `NS0a` blocked & `NSI0a` stopped on Papers III–VI (see [visible-vacuum-collapse-observation.md](visible-vacuum-collapse-observation.md)).
-- **`findings/` cross-consistency cleanups (apply after PR #79 merges to avoid conflicts):**
+- **Disciplined nulls / stops:** `0` unexplained vanished stars and `0` strong stopped eclipses in 1% Gaia; `84%` (`21/25`) of well-measured northern Gaia 1–2 visit dips repeat in ZTF; `98.8%` (`723/732`) of deep per-CCD dips are cosmic-ray background oversubtraction; `N = 0` high-amplitude short FFP brightenings in `1,754` Roman star-years; `0` Gaia+ground FFP parallax overlaps; Radio `R1b-cat` stopped at optical timing gate (`0` eligible targets); `V4` blind lens trails and `V5` event-seeded periods rejected; gravitational collapse parked, with no candidate among [nine unexplained LIGO bursts](collapse-bursts.md) (see [naked-singularities.md](naked-singularities.md)).
+- **`findings/` cross-consistency cleanups (PR #79 has merged, so these can start; check each first):**
   1. Ingest the `22` unlisted slow brightenings in [findings/roman_lmc_wfi06_wfi08_brightenings.csv](../findings/roman_lmc_wfi06_wfi08_brightenings.csv) into [findings/rank.py](../findings/rank.py) (currently excluded from the `746` / `85` totals).
   2. Reconcile the XMM-LSS `known` vs `published` split (`7 + 214` in `ranked.csv` / `findings/README.md` vs `4 + 217` in `python/visuals/specs/roman-xmm-lss-*.json` on `@OortCloudd`'s 3 MPC-reported TNOs).
   3. Update WFI01 Skydex `.md` and `known_check_summary.csv` to record the DECam Franco+23 check (`0/18` matches, already logged in `roman-lmc-eighteen.json`), and align the `"lead"` star between `roman-lmc-eighteen.json` and the Skydex post.
   4. In `findings/README.md`, link all 7 rendered visuals pages (currently 3 of 7) and add `31 December` to the `status = "posted by us"` definition.
-  5. Document 3 sub-`0.25"` duplicate/blend pairs in `ranked.csv`: `RLMC-161098982044117`/`8922044118` (`0.052"`), `RLMC-161107602054293`/`7742054290` (`0.124"`), and `Roman J052131.51-692917.1`/`.54-692917.2` (`0.219"`).
+  5. Document 4 sub-`0.25"` duplicate/blend pairs in `ranked.csv`: `RLMC-161098982044117`/`8922044118` (`0.052"`), `RLMC-161107602054293`/`7742054290` (`0.124"`), `RLMC-161380282051325`/`161380402051326` (`0.103"`), and `Roman J052131.51-692917.1`/`.54-692917.2` (`0.219"`).
   6. Fix `Roman J052220.68-692258.3` being rated `good` despite failing 3rd visit (`r09 = 0.22`), deduplicate repeated `; held back:` prefixes on 8 WFI13/04 rows in `rank.py`, and retain multi-visit notes on the 25 WFI01 overlap rows.
-- **Open PR audit notes (as of `54c0be7`):**
+- **PR notes (written at `54c0be7`):**
   - **PR #77 (`anomalous_lens`):** Isolated offline post-run screen (`~4–5 ms/star`, `5.7×` gain on real MOA-II `2L1S` binaries, fixes `u == 0.0` `NaN` in `lens.rs`); safely held until the GCP Gaia DR4 run finishes.
-  - **PR #78 (`NSI` indirect triggers):** Superseded by the primary-source Papers III–VI `NSI0a` stop analysis (separate docs PR).
-  - **PR #79 (`RXL0158` 13.3-yr orbit + `precovery.py joint`):** Science verified (`6.28` vs `0/1,000` shifted skies on held-out `2013–2023`, `a = 45.608 ± 0.004 au`). Minor fixes recommended before merge: guard `if won[1] is not None:` on null real-sky `joint()` runs, include `--most`/`--spacing`/`--floor` in the `memo` resume-cache filename in `python/precovery.py`, and convert CRLF endings in `findings/rxl0158/orbit.csv`. For the follow-up Skydex entry, target `@lbillings-pixel`'s `roman-1400-xmm-lss-tnos` (`R1400-E1`) as parent rather than our 9-mover post.
+  - **PR #78 (`NSI` indirect triggers):** Not pursued; reasons in PR #81.
+  - **PR #79 (`RXL0158` 13.3-yr orbit + `precovery.py joint`):** Science verified (`6.28` vs `0/1,000` shifted skies on held-out `2013–2023`, `a = 45.608 ± 0.004 au`). Merged since, with these small points still open in `python/precovery.py`: guard `if won[1] is not None:` on null real-sky `joint()` runs, and include `--most`/`--spacing`/`--floor` in the `memo` resume-cache filename in `python/precovery.py`. The follow-up is [live on Skydex](https://skydex.org/roman-1400-xmm-lss-tnos#followup-e1-rxl0158-13-year-orbit).
 
 ---
 

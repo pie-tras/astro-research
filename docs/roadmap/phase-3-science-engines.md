@@ -48,7 +48,7 @@ Currently `gaiaphot::bls` is 18x faster than `astropy` on sparse Gaia curves, bu
 
 ## P3.2 — Free-Floating Planets (FFPs) & Microlensing Engine (Extending PR #11 & PR #12)
 
-> **Status (1 Jan 2027):** Real-image `--inject` attenuation calibration, 7,200-event Paczyński recovery, and the 7-mode Roman brightening artifact guide merged in **PR #65** ([roman-lmc-wfi06-wfi08-brightenings.md](../roman-lmc-wfi06-wfi08-brightenings.md)). Offline `2L1S` caustic & `mass_drop_lens` screening (`gaiaphot::anomalous_lens`) is ready in open **PR #77** (isolated from `survey`, holding for the GCP Gaia DR4 run). Rust ensemble coincidence filtering and real spacecraft parallax remain open.
+> **Status (1 Jan 2027):** Real-image `--inject` attenuation calibration, 7,200-event Paczyński recovery, and the 7-mode Roman brightening artifact guide merged in **PR #65** ([roman-lmc-wfi06-wfi08-brightenings.md](../roman-lmc-wfi06-wfi08-brightenings.md)). The binary lens search (`gaiaphot::anomalous_lens`, **PR #77**) is on hold until the GCP Gaia DR4 run ends; then Roman's bulge is its first target. Rust ensemble coincidence filtering and real spacecraft parallax remain open.
 
 PR #11 (`crates/gaiaphot/src/lens.rs`) already provides an impressive Rust PSPL/FSPL + flare fitter (70 ms/star on 4,761 points vs 18.2 s in `MulensModel`, recovering MOA `t_E` to `7e-6` median error and both known FFP candidates). PR #12 adds `correlate lenses` for two-site mass/distance on simulations. To make this Roman-ready, close the exact failure modes identified in PR #11, PR #12, and this audit:
 
@@ -70,7 +70,7 @@ PR #11 (`crates/gaiaphot/src/lens.rs`) already provides an impressive Rust PSPL/
 
 ## P3.3 — TNOs, KBOs & Outer Solar System Engine (Extending PR #12)
 
-> **Status (1 Jan 2027):** Catalogue-first wide-field Roman L4 linking (`python/roman_movers.py`, `232` XMM-LSS movers, [slow-movers.md](../slow-movers.md)) and multi-season DECam shift-and-stack orbit precovery (`python/precovery.py`, `decam_relay.py`, `RXL0182` 12.4-yr orbit posted, `RXL0158` 13.3-yr orbit in open PR #79, [precovery.md](../precovery.md)) are live. Dedicated GPU L2 shift-and-stack (`crates/shiftstack`) and Roman L1 ramp occultations remain open.
+> **Status (1 Jan 2027):** Catalogue-first wide-field Roman L4 linking (`python/roman_movers.py`, `232` XMM-LSS movers, [slow-movers.md](../slow-movers.md)) and multi-season DECam shift-and-stack orbit precovery (`python/precovery.py`, `decam_relay.py`, `RXL0182` 12.4-yr orbit posted, `RXL0158` 13.3-yr orbit posted, [precovery.md](../precovery.md)) are live. Dedicated GPU L2 shift-and-stack (`crates/shiftstack`) and Roman L1 ramp occultations remain open.
 
 PR #12 demonstrates 4 slow-mover detections in Roman program 1083 (~14 hr baseline) and shows that blind occultation dip linking at 42 AU is nearly ruled out on single-epoch exposures while known-track stacking works down to ~50 km. Real Roman TNO discovery at 40–100+ AU requires going below single-frame detection limits and handling curved multi-day/multi-season trajectories:
 

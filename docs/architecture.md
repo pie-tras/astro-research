@@ -28,15 +28,15 @@ additions: image photometry as its own stage, object identity, and a run manager
 | Stage | Status | Today | To reach the target |
 | --- | --- | --- | --- |
 | Gaia input | Exists | Cones, lists, and full-sky HTTP-range streaming (DR3 and DR4) | Join `SpuriousSignal` table |
-| Roman input | Exists | Level 2 images from the public bucket, streaming per detector and filter (5 of 18 LMC SCAs searched) | Remaining 13 LMC SCAs, multi-roll and multi-season joining |
+| Roman input | Exists | Level 2 images from the public bucket, streaming per detector and filter (5 of 18 LMC SCAs searched) | Crowded bulge fields (program 1054 first), multi-roll and multi-season joining |
 | ZTF input | Exists | Images around one position; bulk DR24 Parquet light-curve reader (`photdata import-ztf`, `ztf_stars.py`) | Scale beyond the 10k-star pilot and dip cross-checks |
 | Hubble, JWST input | Exists | `followup`: [catalogues and light curves](followup.md) of the archive | Images, where the catalogues are not enough |
 | Image photometry | Exists | `diffphot` including streaming `build-ref` / `subtract` (`streaming.rs`, PR #29) and dither fixes (PR #52, #55) | Crowded-field forced ePSF and native roll-drift handling (currently Python prototype) |
 | Common photometry | Exists | `photdata`: [shared tables](photometry-format.md), with converters for Gaia DR4, [ZTF light curves](ztf.md) and `diffphot` | HATS v3 partitioning, object-store backend |
 | Detection: periodic | Exists | CPU + `wgpu` GPU Lomb–Scargle (`ls_gpu.rs`), SIMD dense BLS and Fast Folding Algorithm (`ffa.rs`, PR #28) | Rust detrending, TLS, transit CLI, events as output |
-| Detection: one-time | Exists | Box-shaped dips and brightenings, false-event + bright-star streak filter (PR #53), microlensing and flare fits | Joining events across sections; offline `2L1S` / `mass_drop_lens` screen (open PR #77) |
+| Detection: one-time | Exists | Box-shaped dips and brightenings, false-event + bright-star streak filter (PR #53), microlensing and flare fits | Joining events across sections; binary lens search (PR #77, on hold until the Gaia run ends) |
 | Detection: in images | Exists | New, variable and moving sources; unbounded star catalog in streaming mode | Linking over more than one run; GPU shift-and-stack |
-| Event viewer | Exists | `diffphot` runs, `photdata` v2 stores, `PERPLANE` cutouts, linked events, and simulated events | Events from light curves without images; ASDF direct viewing |
+| Event viewer | Exists | `diffphot` runs, `photdata` v2 stores (also light curves without images), `PERPLANE` cutouts, linked events, and simulated events | Several bands at once; more than 20,000 events; saving verdicts; ASDF direct viewing |
 | Object identity | Exists | `photdata match`: Gaia to one other dataset, one filter at a time | Joining the same star from overlapping detectors and filters |
 | Correlation and its viewer | Exists | `correlate` + `eventview` link view ([correlation.md](correlation.md)); 232 XMM-LSS movers ([slow-movers.md](slow-movers.md)); multi-season DECam shift-and-stack precovery (`python/precovery.py`, [precovery.md](precovery.md)) | Multi-season curved linking in Rust; real Roman+ground lens pairs; Gaia's position |
 | Run manager | Exists | `survey`: all Gaia DR4 light curves, in sections, with stop/restart ([run-manager.md](run-manager.md)); GCP Spot VM runner, progress page, and auto-restart ([gcp-gaia.md](gcp-gaia.md)) | Other datasets, native cloud object store |
