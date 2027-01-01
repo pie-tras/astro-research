@@ -8,6 +8,7 @@ of each LIGO detector from https://gwosc.org, covering the same time.
 --known is the time of a merger in the files: it is recovered first and then kept out of the noise.
 """
 import argparse
+import itertools
 
 import h5py
 import numpy as np
@@ -16,6 +17,7 @@ FS = 4096
 Q = 3.0  # short bursts: about one cycle either side of the peak
 BANK = 60 * 1.35 ** np.arange(9)  # Hz, 60 to 660
 LAGS = np.arange(int(0.012 * FS), int(0.180 * FS), 4)  # tried spacing of the copies, 1 ms steps
+SHRINKS = (1.0,)  # tried length of the second gap relative to the first; see --shrink
 RATIOS = (0.35, 0.5, 0.7)  # tried strength of each copy relative to the one before
 FLOOR = 3.5  # least SNR of the first burst in each detector
 UNEVEN = 2.5  # the two detectors are alike, so a much louder one means a glitch
@@ -100,13 +102,14 @@ def score(zh, zl, k, i, j):
     """Plain and echo statistic for first bursts at sample i (H) and j (L), template k."""
     plain = zh[k, i] ** 2 + zl[k, j] ** 2
     best = np.zeros(len(i))
-    for r in RATIOS:
+    for r, k2 in itertools.product(RATIOS, SHRINKS):
+        second = LAGS + (LAGS * k2).astype(int)
         s = 0
         for z, t in ((zh, i), (zl, j)):
             first = z[k][t][:, None]
             # a copy louder than it should be (by 2 in SNR) is another glitch, so it counts no more
             b = np.minimum(z[k][t[:, None] + LAGS], r * first + 2)
-            c = np.minimum(z[k][t[:, None] + 2 * LAGS], r * r * first + 2)
+            c = np.minimum(z[k][t[:, None] + second], r * r * first + 2)
             a = first + r * b + r * r * c
             s = s + a**2 / (1 + r**2 + r**4)
         best = np.maximum(best, s.max(1))
@@ -141,7 +144,11 @@ def main():
     p.add_argument("--known", type=float)
     p.add_argument("--slides", type=int, default=1000)
     p.add_argument("--trials", type=int, default=300)
+    p.add_argument("--shrink", type=float, default=0.97, help="each gap of the fakes relative to the one before")
     a = p.parse_args()
+    if a.shrink < 0.95:  # then search for shrinking gaps as well
+        global SHRINKS
+        SHRINKS = (1.0, 0.9, 0.8, 0.7, 0.6)
     rng = np.random.default_rng(1)
     (xh, badh, t0), (xl, badl, t1) = read(a.h1), read(a.l1)
     assert t0 == t1 and len(xh) == len(xl)
@@ -200,7 +207,7 @@ def main():
         """One fake at network SNR `level` (first burst alone). Returns plain, echo, echo gain."""
         c = rng.choice(free)
         f0 = np.exp(rng.uniform(np.log(70), np.log(600)))
-        h = train(f0, rng.uniform(0.015, 0.150), ratio, rng.uniform(0, 2 * np.pi), 0.97)
+        h = train(f0, rng.uniform(0.015, 0.150), ratio, rng.uniform(0, 2 * np.pi), a.shrink)
         one = wavelet(f0)
         f = np.fft.rfftfreq(SEG, 1 / FS)
         rel = rng.uniform(0.7, 1.4)

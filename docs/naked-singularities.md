@@ -119,6 +119,8 @@ time-shifted data for each file. Share found, plain / echo test, when the first 
   for first bursts of SNR 8 to 12.
 * **As a second look at a burst already found, it helps if the copies are strong.** At SNR 15 it tells a train from a single burst in 99 to 100% of cases for copies x 0.7, in 43 to 82% for x 0.5, and in 3 to 14%
   for x 0.35, with 1% of single bursts mistaken for a train.
+* **Shrinking gaps change nothing.** With each gap 25% shorter than the one before (`--shrink 0.75`), and a search that allows for it, the results are about the same: strong copies at SNR 12 are
+  found in 96 / 98, 33 / 6, 13 / 1 and 78 / 20%. The idea to test this came from PR 76.
 * **Limits:** four hours are a small sample of LIGO's glitches. The echo shape is our guess. Two protections (both detectors about equally loud, no copy louder than expected) were added
   after seeing the 2015 file; the other three were run once, unchanged. A better test may exist, but the paper gives nothing to tune it on.
 
