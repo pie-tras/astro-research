@@ -7,7 +7,7 @@ The physics that is still missing, and the plan for getting it, are in [visible-
 
 **Short answer.** Not with Gaia, Roman or ZTF. The collapse in the paper is made of gravitational waves only, so there is nothing to photograph, and the papers
 predict no flash: light from near the singularity arrives ever redder. The data that could show such an event is the public record of LIGO, Virgo and KAGRA.
-Even there we lack a predicted signal shape and a reason for nature to make one. We tried a [pilot on four hours of that data](#pilot-on-real-ligo-data): a test for repeating bursts mostly
+Even there we lack a predicted signal shape (we made [six plausible ones](#reference-signals) to test with) and a reason for nature to make one. We tried a [pilot on four hours of that data](#pilot-on-real-ligo-data): a test for repeating bursts mostly
 finds fewer than a plain burst search, so we advise against a large search until someone publishes a waveform. Nothing in the running Gaia search should change.
 
 ## What the paper claims
@@ -44,7 +44,7 @@ Papers I and V describe different collapses, so their results cannot simply be a
   This assumes that wave height follows the size of the source.
 * **Ringing decides nothing.** Objects without a horizon [can ring like a black hole at first](https://arxiv.org/abs/1608.08637), and in paper VI a visible singularity can come with a black hole.
 
-So our working guess is a short burst, perhaps with one or two weaker copies. That is vague, and short glitches in the detectors look alike.
+So our working guess is a short burst that fades quickly, perhaps with one or two weaker copies. Short glitches in the detectors look alike. [Reference signals](#reference-signals) turns this into six concrete shapes.
 
 ## Which instrument, for which mass
 
@@ -125,6 +125,7 @@ time-shifted data for each file. Those days reuse the same hour of noise. Share 
   for first bursts of SNR 9 to 12.
 * **As a second look at a burst already found, it works well on clean signals.** At SNR 15 it recognizes at least 99% of trains with copies x 0.5 or x 0.7, and 69 to 87% with x 0.35. Of fresh single
   bursts, 0.6 to 1.7% are mistaken for a train (4 to 12 of about 700 in each file; the aim was 1%). **Not tested:** whether it mistakes real groups of glitches, or mergers, for trains.
+  This holds only for copies that arrive clearly apart. It fails on most of the [reference signals](#reference-signals), whose echoes run into each other.
 * **The gaps matter.** If each gap is 25% shorter than the one before (`--shrink 0.75`), a test that also tries shorter gaps finds 289 trains that the equal-gap test misses, and loses 17. With strong copies at SNR 12 it finds
   99, 46, 51 and 36% in the four files. In the three files from 2019-20 that is still less than the plain search (80, 71 and 85%).
 
@@ -146,13 +147,63 @@ pip install numpy h5py
 python3 python/collapse_pilot.py H.hdf5 L.hdf5 --known 1126259462.4    # files: gwosc.org, event page, 4 kHz, 4096 s
 ```
 
+## Reference signals
+
+Nobody has calculated the gravitational waves of a visible collapse. These six shapes are **plausible, not predicted**, and we cannot say how likely each one is.
+They are there to test searches and to compare with an unexplained burst.
+
+![Six reference signals: two computed from a scalar field collapse, four built from echo and arrival rules](assets/collapse-signals.png)
+
+| Shape | What is known | What we guessed |
+| --- | --- | --- |
+| `scalar`, `scalar-hole` | Computed by solving Einstein's equations with a scalar field, the textbook case of a collapse at the edge of a black hole | That gravitational waves look similar. This case is perfectly round, and a round collapse sends out no gravitational waves |
+| `fast` | Simulations of collapsing gravitational waves shrink [1.6 to 1.8 times per echo](https://arxiv.org/abs/2305.17171), roughly and not in every case | One full, smooth wave per echo, as strong as the source is small, arriving at the rate it was sent |
+| `slow` | Paper I: in most directions the gaps shrink more slowly than any power | The same echoes; the exact law, 1/(1 + age) |
+| `even` | Paper VI, at the edge of being hidden: the time of arrival grows without end, like a logarithm | The same echoes |
+| `slow-hole` | A black hole [rings at a known rate](https://arxiv.org/abs/gr-qc/9909058) | It forms after three echoes and rings at the pitch reached |
+
+**Is the computed one right?** `python/collapse_scalar.py` gives an echo period of 3.445 (published: 3.44) and a scaling exponent of 0.371 (published: 0.374), and the wave carries away the mass that is lost to within 0.1%.
+[Pürrer, Husa and Aichelburg](https://arxiv.org/abs/gr-qc/0411078) computed the same kind of far-away signal in 2004. At a pitch of 100 Hz it belongs to about 70 Suns.
+
+**What they have in common.** The loudest swing comes near the start. Then the pitch rises while the strength falls. A merger does the opposite before its end: pitch and strength rise together.
+
+**Can they be told from ordinary events?** Best agreement (1 is identical) in real LIGO noise, over pitches of 60 to 480 Hz, when the ordinary event may have any mass, pitch and length:
+
+| Shape | Plain pulse | Ringing black hole | Merger, 60 to 120 Hz | Merger, 240 to 480 Hz |
+| --- | --- | --- | --- | --- |
+| `scalar` | 0.95 to 0.99 | 0.85 to 0.98 | 0.80 to 0.93 | 0.46 to 0.62 |
+| `scalar-hole` | 0.99 | 0.90 to 0.98 | 0.83 to 0.96 | 0.46 to 0.63 |
+| `fast` | 0.84 to 0.94 | 0.73 to 0.89 | 0.89 to 0.92 | 0.38 to 0.67 |
+| `slow` | 0.83 to 0.92 | 0.72 to 0.88 | 0.90 to 0.93 | 0.39 to 0.67 |
+| `even` | 0.94 to 0.95 | 0.98 to 0.99 | 0.76 to 0.86 | 0.31 to 0.57 |
+| `slow-hole` | 0.84 to 0.92 | 0.73 to 0.88 | 0.90 to 0.95 | 0.39 to 0.67 |
+
+* An agreement of 0.9 needs an SNR of about 9 to tell the two apart, 0.95 about 13, and 0.99 about 28.
+* **`fast` and `slow` are the useful ones.** A burst of SNR 12 to 15 can show that it is not a plain pulse, a ringing black hole or a merger.
+* **The computed shapes look like a plain pulse,** and so do many glitches. Only a very loud one would stand out.
+* **The end hides in the noise.** `scalar` and `scalar-hole` agree to 0.99, and so do `fast`, `slow` and `slow-hole`. So even a clear detection would not show whether the singularity was visible or a black hole had closed over it.
+
+**Would our searches find them?** We hid 150 of each in the same four files as above, at one false alarm a day.
+
+* The plain burst search finds 96 to 100% at a total SNR of 15. At SNR 12 it finds 71 to 89% in the 2015 file and 17 to 49% in the other three.
+* The echo test as a second look recognizes at most 5% at SNR 15, because the echoes touch. Only `even` does better, with 33 to 39%.
+* So the search itself needs no new shape: a plain pulse catches most of each signal. The shapes matter afterwards, to ask whether an unexplained burst fits one of them better than an ordinary event.
+
+**Limits.** The mergers compared have two black holes on circular orbits with spins along the orbit; tilted or stretched orbits can look different. We did not compare with real glitches. All shapes carry a single wave pattern on the sky.
+
+```sh
+python3 python/collapse_signals.py export slow --pitch 120 --out slow.csv    # any shape and pitch, 4096 Hz
+python3 python/collapse_signals.py compare H.hdf5                            # the table; pip install h5py scipy lalsuite
+python3 python/collapse_pilot.py H.hdf5 L.hdf5 --shapes                      # hide them in real noise
+```
+
 ## Steps, and when to stop
 
 | Step | Work | Stop if | State |
 | --- | --- | --- | --- |
 | 1 | Read the 32 s around one known merger (GW150914) from both detectors, whiten it and recover it at its published time | We cannot recover it | Done, recovered |
-| 2 | Add artificial echo trains to real noise. Measure how often we find them and how often we mistake a merger or glitch for one | The echo test does no better than a plain burst search | Done. **As a search, this echo test does worse, so no large search.** As a second look it works on clean signals |
-| 3 | Look at the published burst candidates and unexplained triggers, not at all data | None is left after the filters. This is the likely outcome, and still gives a limit | Possible with the second look, but first test it on real groups of glitches and on mergers |
+| 2 | Add artificial echo trains to real noise. Measure how often we find them and how often we mistake a merger or glitch for one | The echo test does no better than a plain burst search | Done. **As a search, this echo test does worse, so no large search.** As a second look it works only if the copies arrive clearly apart |
+| 3 | Look at the published burst candidates and unexplained triggers, not at all data | None is left after the filters. This is the likely outcome, and still gives a limit | Possible by comparing each burst with the [reference signals](#reference-signals), a merger and common glitches |
 | 4 | Search one full run | Step 2 shows no gain | Not justified |
 | 5 | Compare a surviving candidate with Fermi, then ZTF and Rubin | | No candidate |
 

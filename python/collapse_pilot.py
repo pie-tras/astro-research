@@ -4,7 +4,7 @@ Both searches rank pairs of excess power in the two detectors. They do not test 
 waves agree in phase, as a real coherent search does. Method and result: docs/naked-singularities.md. Needs numpy and h5py, and one 4096 s file at 4 kHz
 of each LIGO detector from https://gwosc.org, covering the same time.
 
-    python3 python/collapse_pilot.py H.hdf5 L.hdf5 [--known GPS] [--shrink 0.75]
+    python3 python/collapse_pilot.py H.hdf5 L.hdf5 [--known GPS] [--shrink 0.75] [--shapes]
 
 --known is the time of a merger in the files: it is recovered first and then kept out of the noise.
 """
@@ -13,6 +13,8 @@ import hashlib
 
 import h5py
 import numpy as np
+
+import collapse_signals
 
 FS = 4096
 Q = 3.0  # short bursts: about one cycle either side of the peak
@@ -173,6 +175,7 @@ def main():
     p.add_argument("--trials", type=int, default=150)
     p.add_argument("--controls", type=int, default=800, help="single bursts to set the second look, and as many to test it")
     p.add_argument("--shrink", type=float, default=0.97, help="each gap of the fakes relative to the one before")
+    p.add_argument("--shapes", action="store_true", help="also hide the reference signals of collapse_signals.py")
     a = p.parse_args()
     rng = np.random.default_rng(1)
     (xh, badh, t0), (xl, badl, t1) = read(a.h1, "H1"), read(a.l1, "L1")
@@ -239,8 +242,8 @@ def main():
     free = np.flatnonzero(usable(flagged[0], 2 * PAD) & usable(flagged[1], 2 * PAD))
     free = free[(free > SEG) & (free < n - SEG)]
 
-    def trial(ratio, level):
-        """One fake at network SNR `level` (first burst alone).
+    def trial(ratio, level, name=None):
+        """One fake at network SNR `level` (first burst alone, or all of the named reference signal).
 
         Returns the loudest plain and echo scores, and the echo score (equal gaps) of the loudest
         plain pair minus its plain score, both squared, which is what a second look can use.
@@ -249,6 +252,8 @@ def main():
         f0 = np.exp(rng.uniform(np.log(70), np.log(600)))
         h = train(f0, rng.uniform(max(0.015, 3 * Q / (np.sqrt(2) * np.pi * f0) / a.shrink), 0.150), ratio, rng.uniform(0, 2 * np.pi), a.shrink)
         one = wavelet(f0)
+        if name:  # sample() puts the strongest swing in the middle; move it to time 0 as in train()
+            one = h = np.fft.rfft(np.roll(collapse_signals.sample(name, f0, SEG), SEG // 2)) / FS
         f = np.fft.rfftfreq(SEG, 1 / FS)
         rel = rng.uniform(0.7, 1.4)
         dt = rng.uniform(-0.01, 0.01)
@@ -306,6 +311,14 @@ def main():
             row += "{:7.0f}/{:3.0f}/{:3.0f}".format(*hit.mean(0) * 100) + f" {x:3}/{y:<3}"
         print(f"copies x {ratio:<9} {row}")
     print(f"same trains: {wins[0]} found only when shrinking gaps are searched too, {wins[1]} only without")
+    if a.shapes:
+        print("\nReference signals, by total SNR: found by the plain search, % / taken for a train / found")
+        for name in collapse_signals.SHAPES:
+            row = ""
+            for v in levels:
+                r = np.array([trial(0, v, name) for _ in range(a.trials)])
+                row += f"{(r[:, 0] > cuts[0]).mean() * 100:10.0f}" + " {:3}/{:<3}".format(*told(r))
+            print(f"{name:<12}{row}")
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@ needed for checking and benchmarks.
 | `python/lens_validate.py`, `lens_known.py`, `lens_bench.py` | Check and time the [microlensing fit](microlensing.md) |
 | `python/ztf_validate.py`, `python/ztf_stars.py`, `python/ztf_dips.py` | Checks and times the ZTF reader; fetches single stars; tests whether Gaia dips repeat in [ZTF](ztf.md) |
 | `python/photdata_validate.py` | Compares `photdata` with astropy and times both |
-| `python/collapse_reach.py`, `collapse_pilot.py`, `test_collapse_pilot.py` | Estimate [how far gravitational waves from a collapse](naked-singularities.md) could be seen; test a search for them in LIGO data |
+| `python/collapse_reach.py`, `collapse_pilot.py`, `collapse_signals.py`, `collapse_scalar.py` and their tests | Estimate [how far gravitational waves from a collapse](naked-singularities.md) could be seen; test a search for them in LIGO data |
 | `python/quiet_dips.py`, `quiet_dips_check.py` | Find [single dips of quiet stars](rare-events.md#3-shallow-or-short-dips) in the results of a run, and test that |
 | `python/vet_check.py`, `pixel_check.py`, `diffphot_residuals.py` | Tests of the [event filter](event-filter.md) |
 | `python/precovery.py`, `decam_relay.py`, `test_precovery.py` | Find a mover in [years of older images](precovery.md); copy those images; test both |
