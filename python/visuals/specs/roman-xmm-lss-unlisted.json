@@ -349,7 +349,7 @@
   },
   {
    "when": "2027-01-01T03:57",
-   "text": "The maps can now show how far the three orbits could be off. That is 0.3 au at most, too little to see, so a button enlarges it 100 times."
+   "text": "For the three bodies with an orbit, a graph beside the map now shows how far off the distance could be in each year, and which years have images."
   }
  ]
 }

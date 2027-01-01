@@ -14,7 +14,7 @@ from matplotlib.collections import LineCollection
 from PIL import Image
 
 from blink import animate
-from kepler import eccentric, line_error, on_day, on_ellipse
+from kepler import distance_error, eccentric, on_day, on_ellipse
 from style import FAINT, FIND, GROUND, INK, KNOWN, SOFT, save
 
 HERE = Path(__file__).parent
@@ -22,6 +22,7 @@ TILT = np.radians(23.4392911)
 # How many formal errors the distance of a body without an orbit is given. Of our distances from a few days of Roman images, seven can be
 # compared with an orbit from years of data. They miss by 0.1 to 2.6 formal errors, so one error says too little. See docs/visuals.md.
 ERRORS = 3
+YEARS = 1980, 2061  # of the graph that shows how well an orbit gives the distance
 # JPL's approximate elements, J2000, good to a fraction of a degree: a, e, i, mean longitude, longitude of perihelion, node, degrees a century
 PLANETS = {
     "Earth": (1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0.0, 35999.37244981),
@@ -122,9 +123,6 @@ def scene(spec, work):
             if q["name"] in k.index:
                 w = k.loc[q["name"]]
                 q["orbit"] = ellipse(w.a, w.e, w.i, w.om, w.w, 361).round(3).tolist()
-                if q["name"] in known:
-                    off = ERRORS * line_error(w, known[q["name"]]["covariance"], np.linspace(0, 2 * np.pi, 361))
-                    q["spread"], q["spread_most"] = off.round(5).tolist(), round(float(np.linalg.norm(off, axis=1).max()), 3)
                 # Without an error the catalog itself calls the orbit unsettled.
                 q["rough"] = bool(pd.isna(w.get("a_error", np.nan)))
                 m, place = on_day(w, day)
@@ -136,6 +134,10 @@ def scene(spec, work):
                 q["images_au"], q["images_err"] = q["au"], q.pop("err")
                 del q["near"], q["far"]
                 q["at"], q["au"] = place.round(3).tolist(), round(float(np.linalg.norm(place)), 2)
+                if b := known.get(q["name"]):
+                    off = lambda t: ERRORS * distance_error(b["at"], b["epoch_mjd"], b["covariance"], t)
+                    q["certain"] = {"from": YEARS[0], "au": off(51544.5 + (np.arange(*YEARS) - 2000) * 365.25).round(5).tolist(), "today": round(float(off([day])[0]), 5),
+                                    "images": b.get("images", []), "span": b.get("span")}
     s["bodies"] = known_bodies(work, day).round(1).tolist()
     return s
 
@@ -360,8 +362,6 @@ def run(spec, work, out, skydex, turning=True):
             text += " For the others only direction and distance are known, the distance within the red bar."
     else:
         text = "Only direction and distance are measured, the distance within the red bar. The orbits are not known, so none are drawn."
-    if off := [q["spread_most"] for q in drawn if "spread_most" in q]:
-        text += f"\nThe {'solid ' if any(q['rough'] for q in drawn) else ''}orbits could be off by up to {max(off):.1f} au, less than the width of the lines."
     head(fig, 0.47, 0.97, f"How far: {span} from the Sun", text + "\nGray dots: known distant bodies on the same day. Thin upright lines: from each object to the planets' plane.")
     ax = fig.add_axes([0.46, 0.0, 0.54, 0.87])
     flat = solar(ax, s, side_on(s), 33)

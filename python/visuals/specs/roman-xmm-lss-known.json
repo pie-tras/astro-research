@@ -188,7 +188,7 @@
   },
   {
    "when": "2027-01-01T03:57",
-   "text": "The maps can now show how far two of the orbits could be off, with a button that enlarges the error 100 times. For 2025 VG39 and 2025 WX46 the catalog gives no error."
+   "text": "A graph beside the map now shows how far off the distance could be in each year, for the two orbits whose error is known. For 2025 VG39 and 2025 WX46 the catalog gives none."
   }
  ]
 }
