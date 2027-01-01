@@ -68,6 +68,10 @@ pub struct App {
     min_snr: f64,
     /// Events that pass the filter, most significant first.
     listed: Vec<usize>,
+    /// Last known position of `self.event` in `listed`, so navigation keeps its place if labeling filters it out.
+    last_listed_pos: Option<usize>,
+    /// Number of events in `self.source` that currently have a human verdict.
+    labeled_in_source: usize,
     page: usize,
     event: Option<usize>,
     scroll_to_event: bool,
@@ -138,6 +142,8 @@ impl App {
             vet_statuses,
             min_snr: 0.0,
             listed: Vec::new(),
+            last_listed_pos: None,
+            labeled_in_source: 0,
             page: 0,
             event: None,
             scroll_to_event: false,
@@ -157,6 +163,7 @@ impl App {
             table: false,
             revealed: None,
         };
+        app.refresh_labeled_count();
         app.apply_filter();
         if let Some(&first) = app.listed.first() {
             app.select_event(first);
@@ -177,8 +184,27 @@ impl App {
             let e = &self.source.events()[i];
             self.note_draft = self.labels.get(e).map_or(String::new(), |v| v.note.clone());
         }
+        self.refresh_labeled_count();
         self.apply_filter();
         self
+    }
+
+    fn refresh_labeled_count(&mut self) {
+        self.labeled_in_source = if self.labels.count() == 0 {
+            0
+        } else {
+            self.source.events().iter().filter(|e| self.labels.get(e).is_some()).count()
+        };
+    }
+
+    /// Persists any edited vetting note on the currently selected labeled event before switching away.
+    fn flush_note(&mut self) {
+        let Some(i) = self.event else { return };
+        let Some(e) = self.source.events().get(i).cloned() else { return };
+        let Some(v) = self.labels.get(&e) else { return };
+        if v.note != self.note_draft.trim() {
+            self.set_label(v.label);
+        }
     }
 
     /// Current human verdict for an event index, if any.
@@ -195,10 +221,12 @@ impl App {
     pub fn set_label(&mut self, label: Label) {
         let Some(i) = self.event else { return };
         let e = self.source.events()[i].clone();
-        let _ = self.labels.set(&e, label, self.note_draft.clone());
-        self.note_draft = self.labels.get(&e).map_or(String::new(), |v| v.note.clone());
-        if self.status_filter_depends_on_labels() || !self.filter.is_empty() {
-            self.apply_filter();
+        if self.labels.set(&e, label, self.note_draft.clone()).is_ok() {
+            self.note_draft = self.labels.get(&e).map_or(String::new(), |v| v.note.clone());
+            self.refresh_labeled_count();
+            if self.status_filter_depends_on_labels() || !self.filter.is_empty() {
+                self.apply_filter();
+            }
         }
     }
 
@@ -206,10 +234,12 @@ impl App {
     pub fn clear_label(&mut self) {
         let Some(i) = self.event else { return };
         let e = self.source.events()[i].clone();
-        let _ = self.labels.clear(&e);
-        self.note_draft.clear();
-        if self.status_filter_depends_on_labels() || !self.filter.is_empty() {
-            self.apply_filter();
+        if self.labels.clear(&e).is_ok() {
+            self.note_draft.clear();
+            self.refresh_labeled_count();
+            if self.status_filter_depends_on_labels() || !self.filter.is_empty() {
+                self.apply_filter();
+            }
         }
     }
 
@@ -220,6 +250,7 @@ impl App {
                 let e = &self.source.events()[i];
                 self.note_draft = self.labels.get(e).map_or(String::new(), |v| v.note.clone());
             }
+            self.refresh_labeled_count();
             if self.status_filter_depends_on_labels() || !self.filter.is_empty() {
                 self.apply_filter();
             }
@@ -233,7 +264,10 @@ impl App {
             return;
         }
         let events = self.source.events();
-        let start = self.listed.iter().position(|e| Some(*e) == self.event).map_or(0, |p| (p + 1) % n);
+        let start = match self.listed.iter().position(|e| Some(*e) == self.event) {
+            Some(p) => (p + 1) % n,
+            None => self.last_listed_pos.unwrap_or(0) % n,
+        };
         for offset in 0..n {
             let idx = self.listed[(start + offset) % n];
             if self.labels.get(&events[idx]).is_none() {
@@ -300,12 +334,23 @@ impl App {
             }
             self.listed.push(i);
         }
+        if let Some(cur) = self.event {
+            if let Some(pos) = self.listed.iter().position(|&e| e == cur) {
+                self.last_listed_pos = Some(pos);
+            } else if let Some(pos) = self.last_listed_pos {
+                self.last_listed_pos = Some(pos.min(self.listed.len()));
+            }
+        } else {
+            self.last_listed_pos = None;
+        }
         let pages = self.listed.len().div_ceil(PAGE_SIZE).max(1);
         self.page = self.page.min(pages - 1);
     }
 
     pub fn select_event(&mut self, event: usize) {
+        self.flush_note();
         self.event = Some(event);
+        self.last_listed_pos = self.listed.iter().position(|&e| e == event);
         self.limits.clear();
         self.frames.clear_failed();
         self.hidden_bands.clear();
@@ -372,8 +417,13 @@ impl App {
     }
 
     fn step_event(&mut self, by: isize) {
-        let at = self.listed.iter().position(|e| Some(*e) == self.event);
-        let next = at.map_or(0, |i| i.saturating_add_signed(by));
+        let next = match self.listed.iter().position(|e| Some(*e) == self.event) {
+            Some(i) => i.saturating_add_signed(by),
+            None => {
+                let p = self.last_listed_pos.unwrap_or(0).min(self.listed.len());
+                if by > 0 { p.saturating_add((by - 1) as usize) } else { p.saturating_add_signed(by) }
+            }
+        };
         if let Some(&event) = self.listed.get(next).filter(|e| Some(**e) != self.event) {
             self.select_event(event);
             self.scroll_to_event = true;
@@ -517,8 +567,8 @@ impl App {
             self.apply_filter();
         }
         ui.horizontal(|ui| {
-            let summary = if self.labels.count() > 0 {
-                format!("{} of {} · {} labeled", self.listed.len(), self.source.events().len(), self.labels.count())
+            let summary = if self.labeled_in_source > 0 {
+                format!("{} of {} · {} labeled", self.listed.len(), self.source.events().len(), self.labeled_in_source)
             } else {
                 format!("{} of {} events", self.listed.len(), self.source.events().len())
             };
@@ -644,28 +694,32 @@ impl App {
                     jump_unlabeled = true;
                 }
                 let note_resp = ui.add(TextEdit::singleline(&mut self.note_draft).hint_text("Vetting note…").desired_width(180.0));
-                if (note_resp.lost_focus() && active_label.is_some()) || (note_resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))) {
+                if note_resp.lost_focus() && active_label.is_some() {
                     commit_note = true;
                 }
                 if let Some(err) = self.labels.last_error() {
                     ui.label(RichText::new(err).color(Color32::from_rgb(0xe7, 0x4c, 0x3c)));
                 } else if let Some(path) = self.labels.path() {
                     let name = path.file_name().map_or("labels.jsonl".into(), |n| n.to_string_lossy().into_owned());
-                    ui.weak(format!("Saving to {name}")).on_hover_text(path.display().to_string());
+                    let skipped = self.labels.skipped_lines();
+                    let status = if skipped > 0 {
+                        format!("Saving to {name} ({skipped} skipped)")
+                    } else {
+                        format!("Saving to {name}")
+                    };
+                    ui.weak(status).on_hover_text(path.display().to_string());
                 } else {
                     ui.weak("(in-memory; pass --labels PATH to save)");
                 }
             });
-            if let Some(l) = chosen {
+            if clear {
+                self.clear_label();
+            } else if undo {
+                self.undo_label();
+            } else if let Some(l) = chosen {
                 self.set_label(l);
             } else if commit_note && let Some(l) = active_label {
                 self.set_label(l);
-            }
-            if clear {
-                self.clear_label();
-            }
-            if undo {
-                self.undo_label();
             }
             if jump_unlabeled {
                 self.next_unlabeled();

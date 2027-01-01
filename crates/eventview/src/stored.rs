@@ -19,7 +19,7 @@ use photdata::time::EPOCH_MJD;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// Options controlling how a photometry store is opened.
 #[derive(Clone, Copy, Debug, Default)]
@@ -37,6 +37,11 @@ struct Curved {
     time: (f64, f64),
 }
 
+struct ObjectsIndex {
+    by_source: HashMap<(String, i64), Vec<i64>>,
+    by_object: HashMap<i64, Vec<(String, i64)>>,
+}
+
 pub struct Stored {
     store: Store,
     runs: Runs,
@@ -45,6 +50,7 @@ pub struct Stored {
     curved: Vec<Curved>,
     left_out: usize,
     has_objects: bool,
+    objects: Mutex<Option<ObjectsIndex>>,
     links: Vec<Row>,
     listed: Vec<Link>,
     /// Row of `events` by event_id.
@@ -60,6 +66,11 @@ fn hypothesis(name: &str, known: bool) -> &str {
         "same_object" => "Same star, several telescopes",
         other => other,
     }
+}
+
+fn rank_snr(v: f64) -> f64 {
+    let s = v.abs();
+    if s.is_nan() { f64::NEG_INFINITY } else { s }
 }
 
 impl Stored {
@@ -112,7 +123,7 @@ impl Stored {
                 rest.push((id[i], event, Curved { dataset, source_id, band, time: (start[i], end[i]) }));
             }
         }
-        rest.sort_by(|a, b| b.1.significance.total_cmp(&a.1.significance));
+        rest.sort_by(|a, b| rank_snr(b.1.significance).total_cmp(&rank_snr(a.1.significance)));
         let left_out = match options.limit.filter(|&n| n > 0) {
             Some(max) => {
                 let extra = rest.len().saturating_sub(max);
@@ -147,12 +158,41 @@ impl Stored {
                 expected_false: Some(l.expected_false).filter(|f| f.is_finite()),
             })
             .collect();
-        Ok(Stored { store, runs, events, curved, left_out, has_objects, links, listed, place })
+        Ok(Stored { store, runs, events, curved, left_out, has_objects, objects: Mutex::new(None), links, listed, place })
     }
 
     /// Number of weaker image-less events omitted due to `StoreOptions::limit`.
     pub fn left_out(&self) -> usize {
         self.left_out
+    }
+
+    /// Lazily loads and indexes `Table::Objects`, excluding contaminating `"blend"` neighbors.
+    fn objects_index(&self) -> Result<std::sync::MutexGuard<'_, Option<ObjectsIndex>>> {
+        let mut guard = self.objects.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.is_none() {
+            let mut by_source: HashMap<(String, i64), Vec<i64>> = HashMap::new();
+            let mut by_object: HashMap<i64, Vec<(String, i64)>> = HashMap::new();
+            for b in self.store.read(Table::Objects, None, &["object_id", "dataset", "source_id", "relation"], None)? {
+                let (oid, ds, sid, rel) = (ids(&b, "object_id")?, texts(&b, "dataset")?, ids(&b, "source_id")?, texts(&b, "relation")?);
+                for i in 0..oid.len() {
+                    if rel[i].as_deref() == Some("blend") {
+                        continue;
+                    }
+                    let Some(d) = &ds[i] else { continue };
+                    let pair = (d.clone(), sid[i]);
+                    let oids = by_source.entry(pair.clone()).or_default();
+                    if !oids.contains(&oid[i]) {
+                        oids.push(oid[i]);
+                    }
+                    let members = by_object.entry(oid[i]).or_default();
+                    if !members.contains(&pair) {
+                        members.push(pair);
+                    }
+                }
+            }
+            *guard = Some(ObjectsIndex { by_source, by_object });
+        }
+        Ok(guard)
     }
 
     /// Finds `(dataset, source_id)` members matched to `(dataset, source_id)` via `Table::Objects`.
@@ -161,27 +201,18 @@ impl Stored {
         if !self.has_objects {
             return Ok(targets);
         }
-        let mut obj_ids: Vec<i64> = Vec::new();
-        for b in self.store.read(Table::Objects, None, &["object_id", "dataset", "source_id"], Some(("source_id", &[source_id])))? {
-            let (oid, ds, sid) = (ids(&b, "object_id")?, texts(&b, "dataset")?, ids(&b, "source_id")?);
-            for i in 0..oid.len() {
-                if sid[i] == source_id && ds[i].as_deref() == Some(dataset) {
-                    obj_ids.push(oid[i]);
-                }
-            }
-        }
-        if obj_ids.is_empty() {
+        let guard = self.objects_index()?;
+        let Some(index) = guard.as_ref() else {
             return Ok(targets);
-        }
-        obj_ids.sort_unstable();
-        obj_ids.dedup();
-        for b in self.store.read(Table::Objects, None, &["object_id", "dataset", "source_id"], Some(("object_id", &obj_ids)))? {
-            let (ds, sid) = (texts(&b, "dataset")?, ids(&b, "source_id")?);
-            for i in 0..sid.len() {
-                if let Some(d) = &ds[i] {
-                    let pair = (d.clone(), sid[i]);
-                    if !targets.contains(&pair) {
-                        targets.push(pair);
+        };
+        let Some(obj_ids) = index.by_source.get(&(dataset.to_string(), source_id)) else {
+            return Ok(targets);
+        };
+        for oid in obj_ids {
+            if let Some(members) = index.by_object.get(oid) {
+                for pair in members {
+                    if !targets.contains(pair) {
+                        targets.push(pair.clone());
                     }
                 }
             }
@@ -516,26 +547,108 @@ mod tests {
         // Points at time=20.0 (MJD = EPOCH_MJD + 20.0) are marked detected across all three bands.
         assert_eq!(epochs.iter().filter(|e| e.detected).count(), 3);
 
-        // Now add Objects cross-match linking Gaia 42 and ZTF 99 into object_id 777.
+        // Now add Objects cross-match linking Gaia 42 and ZTF 99 into object_id 777,
+        // plus a contaminating ZTF 100 "blend" neighbor sharing object_id 777 that must be excluded.
+        let blend_meas = Table::Measurements
+            .batch(vec![
+                ("dataset", same("ztf", 2)),
+                ("source_id", i64s([100, 100])),
+                ("band", strings(["zr", "zr"])),
+                ("time", f64s([16.0, 22.0])),
+                ("flux", f64s([9000.0, 9100.0])),
+                ("flux_err", f64s([5.0, 5.0])),
+                ("flag", i32s([0, 0])),
+            ])
+            .unwrap();
+        store.write(Table::Measurements, &origin("ztf", "s1"), &blend_meas).unwrap();
+
+        let blend_event = Table::Events
+            .batch(vec![
+                ("event_id", i64s([1002])),
+                ("healpix29", i64s([2])),
+                ("dataset", same("ztf", 1)),
+                ("band", same("zr", 1)),
+                ("search", same("dip", 1)),
+                ("kind", same("dip", 1)),
+                ("source_id", i64_opt([Some(100)])),
+                ("ra", f64s([120.0])),
+                ("dec", f64s([-30.0])),
+                ("time_start", f64s([15.5])),
+                ("time_peak", f64s([16.0])),
+                ("time_end", f64s([16.5])),
+                ("snr", f64s([10.0])),
+                ("n_points", i32s([1])),
+                ("vet_status", string_opt([Some("pass")])),
+            ])
+            .unwrap();
+        store.write(Table::Events, &origin("ztf", "s0"), &blend_event).unwrap();
+
         let objects = Table::Objects
             .batch(vec![
-                ("object_id", i64s([777, 777])),
-                ("source_id", i64s([42, 99])),
-                ("dataset", strings(["gaia_dr4", "ztf"])),
-                ("band", strings(["G", "zr"])),
-                ("relation", strings(["anchor", "match"])),
-                ("probability", f64s([1.0, 0.99])),
+                ("object_id", i64s([777, 777, 777])),
+                ("source_id", i64s([42, 99, 100])),
+                ("dataset", strings(["gaia_dr4", "ztf", "ztf"])),
+                ("band", strings(["G", "zr", "zr"])),
+                ("relation", strings(["anchor", "match", "blend"])),
+                ("probability", f64s([1.0, 0.99, 0.01])),
             ])
             .unwrap();
         store.write(Table::Objects, &origin("cross", "s0"), &objects).unwrap();
 
         let stored_multi = Stored::open(root.clone()).unwrap();
+        assert_eq!(stored_multi.events().len(), 2);
+        // Event 0 (highest SNR 20.0) is Gaia 42: includes ZTF 99 match, excludes ZTF 100 blend.
         let epochs = stored_multi.epochs(0).unwrap();
         assert_eq!(epochs.len(), 8);
         let bands = crate::curve::bands(&epochs);
         assert_eq!(bands, vec!["gaia_dr4 G", "gaia_dr4 BP", "gaia_dr4 RP", "ztf zr"]);
+        assert!(epochs.iter().all(|e| e.flux < 5000.0), "blend star flux must not leak into matched band");
         assert!(epochs.windows(2).all(|w| w[0].mjd <= w[1].mjd));
         assert_eq!(epochs.iter().filter(|e| e.detected).count(), 4);
+
+        // Event 1 (SNR 10.0) is blend star ZTF 100: must not pull in anchor Gaia 42 or match ZTF 99.
+        let blend_epochs = stored_multi.epochs(1).unwrap();
+        assert_eq!(blend_epochs.len(), 2);
+        assert_eq!(crate::curve::bands(&blend_epochs), vec!["zr"]);
+        assert!(blend_epochs.iter().all(|e| e.flux >= 9000.0));
+
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn limit_demotes_nan_and_ranks_by_abs_snr() {
+        assert!(rank_snr(f64::NAN).total_cmp(&rank_snr(0.0)).is_lt());
+        assert!(rank_snr(-50.0).total_cmp(&rank_snr(20.0)).is_gt());
+
+        let root = std::env::temp_dir().join(format!("eventview-snr-rank-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let store = Store::new(&root);
+
+        let events = Table::Events
+            .batch(vec![
+                ("event_id", i64s([1, 2, 3, 4])),
+                ("healpix29", i64s([1, 2, 3, 4])),
+                ("dataset", same("gaia_dr4", 4)),
+                ("band", same("G", 4)),
+                ("search", same("dip", 4)),
+                ("kind", same("dip", 4)),
+                ("source_id", i64_opt([Some(1), Some(2), Some(3), Some(4)])),
+                ("ra", f64s([10.0; 4])),
+                ("dec", f64s([-20.0; 4])),
+                ("time_start", f64s([1.0; 4])),
+                ("time_peak", f64s([2.0; 4])),
+                ("time_end", f64s([3.0; 4])),
+                ("snr", f64s([2.0, 8.0, -50.0, 20.0])),
+                ("n_points", i32s([2; 4])),
+                ("vet_status", string_opt([Some("pass"); 4])),
+            ])
+            .unwrap();
+        store.write(Table::Events, &origin("gaia_dr4", "s0"), &events).unwrap();
+
+        let capped = Stored::open_with(root.clone(), StoreOptions { limit: Some(2), include_rejected: false }).unwrap();
+        let kept_ids: Vec<&str> = capped.events().iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(kept_ids, vec!["3", "4"]);
+        assert_eq!(capped.left_out(), 2);
 
         std::fs::remove_dir_all(&root).unwrap();
     }

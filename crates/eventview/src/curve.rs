@@ -123,6 +123,18 @@ fn describe(e: &Epoch, event: &Event, scale: Option<f64>) -> String {
     format!("{value}{snr}\n{}  MJD {:.5} {}{flag}", e.band, e.mjd, event.time_scale)
 }
 
+fn can_normalize_visible(epochs: &[Epoch], medians: &HashMap<String, f64>, opts: &PlotOptions<'_>) -> bool {
+    if !opts.relative_by_band {
+        return false;
+    }
+    let visible_bands_with_usable: HashSet<&str> = epochs
+        .iter()
+        .filter(|e| e.usable() && !opts.hidden.contains(&e.band))
+        .map(|e| e.band.as_str())
+        .collect();
+    !visible_bands_with_usable.is_empty() && visible_bands_with_usable.iter().all(|b| medians.contains_key(*b))
+}
+
 /// Draws the graph. Returns the epoch that was clicked.
 pub fn graph(ui: &mut Ui, id: usize, event: &Event, epochs: &[Epoch], bands: &[String], selected: usize, opts: &PlotOptions<'_>) -> Option<usize> {
     let origin = epochs.first()?.mjd.floor();
@@ -131,14 +143,15 @@ pub fn graph(ui: &mut Ui, id: usize, event: &Event, epochs: &[Epoch], bands: &[S
     let pad = ((last - first) * 0.03).max(1e-3);
 
     let medians = if opts.relative_by_band { band_medians(epochs) } else { HashMap::new() };
-    let scale_of = |e: &Epoch| if opts.relative_by_band { medians.get(&e.band).copied() } else { None };
+    // Only switch to a dimensionless relative axis when every visible usable band can be normalized.
+    let normalized_any = can_normalize_visible(epochs, &medians, opts);
+    let scale_of = |e: &Epoch| if normalized_any { medians.get(&e.band).copied() } else { None };
     let scaled = |e: &Epoch| -> (f64, f64) {
         match scale_of(e) {
             Some(m) => (e.flux / m, e.flux_err / m),
             None => (e.flux, e.flux_err),
         }
     };
-    let normalized_any = opts.relative_by_band && !medians.is_empty();
     let baseline = if normalized_any {
         Some(1.0)
     } else if event.baseline.is_finite() {
@@ -151,7 +164,7 @@ pub fn graph(ui: &mut Ui, id: usize, event: &Event, epochs: &[Epoch], bands: &[S
     let (mut lo, mut hi) = baseline.map_or((f64::INFINITY, f64::NEG_INFINITY), |b| (b, b));
     for e in epochs.iter().filter(|e| e.usable() && !opts.hidden.contains(&e.band)) {
         let (y, err) = scaled(e);
-        let err = if err.is_finite() { err } else { 0.0 };
+        let err = if err.is_finite() { err.abs() } else { 0.0 };
         lo = lo.min(y - err);
         hi = hi.max(y + err);
     }
@@ -163,7 +176,8 @@ pub fn graph(ui: &mut Ui, id: usize, event: &Event, epochs: &[Epoch], bands: &[S
     let margin = 0.06 * (hi - lo);
 
     let y_label = if normalized_any { "Flux / band median".to_string() } else { event.flux_label.clone() };
-    let plot = Plot::new(("light curve", id, normalized_any))
+    let visible_mask: Vec<bool> = bands.iter().map(|b| !opts.hidden.contains(b)).collect();
+    let plot = Plot::new(("light curve", id, normalized_any, visible_mask))
         .x_axis_label(format!("Days since MJD {origin} ({})", event.time_scale))
         .y_axis_label(y_label)
         .default_x_bounds(first - pad, last + pad)
@@ -321,5 +335,12 @@ mod tests {
         assert_eq!(m.get("G"), Some(&110.0));
         assert_eq!(m.get("BP"), Some(&50.0));
         assert!(!m.contains_key("DIFF"), "non-positive median must not normalize");
+
+        // While non-positive DIFF is visible, do not mix dimensionless ratios with raw counts.
+        let mut hidden = HashSet::new();
+        assert!(!can_normalize_visible(&epochs, &m, &PlotOptions { hidden: &hidden, relative_by_band: true }));
+        // Hiding DIFF lets the remaining positive bands normalize cleanly.
+        hidden.insert("DIFF".into());
+        assert!(can_normalize_visible(&epochs, &m, &PlotOptions { hidden: &hidden, relative_by_band: true }));
     }
 }

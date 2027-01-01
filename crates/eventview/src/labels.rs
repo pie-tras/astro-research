@@ -10,7 +10,7 @@ use eframe::egui::Color32;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -170,7 +170,7 @@ impl LabelStore {
             let dataset = v.get("dataset").and_then(Value::as_str).unwrap_or_default().to_string();
             let key = (dataset, event_id.to_string());
             match v.get("label") {
-                Some(Value::Null) | None => {
+                Some(Value::Null) => {
                     self.verdicts.remove(&key);
                 }
                 Some(Value::String(s)) => match Label::parse(s) {
@@ -222,38 +222,44 @@ impl LabelStore {
         if self.verdicts.get(&key) == Some(&next) {
             return Ok(());
         }
-        let previous = self.verdicts.insert(key, next.clone());
-        self.history.push(UndoEntry { meta: meta.clone(), previous });
-        self.record(&meta, Some(&next))
+        self.record(&meta, Some(&next))?;
+        let previous = self.verdicts.insert(key, next);
+        self.history.push(UndoEntry { meta, previous });
+        Ok(())
     }
 
     /// Clears any verdict on `event`, recording a null-label entry in the append-only log.
     pub fn clear(&mut self, event: &Event) -> Result<()> {
         let meta = EventMeta::from_event(event);
         let key = meta.key();
-        let Some(previous) = self.verdicts.remove(&key) else {
+        if !self.verdicts.contains_key(&key) {
             return Ok(());
-        };
-        self.history.push(UndoEntry { meta: meta.clone(), previous: Some(previous) });
-        self.record(&meta, None)
+        }
+        self.record(&meta, None)?;
+        let previous = self.verdicts.remove(&key);
+        self.history.push(UndoEntry { meta, previous });
+        Ok(())
     }
 
     /// Reverts the last verdict change and appends the restored state to the log.
     /// Returns the `(dataset, event_id)` that was reverted, if any.
     pub fn undo(&mut self) -> Result<Option<(String, String)>> {
-        let Some(entry) = self.history.pop() else {
+        let Some(entry) = self.history.last() else {
             return Ok(None);
         };
-        let key = entry.meta.key();
-        match &entry.previous {
+        let meta = entry.meta.clone();
+        let previous = entry.previous.clone();
+        self.record(&meta, previous.as_ref())?;
+        self.history.pop();
+        let key = meta.key();
+        match previous {
             Some(v) => {
-                self.verdicts.insert(key.clone(), v.clone());
+                self.verdicts.insert(key.clone(), v);
             }
             None => {
                 self.verdicts.remove(&key);
             }
         }
-        self.record(&entry.meta, entry.previous.as_ref())?;
         Ok(Some(key))
     }
 
@@ -289,11 +295,25 @@ fn append_jsonl(path: &Path, meta: &EventMeta, verdict: Option<&Verdict>) -> Res
         "label": verdict.map(|v| v.label.as_str()),
         "note": verdict.map_or("", |v| v.note.as_str()),
     });
+    let mut needs_newline = false;
+    if let Ok(mut existing) = File::open(path)
+        && let Ok(stat) = existing.metadata()
+        && stat.len() > 0
+        && existing.seek(SeekFrom::End(-1)).is_ok()
+    {
+        let mut last = [0u8; 1];
+        if existing.read_exact(&mut last).is_ok() && last[0] != b'\n' {
+            needs_newline = true;
+        }
+    }
     let mut file = OpenOptions::new()
         .create(true)
         .append(true)
         .open(path)
         .with_context(|| format!("cannot write {}", path.display()))?;
+    if needs_newline {
+        writeln!(file)?;
+    }
     writeln!(file, "{line}")?;
     file.flush()?;
     Ok(())
@@ -385,10 +405,15 @@ mod tests {
     #[test]
     fn tolerates_malformed_lines_and_non_finite_coords() {
         let path = std::env::temp_dir().join(format!("eventview-labels-bad-{}.jsonl", std::process::id()));
-        std::fs::write(&path, "not json\n{\"event_id\":\"1\",\"label\":\"unknown\"}\n\n{\"dataset\":\"d\",\"event_id\":\"7\",\"label\":\"flare\",\"note\":\"ok\"}\n").unwrap();
+        // Intentionally omit trailing newline and include a JSON object missing the "label" key.
+        std::fs::write(
+            &path,
+            "not json\n{\"event_id\":\"1\",\"label\":\"unknown\"}\n{\"dataset\":\"d\",\"event_id\":\"7\"}\n\n{\"dataset\":\"d\",\"event_id\":\"7\",\"label\":\"flare\",\"note\":\"ok\"}",
+        )
+        .unwrap();
 
         let mut store = LabelStore::open(Some(path.clone()));
-        assert_eq!(store.skipped_lines(), 2);
+        assert_eq!(store.skipped_lines(), 3);
         assert_eq!(store.count(), 1);
         let mut e = sample_event("9", "d");
         e.ra = f64::NAN;
@@ -396,9 +421,38 @@ mod tests {
         store.set(&e, Label::Mover, "".into()).unwrap();
 
         let reloaded = LabelStore::open(Some(path.clone()));
+        assert_eq!(reloaded.skipped_lines(), 3);
         assert_eq!(reloaded.count(), 2);
+        assert_eq!(reloaded.get(&sample_event("7", "d")).map(|v| v.label), Some(Label::Flare));
         assert_eq!(reloaded.get(&e).map(|v| v.label), Some(Label::Mover));
         std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn write_failure_preserves_state_and_allows_retry() {
+        let dir_path = std::env::temp_dir().join(format!("eventview-labels-err-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir_path);
+        std::fs::create_dir_all(&dir_path).unwrap();
+
+        // Pointing labels_path at an existing directory forces append_jsonl to fail cleanly.
+        let mut store = LabelStore::open(Some(dir_path.clone()));
+        let e = sample_event("42", "gaia_dr4 G");
+        assert!(store.set(&e, Label::Real, "retry me".into()).is_err());
+        assert!(store.last_error().is_some());
+        assert!(store.get(&e).is_none(), "failed write must not mutate in-memory verdicts");
+        assert!(!store.can_undo(), "failed write must not push undo history");
+
+        // Removing the blocking directory allows retrying the exact same verdict cleanly.
+        std::fs::remove_dir(&dir_path).unwrap();
+        store.set(&e, Label::Real, "retry me".into()).unwrap();
+        assert!(store.last_error().is_none());
+        assert_eq!(store.get(&e), Some(&Verdict { label: Label::Real, note: "retry me".into() }));
+        assert!(store.can_undo());
+
+        // Reload confirms the retried write persisted.
+        let reloaded = LabelStore::open(Some(dir_path.clone()));
+        assert_eq!(reloaded.get(&e), Some(&Verdict { label: Label::Real, note: "retry me".into() }));
+        std::fs::remove_file(&dir_path).unwrap();
     }
 
     #[test]
