@@ -117,6 +117,21 @@ struct Run {
     save_frames: bool,
 }
 
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum PhotArg {
+    Aperture,
+    Psf,
+}
+
+impl From<PhotArg> for streaming::PhotMode {
+    fn from(v: PhotArg) -> Self {
+        match v {
+            PhotArg::Aperture => streaming::PhotMode::Aperture,
+            PhotArg::Psf => streaming::PhotMode::Psf,
+        }
+    }
+}
+
 #[derive(Args)]
 struct BuildRef {
     /// Roman level 2 (.asdf) images of one field, detector and filter
@@ -143,6 +158,9 @@ struct BuildRef {
     /// Optional cap on reference stars (unbounded by default)
     #[arg(long)]
     max_stars: Option<usize>,
+    /// Photometry mode for catalog stars (`aperture` or crowded-field simultaneous `psf`)
+    #[arg(long, value_enum, default_value_t = PhotArg::Aperture)]
+    phot: PhotArg,
     /// Add artificial stars to the images first, to test recovery
     #[arg(long)]
     inject: Option<PathBuf>,
@@ -182,6 +200,9 @@ struct Subtract {
     /// Half-width in pixels of event cutouts (20 gives 41 x 41 stamps)
     #[arg(long, default_value_t = 20)]
     cutout_half: usize,
+    /// Photometry mode for catalog stars (`aperture` or crowded-field simultaneous `psf`)
+    #[arg(long, value_enum, default_value_t = PhotArg::Aperture)]
+    phot: PhotArg,
     /// Add artificial stars to the images first, to test recovery
     #[arg(long)]
     inject: Option<PathBuf>,
@@ -276,6 +297,7 @@ fn main() -> Result<()> {
                 radii: parse_radii(&a.radii)?,
                 star_threshold: a.star_threshold,
                 max_stars: a.max_stars,
+                phot_mode: a.phot.into(),
                 inject: parse_inject(&a.inject)?,
             })?;
             eprintln!("finished in {:.1?}", start.elapsed());
@@ -294,6 +316,7 @@ fn main() -> Result<()> {
                 max_events: (a.max_events > 0).then_some(a.max_events),
                 save_frames: a.save_frames,
                 cutout_half: a.cutout_half,
+                phot_mode: a.phot.into(),
                 inject: parse_inject(&a.inject)?,
             })?;
             eprintln!("finished in {:.1?}", start.elapsed());

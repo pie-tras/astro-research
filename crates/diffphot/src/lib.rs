@@ -12,6 +12,7 @@ pub mod linalg;
 pub mod output;
 pub mod phase;
 pub mod pipeline;
+pub mod psf;
 pub mod resample;
 pub mod streaming;
 pub mod time;

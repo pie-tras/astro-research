@@ -272,6 +272,50 @@ def run_common_checks(d, e, sci_path, ref_path, rng, crop_snr, crop_ker, n_stars
     got, want = np.where(near, 0, diff)[k], np.where(near, 0, want)[k]
     check("difference image against astropy.convolution", got, want, 0.05)
 
+    print("forced ePSF photometry against photutils.psf")
+    from astropy.table import QTable
+    from photutils.psf import ImagePSF, PSFPhotometry, SourceGrouper
+    from scipy.special import erf
+
+    o_psf, half_psf, fwhm_psf = 4, 5, 1.4
+    side_psf, cen_psf = 2 * half_psf * o_psf + 1, half_psf * o_psf
+    k_erf = 2.3548200450309493 / (fwhm_psf * np.sqrt(2.0))
+    g_ax = (np.arange(side_psf) - cen_psf) / o_psf
+    g1 = 0.5 * (erf((g_ax + 0.5) * k_erf) - erf((g_ax - 0.5) * k_erf))
+    epsf_arr = np.outer(g1, g1).astype("f4")
+
+    ny_p, nx_p = 128, 128
+    yy_p, xx_p = np.mgrid[:ny_p, :nx_p]
+    psf_model = ImagePSF(epsf_arr.astype(float), oversampling=o_psf)
+    psf_model.x_0.fixed = True
+    psf_model.y_0.fixed = True
+    # Mix of isolated stars and crowded overlapping pairs (1.8-2.6 px apart) + masked core/wing pixels.
+    px_list = [20.3, 22.1, 45.7, 70.2, 72.4, 71.3, 98.4, 30.6, 85.1, 102.5, 42.2, 44.5]
+    py_list = [25.4, 26.2, 40.2, 65.1, 65.9, 67.3, 92.8, 95.3, 30.7, 48.2, 100.4, 101.2]
+    pf_list = [500.0, 250.0, 320.0, 600.0, 380.0, 220.0, 410.0, 290.0, 520.0, 340.0, 460.0, 190.0]
+    p_img = np.zeros((ny_p, nx_p), dtype=float)
+    for x0, y0, fl in zip(px_list, py_list, pf_list):
+        p_img += fl * psf_model(xx_p - x0, yy_p - y0)
+    p_err = np.full((ny_p, nx_p), 2.0, dtype="f4")
+    p_img += rng.normal(0.0, 2.0, (ny_p, nx_p))
+    p_mask = rng.random((ny_p, nx_p)) < 0.015
+    p_mask[25, 20] = True  # force core pixel of crowded star 0 to be masked
+    p_img_f32 = np.where(p_mask, np.nan, p_img).astype("f4")
+
+    p_init = QTable({"x_0": px_list, "y_0": py_list, "flux_0": pf_list})
+    phot_ref = PSFPhotometry(psf_model, (9, 9), grouper=SourceGrouper(5.0), local_bkg_estimator=None)
+    p_res = phot_ref(p_img_f32.astype(float), error=p_err.astype(float), mask=p_mask, init_params=p_init)
+    rf_flux, rf_err, _, _, _, _, _, rf_grp, rf_flag = diffphot.psf_photometry(
+        p_img_f32, p_err, epsf_arr, o_psf, np.array(px_list), np.array(py_list), 4.5, 5.0, "zero", 0.0, 0.0, False, 4, 4
+    )
+    check("forced ePSF flux against photutils.psf, relative", rf_flux, np.asarray(p_res["flux_fit"]), 5e-3, True)
+    check("forced ePSF error against photutils.psf, relative", rf_err, np.asarray(p_res["flux_err"]), 5e-3, True)
+    check("forced ePSF masked core star recovered (flag == 0)", rf_flag, np.zeros_like(rf_flag), 0)
+    # Also verify empirical build_epsf round-trip produces a valid unit-integral 1x1 ePSF grid.
+    built_grid = diffphot.build_epsf(p_img_f32, p_err, np.array(px_list), np.array(py_list), fwhm_psf, 1, 1, half_psf, o_psf, 4)
+    built_int = float(built_grid[0, 0].sum()) / (o_psf * o_psf)
+    check("empirical build_epsf unit normalization", [built_int], [1.0], 5e-3)
+
     print("times")
     t = rng.uniform(58300, 61500, 200)
     ra, dec = rng.uniform(0, 360, 200), rng.uniform(-80, 80, 200)
