@@ -4,6 +4,7 @@
 
 * [The nine on Skydex](https://skydex.org/roman-xmm-lss-nine-distant)
 * [Our follow-up: the orbit of RXL0182](https://skydex.org/roman-xmm-lss-nine-distant#followup-rxl0182-12-year-orbit)
+* [Our follow-up: the orbit of RXL0158](https://skydex.org/roman-1400-xmm-lss-tnos#followup-e1-rxl0158-13-year-orbit)
 * [Devanshi Singh's follow-up: the orbit of RXL0204](https://skydex.org/roman-xmm-lss-nine-distant#followup-rxl0204-12-year-orbit)
 * [The interactive page](https://pie-tras.github.io/astro-research/findings/visuals/roman-xmm-lss-unlisted/), with maps that turn and zoom
 * [All findings](https://pie-tras.github.io/astro-research/findings/visuals/) and [how we search](https://pie-tras.github.io/astro-research/findings/visuals/methods.html), explained without jargon
@@ -167,6 +168,7 @@ Sources: [The Kuiper Belt (NASA)](https://science.nasa.gov/solar-system/kuiper-b
 
 ## Updates to this page
 
+* January 1, 2027: The orbit of RXL0158 is on Skydex, as a follow-up to the entry of @lbillings-pixel.
 * January 1, 2027: Added the orbit of RXL0158, which we traced back to 2013. It had been held back as undecided. On December 31 @lbillings-pixel listed it on Skydex too, without an orbit.
 * December 31, 2026: Added two orbits: RXL0182, which we traced back to 2014, and RXL0204, traced back by Devanshi Singh.
 * December 30, 2026: Added what they probably are, the other explanations, and what would settle it.

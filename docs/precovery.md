@@ -3,7 +3,7 @@
 Roman sees a distant body for a few days. That fixes its distance, not its orbit. If an image from years ago shows it too, the orbit is settled. Our bodies are too faint for single images of the
 ground-based archives, so `python/precovery.py` adds many images along each orbit that is still possible, and `python/decam_relay.py` fetches those images.
 
-It gave RXL0182 an arc of 12.4 years from public DECam images: [follow-up on Skydex](https://skydex.org/roman-xmm-lss-nine-distant#followup-rxl0182-12-year-orbit).
+It gave RXL0182 an arc of 12.4 years from public DECam images: [follow-up on Skydex](https://skydex.org/roman-xmm-lss-nine-distant#followup-rxl0182-12-year-orbit). And RXL0158 one of 13.3 years: [follow-up on Skydex](https://skydex.org/roman-1400-xmm-lss-tnos#followup-e1-rxl0158-13-year-orbit).
 
 ## How to use it
 
