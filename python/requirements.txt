@@ -9,6 +9,5 @@ asdf
 astroquery
 fsspec
 gwcs
-numba
 requests
 sep

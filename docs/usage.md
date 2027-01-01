@@ -141,12 +141,12 @@ See [followup.md](followup.md).
 
 ## Check and time it
 
-Run the full local CI suite (Clippy, all workspace tests, doc link check, and offline Python/astropy parity when `.venv` is set up):
+Run the full local CI suite (Clippy, all workspace tests, doc/findings link check, GCP runner shell tests, and offline Python parity + unit suites when `.venv` is set up):
 
 ```sh
-./scripts/ci.sh                 # Rust checks (debug) + offline Python parity if .venv is installed
+./scripts/ci.sh                 # Rust + shell tests + offline Python suites if .venv is installed
 ./scripts/ci.sh --release       # faster Rust test run (recommended for eventview window tests)
-./scripts/ci.sh --rust-only     # Clippy + workspace tests + doc links only
+./scripts/ci.sh --rust-only     # Clippy + workspace tests + doc/findings links + shell tests
 ```
 
 > **Note on GitHub Actions:** `.github/workflows/ci.yml` runs the exact same `./scripts/ci.sh` checks, but automatic `push`/`pull_request` triggers are currently disabled because GitHub Actions minutes are exhausted (only manual `workflow_dispatch` is enabled). Run `./scripts/ci.sh` locally until minutes renew, then uncomment `push` and `pull_request` in `.github/workflows/ci.yml`.
@@ -155,7 +155,7 @@ To set up the Python validation environment and run full or real-data checks and
 
 ```sh
 ./setup-python && . .venv/bin/activate   # packages, and the Rust libraries the scripts import
-./scripts/ci.sh --python-only   # builds PyO3 libs and runs offline parity for gaiaphot, photdata, diffphot and lens
+./scripts/ci.sh --python-only   # builds PyO3 libs and runs offline parity (gaiaphot, photdata, diffphot, ztf, lens) and unit suites
 
 # Real-data validation and benchmarks (requires downloaded Gaia / Roman / ZTF files)
 python python/validate.py data/stars.parquet --epochs data/epochs.parquet    # about a minute

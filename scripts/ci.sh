@@ -5,10 +5,10 @@
 # currently disabled while GitHub Actions minutes are exhausted). Run this locally
 # before pushing or opening a PR:
 #
-#   ./scripts/ci.sh                  # Clippy, workspace tests, doc links, offline Python parity (if venv ready)
+#   ./scripts/ci.sh                  # Clippy, workspace tests, doc/findings links, shell tests, offline Python suites (if venv ready)
 #   ./scripts/ci.sh --release        # Same, running Rust tests in release mode (much faster for eventview)
-#   ./scripts/ci.sh --rust-only      # Clippy + Rust tests + doc links only
-#   ./scripts/ci.sh --python-only    # Build PyO3 libs + offline Python/astropy parity checks only
+#   ./scripts/ci.sh --rust-only      # Clippy + Rust tests + doc/findings links + shell tests only
+#   ./scripts/ci.sh --python-only    # Build PyO3 libs + offline Python parity & unit suites only
 #   ./scripts/ci.sh --require-python # Fail instead of skipping if Python validation deps are not installed
 set -euo pipefail
 
@@ -17,6 +17,7 @@ cd "$ROOT"
 
 RUN_RUST=1
 RUN_DOCS=1
+RUN_SCRIPTS=1
 RUN_PYTHON=1
 REQUIRE_PYTHON="${CI:-false}"
 TEST_PROFILE="debug"
@@ -30,8 +31,8 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --release) TEST_PROFILE="release" ;;
         --debug) TEST_PROFILE="debug" ;;
-        --rust-only|--rust) RUN_RUST=1; RUN_DOCS=1; RUN_PYTHON=0 ;;
-        --python-only|--python) RUN_RUST=0; RUN_DOCS=0; RUN_PYTHON=1; REQUIRE_PYTHON="true" ;;
+        --rust-only|--rust) RUN_RUST=1; RUN_DOCS=1; RUN_SCRIPTS=1; RUN_PYTHON=0 ;;
+        --python-only|--python) RUN_RUST=0; RUN_DOCS=0; RUN_SCRIPTS=0; RUN_PYTHON=1; REQUIRE_PYTHON="true" ;;
         --no-python) RUN_PYTHON=0 ;;
         --require-python) REQUIRE_PYTHON="true" ;;
         --venv)
@@ -68,12 +69,16 @@ if [[ "$RUN_RUST" -eq 1 ]]; then
 fi
 
 if [[ "$RUN_DOCS" -eq 1 ]]; then
-    step "Documentation link check"
+    step "Documentation and findings link check"
     t0=$SECONDS
     python3 - <<'PY'
 import glob, os, re, sys
 
-files = ["README.md"] + sorted(glob.glob("docs/**/*.md", recursive=True))
+files = (
+    ["README.md"]
+    + sorted(glob.glob("docs/**/*.md", recursive=True))
+    + sorted(glob.glob("findings/**/*.md", recursive=True))
+)
 bad = []
 for f in files:
     text = open(f, encoding="utf-8").read()
@@ -97,8 +102,15 @@ PY
     printf '    ok (%ds)\n' "$((SECONDS - t0))"
 fi
 
+if [[ "$RUN_SCRIPTS" -eq 1 ]]; then
+    step "GCP Spot runner shell tests (scripts/test_gcp_gaia_run.sh)"
+    t0=$SECONDS
+    bash "$ROOT/scripts/test_gcp_gaia_run.sh"
+    printf '    ok (%ds)\n' "$((SECONDS - t0))"
+fi
+
 if [[ "$RUN_PYTHON" -eq 1 ]]; then
-    step "Offline Python/astropy parity checks"
+    step "Offline Python parity and unit tests"
     if [[ -z "$PYTHON_BIN" ]]; then
         if [[ -x "$ROOT/.venv/bin/python" ]]; then
             PYTHON_BIN="$ROOT/.venv/bin/python"
@@ -107,16 +119,28 @@ if [[ "$RUN_PYTHON" -eq 1 ]]; then
         fi
     fi
 
-    MISSING_PY=0
-    if [[ -z "$PYTHON_BIN" ]] || ! "$PYTHON_BIN" -c "import numpy, scipy, astropy, astropy_healpix, photutils" 2>/dev/null; then
-        MISSING_PY=1
+    MISSING_PY=""
+    if [[ -z "$PYTHON_BIN" ]]; then
+        MISSING_PY="python3"
+    else
+        MISSING_PY="$("$PYTHON_BIN" - <<'PY' || true
+import importlib.util
+mods = [
+    "numpy", "scipy", "astropy", "astropy_healpix", "photutils",
+    "pyarrow", "matplotlib", "pandas", "PIL", "yaml", "numba", "h5py",
+]
+missing = [m for m in mods if importlib.util.find_spec(m) is None]
+if missing:
+    print(", ".join(missing))
+PY
+)"
     fi
 
-    if [[ "$MISSING_PY" -eq 1 ]]; then
-        cat >&2 <<'MSG'
-    Python validation dependencies (numpy, scipy, astropy, astropy-healpix, photutils) are not installed.
-    To enable offline Python parity checks locally:
-      ./setup-python
+    if [[ -n "$MISSING_PY" ]]; then
+        cat >&2 <<MSG
+    Missing Python CI dependencies: ${MISSING_PY}
+    To install offline Python test dependencies locally:
+      ./setup-python   # or: .venv/bin/pip install -r python/requirements-ci.txt
 MSG
         if [[ "$REQUIRE_PYTHON" == "true" ]]; then
             exit 1
@@ -137,19 +161,54 @@ MSG
             cp "$ROOT/target/release/lib${lib}.${EXT}" "$TMP_PY/${lib}.so"
         done
 
+        # PYTHONSAFEPATH=1 / -P prevents Python from prepending python/ ahead of
+        # $TMP_PY on sys.path[0], so stale python/*.so files can never shadow fresh builds.
+        export PYTHONSAFEPATH=1
         export PYTHONPATH="$TMP_PY:$ROOT/python${PYTHONPATH:+:$PYTHONPATH}"
         echo "    Using Python: $PYTHON_BIN"
 
-        echo "    [1/5] python/validate.py --synthetic"
-        "$PYTHON_BIN" "$ROOT/python/validate.py" --synthetic
-        echo "    [2/5] python/photdata_validate.py --synthetic"
-        "$PYTHON_BIN" "$ROOT/python/photdata_validate.py" --synthetic
-        echo "    [3/5] python/diffphot_validate.py --synthetic"
-        "$PYTHON_BIN" "$ROOT/python/diffphot_validate.py" --synthetic
-        echo "    [4/5] python/lens_validate.py --fast"
-        "$PYTHON_BIN" "$ROOT/python/lens_validate.py" --fast
-        echo "    [5/5] python/visuals/test_visuals.py"
-        "$PYTHON_BIN" "$ROOT/python/visuals/test_visuals.py"
+        "$PYTHON_BIN" -P - "$TMP_PY" <<'PY'
+import os, sys, gaiaphot, diffphot, photdata
+want = os.path.realpath(sys.argv[1])
+for mod in (gaiaphot, diffphot, photdata):
+    got = os.path.realpath(mod.__file__)
+    assert os.path.dirname(got) == want, (
+        f"{mod.__name__} loaded stale library {got} instead of {want}"
+    )
+PY
+
+        echo "    [parity] python/validate.py --synthetic"
+        "$PYTHON_BIN" -P "$ROOT/python/validate.py" --synthetic
+        echo "    [parity] python/photdata_validate.py --synthetic"
+        "$PYTHON_BIN" -P "$ROOT/python/photdata_validate.py" --synthetic
+        echo "    [parity] python/diffphot_validate.py --synthetic"
+        "$PYTHON_BIN" -P "$ROOT/python/diffphot_validate.py" --synthetic
+        echo "    [parity] python/ztf_validate.py --synthetic"
+        "$PYTHON_BIN" -P "$ROOT/python/ztf_validate.py" --synthetic
+        echo "    [parity] python/lens_validate.py --fast"
+        "$PYTHON_BIN" -P "$ROOT/python/lens_validate.py" --fast
+
+        echo "    [visuals] python/visuals/test_visuals.py"
+        PYTHONPATH="$TMP_PY:$ROOT/python/visuals:$ROOT/python${PYTHONPATH:+:$PYTHONPATH}" \
+            "$PYTHON_BIN" -P "$ROOT/python/visuals/test_visuals.py"
+
+        echo "    [workflow] scripts/test_gcp_auto_restart.py"
+        "$PYTHON_BIN" -I "$ROOT/scripts/test_gcp_auto_restart.py"
+
+        UNIT_TESTS=(
+            test_bright_stars
+            test_quiet_dips
+            test_precovery
+            test_vim_calibrate
+            test_research_vast
+            test_research_vast_r1b
+            test_collapse_pilot
+            test_collapse_signals
+            test_research_collapse_transfer_toy
+            test_collapse_bursts
+        )
+        echo "    [unit] ${UNIT_TESTS[*]}"
+        "$PYTHON_BIN" -P -m unittest "${UNIT_TESTS[@]}"
 
         printf '    ok (%ds)\n' "$((SECONDS - t0))"
     fi

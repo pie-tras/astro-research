@@ -167,6 +167,42 @@ class Files(unittest.TestCase):
             p.paths(w, p.Body(pd.read_csv(w / "positions.csv")), Namespace(first="2025-06-01", last="2025-07-01", frozen=False))
             self.assertTrue((w / "paths.json.gz").exists())
 
+    def test_joint_memo_includes_search_params(self):
+        from argparse import Namespace
+        base = dict(blind=False, season=[2025, 2024], threshold=4.5, most=400, spacing=0.8, floor=4.0)
+        w = Path("/tmp/w")
+        ref = p.joint_memo(w, Namespace(**base))
+        for key, val in [("blind", True), ("season", [2025, 2023]), ("threshold", 5.0), ("most", 100), ("spacing", 1.2), ("floor", 3.0)]:
+            self.assertNotEqual(p.joint_memo(w, Namespace(**(base | {key: val}))), ref, key)
+
+    def test_joint_null_real_sky(self):
+        """A real-sky joint() run with zero paths above threshold must not crash on won[1] is None."""
+        from argparse import Namespace
+        b = p.Body(arc(0.007)[0])
+        q = b.sample(100, seed=3)[0]
+        seasons = {}
+        for year in (2025, 2024):
+            s = season([np.zeros((80, 80)) for _ in range(4)], weight=2.0)
+            s.year = year
+            s.t = T0 - 365 * (2026 - year) + np.arange(4) / 24
+            s.observer = p.blanco(s.t)
+            ra, dec = b.sky(q, s.t[2], s.observer[2])
+            s.centre = float(ra[0]), float(dec[0])
+            s.rows = [None] * len(s.t)
+            seasons[year] = s
+        with tempfile.TemporaryDirectory() as d:
+            w = Path(d)
+            old_load = p.Season.load
+            p.Season.load = staticmethod(lambda _work, y: seasons[y])
+            try:
+                args = Namespace(season=[2025, 2024], threshold=99.0, most=5, spacing=2.0, controls=0, plants=0, floor=0.0, blind=False)
+                p.joint(w, b, args)
+            finally:
+                p.Season.load = old_load
+            self.assertTrue(p.joint_memo(w, args).exists())
+            self.assertFalse((w / "joint.pkl").exists())
+            self.assertFalse((w / "joint_images.csv").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
