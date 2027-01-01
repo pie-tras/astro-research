@@ -203,7 +203,7 @@ python3 python/collapse_pilot.py H.hdf5 L.hdf5 --shapes                      # h
 | --- | --- | --- | --- |
 | 1 | Read the 32 s around one known merger (GW150914) from both detectors, whiten it and recover it at its published time | We cannot recover it | Done, recovered |
 | 2 | Add artificial echo trains to real noise. Measure how often we find them and how often we mistake a merger or glitch for one | The echo test does no better than a plain burst search | Done. **As a search, this echo test does worse, so no large search.** As a second look it works only if the copies arrive clearly apart |
-| 3 | Look at the published burst candidates and unexplained triggers, not at all data | None is left after the filters. This is the likely outcome, and still gives a limit | Possible by comparing each burst with the [reference signals](#reference-signals), a merger and common glitches |
+| 3 | Look at the published burst candidates and unexplained triggers, not at all data | None is left after the filters. This is the likely outcome, and still gives a limit | Done for [nine published bursts](collapse-bursts.md). **None is left:** seven fit an ordinary event better, one is almost certainly a glitch, one is too weak for our method |
 | 4 | Search one full run | Step 2 shows no gain | Not justified |
 | 5 | Compare a surviving candidate with Fermi, then ZTF and Rubin | | No candidate |
 

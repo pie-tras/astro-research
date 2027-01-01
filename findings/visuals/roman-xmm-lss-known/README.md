@@ -17,12 +17,12 @@ Three visits of each object, first plain and then with a circle at the predicted
 
 | Object | Distance from the Sun (au) | RA, Dec (degrees) | Moved (arcsec) | Note |
 | --- | --- | --- | --- | --- |
-| 2015 TP362 | 40.8 ± 0.05 | 36.42585, -3.93400 | 158 |  |
-| 2017 RZ137 | 38.8 ± 0.07 | 36.85014, -3.26387 | 164 |  |
-| 2025 VG39 | 39.8 ± 0.04 | 36.07862, -3.88163 | 196 |  |
-| 2025 WX46 | 46.1 ± 0.5 | 37.38359, -4.27687 | 63 |  |
+| 2015 TP362 | 40.8, from its orbit | 36.42585, -3.93400 | 158 |  |
+| 2017 RZ137 | 38.8, from its orbit | 36.85014, -3.26387 | 164 |  |
+| 2025 VG39 | 39.7, from its orbit | 36.07862, -3.88163 | 196 |  |
+| 2025 WX46 | 45.8, from its orbit | 37.38359, -4.27687 | 63 |  |
 
-Distance errors are formal.
+Distances with an error come from a few days of images. The error is three times the formal one, see [visuals.md](../../../docs/visuals.md).
 
 ## Each object
 
@@ -90,6 +90,7 @@ Sources: [The Kuiper Belt (NASA)](https://science.nasa.gov/solar-system/kuiper-b
 
 ## Updates to this page
 
+* January 1, 2027: The maps now show each object exactly where its published orbit puts it. Our own distances, from a few days of images, differ by 0.35 au or less and are given beside it.
 * December 30, 2026: Added what they are, the other explanations, and what would settle it.
 * December 29, 2026: First version, with four known objects and their published orbits.
 

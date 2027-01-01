@@ -238,7 +238,8 @@ def sheet(frames, title, path, across=3, w=440, h=244):
 
 def run(spec, pieces, out, skydex, threads):
     o = spec.objects().set_index("id")
-    jobs = [(i, f"{spec.labels[i]}, {o.distance_au[i]:.0f} au", spec.labels[i], pieces[i], out, skydex) for i in spec.ids]
+    far = o.orbit_au.fillna(o.distance_au)
+    jobs = [(i, f"{spec.labels[i]}, {far[i]:.0f} au", spec.labels[i], pieces[i], out, skydex) for i in spec.ids]
     frames, cards = {}, {}
     with Pool(threads) as p:
         for i, f, card, n in p.imap_unordered(make, jobs):
