@@ -64,7 +64,7 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
    - Integrate dipole residual rejection (currently standalone `python/diffphot_residuals.py`) directly into `diffphot`'s Rust vetting pass with measured completeness curves on realistic ePSF + Poisson-noise synthetic injections (replacing noiseless Gaussian `inject()`).
 
 **Acceptance criteria (`P2.2`):**
-- **Done:** Forced ePSF photometry validated at Level 1 against `photutils.psf.PSFPhotometry` (`python/diffphot_validate.py --synthetic`) and Level 2 crowded-bulge + masked-pixel synthetic injections (`crates/diffphot/src/psf.rs`, `streaming.rs`: `<= 2%` dropout vs `>= 15%` aperture, unbiased deblended flux with unit-pull error calibration down to SNR 5).
+- **Done:** Forced ePSF photometry validated at Level 1 against `photutils.psf.PSFPhotometry` (`python/diffphot_validate.py --synthetic`) and Level 2 crowded-bulge + masked-pixel synthetic injections (`crates/diffphot/src/psf.rs`, `streaming.rs`: `<= 2%` dropout vs `>= 15%` aperture, unbiased deblended flux with unit-pull error calibration down to SNR 5). On 35 real bulge images dropout fell from 13.5% to 0.4% ([results](../roman-bulge.md#fitting-the-shape-of-the-stars)).
 - **Open:** Multi-roll synthetic Roman series (0 to 30 deg rotation) subtracts cleanly with scatter within 1.1x photon+read noise.
 
 ---

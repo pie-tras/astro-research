@@ -82,7 +82,7 @@ impl BuildOptions {
             sigma_clip: 3.0,
             isolation_radius: (4.0 * fwhm).max(6.0),
             min_snr: 25.0,
-            max_stars_per_cell: 120,
+            max_stars_per_cell: 400,
             min_stars_per_cell: 8,
             recenter_stars: true,
             smooth: true,
@@ -630,9 +630,20 @@ fn select_isolated_stars(frames: &[PsfFrame<'_>], catalog: &[(f64, f64)], opt: &
     let core_r = (2.0 * opt.fwhm).max(2.0);
     let core_r2 = core_r * core_r;
 
+    let seed = PsfGrid {
+        nx,
+        ny,
+        gx: 1,
+        gy: 1,
+        half_size: opt.half_size,
+        oversample: opt.oversample,
+        cells: vec![gaussian_cell(opt.fwhm, opt.half_size, opt.oversample)],
+        cell_stars: vec![0],
+    };
+
     let mut ring = Vec::new();
     let mut sort = Vec::new();
-    let mut out = Vec::new();
+    let (mut out, mut peaked) = (Vec::new(), Vec::new());
 
     for (idx, &(x, y)) in catalog.iter().enumerate() {
         if !(x.is_finite() && y.is_finite()) {
@@ -659,7 +670,7 @@ fn select_isolated_stars(frames: &[PsfFrame<'_>], catalog: &[(f64, f64)], opt: &
             continue;
         }
         // Check all dithered frames so a cosmic ray on frames[0] does not discard a clean PSF star.
-        let mut best_snr = f64::NEG_INFINITY;
+        let mut best = (f64::NEG_INFINITY, 0.0);
         for f in frames {
             let (fx, fy) = (x + f.offset.0, y + f.offset.1);
             if !(fx >= margin && fy >= margin && fx <= nx as f64 - 1.0 - margin && fy <= ny as f64 - 1.0 - margin) {
@@ -669,37 +680,78 @@ fn select_isolated_stars(frames: &[PsfFrame<'_>], catalog: &[(f64, f64)], opt: &
             if !bg.0.is_finite() {
                 continue;
             }
-            // Check core unmasked fraction and rough SNR.
+            // The brightest stars of a field are often saturated: bad pixels in the middle, or a flat top. So the
+            // middle must be whole, and `peaked` tells how pointed the star is, for the comparison below.
             let x0 = ((fx - core_r).floor() as isize).max(0) as usize;
             let x1 = ((fx + core_r).ceil() as isize).min(nx as isize - 1) as usize;
             let y0 = ((fy - core_r).floor() as isize).max(0) as usize;
             let y1 = ((fy + core_r).ceil() as isize).min(ny as isize - 1) as usize;
             let (mut flux, mut var, mut n_good, mut n_tot) = (0.0, 0.0, 0usize, 0usize);
+            let (mut whole, mut dg, mut gg, mut g_sum) = (true, 0.0, 0.0, 0.0);
             for py in y0..=y1 {
                 for px in x0..=x1 {
-                    if (px as f64 - fx).powi(2) + (py as f64 - fy).powi(2) <= core_r2 {
+                    let (dx, dy) = (px as f64 - fx, py as f64 - fy);
+                    if dx * dx + dy * dy <= core_r2 {
                         n_tot += 1;
+                        let g = seed.eval(fx, fy, dx, dy);
                         let p = py * nx + px;
                         let (d, s) = (f.data[p] as f64, f.sigma[p] as f64);
                         if d.is_finite() && s.is_finite() && s > 0.0 {
                             flux += d - bg.0;
                             var += s * s;
                             n_good += 1;
+                            dg += (d - bg.0) * g;
+                            gg += g * g;
+                            g_sum += g;
+                        } else if dx * dx + dy * dy <= opt.fwhm * opt.fwhm {
+                            whole = false;
                         }
                     }
                 }
             }
-            if n_tot == 0 || n_good * 10 < n_tot * 8 || !(var > 0.0) {
+            if !whole || n_tot == 0 || n_good * 10 < n_tot * 8 || !(var > 0.0 && flux > 0.0 && gg > 0.0) {
+                continue;
+            }
+            // Detections in the wings and spikes of a saturated star pass all of that, and no catalog star warns of it
+            // since its own middle is missing. So the star must also be the brightest thing around.
+            let reach = opt.half_size as isize;
+            let (ix, iy) = (fx.round() as isize, fy.round() as isize);
+            let (mut top, mut top_d2, mut bad) = (f64::NEG_INFINITY, 0.0, 0usize);
+            for py in iy - reach..=iy + reach {
+                for px in ix - reach..=ix + reach {
+                    let p = py as usize * nx + px as usize;
+                    let (d, s) = (f.data[p] as f64, f.sigma[p] as f64);
+                    if !(d.is_finite() && s.is_finite() && s > 0.0) {
+                        bad += 1;
+                    } else if d > top {
+                        (top, top_d2) = (d, (px as f64 - fx).powi(2) + (py as f64 - fy).powi(2));
+                    }
+                }
+            }
+            if top_d2 > 1.0 || bad * 20 > (2 * opt.half_size + 1).pow(2) {
                 continue;
             }
             let snr = flux / var.sqrt();
-            if snr > best_snr {
-                best_snr = snr;
+            if snr > best.0 {
+                best = (snr, dg / gg * g_sum / flux);
             }
         }
-        if best_snr >= opt.min_snr {
-            out.push((x, y, best_snr));
+        if best.0 >= opt.min_snr {
+            out.push((x, y, best.0));
+            peaked.push(best.1);
         }
+    }
+    // Leave out stars much flatter or more pointed than most: saturated ones, blends, cosmic rays, galaxies.
+    if out.len() >= 8 {
+        let median = |mut v: Vec<f64>| {
+            v.sort_unstable_by(f64::total_cmp);
+            v[v.len() / 2]
+        };
+        let typical = median(peaked.clone());
+        let spread = 1.4826 * median(peaked.iter().map(|p| (p - typical).abs()).collect());
+        let limit = (3.0 * spread).max(0.05 * typical);
+        let mut p = peaked.iter();
+        out.retain(|_| p.next().is_some_and(|p| (p - typical).abs() <= limit));
     }
     out
 }
@@ -973,12 +1025,23 @@ fn refine_cell(frames: &[PsfFrame<'_>], stars: &[(f64, f64)], init: &[f32], opt:
         // Step D: update, taper the outer boundary smoothly to zero (without rectifying signed wing noise,
         // which would bias the normalization integral high), recenter core to (0, 0), and renormalize.
         let center_idx = (opt.half_size * opt.oversample) as f64;
+        // In a crowded field the sky around a star is measured a little too high or low, which would stay in the ePSF as
+        // a constant and, over so many pixels, change its integral a lot. So its edge defines zero.
+        let (mut edge_sum, mut edge_n) = (0.0, 0usize);
+        for k in 0..side * side {
+            let r = ((k % side) as f64 - center_idx).hypot((k / side) as f64 - center_idx) / o;
+            if r > half_f - 1.25 && r <= half_f - 0.25 {
+                edge_sum += cell[k] as f64 + delta[k];
+                edge_n += 1;
+            }
+        }
+        let pedestal = edge_sum / edge_n.max(1) as f64;
         for v in 0..side {
             let dy = (v as f64 - center_idx) / o;
             for u in 0..side {
                 let dx = (u as f64 - center_idx) / o;
                 let k = v * side + u;
-                let mut val = cell[k] as f64 + delta[k];
+                let mut val = cell[k] as f64 + delta[k] - pedestal;
                 let r = dx.hypot(dy);
                 if r > half_f - 0.25 {
                     let edge = ((half_f - r) / 0.25).clamp(0.0, 1.0);
@@ -1928,6 +1991,45 @@ mod tests {
             let fdy = (psf.eval(50.0, 50.0, dx, dy + eps) - psf.eval(50.0, 50.0, dx, dy - eps)) / (2.0 * eps);
             assert!((gx - fdx).abs() < 1e-7, "dP/ddx mismatch at ({dx},{dy}): {gx} vs {fdx}");
             assert!((gy - fdy).abs() < 1e-7, "dP/ddy mismatch at ({dx},{dy}): {gy} vs {fdy}");
+        }
+    }
+
+    /// As in real Roman bulge images: the brightest detections lie in the wings of saturated stars, whose own middle is
+    /// masked and so in no catalog, and faint stars that nobody lists raise the sky.
+    #[test]
+    fn epsf_ignores_saturated_stars_and_unlisted_faint_ones() {
+        let (nx, ny, fwhm) = (400, 400, 1.4);
+        let mut rng = Rng::new(7);
+        let (mut all, mut catalog, mut saturated) = (Vec::new(), Vec::new(), Vec::new());
+        for i in 0..18 {
+            for j in 0..18 {
+                let (x, y) = (20.0 + 21.0 * i as f64 + rng.uniform(), 20.0 + 21.0 * j as f64 + rng.uniform());
+                if (i + j) % 2 == 0 {
+                    all.push((x, y, 3e6));
+                    saturated.push((x, y));
+                    catalog.extend([(x + 4.5, y), (x - 4.5, y), (x, y + 4.5), (x, y - 4.5)]);
+                } else {
+                    all.push((x, y, 1500.0 + 3000.0 * rng.uniform()));
+                    catalog.push((x, y));
+                }
+            }
+        }
+        all.extend((0..6000).map(|_| (400.0 * rng.uniform(), 400.0 * rng.uniform(), 100.0 * rng.uniform())));
+        let mut data = render_elliptical_moffat((nx, ny), 0.0, (1.0, 1.0, 0.0, 3.0), &all);
+        data.iter_mut().for_each(|v| *v += rng.normal() as f32);
+        let mut sigma: Vec<f32> = data.iter().map(|v| (1.0 + v.max(0.0) / 50.0).sqrt()).collect();
+        for &(x, y) in &saturated {
+            for p in 0..nx * ny {
+                if ((p % nx) as f64 - x).hypot((p / nx) as f64 - y) < 2.0 {
+                    (data[p], sigma[p]) = (f32::NAN, 0.0);
+                }
+            }
+        }
+        let g = PsfGrid::build_single(nx, ny, &data, &sigma, &catalog, BuildOptions::for_detector(nx, ny, fwhm)).unwrap();
+        let star = render_elliptical_moffat((21, 21), 0.0, (1.0, 1.0, 0.0, 3.0), &[(10.0, 10.0, 1.0)]);
+        for d in 0..3 {
+            let (got, want) = (g.eval(200.0, 200.0, d as f64, 0.0), star[10 * 21 + 10 + d] as f64);
+            assert!((got - want).abs() < 0.03 * star[10 * 21 + 10] as f64, "{d} pixels from the middle: {got:.4} instead of {want:.4}");
         }
     }
 

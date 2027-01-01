@@ -124,6 +124,11 @@ objects without those exposures before forced photometry and cutouts, and writes
 temporary scratch inside `--out` by default (override with `--work`), and `subtract` saves at most 500 stationary
 events by default (pass `--max-events 0` for unlimited; moving objects are always kept).
 
+In crowded fields, add `--phot psf` to both commands. It fits the shape of a star, which `build-ref` measures, to each star and its
+neighbors together instead of summing a circle. That keeps nearly all measurements with bad pixels and separates close stars,
+[at about 3 times the run time](roman-bulge.md#fitting-the-shape-of-the-stars). Use the same mode in both, because the fluxes of isolated stars
+are about 6% higher than in a circle. The light curves of events, and `diffphot follow`, still use circles.
+
 ## Common tables
 
 `photdata` turns each telescope's output into the [tables shared by all](photometry-format.md), in the directory given by
