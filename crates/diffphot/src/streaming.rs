@@ -1262,11 +1262,25 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
         std::fs::create_dir_all(c.out.join("frames"))?;
     }
 
+    if c.phot_mode != model.phot_mode {
+        eprintln!(
+            "subtract: note --phot {} differs from build-ref --phot {}; reference and difference fluxes may have a slight aperture-correction/blending mismatch",
+            c.phot_mode.as_str(),
+            model.phot_mode.as_str()
+        );
+    }
     let epsf: Option<PsfGrid> = match c.phot_mode {
         PhotMode::Aperture => None,
         PhotMode::Psf => {
             let grid = if c.ref_model.join("epsf.json").exists() {
-                PsfGrid::load(&c.ref_model)?
+                let loaded = PsfGrid::load(&c.ref_model)?;
+                ensure!(
+                    loaded.nx == nx && loaded.ny == ny,
+                    "epsf.json dimensions ({}x{}) do not match reference ({nx}x{ny})",
+                    loaded.nx,
+                    loaded.ny
+                );
+                loaded
             } else {
                 eprintln!("subtract: no epsf.json in {}, falling back to analytic Gaussian ePSF (fwhm={:.2})", c.ref_model.display(), model.fwhm);
                 let half = ((3.5 * model.fwhm).ceil() as usize).clamp(4, 9);

@@ -283,14 +283,21 @@ impl PsfGrid {
         let meta_path = dir.join("epsf.json");
         let meta: PsfMetaFile = serde_json::from_str(&std::fs::read_to_string(&meta_path).with_context(|| meta_path.display().to_string())?)?;
         ensure!(meta.version == EPSF_FORMAT_VERSION, "unsupported epsf version {}", meta.version);
-        let side = 2 * meta.half_size * meta.oversample + 1;
+        ensure!(meta.half_size >= 1 && meta.oversample >= 1, "invalid ePSF half_size/oversample");
+        let side = meta
+            .half_size
+            .checked_mul(meta.oversample)
+            .and_then(|v| v.checked_mul(2))
+            .and_then(|v| v.checked_add(1))
+            .context("side overflow")?;
         let n_cells = meta.gx.checked_mul(meta.gy).context("grid overflow")?;
         let cell_len = side.checked_mul(side).context("cell overflow")?;
         let total_floats = n_cells.checked_mul(cell_len).context("total size overflow")?;
+        let total_bytes = total_floats.checked_mul(4).context("byte size overflow")?;
         let data_path = dir.join("epsf.f32");
         let mut raw = Vec::new();
         File::open(&data_path).with_context(|| data_path.display().to_string())?.read_to_end(&mut raw)?;
-        ensure!(raw.len() == total_floats * 4, "{}: expected {} bytes, got {}", data_path.display(), total_floats * 4, raw.len());
+        ensure!(raw.len() == total_bytes, "{}: expected {} bytes, got {}", data_path.display(), total_bytes, raw.len());
         let mut cells = Vec::with_capacity(n_cells);
         for c in 0..n_cells {
             let mut v = Vec::with_capacity(cell_len);
@@ -340,6 +347,9 @@ impl PsfGrid {
     /// `dx = pixel_x - star_x`, `dy = pixel_y - star_y`.
     #[inline]
     pub fn eval(&self, x: f64, y: f64, dx: f64, dy: f64) -> f64 {
+        if !(x.is_finite() && y.is_finite()) {
+            return 0.0;
+        }
         let sw = self.spatial_weights(x, y);
         self.eval_with_weights(&sw, dx, dy)
     }
@@ -348,6 +358,9 @@ impl PsfGrid {
     /// Note: derivatives with respect to star center `(x_*, y_*)` are `(-dP/ddx, -dP/ddy)`.
     #[inline]
     pub fn eval_deriv(&self, x: f64, y: f64, dx: f64, dy: f64) -> (f64, f64, f64) {
+        if !(x.is_finite() && y.is_finite()) {
+            return (0.0, 0.0, 0.0);
+        }
         let sw = self.spatial_weights(x, y);
         self.eval_deriv_with_weights(&sw, dx, dy)
     }
@@ -589,6 +602,11 @@ fn normalize_cell(cell: &mut [f32], side: usize, oversample: usize) -> Result<()
     Ok(())
 }
 
+#[inline]
+fn hash_coord(v: f64, cell: f64) -> i64 {
+    (v / cell).floor().clamp(-1e12, 1e12) as i64
+}
+
 /// Select isolated, high-SNR, unmasked stars suitable for empirical ePSF building.
 /// Returns `(x, y, snr)` in reference coordinates.
 fn select_isolated_stars(frames: &[PsfFrame<'_>], catalog: &[(f64, f64)], opt: &BuildOptions) -> Vec<(f64, f64, f64)> {
@@ -598,16 +616,15 @@ fn select_isolated_stars(frames: &[PsfFrame<'_>], catalog: &[(f64, f64)], opt: &
     let margin = (opt.half_size + 4) as f64;
 
     // Spatial hash to reject stars with any neighbor inside `isolation_radius` in O(M).
-    let mut grid: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
+    let mut grid: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
     for (idx, &(x, y)) in catalog.iter().enumerate() {
         if !(x.is_finite() && y.is_finite()) {
             continue;
         }
-        let key = ((x / iso).floor() as i32, (y / iso).floor() as i32);
+        let key = (hash_coord(x, iso), hash_coord(y, iso));
         grid.entry(key).or_default().push(idx);
     }
 
-    let f = &frames[0];
     let r_in = opt.half_size as f64 + 1.0;
     let r_out = opt.half_size as f64 + 4.0;
     let core_r = (2.0 * opt.fwhm).max(2.0);
@@ -618,10 +635,10 @@ fn select_isolated_stars(frames: &[PsfFrame<'_>], catalog: &[(f64, f64)], opt: &
     let mut out = Vec::new();
 
     for (idx, &(x, y)) in catalog.iter().enumerate() {
-        if !(x >= margin && y >= margin && x <= nx as f64 - 1.0 - margin && y <= ny as f64 - 1.0 - margin) {
+        if !(x.is_finite() && y.is_finite()) {
             continue;
         }
-        let (gx, gy) = ((x / iso).floor() as i32, (y / iso).floor() as i32);
+        let (gx, gy) = (hash_coord(x, iso), hash_coord(y, iso));
         let mut crowded = false;
         'nbr: for dy in -1..=1 {
             for dx in -1..=1 {
@@ -641,45 +658,56 @@ fn select_isolated_stars(frames: &[PsfFrame<'_>], catalog: &[(f64, f64)], opt: &
         if crowded {
             continue;
         }
-        let (fx, fy) = (x + f.offset.0, y + f.offset.1);
-        let bg = annulus_background((nx, ny), f.data, (fx, fy), (r_in, r_out), &mut ring, &mut sort);
-        if !bg.0.is_finite() {
-            continue;
-        }
-        // Check core unmasked fraction and rough SNR.
-        let x0 = ((fx - core_r).floor() as isize).max(0) as usize;
-        let x1 = ((fx + core_r).ceil() as isize).min(nx as isize - 1) as usize;
-        let y0 = ((fy - core_r).floor() as isize).max(0) as usize;
-        let y1 = ((fy + core_r).ceil() as isize).min(ny as isize - 1) as usize;
-        let (mut flux, mut var, mut n_good, mut n_tot) = (0.0, 0.0, 0usize, 0usize);
-        for py in y0..=y1 {
-            for px in x0..=x1 {
-                if (px as f64 - fx).powi(2) + (py as f64 - fy).powi(2) <= core_r2 {
-                    n_tot += 1;
-                    let p = py * nx + px;
-                    let (d, s) = (f.data[p] as f64, f.sigma[p] as f64);
-                    if d.is_finite() && s.is_finite() && s > 0.0 {
-                        flux += d - bg.0;
-                        var += s * s;
-                        n_good += 1;
+        // Check all dithered frames so a cosmic ray on frames[0] does not discard a clean PSF star.
+        let mut best_snr = f64::NEG_INFINITY;
+        for f in frames {
+            let (fx, fy) = (x + f.offset.0, y + f.offset.1);
+            if !(fx >= margin && fy >= margin && fx <= nx as f64 - 1.0 - margin && fy <= ny as f64 - 1.0 - margin) {
+                continue;
+            }
+            let bg = annulus_background((nx, ny), f.data, f.sigma, (fx, fy), (r_in, r_out), &mut ring, &mut sort);
+            if !bg.0.is_finite() {
+                continue;
+            }
+            // Check core unmasked fraction and rough SNR.
+            let x0 = ((fx - core_r).floor() as isize).max(0) as usize;
+            let x1 = ((fx + core_r).ceil() as isize).min(nx as isize - 1) as usize;
+            let y0 = ((fy - core_r).floor() as isize).max(0) as usize;
+            let y1 = ((fy + core_r).ceil() as isize).min(ny as isize - 1) as usize;
+            let (mut flux, mut var, mut n_good, mut n_tot) = (0.0, 0.0, 0usize, 0usize);
+            for py in y0..=y1 {
+                for px in x0..=x1 {
+                    if (px as f64 - fx).powi(2) + (py as f64 - fy).powi(2) <= core_r2 {
+                        n_tot += 1;
+                        let p = py * nx + px;
+                        let (d, s) = (f.data[p] as f64, f.sigma[p] as f64);
+                        if d.is_finite() && s.is_finite() && s > 0.0 {
+                            flux += d - bg.0;
+                            var += s * s;
+                            n_good += 1;
+                        }
                     }
                 }
             }
+            if n_tot == 0 || n_good * 10 < n_tot * 8 || !(var > 0.0) {
+                continue;
+            }
+            let snr = flux / var.sqrt();
+            if snr > best_snr {
+                best_snr = snr;
+            }
         }
-        if n_tot == 0 || n_good * 10 < n_tot * 8 || !(var > 0.0) {
-            continue;
-        }
-        let snr = flux / var.sqrt();
-        if snr >= opt.min_snr {
-            out.push((x, y, snr));
+        if best_snr >= opt.min_snr {
+            out.push((x, y, best_snr));
         }
     }
     out
 }
 
-/// Sigma-clipped annulus background returning `(median, std, count)`.
+/// Sigma-clipped annulus background returning `(median, std, count)`, skipping masked pixels (`sigma <= 0` or non-finite).
 fn annulus_background(
-    (nx, ny): (usize, usize), data: &[f32], (cx, cy): (f64, f64), (r_in, r_out): (f64, f64), ring: &mut Vec<i32>, sort: &mut Vec<f32>,
+    (nx, ny): (usize, usize), data: &[f32], sigma: &[f32], (cx, cy): (f64, f64), (r_in, r_out): (f64, f64), ring: &mut Vec<i32>,
+    sort: &mut Vec<f32>,
 ) -> (f64, f64, usize) {
     ring.clear();
     let (ri2, ro2) = (r_in * r_in, r_out * r_out);
@@ -695,7 +723,11 @@ fn annulus_background(
         for px in x0..=x1 {
             let d2 = (px as f64 - cx).powi(2) + dy * dy;
             if d2 >= ri2 && d2 < ro2 {
-                clip::push(ring, data[py * nx + px]);
+                let p = py * nx + px;
+                let s = sigma[p];
+                if s.is_finite() && s > 0.0 {
+                    clip::push(ring, data[p]);
+                }
             }
         }
     }
@@ -741,7 +773,7 @@ fn refine_cell(frames: &[PsfFrame<'_>], stars: &[(f64, f64)], init: &[f32], opt:
                 let (mut dxs, mut dys, mut dcnt) = (0.0, 0.0, 0usize);
                 for fr in frames {
                     let (cx, cy) = (center.0 + fr.offset.0, center.1 + fr.offset.1);
-                    let (bg, _, bn) = annulus_background((nx, ny), fr.data, (cx, cy), (r_in, r_out), &mut ring, &mut sort);
+                    let (bg, _, bn) = annulus_background((nx, ny), fr.data, fr.sigma, (cx, cy), (r_in, r_out), &mut ring, &mut sort);
                     if bn < 8 || !bg.is_finite() {
                         continue;
                     }
@@ -823,7 +855,7 @@ fn refine_cell(frames: &[PsfFrame<'_>], stars: &[(f64, f64)], init: &[f32], opt:
         for (si, &(sx, sy)) in centers.iter().enumerate() {
             for (fi, fr) in frames.iter().enumerate() {
                 let (cx, cy) = (sx + fr.offset.0, sy + fr.offset.1);
-                let (bg, _, bn) = annulus_background((nx, ny), fr.data, (cx, cy), (r_in, r_out), &mut ring, &mut sort);
+                let (bg, _, bn) = annulus_background((nx, ny), fr.data, fr.sigma, (cx, cy), (r_in, r_out), &mut ring, &mut sort);
                 if bn < 8 || !bg.is_finite() {
                     continue;
                 }
@@ -956,7 +988,10 @@ fn refine_cell(frames: &[PsfFrame<'_>], stars: &[(f64, f64)], init: &[f32], opt:
             }
         }
         recenter_cell(&mut cell, opt.half_size, opt.oversample);
-        let _ = normalize_cell(&mut cell, side, opt.oversample);
+        if !cell.iter().all(|v| v.is_finite()) || normalize_cell(&mut cell, side, opt.oversample).is_err() {
+            cell = tmp_grid.cells.into_iter().next().unwrap();
+            break;
+        }
     }
     cell
 }
@@ -1143,10 +1178,10 @@ fn build_clusters(positions: &[(f64, f64)], group_radius: f64, max_cluster_size:
     }
 
     let r2 = r * r;
-    let mut grid: HashMap<(i32, i32), Vec<usize>> = HashMap::with_capacity(n);
+    let mut grid: HashMap<(i64, i64), Vec<usize>> = HashMap::with_capacity(n);
     for (i, &(x, y)) in positions.iter().enumerate() {
         if x.is_finite() && y.is_finite() {
-            let key = ((x / r).floor() as i32, (y / r).floor() as i32);
+            let key = (hash_coord(x, r), hash_coord(y, r));
             grid.entry(key).or_default().push(i);
         }
     }
@@ -1156,7 +1191,7 @@ fn build_clusters(positions: &[(f64, f64)], group_radius: f64, max_cluster_size:
         if !(x.is_finite() && y.is_finite()) {
             continue;
         }
-        let (gx, gy) = ((x / r).floor() as i32, (y / r).floor() as i32);
+        let (gx, gy) = (hash_coord(x, r), hash_coord(y, r));
         for dy in -1..=1 {
             for dx in -1..=1 {
                 if let Some(bucket) = grid.get(&(gx + dx, gy + dy)) {
@@ -1188,42 +1223,34 @@ fn build_clusters(positions: &[(f64, f64)], group_radius: f64, max_cluster_size:
             continue;
         }
         // Recursively bisect oversized percolating components into disjoint core leaves, then attach
-        // each leaf's nearest boundary halo neighbors within `group_radius`.
+        // each leaf's nearest boundary halo neighbors within `group_radius` using O(|leaf|) hash lookups.
         let mut leaves: Vec<Vec<usize>> = Vec::new();
         split_spatial(&comp, positions, core_cap, &mut leaves);
         for leaf in leaves {
-            let (mut x0, mut x1, mut y0, mut y1) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+            let mut halo_dist: HashMap<usize, f64> = HashMap::new();
             for &i in &leaf {
-                x0 = x0.min(positions[i].0);
-                x1 = x1.max(positions[i].0);
-                y0 = y0.min(positions[i].1);
-                y1 = y1.max(positions[i].1);
-            }
-            let mut candidates: Vec<(f64, usize)> = Vec::new();
-            for &j in &comp {
-                if leaf.binary_search(&j).is_ok() {
-                    continue;
-                }
-                let (px, py) = positions[j];
-                if px < x0 - r || px > x1 + r || py < y0 - r || py > y1 + r {
-                    continue;
-                }
-                let mut best_d2 = f64::INFINITY;
-                for &i in &leaf {
-                    let d2 = (positions[i].0 - px).powi(2) + (positions[i].1 - py).powi(2);
-                    if d2 < best_d2 {
-                        best_d2 = d2;
+                let (ix, iy) = positions[i];
+                let (gx, gy) = (hash_coord(ix, r), hash_coord(iy, r));
+                for dy in -1..=1 {
+                    for dx in -1..=1 {
+                        if let Some(bucket) = grid.get(&(gx + dx, gy + dy)) {
+                            for &j in bucket {
+                                if leaf.binary_search(&j).is_ok() {
+                                    continue;
+                                }
+                                let d2 = (positions[j].0 - ix).powi(2) + (positions[j].1 - iy).powi(2);
+                                if d2 <= r2 {
+                                    halo_dist.entry(j).and_modify(|e| *e = e.min(d2)).or_insert(d2);
+                                }
+                            }
+                        }
                     }
                 }
-                if best_d2 <= r2 {
-                    candidates.push((best_d2, j));
-                }
             }
+            let mut candidates: Vec<(f64, usize)> = halo_dist.into_iter().map(|(j, d2)| (d2, j)).collect();
+            candidates.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
             let halo_cap = max_k.saturating_sub(leaf.len());
-            if candidates.len() > halo_cap {
-                candidates.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
-                candidates.truncate(halo_cap);
-            }
+            candidates.truncate(halo_cap);
             let halo = candidates.into_iter().map(|x| x.1).collect();
             tasks.push(SolveTask { core: leaf, halo });
         }
@@ -1299,6 +1326,9 @@ fn star_footprint_bounds(nx: usize, ny: usize, x: f64, y: f64, opt: &ForcedOptio
         (cx - h, cx + h, cy - h, cy + h)
     } else {
         let r = opt.fit_radius;
+        if !(r > 0.0 && r.is_finite()) {
+            return None;
+        }
         ((x - r).floor() as isize, (x + r).ceil() as isize, (y - r).floor() as isize, (y + r).ceil() as isize)
     };
     let x0 = lo_x.max(0) as usize;
@@ -1333,6 +1363,7 @@ fn solve_cluster(
     let n_core = task.core.len();
     let all_indices: Vec<usize> = task.core.iter().chain(&task.halo).copied().collect();
     let n_all = all_indices.len();
+    let n_all_u16 = n_all.min(u16::MAX as usize) as u16;
 
     // 1. Evaluate each star's valid pixel coverage independently so masked/off-chip stars never poison healthy neighbors.
     struct StarPrep {
@@ -1353,14 +1384,14 @@ fn solve_cluster(
         let (x, y) = positions[star_idx];
         let Some(bounds) = star_footprint_bounds(nx, ny, x, y, opt) else {
             if is_core {
-                results.push((star_idx, PsfPhot::invalid(aperture::OFF_IMAGE, 0.0, n_all as u16)));
+                results.push((star_idx, PsfPhot::invalid(aperture::OFF_IMAGE, 0.0, n_all_u16)));
             }
             continue;
         };
         let sw = psf.spatial_weights(x, y);
         // Compute PSF flux fraction landing on valid on-chip pixels (normalizing against the full
         // theoretical footprint including any off-chip overhang so edge-clipped stars are detected).
-        let (mut p_valid, mut n_valid, mut off_chip) = (0.0, 0usize, false);
+        let (mut p_valid, mut p_on_chip, mut n_valid, mut off_chip, mut any_masked) = (0.0, 0.0, 0usize, false, false);
         let (theo_x0, theo_x1, theo_y0, theo_y1) = if let Some(h) = opt.box_half {
             let (cx, cy, h) = (x.round() as isize, y.round() as isize, h as isize);
             (cx - h, cx + h, cy - h, cy + h)
@@ -1389,25 +1420,31 @@ fn solve_cluster(
                     }
                     continue;
                 }
+                p_on_chip += pv;
                 let idx = py as usize * nx + px as usize;
                 let (d, s) = (data[idx] as f64, sigma[idx] as f64);
                 if d.is_finite() && s.is_finite() && s > 0.0 {
                     p_valid += pv;
                     n_valid += 1;
+                } else if pv > 1e-6 {
+                    any_masked = true;
                 }
             }
         }
         let flux_frac = if p_total > 0.0 { (p_valid / p_total).clamp(0.0, 1.0) } else { 0.0 };
         if flux_frac < opt.min_flux_fraction || n_valid < opt.min_valid_pixels {
             if is_core {
-                let flag = if off_chip && n_valid < opt.min_valid_pixels {
-                    aperture::OFF_IMAGE | aperture::MASKED
-                } else if off_chip {
-                    aperture::OFF_IMAGE
-                } else {
-                    aperture::MASKED
-                };
-                results.push((star_idx, PsfPhot::invalid(flag, flux_frac, n_all as u16)));
+                let mut flag = 0;
+                if off_chip && (p_total == 0.0 || p_on_chip < opt.min_flux_fraction * p_total || (p_total - p_on_chip) > 0.05 * p_total) {
+                    flag |= aperture::OFF_IMAGE;
+                }
+                if any_masked {
+                    flag |= aperture::MASKED;
+                }
+                if flag == 0 {
+                    flag = if off_chip { aperture::OFF_IMAGE } else { aperture::MASKED };
+                }
+                results.push((star_idx, PsfPhot::invalid(flag, flux_frac, n_all_u16)));
             }
             continue;
         }
@@ -1481,7 +1518,11 @@ fn solve_cluster(
                         }
                     }
                     if in_any_ring && !near_any {
-                        clip::push(ring, data[py * nx + px]);
+                        let p = py * nx + px;
+                        let s = sigma[p];
+                        if s.is_finite() && s > 0.0 {
+                            clip::push(ring, data[p]);
+                        }
                     }
                 }
             }
@@ -1552,6 +1593,7 @@ fn solve_cluster(
             }
         }
 
+        let orig_diag: Vec<f64> = (0..m).map(|i| a[i * m + i]).collect();
         if linalg::cholesky(&mut a, m) {
             let mut sol = rhs;
             linalg::solve_factored(&a, m, &mut sol);
@@ -1580,15 +1622,33 @@ fn solve_cluster(
             break (sol, vars, bg_val, sens, m, k);
         }
 
-        // Cholesky failed (degenerate pair or missing core pixels): drop the star with lowest diagonal/coverage.
-        let drop_pos = (0..k)
-            .min_by(|&i, &j| {
-                active[keep_active[i]]
-                    .flux_frac
-                    .total_cmp(&active[keep_active[j]].flux_frac)
-                    .then_with(|| a[i * m + i].total_cmp(&a[j * m + j]))
-            })
-            .unwrap();
+        // Cholesky failed: locate the exact failing column `j_fail` using `orig_diag` and the partial
+        // factor rows `L[j, 0..j]` stored in `a`, so healthy earlier stars are never dropped due to
+        // comparing overwritten `sqrt(diag)` entries against unfactored diagonals.
+        let mut fail_col = None;
+        for j in 0..m {
+            let mut s = 0.0;
+            for c in 0..j {
+                let v = a[j * m + c];
+                s += v * v;
+            }
+            let d = orig_diag[j] - s;
+            if !(d > orig_diag[j].abs() * 1e-13) {
+                fail_col = Some(j);
+                break;
+            }
+        }
+        let drop_pos = match fail_col {
+            Some(j) if j < k => j,
+            _ => (0..k)
+                .min_by(|&i, &j| {
+                    active[keep_active[i]]
+                        .flux_frac
+                        .total_cmp(&active[keep_active[j]].flux_frac)
+                        .then_with(|| orig_diag[i].total_cmp(&orig_diag[j]))
+                })
+                .unwrap(),
+        };
         let dropped = keep_active.remove(drop_pos);
         kept_flag_dropped.push((dropped, active[dropped].flux_frac));
     };
@@ -1596,7 +1656,7 @@ fn solve_cluster(
     for (dropped_idx, ff) in kept_flag_dropped {
         let st = &active[dropped_idx];
         if st.is_core {
-            results.push((all_indices[st.all_pos], PsfPhot::invalid(aperture::MASKED | aperture::REJECTED, ff, n_all as u16)));
+            results.push((all_indices[st.all_pos], PsfPhot::invalid(aperture::MASKED | aperture::REJECTED, ff, n_all_u16)));
         }
     }
     if k_active == 0 {
@@ -1659,7 +1719,7 @@ struct ClusterPixel {
     w: f64,
 }
 
-/// Damped Gauss-Newton centroid refinement (`<= 3` iterations, clamped to `±1.0 px`) for one star
+/// Damped Gauss-Newton centroid refinement (`<= 4` chi2-monotone iterations, clamped to `±1.0 px`) for one star
 /// after subtracting all neighbor models from the cluster pixels.
 #[allow(clippy::too_many_arguments)]
 fn fit_deblended_centroid(
@@ -1679,10 +1739,22 @@ fn fit_deblended_centroid(
         return (f64::NAN, f64::NAN, f64::NAN, f64::NAN);
     }
 
+    let eval_chi2 = |f: f64, dx: f64, dy: f64| -> f64 {
+        let (cx, cy) = (x0 + dx, y0 + dy);
+        let mut c2 = 0.0;
+        for &(px, py, y_clean, w) in &local {
+            let pv = psf.eval_with_weights(sw, px - cx, py - cy);
+            let r = y_clean - f * pv;
+            c2 += w * r * r;
+        }
+        c2
+    };
+
     let (mut f, mut dx, mut dy) = (flux_init, 0.0f64, 0.0f64);
+    let mut cur_chi2 = eval_chi2(f, dx, dy);
     let mut last_l = [0.0f64; 9];
     let mut solved_any = false;
-    for _ in 0..3 {
+    for _ in 0..4 {
         let mut a = [0.0f64; 9];
         let mut b = [0.0f64; 3];
         let (cx, cy) = (x0 + dx, y0 + dy);
@@ -1706,12 +1778,30 @@ fn fit_deblended_centroid(
             break;
         }
         solved_any = true;
-        let step_x = b[1].clamp(-0.5, 0.5);
-        let step_y = b[2].clamp(-0.5, 0.5);
-        f += b[0];
-        dx = (dx + step_x).clamp(-1.0, 1.0);
-        dy = (dy + step_y).clamp(-1.0, 1.0);
-        if step_x.hypot(step_y) < 1e-5 {
+        let base_step_x = b[1].clamp(-0.5, 0.5);
+        let base_step_y = b[2].clamp(-0.5, 0.5);
+        if base_step_x.hypot(base_step_y) < 1e-5 {
+            break;
+        }
+        let mut accepted = false;
+        for alpha in [1.0, 0.5, 0.25] {
+            let nf = f + alpha * b[0];
+            if !(nf.is_finite() && nf * flux_init > 0.0 && nf.abs() >= 0.1 * flux_init.abs()) {
+                continue;
+            }
+            let ndx = (dx + alpha * base_step_x).clamp(-1.0, 1.0);
+            let ndy = (dy + alpha * base_step_y).clamp(-1.0, 1.0);
+            let c2 = eval_chi2(nf, ndx, ndy);
+            if c2.is_finite() && c2 <= cur_chi2 {
+                f = nf;
+                dx = ndx;
+                dy = ndy;
+                cur_chi2 = c2;
+                accepted = true;
+                break;
+            }
+        }
+        if !accepted {
             break;
         }
     }
@@ -2105,5 +2195,95 @@ mod tests {
         let mean_chi2: f64 = out.iter().map(|p| p.chi2_red).sum::<f64>() / out.len() as f64;
         assert!(mean_z.abs() < 0.25, "null sky mean z-score = {mean_z:.3}");
         assert!((0.8..=1.2).contains(&mean_chi2), "null sky mean chi2_red = {mean_chi2:.3}");
+    }
+
+    #[test]
+    fn edge_cases_duplicate_stars_sigma_masked_annulus_extreme_coords_and_dips() {
+        let (nx, ny) = (80, 80);
+        let fwhm = 1.4;
+        let psf = PsfGrid::gaussian(nx, ny, fwhm, 5, 4).unwrap();
+
+        // 1. Non-finite detector coords in eval/eval_deriv return 0.
+        assert_eq!(psf.eval(f64::NAN, 10.0, 0.0, 0.0), 0.0);
+        assert_eq!(psf.eval_deriv(f64::INFINITY, 10.0, 0.0, 0.0), (0.0, 0.0, 0.0));
+
+        // 2. Duplicate catalog star in a 3-star cluster with sigma = 0.1 (diag > 1):
+        // Cholesky failure must drop the collinear duplicate (star 2) and preserve healthy stars 0 and 1.
+        let data_dup = render_pixel_integrated_gaussian(nx, ny, 0.0, fwhm, &[(20.0, 20.0, 500.0), (22.5, 20.0, 300.0)]);
+        let sigma_small = vec![0.1f32; nx * ny];
+        let opt_zero = ForcedOptions::for_fwhm(fwhm, BackgroundMode::Zero);
+        let out_dup = measure_forced(nx, ny, &data_dup, &sigma_small, &psf, &[(20.0, 20.0), (22.5, 20.0), (22.5, 20.0)], &opt_zero);
+        assert_eq!(out_dup[0].flag, 0, "healthy star 0 was wrongly dropped: {:?}", out_dup[0]);
+        assert_eq!(out_dup[1].flag, 0, "healthy star 1 was wrongly dropped: {:?}", out_dup[1]);
+        assert_ne!(out_dup[2].flag, 0, "duplicate star 2 should be rejected: {:?}", out_dup[2]);
+        assert!((out_dup[0].flux - 500.0).abs() / 500.0 < 0.01, "star 0 flux={}", out_dup[0].flux);
+        assert!((out_dup[1].flux - 300.0).abs() / 300.0 < 0.01, "star 1 flux={}", out_dup[1].flux);
+
+        // 3. BackgroundMode::Annulus skips bad pixels masked via sigma == 0.0 (even when data is finite).
+        let mut data_ann = render_pixel_integrated_gaussian(nx, ny, 25.0, fwhm, &[(40.0, 40.0, 400.0)]);
+        let mut sigma_ann = vec![1.0f32; nx * ny];
+        for py in 32..=48 {
+            for px in 32..=48 {
+                let d = (px as f64 - 40.0).hypot(py as f64 - 40.0);
+                if (4.5..8.0).contains(&d) && (px + py) % 2 == 0 {
+                    data_ann[py * nx + px] = 50_000.0;
+                    sigma_ann[py * nx + px] = 0.0;
+                }
+            }
+        }
+        let opt_ann = ForcedOptions::for_fwhm(fwhm, BackgroundMode::Annulus { inner: 4.5, outer: 8.0 });
+        let out_ann = measure_forced(nx, ny, &data_ann, &sigma_ann, &psf, &[(40.0, 40.0)], &opt_ann);
+        assert_eq!(out_ann[0].flag, 0);
+        assert!((out_ann[0].background - 25.0).abs() < 0.1, "sigma=0 poisoned annulus bg={}", out_ann[0].background);
+        assert!((out_ann[0].flux - 400.0).abs() / 400.0 < 0.01, "flux={}", out_ann[0].flux);
+
+        // 4. Extreme off-chip coordinates (1e15) and NaN must never panic on spatial-hash overflow,
+        // and an edge-adjacent star killed by a masked core must carry aperture::MASKED.
+        let mut data_edge = render_pixel_integrated_gaussian(nx, ny, 0.0, fwhm, &[(2.0, 30.0, 300.0), (50.0, 50.0, 250.0)]);
+        for py in 29..=31 {
+            for px in 1..=3 {
+                data_edge[py * nx + px] = f32::NAN;
+            }
+        }
+        let sigma_one = vec![1.0f32; nx * ny];
+        let out_ext = measure_forced(
+            nx,
+            ny,
+            &data_edge,
+            &sigma_one,
+            &psf,
+            &[(1e15, 1e15), (-1e15, -1e15), (f64::NAN, 10.0), (2.0, 30.0), (50.0, 50.0)],
+            &opt_zero,
+        );
+        assert_eq!(out_ext[0].flag, aperture::OFF_IMAGE);
+        assert_eq!(out_ext[1].flag, aperture::OFF_IMAGE);
+        assert_eq!(out_ext[2].flag, aperture::OFF_IMAGE);
+        assert_ne!(out_ext[3].flag & aperture::MASKED, 0, "edge+masked core should set MASKED: {:?}", out_ext[3]);
+        assert_eq!(out_ext[4].flag, 0);
+        assert!((out_ext[4].flux - 250.0).abs() / 250.0 < 0.01);
+
+        // 5. Multi-frame select_isolated_stars recovers stars even if frames[0] is masked at the star core.
+        let clean_frame = render_pixel_integrated_gaussian(nx, ny, 10.0, fwhm, &[(30.0, 30.0, 800.0), (55.0, 55.0, 800.0)]);
+        let mut masked_frame0 = clean_frame.clone();
+        for py in 28..=32 {
+            for px in 28..=32 {
+                masked_frame0[py * nx + px] = f32::NAN;
+            }
+        }
+        let frames = [
+            PsfFrame { nx, ny, data: &masked_frame0, sigma: &sigma_one, offset: (0.0, 0.0) },
+            PsfFrame { nx, ny, data: &clean_frame, sigma: &sigma_one, offset: (0.0, 0.0) },
+        ];
+        let iso = select_isolated_stars(&frames, &[(30.0, 30.0), (55.0, 55.0)], &BuildOptions::for_detector(nx, ny, fwhm));
+        assert_eq!(iso.len(), 2, "multi-frame star selection should rescue star masked only in frame 0");
+
+        // 6. Negative difference-image dip with centroid shift (+0.15, -0.12) recovers exact shift.
+        let data_dip = render_pixel_integrated_gaussian(nx, ny, 0.0, fwhm, &[(40.15, 39.88, -400.0)]);
+        let mut opt_cen = ForcedOptions::for_fwhm(fwhm, BackgroundMode::Zero);
+        opt_cen.fit_centroids = true;
+        let out_dip = measure_forced(nx, ny, &data_dip, &sigma_one, &psf, &[(40.0, 40.0)], &opt_cen);
+        assert_eq!(out_dip[0].flag, 0);
+        assert!((out_dip[0].dx - 0.15).abs() < 5e-3 && (out_dip[0].dy + 0.12).abs() < 5e-3, "dip centroid ({}, {})", out_dip[0].dx, out_dip[0].dy);
+        assert!(out_dip[0].dx_err > 0.0 && out_dip[0].dy_err > 0.0);
     }
 }

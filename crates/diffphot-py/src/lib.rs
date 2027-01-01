@@ -92,10 +92,13 @@ fn psf_photometry<'py>(
     if (sy, sx) != (ny, nx) {
         return Err(err("sigma shape must match data shape"));
     }
-    if ey != ex || oversample == 0 || ey < 3 || !(ey - 1).is_multiple_of(2 * oversample) {
+    let Some(two_o) = oversample.checked_mul(2) else {
+        return Err(err("oversample is too large"));
+    };
+    if ey != ex || oversample == 0 || ey < 3 || !(ey - 1).is_multiple_of(two_o) {
         return Err(err("epsf must be square with side = 2 * half_size * oversample + 1"));
     }
-    let half_size = (ey - 1) / (2 * oversample);
+    let half_size = (ey - 1) / two_o;
     let (d, s, ep, xs, ys) = (data.as_slice()?, sigma.as_slice()?, epsf.as_slice()?, x.as_slice()?, y.as_slice()?);
     if xs.len() != ys.len() {
         return Err(err("x and y arrays differ in length"));
