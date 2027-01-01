@@ -64,6 +64,18 @@ for f in [*methods.HERE.glob("specs/*.json"), *methods.HERE.glob("*.html"), meth
 p = space.PLANETS["Neptune"]
 e = space.elements(p[0], p[1], p[2], p[5], p[4] - p[5], p[3] - p[4] + p[6] * (mjd - 51544.5) / 36525)
 assert np.allclose(space.on_ellipse(*e[:5], space.eccentric(np.radians(e[5]), e[1])), space.planet("Neptune", mjd), atol=1e-3)
+
+# A body with an orbit stands on it, at the distance it is said to have. One without has a bar for the error of its distance.
+for f in (methods.HERE.parents[1] / "findings/visuals").glob("*/finding.js"):
+    for q in json.loads(f.read_text().split("=", 1)[1].rstrip().rstrip(";"))["scene"]["objects"]:
+        if "orbit" in q:
+            a, e, i, node, peri, mean = q["elements"]
+            there = space.on_ellipse(a, e, i, node, peri, space.eccentric(np.radians(mean), e))
+            assert np.linalg.norm(there - q["at"]) < 0.01 and abs(np.linalg.norm(there) - q["au"]) < 0.01 and "near" not in q, q["name"]
+        elif "au" in q:
+            r = [np.linalg.norm(q[k]) for k in ("near", "at", "far")]
+            assert np.allclose(r, [q["au"] - q["err"], q["au"], q["au"] + q["err"]], atol=0.02), q["name"]
+
 import fold
 
 t = np.r_[np.linspace(20, 20.9, 90), np.linspace(0.05, 0.12, 20)]

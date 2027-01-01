@@ -6,6 +6,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from kepler import on_day
+
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -53,7 +55,9 @@ class Spec:
         return len(t.query(c["where"]) if "where" in c else t)
 
     def objects(self):
-        """One row per object: id, name, note, ra, dec, mjd, distance_au, distance_err_au. Distance is missing for stars."""
+        """One row per object: id, name, note, ra, dec, mjd, distance_au, distance_err_au, orbit_au. Distance is missing for stars.
+
+        distance_au comes from the images of the finding alone, orbit_au from the orbit, for those that have one."""
         if self.source["kind"] == "movers":
             t = self.table(self.source["movers"]).rename(columns={"mjd_utc": "mjd"})
         elif self.source["kind"] == "periodic":
@@ -71,4 +75,8 @@ class Spec:
             if c not in t:
                 t[c] = np.nan
         t["name"], t["note"] = t.id.map(self.labels), t.id.map(self.notes)
+        t["orbit_au"] = np.nan
+        if self.raw.get("orbits"):
+            for w in self.table(self.raw["orbits"]).itertuples():
+                t.loc[t.name == w.name, "orbit_au"] = np.linalg.norm(on_day(w, t.mjd.median())[1])
         return t

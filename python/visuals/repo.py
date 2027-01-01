@@ -54,9 +54,10 @@ def readme(spec, scene, steps, media):
     lines += ["## Where it is", "", "![Constellation, field and, if the distance is known, the solar system](where.webp)", ""]
     if "au" in o[0]:
         moved = lambda q: np.hypot((q["path"][-1][0] - q["path"][0][0]) * np.cos(np.radians(q["dec"])), q["path"][-1][1] - q["path"][0][1]) * 3600
+        far = lambda q: f"{q['au']:.1f} ± {q['err']:.1f}" if "err" in q else f"{q['au']:.1f}, from its orbit"
         lines += ["| Object | Distance from the Sun (au) | RA, Dec (degrees) | Moved (arcsec) | Note |", "| --- | --- | --- | --- | --- |"]
-        lines += [f"| {cell(q['name'])} | {q['au']:.1f} ± {q['err']:.{2 if q['err'] < 0.1 else 1}f} | {q['ra']:.5f}, {q['dec']:.5f} | {moved(q):.0f} | {cell(q['note'])} |" for q in o]
-        lines += ["", "Distance errors are formal."]
+        lines += [f"| {cell(q['name'])} | {far(q)} | {q['ra']:.5f}, {q['dec']:.5f} | {moved(q):.0f} | {cell(q['note'])} |" for q in o]
+        lines += ["", "Distances with an error come from a few days of images. The error is three times the formal one, see [visuals.md](../../../docs/visuals.md)."]
     else:
         lines += ["| Object | RA, Dec (degrees) | Note |", "| --- | --- | --- |"] + [f"| {cell(q['name'])} | {q['ra']:.5f}, {q['dec']:.5f} | {cell(q['note'])} |" for q in o]
     lines += ["", "## Each object", ""]

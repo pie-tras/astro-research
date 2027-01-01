@@ -27,6 +27,13 @@ function line(points, color, width, dash) {
 function disc(p, r, color, edge) { c.beginPath(); c.arc(p[0], p[1], r, 0, 7); c.fillStyle = color; c.fill(); if (edge) { c.strokeStyle = edge; c.lineWidth = 2; c.stroke(); } }
 function word(text, p, dx, dy, color, size = 13, weight = 400) { c.font = `${weight} ${size}px "Schibsted Grotesk",system-ui,sans-serif`; c.fillStyle = color; c.fillText(text, p[0] + dx, p[1] + dy); }
 
+// How far the distance could be off: a line with a stop at each end.
+function bar(p, q) {
+  if (!p || !q) return;
+  const x = q[0] - p[0], y = q[1] - p[1], n = Math.hypot(x, y) || 1, u = -y / n * 5, v = x / n * 5;
+  line([p, q], FIND, 2);
+  for (const e of [p, q]) line([[e[0] - u, e[1] - v], [e[0] + u, e[1] + v]], FIND, 2);
+}
 // Where a body is, so many years after the day of the images. Only the Sun pulls on it here.
 function along([a, e, i, node, peri, mean], after) {
   const m = ((mean + after * 360 / a ** 1.5) % 360 + 360) % 360 * rad;
@@ -67,7 +74,7 @@ function solar() {
     if (!later) line([to(S.here), p], on ? '#ff7a52b0' : '#ff7a5238', on ? 1.6 : 1);
     line([p, to([g[0], g[1], 0])], '#5a5f6c', 1);
     if (o.orbit) line(o.orbit.map(to), on ? KNOWN : '#5fa8e870', on ? 2.2 : 1.3, o.rough && [7, 5]);
-    if (!later) line([to(o.near), to(o.far)], FIND, 3);
+    if (!later && o.near) bar(to(o.near), to(o.far));
     if (on && o.orbit && fit > 0.6) for (const [i, text] of [[0, `Closest: ${o.reach[0].toFixed(0)} au`], [180, `Farthest: ${o.reach[1].toFixed(0)} au`]]) {
       const q = to(o.orbit[i]); if (!q) continue;
       disc(q, 3.5, '#0c0d10', KNOWN); c.font = '400 14px "Schibsted Grotesk",system-ui,sans-serif';
@@ -77,7 +84,7 @@ function solar() {
   spots(o => { const g = place(o); return g && to(g); }, later);
   const orbits = withOrbit;
   if (later) { $('says').textContent = 'Only the Sun pulls on them here, so centuries ahead is approximate.' + (orbits.length < S.objects.length ? ' Bodies without an orbit are left out.' : '') + ' The planets inside Uranus are too fast to show.'; return; }
-  $('says').textContent = (orbits.length ? 'Blue: published orbits.' + (orbits.some(o => o.rough) ? ' Dashed: still rough.' : '') + (orbits.length < S.objects.length ? ' For the others only direction and distance are known.' : '') : 'No orbit is known yet, so none is drawn. Direction and distance are measured.') + ' Gray dots: known distant bodies on the same day.';
+  $('says').textContent = (orbits.length ? 'Blue: published orbits.' + (orbits.some(o => o.rough) ? ' Dashed: still rough.' : '') + (orbits.length < S.objects.length ? ' For the others only direction and distance are known, the distance within the red bar.' : '') : 'No orbit is known yet, so none is drawn. Direction and distance are measured, the distance within the red bar.') + ' Gray dots: known distant bodies on the same day.';
 }
 
 function sky() {
@@ -103,7 +110,7 @@ function spots(where, later) {
   for (const [o, p] of hits) if (o.name !== chosen) disc(p, close ? 5 : 1.8, FIND, close && '#0c0d10');
   for (const [o, p] of hits) if (o.name === chosen) {
     disc(p, close ? 7.5 : 3, FIND, close && INK); if (!close) continue;
-    const text = o.name + (o.au && !later ? `, ${o.au.toFixed(0)} au` : '');
+    const text = o.name + (o.au && !later ? `, ${o.err ? `${o.au.toFixed(1)} ± ${o.err.toFixed(1)}` : o.au.toFixed(0)} au` : '');
     c.font = '700 16px "Schibsted Grotesk",system-ui,sans-serif';
     const wide = c.measureText(text).width, fits = p[0] + wide + 20 < W;
     word(text, p, fits ? 13 : Math.max(8 - p[0], -wide - 13), fits ? 5 : 26, INK, 16, 700);
@@ -174,7 +181,8 @@ function choose(name) {
   const o = S.objects.find(x => x.name === name), facts = $('facts');
   facts.replaceChildren();
   const fact = (big, small) => { const d = el('div'); d.append(el('b', big), small); facts.append(d); };
-  if (o.au) fact(`${o.au.toFixed(1)} ± ${o.err < 0.1 ? o.err.toFixed(2) : o.err.toFixed(1)} au`, 'from the Sun, formal error');
+  if (o.err) fact(`${o.au.toFixed(1)} ± ${o.err.toFixed(1)} au`, 'from the Sun, with three times the formal error');
+  else if (o.au) fact(`${o.au.toFixed(1)} au`, `from the Sun, as its orbit gives it. The Roman images alone gave ${o.images_au.toFixed(1)} ± ${o.images_err.toFixed(1)}`);
   fact(`${o.ra.toFixed(4)}°, ${o.dec.toFixed(4)}°`, 'right ascension, declination');
   if (o.reach) fact(`${o.reach[0].toFixed(0)} to ${o.reach[1].toFixed(0)} au`, `closest and farthest, one orbit in about ${(Math.round(o.reach[2] / 10) * 10).toLocaleString('en-US')} years${o.rough ? ', still rough' : ''}`);
   if (o.path) { const [p, q] = [o.path[0], o.path.at(-1)], m = Math.hypot((q[0] - p[0]) * Math.cos(p[1] * rad), q[1] - p[1]) * 3600; fact(`${m.toFixed(0)} arcsec`, 'moved during the survey'); }

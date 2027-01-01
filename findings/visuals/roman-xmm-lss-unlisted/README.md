@@ -21,19 +21,19 @@ Three visits of each object, first plain and then with a circle at the predicted
 
 | Object | Distance from the Sun (au) | RA, Dec (degrees) | Moved (arcsec) | Note |
 | --- | --- | --- | --- | --- |
-| RXL0181 | 39.0 ± 0.1 | 36.63430, -6.51765 | 166 | Posted on Skydex |
-| RXL0182 | 39.7 ± 0.08 | 35.78384, -6.46442 | 165 | Posted on Skydex, with an orbit from images back to 2014 |
-| RXL0200 | 42.8 ± 0.2 | 36.21308, -6.48754 | 148 | Posted on Skydex |
-| RXL0201 | 41.0 ± 0.2 | 35.34761, -5.94469 | 172 | Posted on Skydex |
-| RXL0204 | 38.9 ± 0.7 | 33.84042, -5.75656 | 80 | Posted on Skydex. Orbit by Devanshi Singh, from images back to 2014 |
-| RXL0217 | 53.5 ± 0.4 | 35.00551, -3.19640 | 133 | Posted on Skydex |
-| RXL0224 | 26.8 ± 0.6 | 34.08769, -6.06444 | 191 | Posted on Skydex |
-| RXL0226 | 69.2 ± 0.8 | 35.76644, -3.46178 | 108 | Posted on Skydex |
-| RXL0230 | 49.7 ± 0.4 | 36.27692, -5.54345 | 150 | Posted on Skydex |
-| RXL0158 | 56.2 ± 2.0 | 33.93109, -5.57946 | 55 | With an orbit from images back to 2013 |
-| RXL0214 | 58.0 ± 0.3 | 35.24054, -3.20525 | 142 | Undecided: bright stars spoil most of its unused images |
+| RXL0181 | 39.0 ± 0.3 | 36.63430, -6.51765 | 166 | Posted on Skydex |
+| RXL0182 | 39.9, from its orbit | 35.78384, -6.46442 | 165 | Posted on Skydex, with an orbit from images back to 2014 |
+| RXL0200 | 42.8 ± 0.6 | 36.21308, -6.48754 | 148 | Posted on Skydex |
+| RXL0201 | 41.0 ± 0.5 | 35.34761, -5.94469 | 172 | Posted on Skydex |
+| RXL0204 | 37.1, from its orbit | 33.84042, -5.75656 | 80 | Posted on Skydex. Orbit by Devanshi Singh, from images back to 2014 |
+| RXL0217 | 53.5 ± 1.1 | 35.00551, -3.19640 | 133 | Posted on Skydex |
+| RXL0224 | 26.8 ± 1.7 | 34.08769, -6.06444 | 191 | Posted on Skydex |
+| RXL0226 | 69.2 ± 2.5 | 35.76644, -3.46178 | 108 | Posted on Skydex |
+| RXL0230 | 49.7 ± 1.1 | 36.27692, -5.54345 | 150 | Posted on Skydex |
+| RXL0158 | 52.1, from its orbit | 33.93109, -5.57946 | 55 | With an orbit from images back to 2013 |
+| RXL0214 | 58.0 ± 1.1 | 35.24054, -3.20525 | 142 | Undecided: bright stars spoil most of its unused images |
 
-Distance errors are formal.
+Distances with an error come from a few days of images. The error is three times the formal one, see [visuals.md](../../../docs/visuals.md).
 
 ## Each object
 
@@ -131,7 +131,7 @@ Icy bodies of the Kuiper Belt, the ring of leftovers from the birth of the plane
 
 * **RXL0182 and RXL0204, on long stretched orbits:** RXL0182 comes in to 38 au and goes out to 140 au, once in about 840 years. RXL0204 goes from 36 to 196 au in about 1,250 years. Both come close enough to Neptune for its gravity to have thrown them outward long ago. Astronomers call such bodies the scattered disk.
 * **RXL0158, on a tilted orbit in the main belt:** It moves between 39 and 52 au, once in about 308 years, and never comes near Neptune. Its orbit is tilted by 23 degrees. Astronomers call such bodies hot classical ones, where hot means stirred up, not warm.
-* **9 at 39 to 58 au:** In the main Kuiper Belt or just outside it, where most known bodies of this kind are. RXL0182 and RXL0204 are among them, but they are only passing through.
+* **9 at 37 to 58 au:** In the main Kuiper Belt or just outside it, where most known bodies of this kind are. RXL0182 and RXL0204 are among them, but they are only passing through.
 * **RXL0226, at 69 au:** Farther out than the main belt. It is probably on a long, stretched orbit, like bodies that Neptune once threw outward.
 * **RXL0224, at 27 au:** A little closer than Neptune. It may be passing through on a stretched orbit, as Pluto does at times.
 * **How big they are:** Most are probably some tens of kilometers across, the largest up to about 200. This is our own rough estimate from their brightness. A dark surface would mean a bigger body.
@@ -168,6 +168,7 @@ Sources: [The Kuiper Belt (NASA)](https://science.nasa.gov/solar-system/kuiper-b
 
 ## Updates to this page
 
+* January 1, 2027: The maps now show the three bodies with an orbit where their orbit puts them: RXL0158 at 52 au instead of 56, RXL0204 at 37 instead of 39. The first distances came from a few days of Roman images. For the other eight, red bars show how far the distance could be off.
 * January 1, 2027: The orbit of RXL0158 is on Skydex, as a follow-up to the entry of @lbillings-pixel.
 * January 1, 2027: Added the orbit of RXL0158, which we traced back to 2013. It had been held back as undecided. On December 31 @lbillings-pixel listed it on Skydex too, without an orbit.
 * December 31, 2026: Added two orbits: RXL0182, which we traced back to 2014, and RXL0204, traced back by Devanshi Singh.

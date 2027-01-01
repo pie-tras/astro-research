@@ -14,10 +14,14 @@ from matplotlib.collections import LineCollection
 from PIL import Image
 
 from blink import animate
+from kepler import eccentric, on_day, on_ellipse
 from style import FAINT, FIND, GROUND, INK, KNOWN, SOFT, save
 
 HERE = Path(__file__).parent
 TILT = np.radians(23.4392911)
+# How many formal errors the distance of a body without an orbit is given. Of our distances from a few days of Roman images, seven can be
+# compared with an orbit from years of data. They miss by 0.1 to 2.6 formal errors, so one error says too little. See docs/visuals.md.
+ERRORS = 3
 # JPL's approximate elements, J2000, good to a fraction of a degree: a, e, i, mean longitude, longitude of perihelion, node, degrees a century
 PLANETS = {
     "Earth": (1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0.0, 35999.37244981),
@@ -43,22 +47,6 @@ def ecliptic(v):
 def equatorial(v):
     c, s = np.cos(TILT), np.sin(TILT)
     return np.stack([v[..., 0], v[..., 1] * c - v[..., 2] * s, v[..., 2] * c + v[..., 1] * s], -1)
-
-
-def on_ellipse(a, e, i, node, peri, anomaly):
-    """Places on an orbit for eccentric anomalies, all angles in degrees but the anomaly."""
-    i, node, peri = np.radians([i, node, peri])
-    x, y = a * (np.cos(anomaly) - e), a * np.sqrt(1 - e * e) * np.sin(anomaly)
-    u, v = x * np.cos(peri) - y * np.sin(peri), x * np.sin(peri) + y * np.cos(peri)
-    return np.stack([u * np.cos(node) - v * np.sin(node) * np.cos(i), u * np.sin(node) + v * np.cos(node) * np.cos(i), v * np.sin(i)], -1)
-
-
-def eccentric(mean, e):
-    """Kepler's equation, radians."""
-    x = mean + e * np.sin(mean)
-    for _ in range(60):
-        x = x - (x - e * np.sin(x) - mean) / (1 - e * np.cos(x))
-    return x
 
 
 def planet(name, mjd):
@@ -125,8 +113,8 @@ def scene(spec, work):
     for q, t in zip(s["objects"], o.itertuples()):
         d = ecliptic(unit(t.ra, t.dec))
         at = lambda r: (here + d * solve_distance(here, d, r)).round(3).tolist()
-        q.update(at=at(t.distance_au), near=at(max(t.distance_au - t.distance_err_au, 2)), far=at(t.distance_au + t.distance_err_au),
-                 au=round(float(t.distance_au), 2), err=round(float(t.distance_err_au), 2))
+        err = ERRORS * float(t.distance_err_au)
+        q.update(at=at(t.distance_au), near=at(max(t.distance_au - err, 2)), far=at(t.distance_au + err), au=round(float(t.distance_au), 2), err=round(err, 2))
     if spec.raw.get("orbits"):
         k = spec.table(spec.raw["orbits"]).set_index("name")
         for q in s["objects"]:
@@ -135,12 +123,15 @@ def scene(spec, work):
                 q["orbit"] = ellipse(w.a, w.e, w.i, w.om, w.w, 361).round(3).tolist()
                 # Without an error the catalog itself calls the orbit unsettled.
                 q["rough"] = bool(pd.isna(w.get("a_error", np.nan)))
-                m = np.radians(w.ma) + 0.01720209895 / w.a**1.5 * (day + 2400000.5 - w.epoch)
+                m, place = on_day(w, day)
                 q["elements"] = elements(w.a, w.e, w.i, w.om, w.w, np.degrees(m))
                 # What the text says of the orbit, where a table gives it. Otherwise straight from the elements.
                 own = lambda c, value: float(w[c]) if c in w and pd.notna(w[c]) else float(value)
                 q["reach"] = [round(own("closest_au", w.a * (1 - w.e)), 1), round(own("farthest_au", w.a * (1 + w.e)), 1), round(own("years", w.a**1.5))]
-                q["orbit_at"] = on_ellipse(w.a, w.e, w.i, w.om, w.w, eccentric(m, w.e)).round(3).tolist()
+                # The orbit knows the distance better than a few days of images, which fix it only roughly.
+                q["images_au"], q["images_err"] = q["au"], q.pop("err")
+                del q["near"], q["far"]
+                q["at"], q["au"] = place.round(3).tolist(), round(float(np.linalg.norm(place)), 2)
     s["bodies"] = known_bodies(work, day).round(1).tolist()
     return s
 
@@ -220,7 +211,13 @@ def solar(ax, s, azimuth, height, labels=True):
         if "orbit" in q:
             ax.plot(*flat(q["orbit"]).T, c=KNOWN, lw=1.3, ls=(0, (4, 3)) if q["rough"] else "-", alpha=0.9, zorder=3)
         ax.plot(*flat([here, at]).T, c=FIND, lw=0.6, alpha=0.35, zorder=3)
-        ax.plot(*flat([q["near"], q["far"]]).T, c=FIND, lw=2, alpha=0.8, zorder=6, solid_capstyle="round")
+        if "near" in q:
+            bar = flat([q["near"], q["far"]])
+            ax.plot(*bar.T, c=FIND, lw=1.6, zorder=6)
+            side = (bar[1] - bar[0])[::-1] * [-1, 1]
+            side = side / max(np.hypot(*side), 1e-9) * 0.9
+            for end in bar:
+                ax.plot(*np.stack([end - side, end + side]).T, c=FIND, lw=1.6, zorder=6)
         ax.plot(*flat(at), "o", c=FIND, ms=6.5, mec=GROUND, mew=1.2, zorder=7)
     ax.set_aspect("equal")
     ax.axis("off")
@@ -356,9 +353,9 @@ def run(spec, work, out, skydex, turning=True):
     if drawn:
         text = "Blue: published orbits. Dashed: published without an error, so the orbit is rough." if any(q["rough"] for q in drawn) else "Blue: published orbits."
         if len(drawn) < len(s["objects"]):
-            text += " For the others only direction and distance are known."
+            text += " For the others only direction and distance are known, the distance within the red bar."
     else:
-        text = "Only direction and distance are measured. The orbits are not known, so none are drawn."
+        text = "Only direction and distance are measured, the distance within the red bar. The orbits are not known, so none are drawn."
     head(fig, 0.47, 0.97, f"How far: {span} from the Sun", text + "\nGray dots: known distant bodies on the same day. Thin upright lines: from each object to the planets' plane.")
     ax = fig.add_axes([0.46, 0.0, 0.54, 0.87])
     flat = solar(ax, s, side_on(s), 33)
