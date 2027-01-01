@@ -3,8 +3,10 @@
 Written 1 January 2027, after OpenAI released [Vacuum gravitational collapse I](https://github.com/openai/math/blob/main/preprints/Vacuum-gravitational-collapse-I-Failure-of-weak-and-strong-cosmic-censorship-in-vacuum-December-30-2026/paper.pdf)
 and five companion papers. We read the introductions and the sections on signals of papers I, II, V and VI, not the 700 pages of proof.
 
-**Short answer.** Not with Gaia, Roman or ZTF. The collapse in the paper is made of gravitational waves only, so there is nothing to photograph, and light
-from near the singularity arrives ever redder and fainter instead of as a flash. The data that could show such an event is the public record of LIGO, Virgo and KAGRA.
+The physics that is still missing, and the plan for getting it, are in [visible-vacuum-collapse-observation.md](https://github.com/pie-tras/astro-research/blob/main/docs/visible-vacuum-collapse-observation.md) (PR 76).
+
+**Short answer.** Not with Gaia, Roman or ZTF. The collapse in the paper is made of gravitational waves only, so there is nothing to photograph, and the papers
+predict no flash: light from near the singularity arrives ever redder. The data that could show such an event is the public record of LIGO, Virgo and KAGRA.
 Even there we lack a predicted signal shape and a reason for nature to make one. We tried a [pilot on four hours of that data](#pilot-on-real-ligo-data): a test for repeating bursts does not
 find more than a plain burst search, so we advise against a large search until someone publishes a waveform. Nothing in the running Gaia search should change.
 
@@ -26,25 +28,29 @@ Nothing below depends on the proof being right, except the reason to look.
 
 **From the papers**
 
-* **The view fades.** In almost every direction, the received frequency of light falls about in proportion to the time the emitter has left (paper I, theorem 9.1; paper V, corollary 4.9 has a similar limit).
-  Infinite curvature does not mean infinite brightness.
-* **It repeats at smaller and smaller scales.** In paper V each "echo" is a scaled-down copy of the one before. The scale factor is not given.
-* **It stops.** The signal has a last moment in every direction.
+* **Light is redshifted without limit.** In almost every direction, the ratio of received to emitted frequency falls about as fast as the time the emitter has left, up to slowly varying factors (paper I, theorem 9.1;
+  paper V, corollary 4.9 has a similar limit). This concerns light rays sent by an imagined emitter. The papers say nothing about brightness or about the gravitational waves that reach us.
+* **The collapse repeats at smaller and smaller scales.** In paper V each "echo" is a scaled-down copy of the one before. The scale factor is not given.
+* **The predictable part ends.** There is a last moment in every direction, up to which the theory can say what arrives. That is not a prediction that a detector sees a signal cut off.
 
-**Our estimates from that, not in the papers**
+Papers I and V describe different collapses, so their results cannot simply be added together.
+
+**Our guesses, not in the papers.** They only served to choose artificial signals for the pilot. A real waveform could look different.
 
 * **Size sets the clock.** The natural unit of time is GM/c³, 5 microseconds for each solar mass. The real signal lasts some unknown multiple of it.
-* **The echoes do not become a rising chirp in most directions.** The redshift cancels the shrinking scale, so later echoes come at nearly the same pitch, with a spacing that shrinks only slowly.
-  A search that assumes ever faster echoes would look for the wrong thing, except near one special direction.
-* **Each echo is weaker by the scale factor.** If one echo shrinks lengths 3 times, the next arrives 3 times weaker. A detector would see the first one or two.
-* **No final ringing** if no black hole forms. Ordinary mergers of black holes do end in ringing.
+* **In most directions the pitch rises only slowly.** The redshift nearly cancels the shrinking scale. It cannot cancel it fully: with a last arrival at a finite time, the pitch has to grow without limit,
+  but slower than an ordinary chirp. This holds for a source whose own pitch grows as its remaining time shrinks.
+* **Each echo may be weaker by the scale factor.** If one echo shrinks lengths 3 times, the next would arrive about 3 times weaker, and a detector would see the first one or two.
+  This assumes that wave height follows the size of the source.
+* **Ringing decides nothing.** Objects without a horizon [can ring like a black hole at first](https://arxiv.org/abs/1608.08637), and in paper VI a visible singularity can come with a black hole.
 
-So the best description today is a short burst, perhaps with one or two weaker copies, then silence. That is vague, and short glitches in the detectors look alike.
+So our working guess is a short burst, perhaps with one or two weaker copies. That is vague, and short glitches in the detectors look alike.
 
 ## Which instrument, for which mass
 
-`python python/collapse_reach.py` assumes that 1% of the mass leaves as waves, at 0.06 c³/GM (about the ringing pitch of a black hole). Both are guesses.
-The reach uses the measured sensitivity of [LIGO's search for short bursts of any shape](https://arxiv.org/abs/2507.12374), for events found half of the time.
+`python3 python/collapse_reach.py` assumes that 1% of the mass leaves as waves, at 0.06 c³/GM (about the ringing pitch of a black hole). Both are guesses.
+The reach uses the measured sensitivity of [LIGO's search for short bursts of any shape](https://arxiv.org/abs/2507.12374), for events
+found half of the time. That sensitivity is for a smooth rotating burst with a false alarm less than once in 100 years, not for an echo train. Masses are as seen here, so a distant source is lighter by its redshift.
 
 | Mass in Suns | GM/c³ | Pitch | Instrument | Reach or size |
 | --- | --- | --- | --- | --- |
@@ -53,12 +59,12 @@ The reach uses the measured sensitivity of [LIGO's search for short bursts of an
 | 50 | 0.26 ms | 235 Hz | LIGO | 550 Mpc |
 | 250 | 1.3 ms | 48 Hz | LIGO | about 1,700 Mpc, ignoring cosmic expansion |
 | 100,000 to 10 million | 0.5 to 50 s | 0.1 to 0.001 Hz | None today; LISA in the 2030s | |
-| 1 to 10 billion | 1.4 to 14 h | Microhertz | Pulsar timing, through a lasting shift | At most 5e-15 to 5e-14 at 100 Mpc; [NANOGrav's limits](https://arxiv.org/abs/2502.18599) stay above about 1e-14 |
+| 1 to 10 billion | 1.4 to 14 h | Microhertz | Pulsar timing, through a lasting shift | Very roughly 5e-15 to 5e-14 at 100 Mpc, less if the waves leave evenly; [NANOGrav's limits](https://arxiv.org/abs/2502.18599) vary over the sky and stay above about 1e-14 |
 
 With 0.01% radiated instead of 1%, every reach is 10 times shorter. Other guesses for the pitch (0.02 to 0.2) move the best mass from about 85 to 850 Suns.
 
 **Already searched:** LIGO's 2023-24 search covered 16 to 4,096 Hz in 126 days of data and found nothing beyond known mergers of black holes. Such a search needs no exact signal shape,
-so it would have noticed a strong enough event of this kind. Our chance lies in a test for a specific shape, not in repeating that search.
+so it would probably have noticed a strong event of this kind. Our chance lies in a test for a specific shape, not in repeating that search.
 
 ## What our present data and filters can do
 
@@ -92,41 +98,52 @@ very close in, with images far too faint to measure. In ordinary microlensing th
 2. **Detector was healthy:** the quality flags are clean, and no test signal was running.
 3. **Not a known kind:** a merger of black holes, a plain short pulse and common glitches each fit worse than the new shape.
 4. **Echo test:** copies of the first burst at nearly the same pitch, each weaker by the same factor, with a spacing that shrinks slowly.
-5. **Sudden end:** no ringing of a new black hole. This is supporting evidence only, because weak ringing hides in noise.
-6. **False alarms counted:** shift one detector in time by more than 10 ms, many times, and repeat the search. That shows how often chance makes such a pair.
+5. **False alarms counted:** shift one detector in time by more than 10 ms, many times, and repeat the search. That shows how often chance makes such a pair.
 
 **Code:** a reader for strain files, noise whitening, and a matched filter for short trains. Also times to the millisecond and sky areas instead of points, because a burst is placed only to tens or
-hundreds of square degrees. This belongs in a new crate that writes `events` rows, so that `correlate` can later compare them with other telescopes.
+hundreds of square degrees. The results need their own tables, as PR 76 proposes: our `events` rows assume light from a
+point on the sky, and a gravitational-wave burst has neither.
 
 ## Pilot on real LIGO data
 
 `python/collapse_pilot.py` reads 4,096 s of both LIGO detectors and compares a plain search for short bursts with an echo test, which adds up copies that are each weaker
 by the same factor. We used the files around four known mergers, one from 2015 and three from 2019-20.
 
-**Known mergers:** all four come back within 0.05 s of their published times. GW150914 reaches Livingston 6.8 ms before Hanford; LIGO published 6.9 ms.
+**Known mergers:** searching half a second around the published times brings back all four within 0.05 s. GW150914 reaches Livingston 6.8 ms before Hanford; LIGO published 6.9 ms.
 
-**Artificial echo trains** in the same noise: 150 for each entry, 70 to 600 Hz, copies 15 to 150 ms apart. Both searches are set to one false alarm a day, counted from about 9 days of
-time-shifted data for each file. Share found, plain / echo test, when the first burst has an SNR of 12 and of 15 in both detectors together:
+**Artificial echo trains** in the same noise: 150 for each entry, 70 to 600 Hz, gaps up to 150 ms that barely shrink. Both searches are set to one false alarm a day, counted in about 9 days of
+time-shifted data for each file. Those days reuse the same hour of noise. Share found, plain / echo test, when the first burst has an SNR of 12 and of 15 in both detectors together:
 
 | File around | Copies x 0.35, SNR 12 | Copies x 0.7, SNR 12 | Copies x 0.35, SNR 15 | Copies x 0.7, SNR 15 |
 | --- | --- | --- | --- | --- |
-| GW150914 | 99 / 79% | 98 / 99% | 100 / 100% | 99 / 99% |
-| GW191109 | 43 / 0% | 41 / 5% | 100 / 14% | 97 / 92% |
-| GW200129 | 13 / 0% | 12 / 2% | 96 / 3% | 95 / 82% |
-| GW200224 | 80 / 0% | 79 / 23% | 100 / 57% | 100 / 100% |
+| GW150914 | 98 / 84% | 97 / 100% | 99 / 98% | 100 / 100% |
+| GW191109 | 82 / 0% | 79 / 31% | 100 / 60% | 97 / 97% |
+| GW200129 | 73 / 0% | 70 / 41% | 100 / 72% | 99 / 98% |
+| GW200224 | 82 / 0% | 86 / 31% | 99 / 52% | 99 / 99% |
 
-* **As a search, the echo test is worse.** Glitches often come in groups, which look like echoes, so it needs a higher threshold. It won only with strong copies (x 0.7) in the quietest file,
-  for first bursts of SNR 8 to 12.
-* **As a second look at a burst already found, it helps if the copies are strong.** At SNR 15 it tells a train from a single burst in 99 to 100% of cases for copies x 0.7, in 43 to 82% for x 0.5, and in 3 to 14%
-  for x 0.35, with 1% of single bursts mistaken for a train.
-* **Shrinking gaps change nothing.** With each gap 25% shorter than the one before (`--shrink 0.75`), and a search that allows for it, the results are about the same: strong copies at SNR 12 are
-  found in 96 / 98, 33 / 6, 13 / 1 and 78 / 20%. The idea to test this came from PR 76.
-* **Limits:** four hours are a small sample of LIGO's glitches. The echo shape is our guess. Two protections (both detectors about equally loud, no copy louder than expected) were added
-  after seeing the 2015 file; the other three were run once, unchanged. A better test may exist, but the paper gives nothing to tune it on.
+* **As a search, the echo test is worse.** It needs a higher threshold, most likely because glitches often come in groups, which look like echoes. It won only with strong copies (x 0.7) in the 2015 file,
+  for first bursts of SNR 9 to 12.
+* **As a second look at a burst already found, it works well on clean signals.** At SNR 15 it recognizes at least 99% of trains with copies x 0.5 or x 0.7, and 69 to 87% with x 0.35. Of fresh single
+  bursts, 0.6 to 1.7% are mistaken for a train (4 to 12 of about 700 in each file; the aim was 1%). **Not tested:** whether it mistakes real groups of glitches, or mergers, for trains.
+* **The gaps matter.** If each gap is 25% shorter than the one before (`--shrink 0.75`), a test that also tries shorter gaps finds 289 trains that the equal-gap test misses, and loses 17. With strong copies at SNR 12 it finds
+  99, 46, 51 and 36% in the four files. In the three files from 2019-20 that is still less than the plain search (80, 71 and 85%).
+
+**Limits**
+
+* This is a provisional result. Four hours are a small sample of LIGO's glitches, and the echo shape is our guess. It does not rule out searches for other shapes, or better tests of this one.
+* Both searches only ask for extra power in both detectors at nearly the same time and strength. They do not check that the waves agree in phase, as LIGO's own searches do. The artificial signals have a random delay and strength
+  ratio, not those of a real place on the sky.
+* The artificial trains have five bursts, and the echo test adds up three. All pitches share one threshold.
+* Two protections (both detectors about equally loud, no copy louder than expected) were chosen after seeing the 2015 file, so only the other three files test them.
+* Reviews of the first version found three faults: flagged data could count as an echo, a low-pitched burst could count as its own echo, and false alarms were counted inexactly. All are fixed and everything was run again.
+  The echo search still loses, but the second look became much better, mainly for weak copies.
+* LIGO's steady test signals (`NO_CW_HW_INJ` unset) run through 7 of the 8 files. We kept those data, because such signals are far too weak to look like a burst.
+
+Input files with checksums: [collapse-pilot-files.json](collapse-pilot-files.json). Checks without downloads: `python3 -m unittest discover -s python -p test_collapse_pilot.py`.
 
 ```sh
 pip install numpy h5py
-python python/collapse_pilot.py H.hdf5 L.hdf5 --known 1126259462.4 --slides 200 --trials 150    # files: gwosc.org, event page, 4 kHz, 4096 s
+python3 python/collapse_pilot.py H.hdf5 L.hdf5 --known 1126259462.4    # files: gwosc.org, event page, 4 kHz, 4096 s
 ```
 
 ## Steps, and when to stop

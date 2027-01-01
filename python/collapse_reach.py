@@ -5,7 +5,7 @@ waveform, so two numbers are assumed and can be changed: the share of the mass r
 the frequency in units of c^3/GM (0.06 is roughly the ringing of a black hole of that mass).
 The expansion of the universe is ignored, so reaches beyond about 1,000 Mpc are too simple.
 
-    python python/collapse_reach.py [--share 0.01] [--pitch 0.06]
+    python3 python/collapse_reach.py [--share 0.01] [--pitch 0.06]
 """
 import argparse
 import math
