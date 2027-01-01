@@ -5,7 +5,8 @@ and five companion papers. We read the introductions and the sections on signals
 
 **Short answer.** Not with Gaia, Roman or ZTF. The collapse in the paper is made of gravitational waves only, so there is nothing to photograph, and light
 from near the singularity arrives ever redder and fainter instead of as a flash. The data that could show such an event is the public record of LIGO, Virgo and KAGRA.
-Even there we lack a predicted signal shape and a reason for nature to make one. A small pilot on that data is worth trying. Nothing in the running Gaia search should change.
+Even there we lack a predicted signal shape and a reason for nature to make one. We tried a [pilot on four hours of that data](#pilot-on-real-ligo-data): a test for repeating bursts does not
+find more than a plain burst search, so we advise against a large search until someone publishes a waveform. Nothing in the running Gaia search should change.
 
 ## What the paper claims
 
@@ -79,7 +80,7 @@ very close in, with images far too faint to measure. In ordinary microlensing th
 
 | | Data | Why | Access from our cloud sessions |
 | --- | --- | --- | --- |
-| 1 | LIGO and Virgo strain, runs O1 to [O4b](https://gwosc.org/O4/O4b), with data-quality flags and the list of test signals put in on purpose | The only place where the signal itself could be | Blocked: `gwosc.org` must be allowed |
+| 1 | LIGO and Virgo strain, runs O1 to [O4b](https://gwosc.org/O4/O4b), with data-quality flags and the list of test signals put in on purpose | The only place where the signal itself could be | Works since 1 January 2027 |
 | 2 | Catalog of known mergers | To remove them, and as test cases | Same site |
 | 3 | Fermi gamma-ray triggers and GCN notices | A flash in the same second would make a candidate far stronger | Works |
 | 4 | ZTF and Rubin alerts | To look for a glow in the days after a candidate | ZTF works |
@@ -97,15 +98,44 @@ very close in, with images far too faint to measure. In ordinary microlensing th
 **Code:** a reader for strain files, noise whitening, and a matched filter for short trains. Also times to the millisecond and sky areas instead of points, because a burst is placed only to tens or
 hundreds of square degrees. This belongs in a new crate that writes `events` rows, so that `correlate` can later compare them with other telescopes.
 
+## Pilot on real LIGO data
+
+`python/collapse_pilot.py` reads 4,096 s of both LIGO detectors and compares a plain search for short bursts with an echo test, which adds up copies that are each weaker
+by the same factor. We used the files around four known mergers, one from 2015 and three from 2019-20.
+
+**Known mergers:** all four come back within 0.05 s of their published times. GW150914 reaches Livingston 6.8 ms before Hanford; LIGO published 6.9 ms.
+
+**Artificial echo trains** in the same noise: 150 for each entry, 70 to 600 Hz, copies 15 to 150 ms apart. Both searches are set to one false alarm a day, counted from about 9 days of
+time-shifted data for each file. Share found, plain / echo test, when the first burst has an SNR of 12 and of 15 in both detectors together:
+
+| File around | Copies x 0.35, SNR 12 | Copies x 0.7, SNR 12 | Copies x 0.35, SNR 15 | Copies x 0.7, SNR 15 |
+| --- | --- | --- | --- | --- |
+| GW150914 | 99 / 79% | 98 / 99% | 100 / 100% | 99 / 99% |
+| GW191109 | 43 / 0% | 41 / 5% | 100 / 14% | 97 / 92% |
+| GW200129 | 13 / 0% | 12 / 2% | 96 / 3% | 95 / 82% |
+| GW200224 | 80 / 0% | 79 / 23% | 100 / 57% | 100 / 100% |
+
+* **As a search, the echo test is worse.** Glitches often come in groups, which look like echoes, so it needs a higher threshold. It won only with strong copies (x 0.7) in the quietest file,
+  for first bursts of SNR 8 to 12.
+* **As a second look at a burst already found, it helps if the copies are strong.** At SNR 15 it tells a train from a single burst in 99 to 100% of cases for copies x 0.7, in 43 to 82% for x 0.5, and in 3 to 14%
+  for x 0.35, with 1% of single bursts mistaken for a train.
+* **Limits:** four hours are a small sample of LIGO's glitches. The echo shape is our guess. Two protections (both detectors about equally loud, no copy louder than expected) were added
+  after seeing the 2015 file; the other three were run once, unchanged. A better test may exist, but the paper gives nothing to tune it on.
+
+```sh
+pip install numpy h5py
+python python/collapse_pilot.py H.hdf5 L.hdf5 --known 1126259462.4 --slides 200 --trials 150    # files: gwosc.org, event page, 4 kHz, 4096 s
+```
+
 ## Steps, and when to stop
 
-| Step | Work | Stop if |
-| --- | --- | --- |
-| 1 | Read the 32 s around one known merger (GW150914) from both detectors, whiten it and recover it at its published time | We cannot recover it |
-| 2 | Add artificial echo trains to real noise. Measure how often we find them and how often we mistake a merger or glitch for one | The echo test does no better than a plain burst search |
-| 3 | Look at the published burst candidates and unexplained triggers, not at all data | None is left after the filters. This is the likely outcome, and still gives a limit |
-| 4 | Search one full run | Only if step 2 shows a real gain |
-| 5 | Compare a surviving candidate with Fermi, then ZTF and Rubin | |
+| Step | Work | Stop if | State |
+| --- | --- | --- | --- |
+| 1 | Read the 32 s around one known merger (GW150914) from both detectors, whiten it and recover it at its published time | We cannot recover it | Done, recovered |
+| 2 | Add artificial echo trains to real noise. Measure how often we find them and how often we mistake a merger or glitch for one | The echo test does no better than a plain burst search | Done. **It does no better, so we stop here** |
+| 3 | Look at the published burst candidates and unexplained triggers, not at all data | None is left after the filters. This is the likely outcome, and still gives a limit | Not started |
+| 4 | Search one full run | Step 2 shows no real gain | Not justified |
+| 5 | Compare a surviving candidate with Fermi, then ZTF and Rubin | | No candidate |
 
 Even a surviving event would be "a burst we cannot explain", not a naked singularity. That claim needs a predicted waveform, which means solving the collapse numerically out to a distant observer.
 Earlier [simulations of collapsing gravitational waves](https://arxiv.org/abs/2305.17171) found approximate repetition for some starting conditions and not for others. If someone publishes a waveform, step 2 should be repeated with it.
