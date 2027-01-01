@@ -1,6 +1,6 @@
 # Slow movers in Roman's XMM-LSS field that no list had
 
-11 faint bodies that creep across the sky as things beyond Neptune do. None was in the lists we checked on December 29, 2026. Nine also show in images the search did not use, and we posted those on Skydex that day. Two of them now have orbits, because they also show in images from as early as 2014: RXL0182, which we traced back ourselves, and RXL0204, traced back by Devanshi Singh. The others are candidates: a few days of images fix the distance, but not the orbit.
+11 faint bodies that creep across the sky as things beyond Neptune do. None was in the lists we checked on December 29, 2026. Nine also show in images the search did not use, and we posted those on Skydex that day. Three now have orbits, because they also show in images from as early as 2013: RXL0158 and RXL0182, which we traced back ourselves, and RXL0204, traced back by Devanshi Singh. Another team found RXL0158 on its own and listed it on December 31. The others are candidates: a few days of images fix the distance, but not the orbit.
 
 * [The nine on Skydex](https://skydex.org/roman-xmm-lss-nine-distant)
 * [Our follow-up: the orbit of RXL0182](https://skydex.org/roman-xmm-lss-nine-distant#followup-rxl0182-12-year-orbit)
@@ -29,7 +29,7 @@ Three visits of each object, first plain and then with a circle at the predicted
 | RXL0224 | 26.8 ± 0.6 | 34.08769, -6.06444 | 191 | Posted on Skydex |
 | RXL0226 | 69.2 ± 0.8 | 35.76644, -3.46178 | 108 | Posted on Skydex |
 | RXL0230 | 49.7 ± 0.4 | 36.27692, -5.54345 | 150 | Posted on Skydex |
-| RXL0158 | 56.2 ± 2.0 | 33.93109, -5.57946 | 55 | Undecided: its only unused images are in the shallow F213 filter |
+| RXL0158 | 56.2 ± 2.0 | 33.93109, -5.57946 | 55 | With an orbit from images back to 2013 |
 | RXL0214 | 58.0 ± 0.3 | 35.24054, -3.20525 | 142 | Undecided: bright stars spoil most of its unused images |
 
 Distance errors are formal.
@@ -126,10 +126,11 @@ Distance errors are formal.
 
 ## What this probably is
 
-Icy bodies of the Kuiper Belt, the ring of leftovers from the birth of the planets that lies beyond Neptune. We know how far away they are. Only two have orbits so far, so for the other nine the finer types below are guesses.
+Icy bodies of the Kuiper Belt, the ring of leftovers from the birth of the planets that lies beyond Neptune. We know how far away they are. Only three have orbits so far, so for the other eight the finer types below are guesses.
 
 * **RXL0182 and RXL0204, on long stretched orbits:** RXL0182 comes in to 38 au and goes out to 140 au, once in about 840 years. RXL0204 goes from 36 to 196 au in about 1,250 years. Both come close enough to Neptune for its gravity to have thrown them outward long ago. Astronomers call such bodies the scattered disk.
-* **9 at 39 to 58 au:** In the main Kuiper Belt or just outside it, where most known bodies of this kind are. The two with orbits are among them: they are only passing through.
+* **RXL0158, on a tilted orbit in the main belt:** It moves between 39 and 52 au, once in about 308 years, and never comes near Neptune. Its orbit is tilted by 23 degrees. Astronomers call such bodies hot classical ones, where hot means stirred up, not warm.
+* **9 at 39 to 58 au:** In the main Kuiper Belt or just outside it, where most known bodies of this kind are. RXL0182 and RXL0204 are among them, but they are only passing through.
 * **RXL0226, at 69 au:** Farther out than the main belt. It is probably on a long, stretched orbit, like bodies that Neptune once threw outward.
 * **RXL0224, at 27 au:** A little closer than Neptune. It may be passing through on a stretched orbit, as Pluto does at times.
 * **How big they are:** Most are probably some tens of kilometers across, the largest up to about 200. This is our own rough estimate from their brightness. A dark surface would mean a bigger body.
@@ -138,13 +139,13 @@ Icy bodies of the Kuiper Belt, the ring of leftovers from the birth of the plane
 | --- | --- | --- |
 | An asteroid between Mars and Jupiter | Ruled out | At 2 to 3 au it would shift against the stars in quite another way as Roman moves. The measured paths fit only distances of 27 au and more. |
 | An unknown planet | Ruled out | A body the size of the Earth at these distances would shine thousands of times brighter. |
-| Chance, or a fault in the images | Unlikely for 9, open for 2 | Shuffled data gave no false body, and nine also show in images that the search did not use. For RXL0158 and RXL0214 that test could not decide. RXL0182 and RXL0204 also show in images taken years earlier, which settles it for them. |
-| A known body on a poor orbit | Possible | If somebody saw one of them years ago for a short time, its predicted place could be far off today. We compared with the known orbits, and nine of them also with short sightings that have no orbit yet. For RXL0182 and RXL0204 the whole path since 2010 or earlier was compared, and nothing matches. |
+| Chance, or a fault in the images | Unlikely for 10, open for 1 | Shuffled data gave no false body, and nine also show in images that the search did not use. For RXL0214 that test could not decide. RXL0158, RXL0182 and RXL0204 also show in images taken years earlier, which settles it for them. |
+| A known body on a poor orbit | Possible | If somebody saw one of them years ago for a short time, its predicted place could be far off today. We compared with the known orbits, and nine of them also with short sightings that have no orbit yet. For RXL0158, RXL0182 and RXL0204 the whole path since 2010 or earlier was compared, and nothing matches. |
 
 **What would settle it**
 
-* **Seeing them again within months.** That is what turns a distance into an orbit for the nine that have none. The longer we wait, the larger the area where each one could be. They are very faint, so it takes a large telescope, or Roman itself.
-* **Older images of the other nine.** This worked for RXL0182 and RXL0204. RXL0158, RXL0181 and RXL0214 are worth trying. The other six are probably too faint for the public images we can reach.
+* **Seeing them again within months.** That is what turns a distance into an orbit for the eight that have none. The longer we wait, the larger the area where each one could be. They are very faint, so it takes a large telescope, or Roman itself.
+* **Older images of the other eight.** This worked for RXL0158, RXL0182 and RXL0204. RXL0181 and RXL0214 are worth trying. The other six are probably too faint for the public images we can reach.
 * **Colors.** Bodies formed in different places have different surfaces. Comparing filters could tell which of them belong together.
 
 Sources: [The Kuiper Belt (NASA)](https://science.nasa.gov/solar-system/kuiper-belt/facts/), [Kinds of orbits beyond Neptune](https://en.wikipedia.org/wiki/Classical_Kuiper_belt_object).
@@ -162,10 +163,11 @@ Sources: [The Kuiper Belt (NASA)](https://science.nasa.gov/solar-system/kuiper-b
 | Compare with known orbits | `roman_movers.py known` | 228 match no known orbit | [Finding known objects without being told](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#known) |
 | Compare with what others published |  | 11 are in no list | [Did somebody else find it first?](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#published) |
 | Test on images the search did not use |  | 9 pass, as candidates | [Pictures the search never saw](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#unused), [A candidate is not a discovery](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#candidates) |
-| Look for them in older images | `precovery.py, decam_relay.py` | 2 have an orbit: RXL0182 and RXL0204 | [Looking back in time](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#older-images) |
+| Look for them in older images | `precovery.py, decam_relay.py` | 3 have an orbit: RXL0158, RXL0182 and RXL0204 | [Looking back in time](https://pie-tras.github.io/astro-research/findings/visuals/methods.html#older-images) |
 
 ## Updates to this page
 
+* January 1, 2027: Added the orbit of RXL0158, which we traced back to 2013. It had been held back as undecided. On December 31 @lbillings-pixel listed it on Skydex too, without an orbit.
 * December 31, 2026: Added two orbits: RXL0182, which we traced back to 2014, and RXL0204, traced back by Devanshi Singh.
 * December 30, 2026: Added what they probably are, the other explanations, and what would settle it.
 * December 29, 2026: First version, with 11 movers. Nine of them had been posted on Skydex the same day.

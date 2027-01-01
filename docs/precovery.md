@@ -24,6 +24,23 @@ Then repeat `fit` and `test` with older seasons. For images before the first set
 `decam_relay.py` is needed because NOIRLab's archive drops connections from our cloud sessions. On a computer that it answers, the images can be fetched there and put in `WORK/img` with the
 relay's table beside them.
 
+### When one season is not enough
+
+A body fainter than about r 25, or one with an arc of only two days, can need two seasons at once. RXL0158 (r 25.5, two days) was found this way from 1,175 images:
+
+```
+python precovery.py WORK start POSITIONS.csv --object RXL0158 --mag 25.46 --pixel 0.4 --still
+python precovery.py WORK joint 2025 2024 --blind --threshold 4 --most 2000 --controls 10 --plants 10   # settings, without the real sky
+python precovery.py WORK joint 2025 2024 --threshold 4 --most 2000                                     # the search itself
+python precovery.py WORK fit 2025 2024
+```
+
+* `joint` scores every path in the first season and follows the good ones into the second. Every finished sky is written down, so a run that is cut off goes on where it stopped. 100 shifted skies took 45 minutes on 4 cores.
+* `--pixel 0.4` needs less than half the memory. With more than about 500 images a season the finer maps do not fit in 16 GB.
+* `--still` also masks what other nights show at the same place. DES DR2 lacks many faint stars and galaxies. On shifted skies this cut the scores above 4 in one season from 735 to 50 per million, for 2% of the signal.
+* `decam_relay.py --keep 0.95` leaves out the shallowest exposures of each year, which together hold 5% of the information. That was a third of the images here.
+* Cloud Shell stops when nobody types for a while. Run the same line again; it skips what is there. 40 images took about 6 minutes.
+
 ## Which body to try
 
 * `--mag` is the expected r magnitude, about F106 + 0.4 for distant bodies. One DECam season of about 100 exposures found nearly all artificial bodies of r 24.9 and some of 25.2.
@@ -34,7 +51,7 @@ relay's table beside them.
 | --- | --- |
 | RXL0182 | Orbit, posted |
 | RXL0204 | Orbit by @devanshi-s04. Our own search missed it: too few of our images covered its path |
-| RXL0158 | Worth trying in DECam, about 2,800 image pieces |
+| RXL0158 | Orbit, from two seasons searched together: [rule and results](../findings/rxl0158/rule.md) |
 | RXL0181, RXL0214 | On the edge for DECam. Subaru's camera would do better |
 | RXL0200, RXL0201, RXL0217, RXL0224, RXL0226, RXL0230 | Too faint for DECam |
 
@@ -69,7 +86,7 @@ relay's table beside them.
 
 * Two-body motion about the barycentre. The pull of single planets is left out, so the formal errors of the orbit are too small.
 * Outside the DES footprint no catalogue masks the stars; `stars` says so.
-* `search` takes one season at a time.
+* `search` takes one season at a time, `joint` two.
 * The z band is calibrated with a guess. Gaia's G needs an offset for every band, measured here from 5,519 stars.
 * Places come from sums guided by the orbit. Do not send them to the Minor Planet Center as measured positions.
 

@@ -591,7 +591,7 @@ class Follower:
     def orbit(self, path):
         """The orbit of a path through the first season, its uncertainty, and how paths change with it."""
         z = (path - self.family.mean) @ self.unit[:2].T * np.hypot(self.unit[:2, ::2], self.unit[:2, 1::2]).max(1)
-        q, n = self.q[((self.z - z) ** 2).sum(1).argmin()], len(self.body.seen)
+        q = self.q[((self.z - z) ** 2).sum(1).argmin()]
         for k in range(3):
             model = [expand(self.body.arc, q)] + [expand(lambda v: self.body.path(v, s), q) for s in (self.seasons if k == 2 else self.seasons[:1])]
             j = np.c_[model[0][1], model[1][1]] * self.weight
