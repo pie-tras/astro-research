@@ -39,3 +39,9 @@ All outcomes are reported. Nothing is posted without Alex's yes.
 ## Final test, fixed on 1 January 2027 (UTC) before any older image was calibrated or scored
 * The second copy gave 65 images of 47 or so exposures from 2012 to 2023: seasons 2013 to 2018, 2022 and 2023. All are used together. Same masks as in the search, including the one for what shows on other nights.
 * Orbit as committed before (fit to Roman, 2025 and 2024), errors doubled, 20,000 orbits, 1,000 shifted skies of 60 to 180 arcsec. It passes if at most 1 of them scores as high.
+
+## Result of the final test, 1 January 2027 (UTC): PASS, so RXL0158 is FOUND
+* Score 6.28 (expected 4.8); 0 of 1,000 shifted skies as high, best 5.63. Artificial bodies: 6 of 40 pass at r 25.46, 2 of 40 at 25.76, so a pass was not likely beforehand.
+* Afterwards, not part of the rule: 0 of 24,616 further shifted skies as high (best 6.27); 20 of 21 nights positive; the best orbit lies 2.4 sigma (in six dimensions) from the frozen fit.
+* One orbit for Roman and all DECam seasons: score 10.35, chi2 of the Roman arc 11.7 for 12 degrees of freedom. Barycentric, formal errors: a 45.608 +- 0.004 au, e 0.1470, q 38.903, i 23.034, node 161.210, peri 39.83.
+* The same body was listed on Skydex on 31 December 2026 as R1400-E1 by @lbillings-pixel, without an orbit.
