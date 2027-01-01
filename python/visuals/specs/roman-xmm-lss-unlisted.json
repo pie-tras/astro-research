@@ -53,7 +53,7 @@
   {
    "id": 158,
    "name": "RXL0158",
-   "note": "Undecided: its only unused images are in the shallow F213 filter"
+   "note": "With an orbit from images back to 2013"
   },
   {
    "id": 214,
@@ -73,15 +73,19 @@
  },
  "orbits": "roman-xmm-lss-unlisted-orbits.csv",
  "meaning": {
-  "probably": "Icy bodies of the Kuiper Belt, the ring of leftovers from the birth of the planets that lies beyond Neptune. We know how far away they are. Only two have orbits so far, so for the other nine the finer types below are guesses.",
+  "probably": "Icy bodies of the Kuiper Belt, the ring of leftovers from the birth of the planets that lies beyond Neptune. We know how far away they are. Only three have orbits so far, so for the other eight the finer types below are guesses.",
   "groups": [
    {
     "what": "RXL0182 and RXL0204, on long stretched orbits",
     "why": "RXL0182 comes in to 38 au and goes out to 140 au, once in about 840 years. RXL0204 goes from 36 to 196 au in about 1,250 years. Both come close enough to Neptune for its gravity to have thrown them outward long ago. Astronomers call such bodies the scattered disk."
    },
    {
+    "what": "RXL0158, on a tilted orbit in the main belt",
+    "why": "It moves between 39 and 52 au, once in about 308 years, and never comes near Neptune. Its orbit is tilted by 23 degrees. Astronomers call such bodies hot classical ones, where hot means stirred up, not warm."
+   },
+   {
     "what": "9 at 39 to 58 au",
-    "why": "In the main Kuiper Belt or just outside it, where most known bodies of this kind are. The two with orbits are among them: they are only passing through."
+    "why": "In the main Kuiper Belt or just outside it, where most known bodies of this kind are. RXL0182 and RXL0204 are among them, but they are only passing through."
    },
    {
     "what": "RXL0226, at 69 au",
@@ -109,23 +113,23 @@
    },
    {
     "what": "Chance, or a fault in the images",
-    "verdict": "Unlikely for 9, open for 2",
-    "why": "Shuffled data gave no false body, and nine also show in images that the search did not use. For RXL0158 and RXL0214 that test could not decide. RXL0182 and RXL0204 also show in images taken years earlier, which settles it for them."
+    "verdict": "Unlikely for 10, open for 1",
+    "why": "Shuffled data gave no false body, and nine also show in images that the search did not use. For RXL0214 that test could not decide. RXL0158, RXL0182 and RXL0204 also show in images taken years earlier, which settles it for them."
    },
    {
     "what": "A known body on a poor orbit",
     "verdict": "Possible",
-    "why": "If somebody saw one of them years ago for a short time, its predicted place could be far off today. We compared with the known orbits, and nine of them also with short sightings that have no orbit yet. For RXL0182 and RXL0204 the whole path since 2010 or earlier was compared, and nothing matches."
+    "why": "If somebody saw one of them years ago for a short time, its predicted place could be far off today. We compared with the known orbits, and nine of them also with short sightings that have no orbit yet. For RXL0158, RXL0182 and RXL0204 the whole path since 2010 or earlier was compared, and nothing matches."
    }
   ],
   "next": [
    {
     "what": "Seeing them again within months.",
-    "why": "That is what turns a distance into an orbit for the nine that have none. The longer we wait, the larger the area where each one could be. They are very faint, so it takes a large telescope, or Roman itself."
+    "why": "That is what turns a distance into an orbit for the eight that have none. The longer we wait, the larger the area where each one could be. They are very faint, so it takes a large telescope, or Roman itself."
    },
    {
-    "what": "Older images of the other nine.",
-    "why": "This worked for RXL0182 and RXL0204. RXL0158, RXL0181 and RXL0214 are worth trying. The other six are probably too faint for the public images we can reach."
+    "what": "Older images of the other eight.",
+    "why": "This worked for RXL0158, RXL0182 and RXL0204. RXL0181 and RXL0214 are worth trying. The other six are probably too faint for the public images we can reach."
    },
    {
     "what": "Colors.",
@@ -282,23 +286,23 @@
    "methods": [
     "older-images"
    ],
-   "text": "Add up public images from 2014 to 2025 along every orbit that is still possible, and compare with the same search on shifted sky.",
+   "text": "Add up public images from 2013 to 2025 along every orbit that is still possible, and compare with the same search on shifted sky. All 11 were open to this, also the two that the last test left undecided.",
    "tool": "precovery.py, decam_relay.py",
    "from": [
     "Dark Energy Camera images, NOIRLab archive",
     "Devanshi Singh's follow-up on Skydex, for RXL0204"
    ],
-   "count": 2,
-   "unit": "have an orbit: RXL0182 and RXL0204",
+   "count": 3,
+   "unit": "have an orbit: RXL0158, RXL0182 and RXL0204",
    "out": [
     {
-     "count": 7,
+     "count": 8,
      "why": "too faint, or not tried yet"
     }
    ]
   }
  ],
- "summary": "11 faint bodies that creep across the sky as things beyond Neptune do. None was in the lists we checked on December 29, 2026. Nine also show in images the search did not use, and we posted those on Skydex that day. Two of them now have orbits, because they also show in images from as early as 2014: RXL0182, which we traced back ourselves, and RXL0204, traced back by Devanshi Singh. The others are candidates: a few days of images fix the distance, but not the orbit.",
+ "summary": "11 faint bodies that creep across the sky as things beyond Neptune do. None was in the lists we checked on December 29, 2026. Nine also show in images the search did not use, and we posted those on Skydex that day. Three now have orbits, because they also show in images from as early as 2013: RXL0158 and RXL0182, which we traced back ourselves, and RXL0204, traced back by Devanshi Singh. Another team found RXL0158 on its own and listed it on December 31. The others are candidates: a few days of images fix the distance, but not the orbit.",
  "links": [
   {
    "text": "The nine on Skydex",
@@ -325,6 +329,10 @@
   {
    "when": "2026-12-31T04:19",
    "text": "Added two orbits: RXL0182, which we traced back to 2014, and RXL0204, traced back by Devanshi Singh."
+  },
+  {
+   "when": "2027-01-01T02:36",
+   "text": "Added the orbit of RXL0158, which we traced back to 2013. It had been held back as undecided. On December 31 @lbillings-pixel listed it on Skydex too, without an orbit."
   }
  ]
 }

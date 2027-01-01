@@ -6,7 +6,7 @@ what others had published by then. Most were already listed by someone else.
 | File | What it holds |
 | --- | --- |
 | [ranked.csv](ranked.csv) | All 746, strongest evidence first, with position, both ratings, other people's names for it and the reasons |
-| [unlisted.csv](unlisted.csv) | The 85 that no list contains and we have not posted: the movers RXL0158 and RXL0214, and 83 stars or events in the LMC |
+| [unlisted.csv](unlisted.csv) | The 84 that no list contains and we have not posted: the mover RXL0214, and 83 stars or events in the LMC |
 | [roman_lmc_wfi01_two_visit.csv](roman_lmc_wfi01_two_visit.csv) | The 84 variable stars from the search of all 350,491 stars in one detector (Roman program 1018), each seen again on another night: 48 in other people's lists, 25 posted by us in two entries, 11 in no list ([report](../docs/roman-lmc-search.md)) |
 | [roman_lmc_wfi13_wfi04_three_visit.csv](roman_lmc_wfi13_wfi04_three_visit.csv) | The 65 unlisted eclipsing binary candidates, checked by eye, from searching all 674,494 stars in WFI13 and WFI04 (Roman programs 1018 and 1006): 42 posted on Skydex, 23 held back ([report](../docs/roman-lmc-multi-sca.md)) |
 | [roman_lmc_wfi06_wfi08_brightenings.csv](roman_lmc_wfi06_wfi08_brightenings.csv) | The 22 visually checked unlisted localized slow brightening candidates (not shown to be one-time: 5 quiet during the other visit, 14 Nov 29–30 single-visit, 3 Nov 17 direct-image) plus 3 of 8 `wfi06` Skydex `slow-events.csv` positive controls surviving our full shortlist (`N = 0` high-amplitude short FFP candidates across 15.4M star-hours; [report](../docs/roman-lmc-wfi06-wfi08-brightenings.md)) |
@@ -29,8 +29,10 @@ what others had published by then. Most were already listed by someone else.
 | Eclipsing binary candidates, all stars of WFI06 and WFI08; stars in other lists left out | 68 | 0 | 0 | **68** | 0 |
 | Variables, ZTF field 354 | 5 | 1 | 0 | 0 | 4 |
 
-* **Nine of the 11 XMM-LSS movers are on Skydex as candidates.** They also show in images that the search did not use. RXL0158 has no such image outside
-  F213, and for RXL0214 the test settles nothing, so those two are not posted.
+* **Nine of the 11 XMM-LSS movers are on Skydex as candidates.** They also show in images that the search did not use. For RXL0214
+  that test settles nothing, so we have not posted it. RXL0158 had no such image outside F213; older images settled it later, see below.
+* **RXL0158 has an orbit too.** Public DECam images show it back to 2013 ([rule and results](rxl0158/rule.md)): 45.6 au on average, between 38.9 and 52.3 au, tilted by 23 degrees.
+  @lbillings-pixel found the same body independently and [listed it on Skydex](https://skydex.org/roman-1400-xmm-lss-tnos#followup-edge-of-field) on December 31, 2026 as R1400-E1, without an orbit. So it now counts as published.
 * **Two of the nine now have orbits.** We found RXL0182 in public DECam images back to 2014 ([how](../docs/precovery.md)). It circles the barycenter at 89.2 au on average, between 37.9 and 140 au.
   Devanshi Singh (@devanshi-s04) [did the same for RXL0204](https://skydex.org/roman-xmm-lss-nine-distant#followup-rxl0204-12-year-orbit), with public Rubin alerts and DECam images: 115.8 au, between 35.6 and 196 au. Our own search for RXL0204 had found nothing.
 * **The variable stars are leads, not finds.** 78 are open: 40 are only in lists that nobody has vetted, and 38 are in no list we know of: 16 rated strong, 12 good, 2 fair and 8 weak. We posted the 16 on Skydex as candidates, with three more that turned out to be known.
