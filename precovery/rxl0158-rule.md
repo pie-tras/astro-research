@@ -35,3 +35,7 @@ All outcomes are reported. Nothing is posted without Alex's yes.
 * Orbit fitted to Roman, 2025 and 2024 (barycentric, formal errors): a 45.606 +- 0.009 au, e 0.147, q 38.90, i 23.03, node 161.21, peri 39.8. Chi2 of the Roman arc 11.0 for 12 degrees of freedom.
 * No body on such an orbit at JPL, and nothing within 126 arcsec in the Minor Planet Center's unlinked file.
 * The orbit was frozen and its path of 2012 to 2024 committed (c92b0d7) before any older image was listed. The final test waits for those images.
+
+## Final test, fixed on 1 January 2027 (UTC) before any older image was calibrated or scored
+* The second copy gave 65 images of 47 or so exposures from 2012 to 2023: seasons 2013 to 2018, 2022 and 2023. All are used together. Same masks as in the search, including the one for what shows on other nights.
+* Orbit as committed before (fit to Roman, 2025 and 2024), errors doubled, 20,000 orbits, 1,000 shifted skies of 60 to 180 arcsec. It passes if at most 1 of them scores as high.
