@@ -1,7 +1,7 @@
 # Could we observe a naked singularity?
 
 Written 1 January 2027, after OpenAI released [Vacuum gravitational collapse I](https://github.com/openai/math/blob/main/preprints/Vacuum-gravitational-collapse-I-Failure-of-weak-and-strong-cosmic-censorship-in-vacuum-December-30-2026/paper.pdf)
-and five companion papers. We read the introductions and the sections on signals of papers I, II, V and VI, and the introductions and main theorems (`build/main.tex`) of papers III and IV for how incoming waves focus and stabilize the collapse — not the ~700 pages of proof.
+and five companion papers. We read the introductions and the sections on signals of papers I, II, V and VI, and the introductions and main theorems (`build/main.tex`) of papers III and IV for how incoming waves focus and stabilize the collapse. We did not read the proofs, about 3,500 pages in all.
 
 The physics that is still missing, and the plan for getting it, are in [visible-vacuum-collapse-observation.md](visible-vacuum-collapse-observation.md) (PR 76).
 
@@ -16,9 +16,9 @@ finds fewer than a plain burst search, so we advise against a large search until
 | --- | --- |
 | Einstein's equations without matter allow collapses whose singularity is visible from far away | "Possible in the equations". The papers do not discuss whether or how often it happens in nature |
 | It happens for an open set of starting conditions | Small changes do not spoil it, so it needs no infinitely exact tuning. It does not say that the set is large or that nature ever enters it |
-| Incoming gravitational waves alone can cause it | Papers III and IV build the collapse from a spherical shell of very high-pitched, low-power waves (`a = K⁻¹/⁴`) arriving in step from many directions at once. Merging or scattering black holes send out lopsided, low-pitched waves instead, and any extra late wave hides the result (paper VI) |
+| Incoming gravitational waves alone can cause it | In paper III very short waves from many directions act together like a gas of light and drive the collapse. In paper IV a second set of waves, with hardly any power, keeps it stable. Merging or scattering black holes send out lopsided, long waves instead. We know of no natural source |
 | Every direction sees light from ever stronger curvature, until a last moment | After that moment the theory no longer predicts one future. So a lasting object is not predicted either |
-| A stronger late wave forms a black hole, in some cases with the singularity still visible (paper VI) | Some of these events would end like an ordinary black hole |
+| A stronger late wave forms a black hole, and above a second threshold it hides the singularity (paper VI) | Between the two thresholds the singularity stays visible, but the black hole never settles. In this family, an event that settles into an ordinary black hole is hidden, except exactly at the second threshold |
 
 **How sure is it?** The papers are days old and not peer reviewed. OpenAI calls the collection raw research data and says results without a computer-checked proof could have issues.
 For this family it lists a [computer-checked (Lean) proof](https://github.com/openai/math/blob/main/lean/docs/390.md) of the main statements. We have not run that check, and we found no independent expert review yet.
@@ -42,7 +42,8 @@ Papers I and V describe different collapses, so their results cannot simply be a
   but slower than an ordinary chirp. This holds for a source whose own pitch grows as its remaining time shrinks.
 * **Each echo may be weaker by the scale factor.** If one echo shrinks lengths 3 times, the next would arrive about 3 times weaker, and a detector would see the first one or two.
   This assumes that wave height follows the size of the source.
-* **Ringing decides nothing.** Objects without a horizon [can ring like a black hole at first](https://arxiv.org/abs/1608.08637), and in paper VI a visible singularity can come with a black hole.
+* **Ringing proves little.** Objects without a horizon [can ring like a black hole at first](https://arxiv.org/abs/1608.08637), so the first ringing decides nothing. Settling fully into an ordinary black hole counts against a visible singularity: in paper VI the two
+  go together only exactly at one threshold. That is shown for one family of waves, not in general.
 
 So our working guess is a short burst that fades quickly, perhaps with one or two weaker copies. Short glitches in the detectors look alike. [Reference signals](#reference-signals) turns this into six concrete shapes.
 
@@ -207,9 +208,12 @@ python3 python/collapse_pilot.py H.hdf5 L.hdf5 --shapes                      # h
 | 4 | Search one full run | Step 2 shows no gain | Not justified |
 | 5 | Compare a surviving candidate with Fermi, then ZTF and Rubin | | No candidate |
 
-**Indirect / triggered searches also stop here (`NSI0a`, PR #78).** Another idea was to look around three-black-hole encounters, waves bouncing off a nearby black hole, or AGN/gamma-ray triggers without needing a waveform. Reading papers III and IV rules out those sources as matches for the proof: the collapse is built from a spherical shell of very high-pitched, low-power waves (`a = K⁻¹/⁴`) arriving in step from many directions at once, whereas real black-hole encounters send out lopsided, low-pitched waves. Paper VI adds that any extra late wave above a threshold hides the singularity inside an ordinary Kerr black hole anyway. Without that source filter, an external-trigger search would duplicate LIGO's own GRB and burst follow-up pipelines.
+**No indirect search either.** [PR 78](https://github.com/pie-tras/astro-research/pull/78) proposed to look around encounters of three black holes, waves scattered by a nearby black hole, or gamma-ray and galaxy-core flares, without a known signal. We decided against it. None of these sources is known to send
+short waves from many directions onto one point, as papers III and IV need. Without a source to aim at, such a search would repeat LIGO's own follow-up of gamma-ray bursts.
 
-**Status (1 January 2027): parked on passive watch.** Even a surviving event would be "a burst we cannot explain", not a naked singularity. That claim needs a predicted waveform, which means solving the collapse numerically out to a distant observer.
-Earlier [simulations of collapsing gravitational waves](https://arxiv.org/abs/2305.17171) found approximate repetition for some starting conditions and not for others. Re-open only if independent groups verify the proofs and publish a far-away gravitational-wave signal from a realistic starting setup.
+**Status (1 January 2027): parked.** Of [nine unexplained bursts](collapse-bursts.md) that LIGO published, none is left as a candidate. Even a surviving event would be "a burst we cannot explain", not a naked singularity. We reopen in two steps:
+
+* **Someone publishes a usable signal shape:** add it to `collapse_signals.py`, and repeat step 2 and the comparison with the nine bursts. That is a small job. Earlier [simulations of collapsing gravitational waves](https://arxiv.org/abs/2305.17171) found approximate repetition for some starting conditions and not for others.
+* **A search of a full LIGO run** needs more: the proofs checked by others, a signal calculated out to a distant observer, and a starting point that nature could reach.
 
 For finding something rare, this ranks well below the active Gaia DR4 and Roman searches and the candidates in [rare-events.md](rare-events.md): those have known sources and data we already hold.
