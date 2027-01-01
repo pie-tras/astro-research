@@ -4,9 +4,18 @@ use crate::model::{Epoch, Event};
 use crate::theme;
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, Ui, pos2, vec2};
 use egui_plot::{HLine, LineStyle, Plot, PlotPoint};
+use std::collections::{HashMap, HashSet};
 
 /// Height of a table row.
 const ROW: f32 = 18.0;
+
+/// Options for drawing the light curve plot.
+pub struct PlotOptions<'a> {
+    /// Bands currently hidden by clicking their legend entries.
+    pub hidden: &'a HashSet<String>,
+    /// Divide each band by its median usable flux so bands with different absolute scales overlay cleanly.
+    pub relative_by_band: bool,
+}
 
 /// Bands of a light curve in order of first appearance.
 pub fn bands(epochs: &[Epoch]) -> Vec<String> {
@@ -19,11 +28,31 @@ pub fn bands(epochs: &[Epoch]) -> Vec<String> {
     out
 }
 
+/// Median usable flux for each band, used when overlaying bands on a relative scale.
+pub fn band_medians(epochs: &[Epoch]) -> HashMap<String, f64> {
+    let mut by_band: HashMap<&str, Vec<f64>> = HashMap::new();
+    for e in epochs.iter().filter(|e| e.usable()) {
+        by_band.entry(e.band.as_str()).or_default().push(e.flux);
+    }
+    let mut out = HashMap::with_capacity(by_band.len());
+    for (band, mut vals) in by_band {
+        if vals.is_empty() {
+            continue;
+        }
+        let mid = vals.len() / 2;
+        let median = *vals.select_nth_unstable_by(mid, f64::total_cmp).1;
+        if median.is_finite() && median > 0.0 {
+            out.insert(band.to_string(), median);
+        }
+    }
+    out
+}
+
 /// Colour repeats after three bands and the marker shape then changes, so each pair is unique.
-fn marker(ui: &egui::Painter, at: Pos2, band: usize, filled: bool) {
-    let color = theme::BANDS[band % 3];
+fn marker(ui: &egui::Painter, at: Pos2, band: usize, filled: bool, muted: bool) {
+    let color = if muted { theme::MUTED } else { theme::BANDS[band % 3] };
     let stroke = Stroke::new(1.5, color);
-    let fill = if filled { color } else { theme::SURFACE };
+    let fill = if filled && !muted { color } else { theme::SURFACE };
     let r = 4.0;
     match (band / 3 + band % 3) % 3 {
         0 => ui.circle(at, r, fill, stroke),
@@ -41,16 +70,38 @@ fn cross(ui: &egui::Painter, at: Pos2) {
     ui.line_segment([at + vec2(-3.5, 3.5), at + vec2(3.5, -3.5)], s);
 }
 
-pub fn legend(ui: &mut Ui, bands: &[String], any_flagged: bool) {
+pub fn legend(ui: &mut Ui, bands: &[String], hidden: &mut HashSet<String>, any_flagged: bool) {
+    for (i, band) in bands.iter().enumerate() {
+        let is_hidden = hidden.contains(band);
+        let response = ui
+            .horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                let (r, mr) = ui.allocate_exact_size(vec2(12.0, 14.0), Sense::click());
+                marker(ui.painter(), r.center(), i, !is_hidden, is_hidden);
+                let mut text = RichText::new(band).color(if is_hidden { theme::AXIS } else { theme::INK });
+                if is_hidden {
+                    text = text.strikethrough();
+                }
+                let lr = ui.add(egui::Label::new(text).sense(Sense::click()));
+                mr.union(lr)
+            })
+            .inner;
+        let tip = if is_hidden { "Click to show this band" } else { "Click to hide this band" };
+        if response.on_hover_text(tip).clicked() {
+            if is_hidden {
+                hidden.remove(band);
+            } else {
+                hidden.insert(band.clone());
+            }
+        }
+        ui.add_space(6.0);
+    }
     let mut entry = |draw: &dyn Fn(&egui::Painter, Pos2), text: &str| {
         let (r, _) = ui.allocate_exact_size(vec2(12.0, 14.0), Sense::hover());
         draw(ui.painter(), r.center());
         ui.label(RichText::new(text).color(theme::MUTED));
         ui.add_space(6.0);
     };
-    for (i, band) in bands.iter().enumerate() {
-        entry(&|p, at| marker(p, at, i, true), band);
-    }
     entry(&|p, at| { p.circle_filled(at, 4.0, theme::MUTED); }, "in detection");
     entry(&|p, at| { p.circle_stroke(at, 4.0, Stroke::new(1.5, theme::MUTED)); }, "other");
     if any_flagged {
@@ -58,34 +109,63 @@ pub fn legend(ui: &mut Ui, bands: &[String], any_flagged: bool) {
     }
 }
 
-fn describe(e: &Epoch, event: &Event) -> String {
-    let value = if e.flux.is_finite() { format!("{:.5} ± {:.5}", e.flux, e.flux_err) } else { "no measurement".into() };
-    let snr = if e.flux.is_finite() { format!(", {:+.1}σ", e.snr) } else { String::new() };
+fn describe(e: &Epoch, event: &Event, scale: Option<f64>) -> String {
+    let value = if e.flux.is_finite() {
+        match scale {
+            Some(m) => format!("{:.4} ± {:.4}× median  ({:.4} ± {:.4})", e.flux / m, e.flux_err / m, e.flux, e.flux_err),
+            None => format!("{:.5} ± {:.5}", e.flux, e.flux_err),
+        }
+    } else {
+        "no measurement".into()
+    };
+    let snr = if e.flux.is_finite() && e.snr.is_finite() { format!(", {:+.1}σ", e.snr) } else { String::new() };
     let flag = e.problem.as_ref().map_or(String::new(), |p| format!("\nUnreliable: {p}"));
     format!("{value}{snr}\n{}  MJD {:.5} {}{flag}", e.band, e.mjd, event.time_scale)
 }
 
 /// Draws the graph. Returns the epoch that was clicked.
-pub fn graph(ui: &mut Ui, id: usize, event: &Event, epochs: &[Epoch], bands: &[String], selected: usize) -> Option<usize> {
+pub fn graph(ui: &mut Ui, id: usize, event: &Event, epochs: &[Epoch], bands: &[String], selected: usize, opts: &PlotOptions<'_>) -> Option<usize> {
     let origin = epochs.first()?.mjd.floor();
     let last = epochs.last()?.mjd - origin;
     let first = epochs[0].mjd - origin;
     let pad = ((last - first) * 0.03).max(1e-3);
-    // Unreliable points must not squash the scale.
-    let (mut lo, mut hi) = (event.baseline, event.baseline);
-    for e in epochs.iter().filter(|e| e.usable()) {
-        let err = if e.flux_err.is_finite() { e.flux_err } else { 0.0 };
-        lo = lo.min(e.flux - err);
-        hi = hi.max(e.flux + err);
+
+    let medians = if opts.relative_by_band { band_medians(epochs) } else { HashMap::new() };
+    let scale_of = |e: &Epoch| if opts.relative_by_band { medians.get(&e.band).copied() } else { None };
+    let scaled = |e: &Epoch| -> (f64, f64) {
+        match scale_of(e) {
+            Some(m) => (e.flux / m, e.flux_err / m),
+            None => (e.flux, e.flux_err),
+        }
+    };
+    let normalized_any = opts.relative_by_band && !medians.is_empty();
+    let baseline = if normalized_any {
+        Some(1.0)
+    } else if event.baseline.is_finite() {
+        Some(event.baseline)
+    } else {
+        None
+    };
+
+    // Unreliable points and hidden bands must not squash the scale.
+    let (mut lo, mut hi) = baseline.map_or((f64::INFINITY, f64::NEG_INFINITY), |b| (b, b));
+    for e in epochs.iter().filter(|e| e.usable() && !opts.hidden.contains(&e.band)) {
+        let (y, err) = scaled(e);
+        let err = if err.is_finite() { err } else { 0.0 };
+        lo = lo.min(y - err);
+        hi = hi.max(y + err);
     }
-    if lo == hi {
+    if !lo.is_finite() || !hi.is_finite() {
+        (lo, hi) = (0.0, 1.0);
+    } else if (hi - lo).abs() < 1e-12 {
         (lo, hi) = (lo - 1.0, hi + 1.0);
     }
     let margin = 0.06 * (hi - lo);
 
-    let plot = Plot::new(("light curve", id))
+    let y_label = if normalized_any { "Flux / band median".to_string() } else { event.flux_label.clone() };
+    let plot = Plot::new(("light curve", id, normalized_any))
         .x_axis_label(format!("Days since MJD {origin} ({})", event.time_scale))
-        .y_axis_label(event.flux_label.clone())
+        .y_axis_label(y_label)
         .default_x_bounds(first - pad, last + pad)
         .default_y_bounds(lo - margin, hi + margin)
         .show_x(false)
@@ -95,43 +175,60 @@ pub fn graph(ui: &mut Ui, id: usize, event: &Event, epochs: &[Epoch], bands: &[S
         .grid_color(theme::GRID)
         .label_formatter(|_| None)
         .show(ui, |p| {
-            p.hline(HLine::new("no change", event.baseline).color(theme::MUTED).width(1.5).style(LineStyle::Dashed { length: 6.0 }));
+            if let Some(b) = baseline {
+                p.hline(HLine::new("no change", b).color(theme::MUTED).width(1.5).style(LineStyle::Dashed { length: 6.0 }));
+            }
         });
 
     let frame = *plot.transform.frame();
     let painter = ui.painter().with_clip_rect(frame);
     let place = |e: &Epoch, y: f64| plot.transform.position_from_point(&PlotPoint::new(e.mjd - origin, y));
     let anchor = |e: &Epoch| {
+        let (y, _) = scaled(e);
         // Epochs without a flux sit on the bottom edge, so that they can still be opened.
-        if e.flux.is_finite() { place(e, e.flux) } else { pos2(place(e, 0.0).x, frame.bottom() - 7.0) }
+        if y.is_finite() { place(e, y) } else { pos2(place(e, 0.0).x, frame.bottom() - 7.0) }
     };
     let x = place(&epochs[selected], 0.0).x;
     painter.vline(x, frame.y_range(), Stroke::new(1.0, theme::AXIS));
 
-    for e in epochs.iter().filter(|e| e.flux.is_finite() && e.flux_err.is_finite()) {
+    for e in epochs.iter().filter(|e| !opts.hidden.contains(&e.band)) {
+        let (y, dy) = scaled(e);
+        if !(y.is_finite() && dy.is_finite()) {
+            continue;
+        }
         let band = bands.iter().position(|b| *b == e.band).unwrap_or(0);
         let color = if e.problem.is_some() { theme::MUTED } else { theme::BANDS[band % 3] };
-        let ends = [place(e, e.flux - e.flux_err), place(e, e.flux + e.flux_err)];
+        let ends = [place(e, y - dy), place(e, y + dy)];
         painter.line_segment(ends, Stroke::new(1.0, color.gamma_multiply(0.7)));
     }
     let point = |i: usize| {
         let e = &epochs[i];
+        if opts.hidden.contains(&e.band) {
+            return;
+        }
         let band = bands.iter().position(|b| *b == e.band).unwrap_or(0);
-        if e.usable() { marker(&painter, anchor(e), band, e.detected) } else { cross(&painter, anchor(e)) }
+        if e.usable() { marker(&painter, anchor(e), band, e.detected, false) } else { cross(&painter, anchor(e)) }
     };
     (0..epochs.len()).for_each(point);
-    point(selected);
-    painter.circle_stroke(anchor(&epochs[selected]), 8.0, Stroke::new(2.0, Color32::WHITE));
+    if !opts.hidden.contains(&epochs[selected].band) {
+        point(selected);
+        painter.circle_stroke(anchor(&epochs[selected]), 8.0, Stroke::new(2.0, Color32::WHITE));
+    }
 
     let pointer = plot.response.hover_pos()?;
-    let nearest = epochs.iter().enumerate().map(|(i, e)| (i, anchor(e).distance(pointer))).min_by(|a, b| a.1.total_cmp(&b.1))?;
+    let nearest = epochs
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| !opts.hidden.contains(&e.band))
+        .map(|(i, e)| (i, anchor(e).distance(pointer)))
+        .min_by(|a, b| a.1.total_cmp(&b.1))?;
     if nearest.1 > 24.0 {
         return None;
     }
     let e = &epochs[nearest.0];
     painter.circle_stroke(anchor(e), 6.5, Stroke::new(1.0, theme::INK));
     let clicked = plot.response.clicked();
-    plot.response.on_hover_text_at_pointer(describe(e, event));
+    plot.response.on_hover_text_at_pointer(describe(e, event, scale_of(e)));
     clicked.then_some(nearest.0)
 }
 
@@ -143,7 +240,7 @@ pub fn table(ui: &mut Ui, event: &Event, epochs: &[Epoch], selected: usize, reve
     ui.spacing_mut().item_spacing.y = 0.0;
     let heading = ui.label(
         RichText::new(format!(
-            "{:>14}  {:<6} {:>13} {:>12} {:>8}  {:>9} {:>9}  {:>5} {:>5} {:>5}",
+            "{:>14}  {:<12} {:>13} {:>12} {:>8}  {:>9} {:>9}  {:>5} {:>5} {:>5}",
             format!("MJD ({})", event.time_scale), "band", "flux", "error", "sigma", "x", "y", "ap", "in", "out"
         ))
         .font(font.clone())
@@ -163,7 +260,7 @@ pub fn table(ui: &mut Ui, event: &Event, epochs: &[Epoch], selected: usize, reve
                 None => String::new(),
             };
             let text = format!(
-                "{:>14.5}  {:<6} {:>13.5} {:>12.5} {:>8.1}  {:>9.2} {:>9.2}  {:>5.1} {:>5.1} {:>5.1}{note}",
+                "{:>14.5}  {:<12} {:>13.5} {:>12.5} {:>8.1}  {:>9.2} {:>9.2}  {:>5.1} {:>5.1} {:>5.1}{note}",
                 e.mjd, e.band, e.flux, e.flux_err, e.snr, e.x, e.y, r.aperture, r.annulus_in, r.annulus_out
             );
             let (rect, row) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
@@ -183,4 +280,46 @@ pub fn table(ui: &mut Ui, event: &Event, epochs: &[Epoch], selected: usize, reve
 
 pub fn message(ui: &Ui, rect: Rect, text: &str) {
     ui.painter().with_clip_rect(rect).text(rect.center(), Align2::CENTER_CENTER, text, FontId::proportional(13.0), theme::MUTED);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::Rings;
+
+    fn mk(mjd: f64, band: &str, flux: f64, problem: Option<&str>) -> Epoch {
+        Epoch {
+            mjd,
+            band: band.into(),
+            flux,
+            flux_err: 1.0,
+            snr: 0.0,
+            problem: problem.map(String::from),
+            detected: false,
+            x: 0.0,
+            y: 0.0,
+            rings: Rings { aperture: 0.0, annulus_in: 0.0, annulus_out: 0.0 },
+            images: [None, None, None],
+        }
+    }
+
+    #[test]
+    fn band_medians_skip_unusable_and_non_positive_bands() {
+        let epochs = vec![
+            mk(1.0, "G", 100.0, None),
+            mk(2.0, "G", 120.0, None),
+            mk(3.0, "G", 110.0, None),
+            mk(4.0, "G", 9999.0, Some("flagged")),
+            mk(1.0, "BP", 40.0, None),
+            mk(2.0, "BP", 50.0, None),
+            mk(3.0, "BP", 60.0, None),
+            mk(1.0, "DIFF", -1.0, None),
+            mk(2.0, "DIFF", 0.0, None),
+        ];
+        assert_eq!(bands(&epochs), vec!["G", "BP", "DIFF"]);
+        let m = band_medians(&epochs);
+        assert_eq!(m.get("G"), Some(&110.0));
+        assert_eq!(m.get("BP"), Some(&50.0));
+        assert!(!m.contains_key("DIFF"), "non-positive median must not normalize");
+    }
 }

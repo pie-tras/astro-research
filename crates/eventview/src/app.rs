@@ -1,21 +1,48 @@
 //! The window: event list, image panels, light curve.
 
+use crate::curve::{self, PlotOptions};
 use crate::frames::{Frames, Slot};
 use crate::gpu::Gpu;
+use crate::labels::{Label, LabelStore, Verdict};
 use crate::link_view::{Action, LinkView};
 use crate::links::LinkSource;
-use crate::model::{Epoch, EventSource, Plane};
+use crate::model::{Epoch, Event, EventSource, Plane};
 use crate::panels::{self, LimitCache, Scene, Settings};
+use crate::theme;
 use crate::view::View;
-use crate::{curve, theme};
-use eframe::egui::{self, Align, CentralPanel, ComboBox, Frame, Key, Layout, Margin, Panel, RichText, ScrollArea, Sense, Slider, TextEdit, Ui, vec2};
+use eframe::egui::{self, Align, Button, CentralPanel, Color32, ComboBox, DragValue, Frame, Key, Layout, Margin, Panel, RichText, ScrollArea, Sense, Slider, Stroke, TextEdit, Ui, vec2};
+use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
+
+const PAGE_SIZE: usize = 1000;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Fit {
     Event,
     Frame,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+enum StatusFilter {
+    All,
+    Unlabeled,
+    Labeled,
+    Human(Label),
+    Vet(String),
+}
+
+impl StatusFilter {
+    fn text(&self) -> String {
+        match self {
+            StatusFilter::All => "All statuses".into(),
+            StatusFilter::Unlabeled => "Unlabeled".into(),
+            StatusFilter::Labeled => "Any human label".into(),
+            StatusFilter::Human(l) => format!("Label: {}", l.title()),
+            StatusFilter::Vet(v) => format!("Vet: {v}"),
+        }
+    }
 }
 
 pub struct App {
@@ -25,17 +52,31 @@ pub struct App {
     source: Arc<dyn EventSource>,
     frames: Frames,
     settings: Settings,
+    labels: LabelStore,
 
+    /// All event indices pre-sorted by descending significance.
+    order: Vec<usize>,
+    /// Pre-lowercased text per event for fast zero-allocation filtering over >100k events.
+    search_keys: Vec<String>,
     filter: String,
     kind: Option<String>,
     kinds: Vec<String>,
+    dataset: Option<String>,
+    datasets: Vec<String>,
+    status_filter: StatusFilter,
+    vet_statuses: Vec<String>,
+    min_snr: f64,
     /// Events that pass the filter, most significant first.
     listed: Vec<usize>,
+    page: usize,
     event: Option<usize>,
     scroll_to_event: bool,
+    note_draft: String,
 
     epochs: Vec<Epoch>,
     bands: Vec<String>,
+    hidden_bands: HashSet<String>,
+    relative_bands: bool,
     epoch: usize,
     problem: Option<String>,
     limits: LimitCache,
@@ -56,23 +97,55 @@ impl App {
         cc.egui_ctx.set_theme(egui::Theme::Dark);
         cc.egui_ctx.set_visuals_of(egui::Theme::Dark, theme::visuals());
         let gpu = Gpu::new(cc.wgpu_render_state.as_ref().expect("the viewer runs on wgpu"));
-        let mut kinds: Vec<String> = source.events().iter().map(|e| e.kind.clone()).collect();
+        let events = source.events();
+        let mut kinds: Vec<String> = events.iter().map(|e| e.kind.clone()).collect();
         kinds.sort();
         kinds.dedup();
+        let mut datasets: Vec<String> = events.iter().map(|e| e.dataset.clone()).collect();
+        datasets.sort();
+        datasets.dedup();
+        let mut vet_statuses: Vec<String> = events.iter().filter_map(|e| e.vet_status.clone()).collect();
+        vet_statuses.sort();
+        vet_statuses.dedup();
+
+        let mut order: Vec<usize> = (0..events.len()).collect();
+        let rank = |i: &usize| {
+            let s = events[*i].significance.abs();
+            if s.is_nan() { f64::NEG_INFINITY } else { s }
+        };
+        order.sort_by(|a, b| rank(b).total_cmp(&rank(a)));
+        let search_keys: Vec<String> = events
+            .iter()
+            .map(|e| format!("{} {} {} {}", e.id, e.kind, e.dataset, e.vet_status.as_deref().unwrap_or("")).to_lowercase())
+            .collect();
+        let labels = LabelStore::open(source.labels_path());
+
         let mut app = Self {
             links: None,
             show_links: false,
             frames: Frames::new(source.clone(), cc.egui_ctx.clone(), gpu),
             source,
             settings: Settings::default(),
+            labels,
+            order,
+            search_keys,
             filter: String::new(),
             kind: None,
             kinds,
+            dataset: None,
+            datasets,
+            status_filter: StatusFilter::All,
+            vet_statuses,
+            min_snr: 0.0,
             listed: Vec::new(),
+            page: 0,
             event: None,
             scroll_to_event: false,
+            note_draft: String::new(),
             epochs: Vec::new(),
             bands: Vec::new(),
+            hidden_bands: HashSet::new(),
+            relative_bands: false,
             epoch: 0,
             problem: None,
             limits: LimitCache::new(),
@@ -97,29 +170,151 @@ impl App {
         self
     }
 
+    /// Overrides the sidecar `labels.jsonl` path used to load and persist human vetting verdicts.
+    pub fn with_labels(mut self, path: Option<PathBuf>) -> Self {
+        self.labels = LabelStore::open(path);
+        if let Some(i) = self.event {
+            let e = &self.source.events()[i];
+            self.note_draft = self.labels.get(e).map_or(String::new(), |v| v.note.clone());
+        }
+        self.apply_filter();
+        self
+    }
+
+    /// Current human verdict for an event index, if any.
+    pub fn label_of(&self, event: usize) -> Option<&Verdict> {
+        self.source.events().get(event).and_then(|e| self.labels.get(e))
+    }
+
+    /// Number of events currently matching the sidebar filters.
+    pub fn listed_len(&self) -> usize {
+        self.listed.len()
+    }
+
+    /// Assigns a human vetting label to the currently selected event and persists it.
+    pub fn set_label(&mut self, label: Label) {
+        let Some(i) = self.event else { return };
+        let e = self.source.events()[i].clone();
+        let _ = self.labels.set(&e, label, self.note_draft.clone());
+        self.note_draft = self.labels.get(&e).map_or(String::new(), |v| v.note.clone());
+        if self.status_filter_depends_on_labels() || !self.filter.is_empty() {
+            self.apply_filter();
+        }
+    }
+
+    /// Clears the human vetting label on the currently selected event.
+    pub fn clear_label(&mut self) {
+        let Some(i) = self.event else { return };
+        let e = self.source.events()[i].clone();
+        let _ = self.labels.clear(&e);
+        self.note_draft.clear();
+        if self.status_filter_depends_on_labels() || !self.filter.is_empty() {
+            self.apply_filter();
+        }
+    }
+
+    /// Undoes the most recent human vetting change and syncs the draft note.
+    pub fn undo_label(&mut self) {
+        if self.labels.undo().is_ok() {
+            if let Some(i) = self.event {
+                let e = &self.source.events()[i];
+                self.note_draft = self.labels.get(e).map_or(String::new(), |v| v.note.clone());
+            }
+            if self.status_filter_depends_on_labels() || !self.filter.is_empty() {
+                self.apply_filter();
+            }
+        }
+    }
+
+    /// Jumps to the next unlabeled event in the current filtered list (wrapping around).
+    pub fn next_unlabeled(&mut self) {
+        let n = self.listed.len();
+        if n == 0 {
+            return;
+        }
+        let events = self.source.events();
+        let start = self.listed.iter().position(|e| Some(*e) == self.event).map_or(0, |p| (p + 1) % n);
+        for offset in 0..n {
+            let idx = self.listed[(start + offset) % n];
+            if self.labels.get(&events[idx]).is_none() {
+                if Some(idx) != self.event {
+                    self.select_event(idx);
+                    self.scroll_to_event = true;
+                }
+                return;
+            }
+        }
+    }
+
+    fn status_filter_depends_on_labels(&self) -> bool {
+        matches!(self.status_filter, StatusFilter::Unlabeled | StatusFilter::Labeled | StatusFilter::Human(_))
+    }
+
+    fn has_active_filters(&self) -> bool {
+        !self.filter.is_empty()
+            || self.kind.is_some()
+            || self.dataset.is_some()
+            || self.status_filter != StatusFilter::All
+            || self.min_snr > 0.0
+    }
+
     fn apply_filter(&mut self) {
         let events = self.source.events();
         let words: Vec<String> = self.filter.split_whitespace().map(str::to_lowercase).collect();
-        self.listed = (0..events.len())
-            .filter(|&i| {
-                let e = &events[i];
-                self.kind.as_ref().is_none_or(|k| *k == e.kind) && {
-                    let text = format!("{} {} {}", e.id, e.kind, e.dataset).to_lowercase();
-                    words.iter().all(|w| text.contains(w))
+        self.listed.clear();
+        for &i in &self.order {
+            let e = &events[i];
+            if let Some(k) = &self.kind
+                && *k != e.kind
+            {
+                continue;
+            }
+            if let Some(d) = &self.dataset
+                && *d != e.dataset
+            {
+                continue;
+            }
+            if self.min_snr > 0.0 && !(e.significance.is_finite() && e.significance.abs() >= self.min_snr) {
+                continue;
+            }
+            let verdict = self.labels.get(e);
+            let status_ok = match &self.status_filter {
+                StatusFilter::All => true,
+                StatusFilter::Unlabeled => verdict.is_none(),
+                StatusFilter::Labeled => verdict.is_some(),
+                StatusFilter::Human(want) => verdict.is_some_and(|v| v.label == *want),
+                StatusFilter::Vet(want) => e.vet_status.as_deref() == Some(want.as_str()),
+            };
+            if !status_ok {
+                continue;
+            }
+            if !words.is_empty() {
+                let key = &self.search_keys[i];
+                let matches = words.iter().all(|w| {
+                    key.contains(w)
+                        || verdict.is_some_and(|v| v.label.as_str().contains(w) || v.note.to_lowercase().contains(w))
+                });
+                if !matches {
+                    continue;
                 }
-            })
-            .collect();
-        let rank = |i: &usize| {
-            let s = events[*i].significance.abs();
-            if s.is_nan() { f64::NEG_INFINITY } else { s }
-        };
-        self.listed.sort_by(|a, b| rank(b).total_cmp(&rank(a)));
+            }
+            self.listed.push(i);
+        }
+        let pages = self.listed.len().div_ceil(PAGE_SIZE).max(1);
+        self.page = self.page.min(pages - 1);
     }
 
     pub fn select_event(&mut self, event: usize) {
         self.event = Some(event);
         self.limits.clear();
+        self.frames.clear_failed();
+        self.hidden_bands.clear();
         self.playing = false;
+        let event_data = self.source.events().get(event).cloned();
+        self.note_draft = event_data
+            .as_ref()
+            .and_then(|e| self.labels.get(e))
+            .map_or(String::new(), |v| v.note.clone());
         match self.source.epochs(event) {
             Ok(epochs) => {
                 self.problem = epochs.is_empty().then(|| "This event has no measurements".into());
@@ -131,6 +326,8 @@ impl App {
             }
         }
         self.bands = curve::bands(&self.epochs);
+        // Overlay multi-band absolute-flux light curves (e.g. Gaia G/BP/RP + ZTF) on a relative scale by default.
+        self.relative_bands = self.bands.len() > 1 && event_data.as_ref().is_some_and(|e| !e.baseline.is_finite());
         // Open at the strongest measurement.
         let strength = |e: &Epoch| if e.usable() && e.snr.is_finite() { e.snr.abs() } else { -1.0 };
         self.epoch = (0..self.epochs.len()).max_by(|&a, &b| strength(&self.epochs[a]).total_cmp(&strength(&self.epochs[b]))).unwrap_or(0);
@@ -142,9 +339,13 @@ impl App {
             return;
         }
         if self.follow {
-            // Keep any offset the user has panned to.
-            self.view.x += self.epochs[epoch].x - self.epochs[self.epoch].x;
-            self.view.y += self.epochs[epoch].y - self.epochs[self.epoch].y;
+            // Keep any offset the user has panned to, guarding non-finite positions.
+            let dx = self.epochs[epoch].x - self.epochs[self.epoch].x;
+            let dy = self.epochs[epoch].y - self.epochs[self.epoch].y;
+            if dx.is_finite() && dy.is_finite() && self.view.x.is_finite() && self.view.y.is_finite() {
+                self.view.x += dx;
+                self.view.y += dy;
+            }
         }
         self.epoch = epoch;
     }
@@ -157,6 +358,10 @@ impl App {
     /// True once every requested image has been opened and drawn.
     pub fn idle(&self) -> bool {
         self.frames.idle()
+    }
+
+    fn has_images(&self) -> bool {
+        self.epochs.iter().any(|e| e.images.iter().any(Option::is_some))
     }
 
     fn step_epoch(&mut self, by: isize) {
@@ -179,30 +384,71 @@ impl App {
         if ctx.egui_wants_keyboard_input() {
             return;
         }
-        let pressed = |k| ctx.input(|i| i.key_pressed(k));
-        if pressed(Key::ArrowLeft) {
+        let (undo, plain, pressed) = ctx.input(|i| {
+            let undo = i.modifiers.command && i.key_pressed(Key::Z);
+            let plain = !i.modifiers.command && !i.modifiers.ctrl && !i.modifiers.alt;
+            let keys = [
+                Key::ArrowLeft,
+                Key::ArrowRight,
+                Key::ArrowUp,
+                Key::ArrowDown,
+                Key::Space,
+                Key::E,
+                Key::F,
+                Key::R,
+                Key::U,
+                Key::Num0,
+                Key::Num1,
+                Key::Num2,
+                Key::Num3,
+                Key::Num4,
+                Key::Num5,
+                Key::Num6,
+            ]
+            .map(|k| i.key_pressed(k));
+            (undo, plain, keys)
+        });
+        if undo {
+            self.undo_label();
+            return;
+        }
+        if !plain {
+            return;
+        }
+        if pressed[0] {
             self.step_epoch(-1);
         }
-        if pressed(Key::ArrowRight) {
+        if pressed[1] {
             self.step_epoch(1);
         }
-        if pressed(Key::ArrowUp) {
+        if pressed[2] {
             self.step_event(-1);
         }
-        if pressed(Key::ArrowDown) {
+        if pressed[3] {
             self.step_event(1);
         }
-        if pressed(Key::Space) {
+        if pressed[4] {
             self.playing = !self.playing;
         }
-        if pressed(Key::E) {
+        if pressed[5] {
             self.fit = Some(Fit::Event);
         }
-        if pressed(Key::F) {
+        if pressed[6] {
             self.fit = Some(Fit::Frame);
         }
-        if pressed(Key::R) {
+        if pressed[7] {
             self.settings.rings = !self.settings.rings;
+        }
+        if pressed[8] {
+            self.next_unlabeled();
+        }
+        if pressed[9] {
+            self.clear_label();
+        }
+        for (k, label) in Label::ALL.into_iter().enumerate() {
+            if pressed[10 + k] {
+                self.set_label(label);
+            }
         }
     }
 
@@ -210,7 +456,9 @@ impl App {
         ui.add_space(4.0);
         ui.label(RichText::new(self.source.title()).strong().size(15.0));
         ui.add_space(4.0);
-        let mut changed = ui.add(TextEdit::singleline(&mut self.filter).hint_text("Filter by name, kind or data set").desired_width(f32::INFINITY)).changed();
+        let mut changed = ui
+            .add(TextEdit::singleline(&mut self.filter).hint_text("Filter by id, kind, dataset, or note").desired_width(f32::INFINITY))
+            .changed();
         ui.horizontal(|ui| {
             let label = ui.weak("Kind").id;
             let shown = self.kind.as_deref().unwrap_or("All kinds");
@@ -222,23 +470,96 @@ impl App {
             });
             combo.response.labelled_by(label);
         });
+        if self.datasets.len() > 1 {
+            ui.horizontal(|ui| {
+                let label = ui.weak("Set").id;
+                let shown = self.dataset.as_deref().unwrap_or("All datasets");
+                let combo = ComboBox::from_id_salt("dataset").width(ui.available_width()).selected_text(shown).show_ui(ui, |ui| {
+                    changed |= ui.selectable_value(&mut self.dataset, None, "All datasets").changed();
+                    for d in &self.datasets {
+                        changed |= ui.selectable_value(&mut self.dataset, Some(d.clone()), d).changed();
+                    }
+                });
+                combo.response.labelled_by(label);
+            });
+        }
+        ui.horizontal(|ui| {
+            let label = ui.weak("Vet").id;
+            let shown = self.status_filter.text();
+            let combo = ComboBox::from_id_salt("status").width(ui.available_width()).selected_text(shown).show_ui(ui, |ui| {
+                changed |= ui.selectable_value(&mut self.status_filter, StatusFilter::All, "All statuses").changed();
+                changed |= ui.selectable_value(&mut self.status_filter, StatusFilter::Unlabeled, "Unlabeled").changed();
+                changed |= ui.selectable_value(&mut self.status_filter, StatusFilter::Labeled, "Any human label").changed();
+                for l in Label::ALL {
+                    changed |= ui.selectable_value(&mut self.status_filter, StatusFilter::Human(l), format!("Label: {}", l.title())).changed();
+                }
+                for v in &self.vet_statuses {
+                    changed |= ui.selectable_value(&mut self.status_filter, StatusFilter::Vet(v.clone()), format!("Vet: {v}")).changed();
+                }
+            });
+            combo.response.labelled_by(label);
+        });
+        ui.horizontal(|ui| {
+            let label = ui.weak("Min σ").id;
+            let drag = ui.add(DragValue::new(&mut self.min_snr).range(0.0..=10_000.0).speed(0.5).max_decimals(1));
+            changed |= drag.changed();
+            drag.labelled_by(label);
+            if self.has_active_filters() && ui.small_button("Reset").clicked() {
+                self.filter.clear();
+                self.kind = None;
+                self.dataset = None;
+                self.status_filter = StatusFilter::All;
+                self.min_snr = 0.0;
+                changed = true;
+            }
+        });
         if changed {
             self.apply_filter();
         }
         ui.horizontal(|ui| {
-            ui.weak(format!("{} of {} events", self.listed.len(), self.source.events().len()));
+            let summary = if self.labels.count() > 0 {
+                format!("{} of {} · {} labeled", self.listed.len(), self.source.events().len(), self.labels.count())
+            } else {
+                format!("{} of {} events", self.listed.len(), self.source.events().len())
+            };
+            ui.weak(summary);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.weak("peak"));
         });
+
+        let total = self.listed.len();
+        let page_count = total.div_ceil(PAGE_SIZE).max(1);
+        let mut reveal_row = None;
+        if std::mem::take(&mut self.scroll_to_event)
+            && let Some(at) = self.listed.iter().position(|e| Some(*e) == self.event)
+        {
+            self.page = at / PAGE_SIZE;
+            reveal_row = Some(at % PAGE_SIZE);
+        }
+        self.page = self.page.min(page_count - 1);
+        let page_start = self.page * PAGE_SIZE;
+        let page_end = (page_start + PAGE_SIZE).min(total);
+        if total > PAGE_SIZE {
+            ui.horizontal(|ui| {
+                if ui.add_enabled(self.page > 0, Button::new("Prev").small()).clicked() {
+                    self.page -= 1;
+                }
+                ui.weak(format!("{}-{} (p.{}/{})", page_start + 1, page_end, self.page + 1, page_count));
+                if ui.add_enabled(self.page + 1 < page_count, Button::new("Next").small()).clicked() {
+                    self.page += 1;
+                }
+            });
+        }
+
         let row = 38.0;
-        let mut area = ScrollArea::vertical().auto_shrink(false);
-        if std::mem::take(&mut self.scroll_to_event) {
-            let at = self.listed.iter().position(|e| Some(*e) == self.event).unwrap_or(0);
+        let mut area = ScrollArea::vertical().id_salt(("event_list", self.page)).auto_shrink(false);
+        if let Some(local) = reveal_row {
             let step = row + ui.spacing().item_spacing.y;
-            area = area.vertical_scroll_offset((at as f32 * step - 0.4 * ui.available_height()).max(0.0));
+            area = area.vertical_scroll_offset((local as f32 * step - 0.4 * ui.available_height()).max(0.0));
         }
         let mut clicked = None;
-        area.show_rows(ui, row, self.listed.len(), |ui, rows| {
-            for &i in &self.listed[rows] {
+        let page_slice = &self.listed[page_start..page_end];
+        area.show_rows(ui, row, page_slice.len(), |ui, rows| {
+            for &i in &page_slice[rows] {
                 let e = &self.source.events()[i];
                 let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), row), Sense::click());
                 response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, Some(i) == self.event, &e.id));
@@ -251,8 +572,17 @@ impl App {
                 let font = egui::FontId::proportional;
                 let p = ui.painter().with_clip_rect(rect.shrink2(vec2(6.0, 0.0)));
                 p.text(rect.left_top() + vec2(8.0, 4.0), egui::Align2::LEFT_TOP, &e.id, font(13.0), theme::INK);
-                p.text(rect.left_bottom() + vec2(8.0, -4.0), egui::Align2::LEFT_BOTTOM, &e.kind, font(11.5), ink);
-                p.text(rect.right_center() + vec2(-8.0, 0.0), egui::Align2::RIGHT_CENTER, format!("{:.1}σ", e.significance), font(13.0), theme::INK);
+                let subtitle = match &e.vet_status {
+                    Some(v) => format!("{} ({v})", e.kind),
+                    None => e.kind.clone(),
+                };
+                p.text(rect.left_bottom() + vec2(8.0, -4.0), egui::Align2::LEFT_BOTTOM, subtitle, font(11.5), ink);
+                let sig_pos = if self.labels.get(e).is_some() { rect.right_top() + vec2(-8.0, 4.0) } else { rect.right_center() + vec2(-8.0, 0.0) };
+                let sig_align = if self.labels.get(e).is_some() { egui::Align2::RIGHT_TOP } else { egui::Align2::RIGHT_CENTER };
+                p.text(sig_pos, sig_align, format!("{:.1}σ", e.significance), font(13.0), theme::INK);
+                if let Some(v) = self.labels.get(e) {
+                    p.text(rect.right_bottom() + vec2(-8.0, -4.0), egui::Align2::RIGHT_BOTTOM, v.label.as_str(), font(11.0), v.label.color());
+                }
                 if response.clicked() {
                     clicked = Some(i);
                 }
@@ -264,33 +594,104 @@ impl App {
     }
 
     fn header(&mut self, ui: &mut Ui) {
-        if let Some(i) = self.event {
-            let e = &self.source.events()[i];
+        let current_event: Option<Event> = self.event.and_then(|i| self.source.events().get(i).cloned());
+        if let Some(e) = &current_event {
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(&e.id).strong().size(17.0));
                 ui.label(&e.kind);
+                if let Some(v) = &e.vet_status {
+                    ui.weak(format!("({v})"));
+                }
                 ui.weak(&e.dataset);
                 ui.weak("RA");
                 ui.label(format!("{:.6}°", e.ra));
                 ui.weak("Dec");
                 ui.label(format!("{:+.6}°", e.dec));
+                if let Some(v) = self.labels.get(e) {
+                    ui.separator();
+                    ui.label(RichText::new(v.label.title()).strong().color(v.label.color()));
+                }
+            });
+
+            // Human vetting verdict bar.
+            let active_label = self.labels.get(e).map(|v| v.label);
+            let mut chosen: Option<Label> = None;
+            let mut clear = false;
+            let mut undo = false;
+            let mut jump_unlabeled = false;
+            let mut commit_note = false;
+            ui.horizontal_wrapped(|ui| {
+                ui.weak("Verdict:");
+                for l in Label::ALL {
+                    let selected = active_label == Some(l);
+                    let mut btn = Button::new(RichText::new(format!("{} {}", l.shortcut(), l.title())).color(if selected { Color32::BLACK } else { theme::INK }));
+                    if selected {
+                        btn = btn.fill(l.color());
+                    } else {
+                        btn = btn.stroke(Stroke::new(1.0, l.color().gamma_multiply(0.6)));
+                    }
+                    if ui.add(btn).on_hover_text(format!("Key {}", l.shortcut())).clicked() {
+                        chosen = Some(l);
+                    }
+                }
+                if ui.add_enabled(active_label.is_some(), Button::new("Clear")).on_hover_text("Key 0").clicked() {
+                    clear = true;
+                }
+                if ui.add_enabled(self.labels.can_undo(), Button::new("Undo")).on_hover_text("Ctrl+Z").clicked() {
+                    undo = true;
+                }
+                if ui.button("Next unlabeled").on_hover_text("Key U").clicked() {
+                    jump_unlabeled = true;
+                }
+                let note_resp = ui.add(TextEdit::singleline(&mut self.note_draft).hint_text("Vetting note…").desired_width(180.0));
+                if (note_resp.lost_focus() && active_label.is_some()) || (note_resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))) {
+                    commit_note = true;
+                }
+                if let Some(err) = self.labels.last_error() {
+                    ui.label(RichText::new(err).color(Color32::from_rgb(0xe7, 0x4c, 0x3c)));
+                } else if let Some(path) = self.labels.path() {
+                    let name = path.file_name().map_or("labels.jsonl".into(), |n| n.to_string_lossy().into_owned());
+                    ui.weak(format!("Saving to {name}")).on_hover_text(path.display().to_string());
+                } else {
+                    ui.weak("(in-memory; pass --labels PATH to save)");
+                }
+            });
+            if let Some(l) = chosen {
+                self.set_label(l);
+            } else if commit_note && let Some(l) = active_label {
+                self.set_label(l);
+            }
+            if clear {
+                self.clear_label();
+            }
+            if undo {
+                self.undo_label();
+            }
+            if jump_unlabeled {
+                self.next_unlabeled();
+            }
+        }
+        if self.has_images() {
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Fit event").on_hover_text("E").clicked() {
+                    self.fit = Some(Fit::Event);
+                }
+                if ui.button("Fit frame").on_hover_text("F").clicked() {
+                    self.fit = Some(Fit::Frame);
+                }
+                ui.checkbox(&mut self.follow, "Follow target");
+                ui.checkbox(&mut self.settings.rings, "Rings").on_hover_text("R");
+                ui.separator();
+                ui.checkbox(&mut self.settings.asinh, "Asinh stretch");
+                ui.checkbox(&mut self.settings.inverted, "Invert gray");
+                ui.checkbox(&mut self.settings.blue_red, "Colored difference").on_hover_text("Blue is fainter than the reference, red is brighter");
+                ui.add(Slider::new(&mut self.settings.contrast, 0.1..=20.0).logarithmic(true).text("Contrast"));
+                if ui.button("Reset stretch").on_hover_text("Recompute image brightness limits from the current epoch and reset contrast").clicked() {
+                    self.limits.clear();
+                    self.settings.contrast = 1.0;
+                }
             });
         }
-        ui.horizontal_wrapped(|ui| {
-            if ui.button("Fit event").on_hover_text("E").clicked() {
-                self.fit = Some(Fit::Event);
-            }
-            if ui.button("Fit frame").on_hover_text("F").clicked() {
-                self.fit = Some(Fit::Frame);
-            }
-            ui.checkbox(&mut self.follow, "Follow target");
-            ui.checkbox(&mut self.settings.rings, "Rings").on_hover_text("R");
-            ui.separator();
-            ui.checkbox(&mut self.settings.asinh, "Asinh stretch");
-            ui.checkbox(&mut self.settings.inverted, "Invert gray");
-            ui.checkbox(&mut self.settings.blue_red, "Colored difference").on_hover_text("Blue is fainter than the reference, red is brighter");
-            ui.add(Slider::new(&mut self.settings.contrast, 0.1..=20.0).logarithmic(true).text("Contrast"));
-        });
     }
 
     fn images(&mut self, ui: &mut Ui) {
@@ -300,7 +701,14 @@ impl App {
         let e = &self.epochs[self.epoch];
         match self.fit {
             Some(Fit::Event) => {
-                self.view = View::fit(panels[0].size(), e.x, e.y, 2.2 * e.rings.annulus_out);
+                if e.x.is_finite() && e.y.is_finite() {
+                    let radius = if e.rings.annulus_out.is_finite() && e.rings.annulus_out > 0.0 {
+                        2.2 * e.rings.annulus_out
+                    } else {
+                        20.0
+                    };
+                    self.view = View::fit(panels[0].size(), e.x, e.y, radius);
+                }
                 self.fit = None;
             }
             Some(Fit::Frame) => {
@@ -312,7 +720,7 @@ impl App {
                         Slot::Ready(f) => {
                             let (w, h) = (f.image.width as f64, f.image.height as f64);
                             let (x, y) = (f.image.x0 as f64 + (w - 1.0) / 2.0, f.image.y0 as f64 + (h - 1.0) / 2.0);
-                            self.view = View::fit(panels[0].size(), x, y, w.max(h) / 2.0);
+                            self.view = View::fit(panels[0].size(), x, y, (w.max(h) / 2.0).max(1.0));
                             self.fit = None;
                             break;
                         }
@@ -340,6 +748,7 @@ impl App {
         let event_data = &events.events()[event];
         let e = &self.epochs[self.epoch];
         let r = e.rings;
+        let show_rings = r.annulus_out.is_finite() && r.annulus_out > 0.0;
         let status = format!("Epoch {} of {}   MJD {:.5}   {}", self.epoch + 1, self.epochs.len(), e.mjd, e.band);
         let key = [
             (theme::APERTURE, format!("aperture {} px", r.aperture)),
@@ -356,18 +765,24 @@ impl App {
                 self.step_epoch(1);
             }
             ui.label(status);
-            ui.add_space(8.0);
-            for (color, text) in key {
-                let (rect, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
-                ui.painter().circle_stroke(rect.center(), 5.0, egui::Stroke::new(1.5, color));
-                ui.weak(text);
+            if show_rings {
+                ui.add_space(8.0);
+                for (color, text) in key {
+                    let (rect, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
+                    ui.painter().circle_stroke(rect.center(), 5.0, egui::Stroke::new(1.5, color));
+                    ui.weak(text);
+                }
             }
             ui.separator();
             ui.selectable_value(&mut self.table, false, "Graph");
             ui.selectable_value(&mut self.table, true, "Table");
             if !self.table {
+                if self.bands.len() > 1 || !event_data.baseline.is_finite() {
+                    ui.checkbox(&mut self.relative_bands, "Relative by band")
+                        .on_hover_text("Divide each band by its median usable flux to compare across bands");
+                }
                 ui.add_space(8.0);
-                curve::legend(ui, &self.bands, self.epochs.iter().any(|e| !e.usable()));
+                curve::legend(ui, &self.bands, &mut self.hidden_bands, self.epochs.iter().any(|e| !e.usable()));
             }
         });
         let clicked = if self.table {
@@ -375,7 +790,8 @@ impl App {
             self.revealed = Some((event, self.epoch));
             curve::table(ui, event_data, &self.epochs, self.epoch, reveal)
         } else {
-            curve::graph(ui, event, event_data, &self.epochs, &self.bands, self.epoch)
+            let opts = PlotOptions { hidden: &self.hidden_bands, relative_by_band: self.relative_bands };
+            curve::graph(ui, event, event_data, &self.epochs, &self.bands, self.epoch, &opts)
         };
         if let Some(i) = clicked {
             self.select_epoch(i);
@@ -424,16 +840,19 @@ impl eframe::App for App {
         self.keys(&ctx);
         self.play(&ctx);
         let frame = Frame::new().fill(theme::SURFACE).inner_margin(Margin::same(8));
-        Panel::left("events").default_size(230.0).size_range(170.0..=420.0).frame(frame).show(ui, |ui| self.event_list(ui));
+        Panel::left("events").default_size(240.0).size_range(180.0..=420.0).frame(frame).show(ui, |ui| self.event_list(ui));
         Panel::top("header").frame(frame).show_separator_line(false).show(ui, |ui| self.header(ui));
         if let Some(problem) = self.problem.clone() {
             CentralPanel::default().frame(frame).show(ui, |ui| ui.centered_and_justified(|ui| ui.weak(problem)));
         } else if self.epochs.is_empty() {
             CentralPanel::default().frame(frame).show(ui, |ui| ui.centered_and_justified(|ui| ui.weak("No events to show")));
-        } else {
+        } else if self.has_images() {
             let half = ui.available_height() * 0.42;
             Panel::bottom("light curve").resizable(true).default_size(half).min_size(140.0).frame(frame).show(ui, |ui| self.light_curve(ui));
             CentralPanel::default().frame(frame).show(ui, |ui| self.images(ui));
+        } else {
+            // Image-less light curves (Gaia DR4, TESS, Kepler) use the full workspace.
+            CentralPanel::default().frame(frame).show(ui, |ui| self.light_curve(ui));
         }
     }
 }

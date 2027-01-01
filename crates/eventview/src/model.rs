@@ -13,6 +13,8 @@ pub struct Event {
     pub id: String,
     pub kind: String,
     pub dataset: String,
+    /// Automated vetting verdict from the pipeline (e.g. "pass", "review", "reject"), if present.
+    pub vet_status: Option<String>,
     pub ra: f64,
     pub dec: f64,
     pub significance: f64,
@@ -103,4 +105,8 @@ pub trait EventSource: Send + Sync {
     fn epochs(&self, event: usize) -> Result<Vec<Epoch>>;
     /// Opens a frame. Called on a worker thread.
     fn image(&self, key: &ImageKey) -> Result<Image>;
+    /// Default sidecar path for persisting human vetting verdicts, if backed by a directory.
+    fn labels_path(&self) -> Option<PathBuf> {
+        None
+    }
 }

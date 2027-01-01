@@ -3,7 +3,7 @@
 
 use eframe::egui::{Key, vec2};
 use egui_kittest::{Harness, kittest::Queryable};
-use eventview::{app::App, link_demo::Demo, links::LinkSource, model::*, synthetic::Synthetic};
+use eventview::{app::App, labels::Label, link_demo::Demo, links::LinkSource, model::*, synthetic::Synthetic};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -41,7 +41,7 @@ fn shot(h: &mut Harness<'static, App>, name: &str) {
 
 #[test]
 fn shows_each_kind_of_event() {
-    let source = Arc::new(Synthetic::new());
+    let source = Arc::new(Synthetic::with_size(1024, 1024));
     let events = source.events().to_vec();
     let mut h = open(source);
     for kind in ["Microlensing", "Transit", "Supernova", "Moving object"] {
@@ -54,7 +54,7 @@ fn shows_each_kind_of_event() {
 
 #[test]
 fn keys_table_and_whole_frame() {
-    let mut h = open(Arc::new(Synthetic::new()));
+    let mut h = open(Arc::new(Synthetic::with_size(1024, 1024)));
     let before = h.state().selected();
     h.key_press(Key::ArrowDown);
     settle(&mut h);
@@ -66,12 +66,14 @@ fn keys_table_and_whole_frame() {
     h.get_by_label("Table").click();
     h.key_press(Key::F);
     settle(&mut h);
+    h.get_by_label("Reset stretch").click();
+    settle(&mut h);
     shot(&mut h, "whole-frame-and-table");
 }
 
 #[test]
 fn shows_each_kind_of_link() {
-    let source: Arc<dyn EventSource> = Arc::new(Synthetic::new());
+    let source: Arc<dyn EventSource> = Arc::new(Synthetic::with_size(1024, 1024));
     let demo = Arc::new(Demo::new());
     let kinds: Vec<String> = demo.links().iter().map(|l| l.kind.clone()).collect();
     let mut h = Harness::builder().with_size(vec2(1440.0, 900.0)).wgpu().build_eframe(move |cc| App::new(cc, source).with_links(demo));
@@ -112,9 +114,9 @@ impl EventSource for Broken {
             snr: f64::NAN,
             problem: None,
             detected: false,
-            x: 1.0,
-            y: 1.0,
-            rings: Rings { aperture: 3.0, annulus_in: 5.0, annulus_out: 8.0 },
+            x: f64::NAN,
+            y: f64::NAN,
+            rings: Rings { aperture: f64::NAN, annulus_in: 5.0, annulus_out: f64::NAN },
             images: [None, Some(ImageKey { file: "gone".into(), hdu: String::new(), plane: 0 }), None],
         };
         Ok(if event == 0 { vec![] } else { (0..5).map(epoch).collect() })
@@ -130,13 +132,14 @@ fn bad_data_is_reported_and_does_not_crash() {
         id: id.into(),
         kind: "Test".into(),
         dataset: "Test".into(),
+        vet_status: None,
         ra: f64::NAN,
         dec: 0.0,
         significance: f64::NAN,
         flux_label: "Flux".into(),
         baseline: 0.0,
         time_scale: "UTC".into(),
-        sky: None,
+        sky: Some(SkyFrame { arcsec_per_pixel: f64::NAN, north: [f64::NAN, 1.0], east: [-1.0, 0.0] }),
     };
     let mut h = open(Arc::new(Broken(vec![event("a"), event("b"), event("c")])));
     for i in 0..3 {
@@ -145,6 +148,148 @@ fn bad_data_is_reported_and_does_not_crash() {
         h.render().unwrap();
     }
     open(Arc::new(Broken(vec![]))).render().unwrap();
+}
+
+/// Image-less multi-band source (Gaia-like G/BP/RP) to test full-height curve layout and vetting persistence.
+struct MultiBandCurves {
+    events: Vec<Event>,
+    labels: std::path::PathBuf,
+}
+
+impl EventSource for MultiBandCurves {
+    fn title(&self) -> String {
+        "Gaia multi-band".into()
+    }
+    fn events(&self) -> &[Event] {
+        &self.events
+    }
+    fn epochs(&self, _: usize) -> anyhow::Result<Vec<Epoch>> {
+        let mut out = Vec::new();
+        for (band, base) in [("G", 1000.0), ("BP", 400.0), ("RP", 1600.0)] {
+            for k in 0..6 {
+                let dip = if k == 3 { 0.8 } else { 1.0 };
+                out.push(Epoch {
+                    mjd: 60000.0 + k as f64 * 10.0,
+                    band: band.into(),
+                    flux: base * dip,
+                    flux_err: base * 0.01,
+                    snr: if k == 3 { -20.0 } else { 0.0 },
+                    problem: None,
+                    detected: k == 3,
+                    x: 0.0,
+                    y: 0.0,
+                    rings: Rings { aperture: 0.0, annulus_in: 0.0, annulus_out: 0.0 },
+                    images: [None, None, None],
+                });
+            }
+        }
+        out.sort_by(|a, b| a.mjd.total_cmp(&b.mjd));
+        Ok(out)
+    }
+    fn image(&self, _: &ImageKey) -> anyhow::Result<eventview::image::Image> {
+        anyhow::bail!("image-less source")
+    }
+    fn labels_path(&self) -> Option<std::path::PathBuf> {
+        Some(self.labels.clone())
+    }
+}
+
+#[test]
+fn vetting_shortcuts_persist_across_reopen_and_multiband_renders() {
+    let labels = std::env::temp_dir().join(format!("eventview-window-labels-{}.jsonl", std::process::id()));
+    let _ = std::fs::remove_file(&labels);
+    let make_source = || {
+        Arc::new(MultiBandCurves {
+            events: vec![
+                Event {
+                    id: "G-1".into(),
+                    kind: "dip".into(),
+                    dataset: "gaia_dr4 G".into(),
+                    vet_status: Some("pass".into()),
+                    ra: 267.0,
+                    dec: -29.0,
+                    significance: 20.0,
+                    flux_label: "Flux (µJy)".into(),
+                    baseline: f64::NAN,
+                    time_scale: "TDB".into(),
+                    sky: None,
+                },
+                Event {
+                    id: "G-2".into(),
+                    kind: "lens".into(),
+                    dataset: "gaia_dr4 G".into(),
+                    vet_status: Some("review".into()),
+                    ra: 268.0,
+                    dec: -28.0,
+                    significance: 12.0,
+                    flux_label: "Flux (µJy)".into(),
+                    baseline: f64::NAN,
+                    time_scale: "TDB".into(),
+                    sky: None,
+                },
+            ],
+            labels: labels.clone(),
+        })
+    };
+
+    let mut h = open(make_source());
+    assert_eq!(h.state().selected().0, Some(0));
+    // Press 5 -> Lens, verify persisted immediately, then press U -> jumps to unlabeled event 1.
+    h.key_press(Key::Num5);
+    h.run_steps(2);
+    assert_eq!(h.state().label_of(0).map(|v| v.label), Some(Label::Lens));
+    h.key_press(Key::U);
+    h.run_steps(2);
+    assert_eq!(h.state().selected().0, Some(1));
+    // Label event 1 as Artifact (2), then clear (0), then undo restores Artifact.
+    h.key_press(Key::Num2);
+    h.run_steps(2);
+    assert_eq!(h.state().label_of(1).map(|v| v.label), Some(Label::Artifact));
+    h.key_press(Key::Num0);
+    h.run_steps(2);
+    assert!(h.state().label_of(1).is_none());
+    h.state_mut().undo_label();
+    h.run_steps(2);
+    assert_eq!(h.state().label_of(1).map(|v| v.label), Some(Label::Artifact));
+    // Toggle Relative by band checkbox and render full-height image-less plot.
+    h.get_by_label("Relative by band").click();
+    h.run_steps(2);
+    h.render().unwrap();
+    drop(h);
+
+    // Reopen fresh App and verify both verdicts reloaded from labels.jsonl.
+    let mut reopened = open(make_source());
+    assert_eq!(reopened.state().label_of(0).map(|v| v.label), Some(Label::Lens));
+    assert_eq!(reopened.state().label_of(1).map(|v| v.label), Some(Label::Artifact));
+    reopened.render().unwrap();
+
+    std::fs::remove_file(&labels).unwrap();
+}
+
+#[test]
+fn paginates_large_multi_dataset_event_list() {
+    let labels = std::env::temp_dir().join(format!("eventview-page-labels-{}.jsonl", std::process::id()));
+    let _ = std::fs::remove_file(&labels);
+    let events: Vec<Event> = (0..2_500usize)
+        .map(|i| Event {
+            id: format!("E-{i:05}"),
+            kind: if i % 2 == 0 { "dip".into() } else { "lens".into() },
+            dataset: if i % 3 == 0 { "gaia_dr4 G".into() } else { "roman F146".into() },
+            vet_status: Some(if i % 5 == 0 { "review".into() } else { "pass".into() }),
+            ra: 267.0,
+            dec: -29.0,
+            significance: 5.0 + i as f64 * 0.01,
+            flux_label: "Flux (µJy)".into(),
+            baseline: f64::NAN,
+            time_scale: "TDB".into(),
+            sky: None,
+        })
+        .collect();
+    let mut h = open(Arc::new(MultiBandCurves { events, labels: labels.clone() }));
+    assert_eq!(h.state().listed_len(), 2_500);
+    h.get_by_label("1-1000 (p.1/3)");
+    h.render().unwrap();
+    let _ = std::fs::remove_file(&labels);
 }
 
 /// Pictures of a real run: `EVENTVIEW_RUN=path cargo test --release -- --ignored opens_a_given_run`

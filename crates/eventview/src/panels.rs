@@ -57,9 +57,15 @@ pub struct Scene<'a> {
 }
 
 fn limits_around(image: &Image, e: &Epoch, plane: Plane) -> Limits {
-    let r = (2.2 * e.rings.annulus_out).max(20.0); // what "Fit event" shows
-    let start = |c: f64, n: usize| (c - r).clamp(0.0, (n - 1) as f64) as usize;
-    let side = (2.0 * r) as usize;
+    if image.width == 0 || image.height == 0 {
+        return Limits { lo: 0.0, hi: 1.0 };
+    }
+    let r = if e.rings.annulus_out.is_finite() { (2.2 * e.rings.annulus_out).max(20.0) } else { 20.0 }; // what "Fit event" shows
+    let start = |c: f64, n: usize| {
+        let c = if c.is_finite() { c } else { (n as f64) * 0.5 };
+        (c - r).clamp(0.0, (n - 1) as f64) as usize
+    };
+    let side = (2.0 * r).max(1.0) as usize;
     let (_, _, near) = image.read_rect(start(e.x - image.x0 as f64, image.width), start(e.y - image.y0 as f64, image.height), side, side);
     auto_limits(&near, plane == Plane::Difference)
 }
@@ -85,9 +91,12 @@ fn shared_limits(own: &Image, e: &Epoch, plane: Plane, frames: &mut Frames, limi
 
 /// Side-by-side panels with a gap between them.
 pub fn split(area: Rect, n: usize) -> Vec<Rect> {
+    if n == 0 {
+        return Vec::new();
+    }
     let gap = 6.0;
-    let w = (area.width() - gap * (n - 1) as f32) / n as f32;
-    (0..n).map(|i| Rect::from_min_size(area.min + vec2(i as f32 * (w + gap), 0.0), vec2(w, area.height()))).collect()
+    let w = ((area.width() - gap * (n - 1) as f32) / n as f32).max(0.0);
+    (0..n).map(|i| Rect::from_min_size(area.min + vec2(i as f32 * (w + gap), 0.0), vec2(w, area.height().max(0.0)))).collect()
 }
 
 /// Draws one panel and handles the pointer over it. Returns true if the user moved the view.
@@ -101,7 +110,7 @@ pub fn show(ui: &mut Ui, rect: Rect, plane: Plane, scene: &Scene, view: &mut Vie
     }
     if let Some(at) = response.hover_pos() {
         let factor = ui.input(|i| (i.smooth_scroll_delta().y as f64 * 0.005).exp() * i.zoom_delta() as f64);
-        if factor != 1.0 {
+        if factor != 1.0 && factor.is_finite() {
             view.zoom_about(rect, at, factor);
             moved = true;
         }
@@ -143,19 +152,32 @@ pub fn show(ui: &mut Ui, rect: Rect, plane: Plane, scene: &Scene, view: &mut Vie
         compass(&painter, rect, view, scene.event);
     }
     if let Some((x, y, v)) = under_pointer {
-        let r = (x - epoch.x).hypot(y - epoch.y);
         let value = if v.is_finite() { format!("{v:.3}") } else { "masked".into() };
-        tag(&painter, rect.left_bottom() + vec2(8.0, -8.0), Align2::LEFT_BOTTOM, &format!("{value}   x {x:.1}  y {y:.1}   {r:.1} px from target"));
+        let dist = if epoch.x.is_finite() && epoch.y.is_finite() {
+            format!("   {:.1} px from target", (x - epoch.x).hypot(y - epoch.y))
+        } else {
+            String::new()
+        };
+        tag(&painter, rect.left_bottom() + vec2(8.0, -8.0), Align2::LEFT_BOTTOM, &format!("{value}   x {x:.1}  y {y:.1}{dist}"));
     }
     moved
 }
 
 fn halo_circle(p: &Painter, at: Pos2, r: f32, color: Color32) {
+    if !r.is_finite() || r <= 0.0 {
+        return;
+    }
     p.circle_stroke(at, r, Stroke::new(3.5, Color32::from_black_alpha(150)));
     p.circle_stroke(at, r, Stroke::new(1.5, color));
 }
 
 fn rings(p: &Painter, rect: Rect, view: &View, e: &Epoch) {
+    if !(e.x.is_finite() && e.y.is_finite() && view.x.is_finite() && view.y.is_finite() && view.zoom.is_finite() && view.zoom > 0.0) {
+        return;
+    }
+    if !(e.rings.annulus_out.is_finite() && e.rings.annulus_out > 0.0) {
+        return;
+    }
     let at = view.to_screen(rect, e.x, e.y);
     let r = |pixels: f64| (pixels * view.zoom) as f32;
     // Zoomed far out the rings would be a dot, so mark the place with a box instead.
@@ -171,11 +193,15 @@ fn rings(p: &Painter, rect: Rect, view: &View, e: &Epoch) {
 
 /// The path of an object that moves between epochs.
 fn track(p: &Painter, rect: Rect, view: &View, scene: &Scene) {
-    let (a, e) = (&scene.epochs[0], scene.epochs);
-    if !e.iter().any(|b| (b.x - a.x).hypot(b.y - a.y) > 1.0) {
+    if !(view.x.is_finite() && view.y.is_finite() && view.zoom.is_finite() && view.zoom > 0.0) {
         return;
     }
-    let points: Vec<Pos2> = e.iter().map(|b| view.to_screen(rect, b.x, b.y)).collect();
+    let finite: Vec<&Epoch> = scene.epochs.iter().filter(|b| b.x.is_finite() && b.y.is_finite()).collect();
+    let Some(&a) = finite.first() else { return };
+    if !finite.iter().any(|b| (b.x - a.x).hypot(b.y - a.y) > 1.0) {
+        return;
+    }
+    let points: Vec<Pos2> = finite.iter().map(|b| view.to_screen(rect, b.x, b.y)).collect();
     let color = theme::INK.gamma_multiply(0.6);
     for &at in &points {
         p.circle_filled(at, 2.0, color);
@@ -193,6 +219,17 @@ fn tag(p: &Painter, at: Pos2, align: Align2, text: &str) {
 /// Directions on the sky and a scale bar.
 fn compass(p: &Painter, rect: Rect, view: &View, event: &Event) {
     let Some(sky) = event.sky else { return };
+    if !(sky.arcsec_per_pixel.is_finite()
+        && sky.arcsec_per_pixel > 0.0
+        && sky.north.iter().all(|v| v.is_finite())
+        && sky.east.iter().all(|v| v.is_finite())
+        && view.zoom.is_finite()
+        && view.zoom > 0.0
+        && rect.width() > 0.0
+        && rect.height() > 0.0)
+    {
+        return;
+    }
     let stroke = Stroke::new(1.5, theme::INK);
     let center = pos2(rect.right() - 40.0, rect.top() + 46.0);
     p.circle_filled(center, 34.0, Color32::from_black_alpha(140));
@@ -204,9 +241,15 @@ fn compass(p: &Painter, rect: Rect, view: &View, event: &Event) {
     // The longest round length that fits in a third of the panel.
     let points_per_arcsec = view.zoom / sky.arcsec_per_pixel;
     let room = rect.width() as f64 / 3.0 / points_per_arcsec;
+    if !(room.is_finite() && room > 0.0) {
+        return;
+    }
     let decade = 10f64.powf(room.log10().floor());
     let length = [5.0, 2.0, 1.0].into_iter().map(|m| m * decade).find(|l| *l <= room).unwrap_or(decade);
     let w = (length * points_per_arcsec) as f32;
+    if !(w.is_finite() && w > 0.0) {
+        return;
+    }
     let right = rect.right_bottom() + vec2(-14.0, -14.0);
     let label = if length >= 60.0 { format!("{}'", (length / 6.0).round() / 10.0) } else { format!("{length}\"") };
     p.rect_filled(Rect::from_min_max(right + vec2(-w - 6.0, -20.0), right + vec2(6.0, 6.0)), 3.0, Color32::from_black_alpha(170));

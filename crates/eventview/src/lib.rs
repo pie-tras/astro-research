@@ -6,6 +6,7 @@ mod fits;
 mod frames;
 mod gpu;
 pub mod image;
+pub mod labels;
 pub mod link_demo;
 mod link_view;
 pub mod links;

@@ -44,6 +44,9 @@ pub struct Gpu {
     queue: wgpu::Queue,
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
+    /// Persistent instance vertex buffers reused across repaints (one per drawn panel).
+    buffers: Vec<(wgpu::Buffer, usize)>,
+    next_buffer: usize,
 }
 
 impl Gpu {
@@ -95,7 +98,12 @@ impl Gpu {
             multiview_mask: None,
             cache: None,
         });
-        Self { device, queue: state.queue.clone(), pipeline, layout }
+        Self { device, queue: state.queue.clone(), pipeline, layout, buffers: Vec::new(), next_buffer: 0 }
+    }
+
+    /// Resets per-repaint buffer slot assignment so persistent instance buffers are reused.
+    pub fn begin_frame(&mut self) {
+        self.next_buffer = 0;
     }
 
     pub fn upload(&self, width: usize, height: usize, pixels: &[f32]) -> Texture {
@@ -126,9 +134,13 @@ impl Gpu {
     }
 
     /// Prepares tiles, each with its place on screen, for drawing inside `panel`.
-    pub fn draw(&self, panel: Rect, tiles: Vec<(Texture, Rect)>, limits: Limits, style: Style) -> Draw {
-        let x = |v: f32| (v - panel.left()) / panel.width() * 2.0 - 1.0;
-        let y = |v: f32| 1.0 - (v - panel.top()) / panel.height() * 2.0;
+    pub fn draw(&mut self, panel: Rect, tiles: Vec<(Texture, Rect)>, limits: Limits, style: Style) -> Draw {
+        let (pw, ph) = (panel.width(), panel.height());
+        if tiles.is_empty() || !pw.is_finite() || !ph.is_finite() || pw <= 0.0 || ph <= 0.0 {
+            return Draw { pipeline: self.pipeline.clone(), buffer: None, groups: Vec::new() };
+        }
+        let x = |v: f32| (v - panel.left()) / pw * 2.0 - 1.0;
+        let y = |v: f32| 1.0 - (v - panel.top()) / ph * 2.0;
         let instances: Vec<Instance> = tiles
             .iter()
             .map(|(t, r)| Instance {
@@ -138,29 +150,47 @@ impl Gpu {
                 mode: [style.color as u32, style.asinh as u32, 0, 0],
             })
             .collect();
-        let buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("tiles"),
-            contents: bytemuck::cast_slice(&instances),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
+        let bytes = bytemuck::cast_slice(&instances);
+        let slot = self.next_buffer;
+        self.next_buffer += 1;
+        let need_alloc = self.buffers.get(slot).is_none_or(|(_, cap)| *cap < instances.len());
+        if need_alloc {
+            let cap = instances.len().next_power_of_two().max(16);
+            let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("tiles"),
+                size: (cap * size_of::<Instance>()) as u64,
+                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            if slot < self.buffers.len() {
+                self.buffers[slot] = (buffer, cap);
+            } else {
+                self.buffers.push((buffer, cap));
+            }
+        }
+        let buffer = self.buffers[slot].0.clone();
+        self.queue.write_buffer(&buffer, 0, bytes);
         let groups = tiles.into_iter().map(|(t, _)| t.group).collect();
-        Draw { pipeline: self.pipeline.clone(), buffer, groups }
+        Draw { pipeline: self.pipeline.clone(), buffer: Some(buffer), groups }
     }
 }
 
 pub struct Draw {
     pipeline: wgpu::RenderPipeline,
-    buffer: wgpu::Buffer,
+    buffer: Option<wgpu::Buffer>,
     groups: Vec<wgpu::BindGroup>,
 }
 
 impl CallbackTrait for Draw {
     fn paint(&self, _: PaintCallbackInfo, pass: &mut wgpu::RenderPass<'static>, _: &CallbackResources) {
+        let Some(buffer) = &self.buffer else {
+            return;
+        };
         if self.groups.is_empty() {
             return;
         }
         pass.set_pipeline(&self.pipeline);
-        pass.set_vertex_buffer(0, self.buffer.slice(..));
+        pass.set_vertex_buffer(0, buffer.slice(..));
         for (i, group) in (0u32..).zip(&self.groups) {
             pass.set_bind_group(0, group, &[]);
             pass.draw(0..4, i..i + 1);

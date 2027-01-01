@@ -128,7 +128,7 @@ A full season is about 190 TB, so it will not be searched whole. One detector in
 The order of 29 December 2026, with what has been done. Each step is useful by itself.
 
 1. **Automatic checks — Done locally (PR #19, hardened):** `./scripts/ci.sh` runs Clippy, Rust tests, doc/findings links, GCP runner shell tests, and all offline Python parity & unit suites with `PYTHONSAFEPATH=1` guarding against stale `python/*.so` files; GH Actions automatic triggers are paused on quota.
-2. **Gaia events in the viewer — Mostly done:** `eventview --store` opens linked events (`PR #12`); light curves without images open too, up to 20,000 events. Open: several bands at once, more events, and saving verdicts.
+2. **Gaia events in the viewer — Done:** `eventview --store` opens linked events (`PR #12`), overlays all bands (and cross-matched `objects` bands) on one TDB axis with per-band relative normalization and clickable band toggles, loads unbounded `> 20k` event tables with fast filtering/pagination (`--limit`, `--include-rejected`), and persists human vetting verdicts and notes to append-only `labels.jsonl`.
 3. **A 1% Gaia run — Done:** `335` files searched by both `survey` and `changes` ([rare-events.md](rare-events.md), [changes.md](changes.md)), and northern dips cross-checked against ZTF DR24 ([ztf.md](ztf.md)).
 4. **Full Gaia run — Active (Spot GCP):** Running on GCP Spot VM via [gcp-gaia.md](gcp-gaia.md); the binary lens search (PR #77) waits for it to end.
 5. **TESS or Kepler light curves — Partial:** Fast CPU dense BLS + FFA kernels landed (`PR #28`); Rust detrending and TESS/Kepler planet recovery benchmark remain open.

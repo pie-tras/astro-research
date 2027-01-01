@@ -21,8 +21,14 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// Events without images that are listed, most significant first.
-const MOST: usize = 20_000;
+/// Options controlling how a photometry store is opened.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct StoreOptions {
+    /// Optional cap on image-less events (most significant first). `None` loads every event.
+    pub limit: Option<usize>,
+    /// When true, also load events with `vet_status == "reject"` for auditing.
+    pub include_rejected: bool,
+}
 
 struct Curved {
     dataset: String,
@@ -38,6 +44,7 @@ pub struct Stored {
     events: Vec<Event>,
     curved: Vec<Curved>,
     left_out: usize,
+    has_objects: bool,
     links: Vec<Row>,
     listed: Vec<Link>,
     /// Row of `events` by event_id.
@@ -57,7 +64,12 @@ fn hypothesis(name: &str, known: bool) -> &str {
 
 impl Stored {
     pub fn open(root: PathBuf) -> Result<Stored> {
+        Self::open_with(root, StoreOptions::default())
+    }
+
+    pub fn open_with(root: PathBuf, options: StoreOptions) -> Result<Stored> {
         let store = Store::new(root);
+        let has_objects = !store.files(Table::Objects, None)?.is_empty();
         let mut dirs: Vec<PathBuf> = Vec::new();
         let mut native: HashMap<(PathBuf, String), i64> = HashMap::new();
         let mut rest: Vec<(i64, Event, Curved)> = Vec::new();
@@ -80,20 +92,20 @@ impl Stored {
                         continue;
                     }
                 }
-                if vet[i].as_deref() == Some("reject") {
+                if !options.include_rejected && vet[i].as_deref() == Some("reject") {
                     continue;
                 }
                 let (Some(source_id), Some(dataset), Some(band)) = (source[i], set[i].clone(), band[i].clone()) else { continue };
-                let status = vet[i].as_ref().map_or(String::new(), |v| format!(" ({v})"));
                 let event = Event {
                     id: id[i].to_string(),
-                    kind: format!("{}{status}", kind[i].as_deref().unwrap_or("unknown")),
+                    kind: kind[i].clone().unwrap_or_else(|| "unknown".into()),
                     dataset: format!("{dataset} {band}"),
+                    vet_status: vet[i].clone(),
                     ra: ra[i],
                     dec: dec[i],
                     significance: snr[i],
                     flux_label: "Flux (µJy)".into(),
-                    baseline: 0.0,
+                    baseline: f64::NAN,
                     time_scale: "TDB".into(),
                     sky: None,
                 };
@@ -101,8 +113,14 @@ impl Stored {
             }
         }
         rest.sort_by(|a, b| b.1.significance.total_cmp(&a.1.significance));
-        let left_out = rest.len().saturating_sub(MOST);
-        rest.truncate(MOST);
+        let left_out = match options.limit.filter(|&n| n > 0) {
+            Some(max) => {
+                let extra = rest.len().saturating_sub(max);
+                rest.truncate(max);
+                extra
+            }
+            None => 0,
+        };
         let runs = Runs::open(&dirs)?;
         let mut events = runs.events().to_vec();
         let mut place = HashMap::new();
@@ -111,7 +129,8 @@ impl Stored {
                 place.insert(id, i);
             }
         }
-        let mut curved = Vec::new();
+        let mut curved = Vec::with_capacity(rest.len());
+        events.reserve(rest.len());
         for (id, e, c) in rest {
             place.insert(id, events.len());
             events.push(e);
@@ -128,7 +147,46 @@ impl Stored {
                 expected_false: Some(l.expected_false).filter(|f| f.is_finite()),
             })
             .collect();
-        Ok(Stored { store, runs, events, curved, left_out, links, listed, place })
+        Ok(Stored { store, runs, events, curved, left_out, has_objects, links, listed, place })
+    }
+
+    /// Number of weaker image-less events omitted due to `StoreOptions::limit`.
+    pub fn left_out(&self) -> usize {
+        self.left_out
+    }
+
+    /// Finds `(dataset, source_id)` members matched to `(dataset, source_id)` via `Table::Objects`.
+    fn matched_sources(&self, dataset: &str, source_id: i64) -> Result<Vec<(String, i64)>> {
+        let mut targets = vec![(dataset.to_string(), source_id)];
+        if !self.has_objects {
+            return Ok(targets);
+        }
+        let mut obj_ids: Vec<i64> = Vec::new();
+        for b in self.store.read(Table::Objects, None, &["object_id", "dataset", "source_id"], Some(("source_id", &[source_id])))? {
+            let (oid, ds, sid) = (ids(&b, "object_id")?, texts(&b, "dataset")?, ids(&b, "source_id")?);
+            for i in 0..oid.len() {
+                if sid[i] == source_id && ds[i].as_deref() == Some(dataset) {
+                    obj_ids.push(oid[i]);
+                }
+            }
+        }
+        if obj_ids.is_empty() {
+            return Ok(targets);
+        }
+        obj_ids.sort_unstable();
+        obj_ids.dedup();
+        for b in self.store.read(Table::Objects, None, &["object_id", "dataset", "source_id"], Some(("object_id", &obj_ids)))? {
+            let (ds, sid) = (texts(&b, "dataset")?, ids(&b, "source_id")?);
+            for i in 0..sid.len() {
+                if let Some(d) = &ds[i] {
+                    let pair = (d.clone(), sid[i]);
+                    if !targets.contains(&pair) {
+                        targets.push(pair);
+                    }
+                }
+            }
+        }
+        Ok(targets)
     }
 
     fn curve(&self, dataset: &str, source_id: i64, band: Option<&str>, name: String) -> Result<Curve> {
@@ -194,18 +252,48 @@ impl EventSource for Stored {
             return self.runs.epochs(event);
         }
         let c = &self.curved[event - with_images];
+        let targets = self.matched_sources(&c.dataset, c.source_id)?;
+        let mut curves = Vec::new();
+        for (ds, sid) in &targets {
+            curves.extend(self.store.light_curves(ds, &[*sid], false)?);
+        }
+        let multi_dataset = curves.iter().any(|l| l.dataset != c.dataset);
+        let label_for = |ds: &str, band: &str| {
+            if multi_dataset { format!("{ds} {band}") } else { band.to_string() }
+        };
+        let primary_label = label_for(&c.dataset, &c.band);
+
         let mut out = Vec::new();
-        for l in self.store.light_curves(&c.dataset, &[c.source_id], false)?.into_iter().filter(|l| l.band == c.band) {
-            let mut sorted: Vec<f64> = l.flux.iter().copied().filter(|f| f.is_finite()).collect();
+        for l in curves {
+            let mut sorted: Vec<f64> = l
+                .flux
+                .iter()
+                .zip(&l.flag)
+                .filter(|(f, fl)| f.is_finite() && **fl == 0)
+                .map(|(f, _)| *f)
+                .collect();
+            if sorted.is_empty() {
+                sorted = l.flux.iter().copied().filter(|f| f.is_finite()).collect();
+            }
             sorted.sort_by(f64::total_cmp);
             let middle = sorted.get(sorted.len() / 2).copied().unwrap_or(f64::NAN);
+            let band_label = label_for(&l.dataset, &l.band);
             for i in 0..l.time.len() {
+                let mjd = EPOCH_MJD + l.time[i];
+                if !mjd.is_finite() {
+                    continue;
+                }
+                let snr = if l.flux_err[i].is_finite() && l.flux_err[i] > 0.0 {
+                    (l.flux[i] - middle) / l.flux_err[i]
+                } else {
+                    f64::NAN
+                };
                 out.push(Epoch {
-                    mjd: EPOCH_MJD + l.time[i],
-                    band: l.band.clone(),
+                    mjd,
+                    band: band_label.clone(),
                     flux: l.flux[i],
                     flux_err: l.flux_err[i],
-                    snr: (l.flux[i] - middle) / l.flux_err[i],
+                    snr,
                     problem: (l.flag[i] != 0).then(|| format!("flag {}", l.flag[i])),
                     detected: l.time[i] >= c.time.0 - 1e-6 && l.time[i] <= c.time.1 + 1e-6,
                     x: 0.0,
@@ -215,11 +303,19 @@ impl EventSource for Stored {
                 });
             }
         }
-        out.sort_by(|a, b| a.mjd.total_cmp(&b.mjd));
+        out.sort_by(|a, b| {
+            a.mjd
+                .total_cmp(&b.mjd)
+                .then_with(|| (a.band != primary_label).cmp(&(b.band != primary_label)))
+                .then_with(|| a.band.cmp(&b.band))
+        });
         Ok(out)
     }
     fn image(&self, key: &ImageKey) -> Result<Image> {
         self.runs.image(key)
+    }
+    fn labels_path(&self) -> Option<PathBuf> {
+        Some(self.store.root.join("labels.jsonl"))
     }
 }
 
@@ -333,5 +429,162 @@ impl LinkSource for Stored {
 
 /// Opens a store as both the event list and the list of links.
 pub fn open(root: PathBuf) -> Result<Arc<Stored>> {
-    Ok(Arc::new(Stored::open(root)?))
+    open_with(root, StoreOptions::default())
+}
+
+/// Opens a store with explicit loading options.
+pub fn open_with(root: PathBuf, options: StoreOptions) -> Result<Arc<Stored>> {
+    Ok(Arc::new(Stored::open_with(root, options)?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use photdata::column::{f64s, i32s, i64_opt, i64s, same, string_opt, strings};
+    use photdata::store::Origin;
+
+    fn origin(dataset: &str, section: &str) -> Origin {
+        Origin { dataset: dataset.into(), section: section.into(), software: "test".into(), more: vec![] }
+    }
+
+    #[test]
+    fn loads_all_bands_and_cross_matched_objects_on_shared_tdb_axis() {
+        let root = std::env::temp_dir().join(format!("eventview-multiband-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let store = Store::new(&root);
+
+        // Gaia star 42 measured in G, BP, RP.
+        let gaia_meas = Table::Measurements
+            .batch(vec![
+                ("dataset", same("gaia_dr4", 6)),
+                ("source_id", i64s([42; 6])),
+                ("band", strings(["G", "G", "BP", "BP", "RP", "RP"])),
+                ("time", f64s([10.0, 20.0, 10.0, 20.0, 10.0, 20.0])),
+                ("flux", f64s([1000.0, 800.0, 400.0, 320.0, 1500.0, 1200.0])),
+                ("flux_err", f64s([10.0; 6])),
+                ("flag", i32s([0; 6])),
+            ])
+            .unwrap();
+        store.write(Table::Measurements, &origin("gaia_dr4", "s0"), &gaia_meas).unwrap();
+
+        // ZTF star 99 measured in zr.
+        let ztf_meas = Table::Measurements
+            .batch(vec![
+                ("dataset", same("ztf", 2)),
+                ("source_id", i64s([99, 99])),
+                ("band", strings(["zr", "zr"])),
+                ("time", f64s([15.0, 20.5])),
+                ("flux", f64s([500.0, 410.0])),
+                ("flux_err", f64s([5.0, 5.0])),
+                ("flag", i32s([0, 0])),
+            ])
+            .unwrap();
+        store.write(Table::Measurements, &origin("ztf", "s0"), &ztf_meas).unwrap();
+
+        // Event triggered on Gaia G only, around time = 20.0.
+        let events = Table::Events
+            .batch(vec![
+                ("event_id", i64s([1001])),
+                ("healpix29", i64s([1])),
+                ("dataset", same("gaia_dr4", 1)),
+                ("band", same("G", 1)),
+                ("search", same("dip", 1)),
+                ("kind", same("dip", 1)),
+                ("source_id", i64_opt([Some(42)])),
+                ("ra", f64s([120.0])),
+                ("dec", f64s([-30.0])),
+                ("time_start", f64s([19.5])),
+                ("time_peak", f64s([20.0])),
+                ("time_end", f64s([21.0])),
+                ("snr", f64s([20.0])),
+                ("n_points", i32s([1])),
+                ("vet_status", string_opt([Some("pass")])),
+            ])
+            .unwrap();
+        store.write(Table::Events, &origin("gaia_dr4", "s0"), &events).unwrap();
+
+        // First open without Objects table: should return G, BP, RP with crisp band names.
+        let stored_single = Stored::open(root.clone()).unwrap();
+        assert_eq!(stored_single.labels_path(), Some(root.join("labels.jsonl")));
+        assert_eq!(stored_single.events().len(), 1);
+        assert_eq!(stored_single.events()[0].vet_status.as_deref(), Some("pass"));
+        let epochs = stored_single.epochs(0).unwrap();
+        assert_eq!(epochs.len(), 6);
+        let bands = crate::curve::bands(&epochs);
+        assert_eq!(bands, vec!["G", "BP", "RP"]);
+        assert!(epochs.windows(2).all(|w| w[0].mjd <= w[1].mjd));
+        // Points at time=20.0 (MJD = EPOCH_MJD + 20.0) are marked detected across all three bands.
+        assert_eq!(epochs.iter().filter(|e| e.detected).count(), 3);
+
+        // Now add Objects cross-match linking Gaia 42 and ZTF 99 into object_id 777.
+        let objects = Table::Objects
+            .batch(vec![
+                ("object_id", i64s([777, 777])),
+                ("source_id", i64s([42, 99])),
+                ("dataset", strings(["gaia_dr4", "ztf"])),
+                ("band", strings(["G", "zr"])),
+                ("relation", strings(["anchor", "match"])),
+                ("probability", f64s([1.0, 0.99])),
+            ])
+            .unwrap();
+        store.write(Table::Objects, &origin("cross", "s0"), &objects).unwrap();
+
+        let stored_multi = Stored::open(root.clone()).unwrap();
+        let epochs = stored_multi.epochs(0).unwrap();
+        assert_eq!(epochs.len(), 8);
+        let bands = crate::curve::bands(&epochs);
+        assert_eq!(bands, vec!["gaia_dr4 G", "gaia_dr4 BP", "gaia_dr4 RP", "ztf zr"]);
+        assert!(epochs.windows(2).all(|w| w[0].mjd <= w[1].mjd));
+        assert_eq!(epochs.iter().filter(|e| e.detected).count(), 4);
+
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn loads_more_than_20k_events_and_respects_limit_and_rejected() {
+        let root = std::env::temp_dir().join(format!("eventview-scale-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let store = Store::new(&root);
+
+        let n = 22_500usize;
+        let rejected = 500usize;
+        let events = Table::Events
+            .batch(vec![
+                ("event_id", i64s(0..n as i64)),
+                ("healpix29", i64s(0..n as i64)),
+                ("dataset", same("gaia_dr4", n)),
+                ("band", same("G", n)),
+                ("search", same("dip", n)),
+                ("kind", same("dip", n)),
+                ("source_id", i64_opt((0..n as i64).map(Some))),
+                ("ra", f64s(vec![10.0; n])),
+                ("dec", f64s(vec![-20.0; n])),
+                ("time_start", f64s(vec![1.0; n])),
+                ("time_peak", f64s(vec![2.0; n])),
+                ("time_end", f64s(vec![3.0; n])),
+                ("snr", f64s((0..n).map(|i| 5.0 + i as f64 * 0.01))),
+                ("n_points", i32s(vec![2; n])),
+                ("vet_status", string_opt((0..n).map(|i| if i < rejected { Some("reject") } else { Some("pass") }))),
+            ])
+            .unwrap();
+        store.write(Table::Events, &origin("gaia_dr4", "s0"), &events).unwrap();
+
+        // Default opens all non-rejected events (> 20,000) without silent truncation.
+        let all = Stored::open(root.clone()).unwrap();
+        assert_eq!(all.events().len(), n - rejected);
+        assert_eq!(all.left_out(), 0);
+
+        // Including rejected loads all 22,500 rows.
+        let with_rej = Stored::open_with(root.clone(), StoreOptions { limit: None, include_rejected: true }).unwrap();
+        assert_eq!(with_rej.events().len(), n);
+        assert_eq!(with_rej.events().iter().filter(|e| e.vet_status.as_deref() == Some("reject")).count(), rejected);
+
+        // Explicit limit truncates to the strongest N and reports left_out.
+        let capped = Stored::open_with(root.clone(), StoreOptions { limit: Some(100), include_rejected: false }).unwrap();
+        assert_eq!(capped.events().len(), 100);
+        assert_eq!(capped.left_out(), n - rejected - 100);
+        assert!(capped.title().contains("21900 weaker events not listed"));
+
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 }

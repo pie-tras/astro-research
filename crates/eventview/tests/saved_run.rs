@@ -127,3 +127,46 @@ fn other_versions_are_refused() {
     assert!(error.contains("format version '2'"), "{error}");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn falls_back_to_cutout_ref_and_sorts_epochs_by_mjd() {
+    let dir = write_run("cutout-fallback", "1");
+    // Remove reference.fits so REF must come from cutouts/70.fits, and rewrite event_epochs with unsorted MJD
+    // plus an epoch pointing to a missing full frame (epoch 3 -> frames/3.fits) while having a cutout plane.
+    std::fs::remove_file(dir.join("reference.fits")).unwrap();
+    let f = |v: &[f64]| Arc::new(Float64Array::from(v.to_vec())) as ArrayRef;
+    let i = |v: &[Option<i32>]| Arc::new(Int32Array::from(v.to_vec())) as ArrayRef;
+    let id = |v: &[i64]| Arc::new(Int64Array::from(v.to_vec())) as ArrayRef;
+    table(&dir.join("event_epochs.parquet"), "1", vec![
+        ("event_id", id(&[70, 70])),
+        ("epoch", i(&[Some(3), Some(0)])),
+        ("mjd_utc", f(&[61020.0, 61010.0])),
+        ("x", f(&[31.0, 31.0])),
+        ("y", f(&[42.0, 42.0])),
+        ("r_ap", f(&[2.0, 2.0])),
+        ("r_in", f(&[4.0, 4.0])),
+        ("r_out", f(&[6.0, 6.0])),
+        ("flux", f(&[2.0, 1.0])),
+        ("flux_err", f(&[0.5, 0.5])),
+        ("rel_flux", f(&[1.2, 1.1])),
+        ("rel_flux_err", f(&[0.1, 0.1])),
+        ("detected", Arc::new(BooleanArray::from(vec![true, false]))),
+        ("flag", i(&[Some(0), Some(0)])),
+        ("plane", i(&[Some(1), Some(0)])),
+    ]);
+
+    let runs = Runs::open(std::slice::from_ref(&dir)).unwrap();
+    let c = runs.epochs(0).unwrap();
+    assert_eq!(c.iter().map(|e| e.mjd).collect::<Vec<_>>(), [61010.0, 61020.0]);
+    // Reference image fell back to cutouts/70.fits REF HDU (20x19).
+    let ref_key = c[0].images[Plane::Reference as usize].as_ref().unwrap();
+    assert_eq!(ref_key.hdu, "REF");
+    let ref_img = runs.image(ref_key).unwrap();
+    assert_eq!((ref_img.width, ref_img.height, ref_img.x0, ref_img.y0), (20, 19, 21, 32));
+    // Epoch 3 (sorted to index 1) had missing frames/3.fits, so Science fell back to cutout SCI plane 1.
+    let sci_key = c[1].images[Plane::Science as usize].as_ref().unwrap();
+    assert_eq!((sci_key.hdu.as_str(), sci_key.plane), ("SCI", 1));
+    assert!(runs.image(sci_key).is_ok());
+
+    std::fs::remove_dir_all(dir).unwrap();
+}
