@@ -16,7 +16,7 @@ STATUS = ["unlisted", "posted by us", "not checked", "unvetted list", "published
 POSTED = {f"RXL{i:04d}" for i in (181, 182, 200, 201, 204, 217, 224, 226, 230)}
 # Followed back to 2013 or 2014 in DECam images, see docs/precovery.md.
 LATER = {"RXL0158": "R1400-E1 in roman-1400-xmm-lss-tnos (follow-up edge-of-field, 31 December 2026)"}  # listed by others after we had found them
-ORBITS = {"RXL0158": "found by us in DECam images of 2013-2025, orbit of 13.3 years: a 45.61 au, e 0.147, i 23.03 deg (findings/rxl0158)",
+ORBITS = {"RXL0158": "found by us in DECam images of 2013-2025, orbit of 13.3 years: a 45.61 au, e 0.147, i 23.03 deg (findings/rxl0158, Skydex follow-up e1-rxl0158-13-year-orbit)",
           "RXL0182": "found by us in DECam images of 2014-2025, orbit of 12.4 years: a 89.16 au, e 0.575, i 20.04 deg (Skydex follow-up rxl0182-12-year-orbit)",
           "RXL0204": "found by Devanshi Singh (@devanshi-s04) in Rubin alerts of 2026 and DECam images of 2014-2024, orbit of 12.3 years: a 115.8 au, e 0.692, i 23.46 deg (Skydex follow-up rxl0204-12-year-orbit)"}
 POSTED_LMC = set(pd.read_csv(HERE / "skydex/findings/code/roman-lmc-nineteen-variable-stars/objects.csv").id)
