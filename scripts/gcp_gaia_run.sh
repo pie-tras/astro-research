@@ -9,7 +9,8 @@
 #     Spot preemptions never lose finished sections.
 #   - Spot preemptions stop the VM (--instance-termination-action=STOP); run
 #     `scripts/gcp_gaia_run.sh start` to boot it back up, after which systemd
-#     automatically resumes from the last completed section.
+#     automatically resumes from the last completed section. With
+#     `auto-restart on`, Google Cloud does that by itself, up to the hard deadline.
 #   - Hard cost safeguards:
 #       1. Non-resetting VM wall-clock deadline (--termination-time, default 4h
 #          test / 192h full / 12h changes) enforced by Compute Engine across
@@ -28,6 +29,7 @@
 #   scripts/gcp_gaia_run.sh progress [options]
 #   scripts/gcp_gaia_run.sh export [--out DIR] [options]
 #   scripts/gcp_gaia_run.sh upload-gcs gs://BUCKET/PREFIX [options]
+#   scripts/gcp_gaia_run.sh auto-restart on|off|status [options]
 #   scripts/gcp_gaia_run.sh stop|start|resume|delete [options]
 set -euo pipefail
 
@@ -73,6 +75,9 @@ Commands:
   upload-gcs <gs://...>  Verify same-region bucket and upload results with retries
   stop                   Stop the VM (keeps the data disk)
   start                  Start a stopped/preempted VM (resumes if not halted; stays up if halted)
+  auto-restart on        Start the VM again by itself whenever Google takes it back, until its hard deadline
+  auto-restart off       Leave it stopped again after a preemption
+  auto-restart status    Show whether it is on, and what it would do now
   resume                 Clear halt/failure markers on a running VM and restart the runner
   delete                 Delete the VM (add --delete-disk to also remove the data disk)
   render-runner <FILE>   Write the generated gaia-survey-runner.sh locally (for inspection/tests)
@@ -119,7 +124,7 @@ CMD="$1"
 shift
 
 POSITIONAL_ARG=""
-if [[ ("$CMD" == "upload-gcs" || "$CMD" == "render-runner" || "$CMD" == "render-startup") && $# -ge 1 && "${1:-}" != --* ]]; then
+if [[ ("$CMD" == "upload-gcs" || "$CMD" == "render-runner" || "$CMD" == "render-startup" || "$CMD" == "auto-restart") && $# -ge 1 && "${1:-}" != --* ]]; then
     POSITIONAL_ARG="$1"
     shift
 fi
@@ -360,6 +365,135 @@ setup_progress_bucket() {
     if [[ -n "$account" && "$account" != *.gserviceaccount.com ]]; then
         run_cmd "${GCLOUD_BASE[@]}" storage buckets add-iam-policy-binding "$gs" --format=none \
             --member="user:${account}" --role=roles/storage.objectViewer
+    fi
+}
+
+# Automatic restart: Cloud Scheduler runs the workflow in gcp_auto_restart.yaml every 5 minutes. Both run in Google
+# Cloud, in a region that has Cloud Scheduler (europe-north1 does not); the VM can be in any zone.
+AUTO_RESTART_REGION="europe-west1"
+AUTO_RESTART_WORKFLOW="gaia-auto-restart"
+AUTO_RESTART_ROLE="gaiaAutoRestart"
+
+retry_cmd() {
+    local attempt
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+        run_cmd "$@"
+        return
+    fi
+    for attempt in 1 2 3 4 5 6; do
+        if "$@"; then
+            return 0
+        fi
+        if [[ "$attempt" -lt 6 ]]; then
+            echo "Google Cloud may need a moment for new accounts and services; trying again ($attempt/5) ..." >&2
+            sleep "${GAIA_CLOUD_RETRY_SLEEP:-20}"
+        fi
+    done
+    return 1
+}
+
+# Say what the workflow would do now, without starting anything. Fails if the workflow does.
+auto_restart_check() {
+    local out
+    out="$("${GCLOUD_BASE[@]}" workflows run "$AUTO_RESTART_WORKFLOW" --location="$AUTO_RESTART_REGION" \
+        --data="{\"vm\":\"$VM_NAME\",\"zone\":\"$ZONE\",\"check\":true}" --format='value[separator="|"](state,result)')" || return 1
+    if [[ "$out" != "SUCCEEDED|"* ]]; then
+        echo "The check did not succeed: $out" >&2
+        return 1
+    fi
+    out="${out#*|}"
+    out="${out#\"}"
+    printf 'Check: %s\n' "${out%\"}"
+}
+
+auto_restart_job_exists() {
+    "${GCLOUD_BASE[@]}" scheduler jobs describe "${VM_NAME}-auto-restart" --location="$AUTO_RESTART_REGION" \
+        --quiet >/dev/null 2>&1 </dev/null
+}
+
+auto_restart_on() {
+    local project number account verb
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+        project="${PROJECT:-ACTIVE-PROJECT}"
+        number="PROJECT-NUMBER"
+    else
+        project="${PROJECT:-$(gcloud config get-value project 2>/dev/null || true)}"
+        if [[ -z "$project" || "$project" == "(unset)" ]]; then
+            echo "No active Google Cloud project. Pass --project, or run 'gcloud config set project ID'." >&2
+            exit 1
+        fi
+        number="$("${GCLOUD_BASE[@]}" projects describe "$project" --format="value(projectNumber)")"
+    fi
+    account="gaia-auto-restart@${project}.iam.gserviceaccount.com"
+
+    run_cmd "${GCLOUD_BASE[@]}" services enable compute.googleapis.com iam.googleapis.com \
+        workflows.googleapis.com workflowexecutions.googleapis.com cloudscheduler.googleapis.com
+
+    # An account of its own, which can look at machines and start them. It cannot create or change one, so it cannot
+    # move the hard deadline.
+    if [[ "$DRY_RUN" -eq 1 ]] || ! "${GCLOUD_BASE[@]}" iam service-accounts describe "$account" >/dev/null 2>&1; then
+        retry_cmd "${GCLOUD_BASE[@]}" iam service-accounts create gaia-auto-restart --display-name="Gaia automatic restart"
+    fi
+    verb=create
+    if [[ "$DRY_RUN" -eq 0 ]] && "${GCLOUD_BASE[@]}" iam roles describe "$AUTO_RESTART_ROLE" --project="$project" >/dev/null 2>&1; then
+        verb=update
+    fi
+    run_cmd "${GCLOUD_BASE[@]}" iam roles "$verb" "$AUTO_RESTART_ROLE" --project="$project" --quiet --format=none \
+        --title="Gaia automatic restart" \
+        --permissions=compute.instances.get,compute.instances.start,compute.zoneOperations.list
+    retry_cmd "${GCLOUD_BASE[@]}" projects add-iam-policy-binding "$project" --condition=None --format=none \
+        --member="serviceAccount:$account" --role="projects/$project/roles/$AUTO_RESTART_ROLE"
+    retry_cmd "${GCLOUD_BASE[@]}" projects add-iam-policy-binding "$project" --condition=None --format=none \
+        --member="serviceAccount:$account" --role=roles/workflows.invoker
+    # Google can ask for this before it starts a machine that itself runs as an account.
+    retry_cmd "${GCLOUD_BASE[@]}" iam service-accounts add-iam-policy-binding \
+        "${number}-compute@developer.gserviceaccount.com" --condition=None --format=none \
+        --member="serviceAccount:$account" --role=roles/iam.serviceAccountUser
+
+    retry_cmd "${GCLOUD_BASE[@]}" workflows deploy "$AUTO_RESTART_WORKFLOW" --location="$AUTO_RESTART_REGION" \
+        --source="$SCRIPT_DIR/gcp_auto_restart.yaml" --service-account="$account" --format=none
+    # Before the schedule, so that nothing runs unless the workflow can read the VM and its history.
+    if [[ "$DRY_RUN" -eq 0 ]] && ! retry_cmd auto_restart_check; then
+        echo "Automatic restart is NOT on: its check failed (see above). Running this command again is safe." >&2
+        exit 1
+    fi
+
+    verb=create
+    if [[ "$DRY_RUN" -eq 0 ]] && auto_restart_job_exists; then
+        verb=update
+    fi
+    retry_cmd "${GCLOUD_BASE[@]}" scheduler jobs "$verb" http "${VM_NAME}-auto-restart" --location="$AUTO_RESTART_REGION" \
+        --schedule="*/5 * * * *" --time-zone=Etc/UTC --format=none \
+        --uri="https://workflowexecutions.googleapis.com/v1/projects/$project/locations/$AUTO_RESTART_REGION/workflows/$AUTO_RESTART_WORKFLOW/executions" \
+        --message-body="{\"argument\":\"{\\\"vm\\\":\\\"$VM_NAME\\\",\\\"zone\\\":\\\"$ZONE\\\"}\"}" \
+        --oauth-service-account-email="$account"
+    echo "Automatic restart is on for '$VM_NAME' ($ZONE). It looks every 5 minutes, also while your computer is off."
+    echo "Turn it off with: scripts/gcp_gaia_run.sh auto-restart off --name $VM_NAME --zone $ZONE"
+}
+
+auto_restart_off() {
+    if [[ "$DRY_RUN" -eq 0 ]] && ! auto_restart_job_exists; then
+        echo "Automatic restart is not on for '$VM_NAME'."
+        return 0
+    fi
+    run_cmd "${GCLOUD_BASE[@]}" scheduler jobs delete "${VM_NAME}-auto-restart" --location="$AUTO_RESTART_REGION" --quiet
+    echo "Automatic restart is off for '$VM_NAME'. A running VM keeps running."
+}
+
+auto_restart_status() {
+    if [[ "$DRY_RUN" -eq 0 ]] && ! auto_restart_job_exists; then
+        echo "Automatic restart: off for '$VM_NAME'"
+        return 0
+    fi
+    echo "Automatic restart: on for '$VM_NAME'"
+    # An empty error code means that the last look was started without a problem.
+    run_cmd "${GCLOUD_BASE[@]}" scheduler jobs describe "${VM_NAME}-auto-restart" --location="$AUTO_RESTART_REGION" \
+        --format="table[box](state,lastAttemptTime:label=LAST_LOOK,status.code:label=ERROR_CODE)"
+    echo "Last looks, at all machines with automatic restart:"
+    run_cmd "${GCLOUD_BASE[@]}" workflows executions list "$AUTO_RESTART_WORKFLOW" --location="$AUTO_RESTART_REGION" --limit=5 \
+        --format="table(startTime,state)"
+    if [[ "$DRY_RUN" -eq 0 ]]; then
+        auto_restart_check
     fi
 }
 
@@ -834,6 +968,12 @@ DEV="/dev/disk/by-id/google-gaia-data"
 on_setup_error() {
     local line="$1"
     local ts
+    # When Google takes the machine back during setup, the step under way fails. That is no setup failure: without a
+    # halt marker, the next boot goes through setup again.
+    if [[ "$(systemctl is-system-running 2>/dev/null || true)" == "stopping" ]]; then
+        echo "Setup was cut off at line $line because the machine is shutting down; the next boot does it again."
+        exit 1
+    fi
     ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "ERROR: First-boot setup failed at line $line ($ts)." >&2
     if mountpoint -q "$MOUNT_DIR" 2>/dev/null; then
@@ -887,6 +1027,12 @@ if [[ "$PREV_LAUNCH" == "$LAUNCH_ID" ]]; then
     fi
     if [[ -x /usr/local/bin/gaia-survey-runner.sh && -f /etc/systemd/system/gaia-survey.service ]]; then
         echo "VM already provisioned for launch $LAUNCH_ID; letting systemd manage gaia-survey.service."
+        # Does nothing, unless an earlier setup was cut off just before its last lines.
+        systemctl daemon-reload
+        if [[ -f /etc/systemd/system/gaia-sync.timer ]]; then
+            systemctl enable --now gaia-sync.timer
+        fi
+        systemctl enable --now gaia-survey.service
         exit 0
     fi
 else
@@ -900,19 +1046,63 @@ STARTUP_BODY_EOF
             write_progress_setup
         fi
         cat <<'STARTUP_BODY_EOF'
-# 2. Install OS packages and Rust toolchain once (wait up to 10m for unattended-upgrades lock)
-if ! command -v cargo >/dev/null 2>&1 && [[ ! -x /root/.cargo/bin/cargo ]]; then
-    apt-get -o DPkg::Lock::Timeout=600 update -qq
-    apt-get -o DPkg::Lock::Timeout=600 install -y -qq \
-        build-essential pkg-config libssl-dev git curl ca-certificates python3 python3-venv util-linux
+APT_DIR="/etc/apt"
+
+# One failed step ends the setup and switches the machine off for good. So every step that needs the network, or a lock
+# that Ubuntu's own updates hold right after boot, is tried for about 10 minutes.
+retry() {
+    local attempt
+    for attempt in $(seq 20); do
+        if "$@"; then
+            return 0
+        fi
+        echo "Attempt $attempt of 20 failed: $*" >&2
+        if [[ "$attempt" -lt 20 ]]; then
+            sleep 30
+        fi
+    done
+    return 1
+}
+# DPkg::Lock::Timeout covers only the lock for installing. `update` takes another one, and fails at once if it is held.
+install_packages() {
+    dpkg --configure -a &&
+        apt-get -o DPkg::Lock::Timeout=600 update -qq &&
+        apt-get -o DPkg::Lock::Timeout=600 install -y -qq \
+            build-essential pkg-config libssl-dev git curl ca-certificates python3 python3-venv util-linux
+}
+# Google's images take packages from a mirror in their own region, REGION.gce.archive.ubuntu.com. If that is down, use
+# Ubuntu's main servers, which have the same packages with the same signatures.
+install_packages_from_anywhere() {
+    if install_packages; then
+        return 0
+    fi
+    echo "Switching to Ubuntu's main package servers." >&2
+    grep -rlE '[a-z0-9.-]+[.]gce[.]archive[.]ubuntu[.]com' "$APT_DIR" |
+        xargs -r -d '\n' sed -i -E 's/[a-z0-9.-]+[.]gce[.]archive[.]ubuntu[.]com/archive.ubuntu.com/g' || true
+    install_packages
+}
+install_rust() {
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+}
+clone_repo() {
+    # Under another name until it is complete, in case Google takes the machine back halfway.
+    rm -rf "$REPO_DIR.new" && git clone "$REPO_URL" "$REPO_DIR.new"
+}
+
+# 2. Install OS packages and Rust toolchain once
+# `cargo --version` fails if an earlier setup was cut off in the middle, and dpkg may then have work left over.
+if ! PATH="/root/.cargo/bin:$PATH" cargo --version >/dev/null 2>&1; then
+    retry install_packages_from_anywhere
+    retry install_rust
 fi
 export PATH="/root/.cargo/bin:$PATH"
 
 # 3. Clone or inspect repo on persistent disk (supports branch, tag, or commit SHA)
 REPO_DIR="$MOUNT_DIR/astro-research"
 if [[ ! -d "$REPO_DIR/.git" ]]; then
-    git clone "$REPO_URL" "$REPO_DIR"
+    retry clone_repo
+    rm -rf "$REPO_DIR"
+    mv "$REPO_DIR.new" "$REPO_DIR"
     git -C "$REPO_DIR" fetch --quiet origin "$REPO_REF" 2>/dev/null || true
     git -C "$REPO_DIR" checkout "$REPO_REF"
 else
@@ -926,7 +1116,7 @@ else
             fi
         fi
     else
-        git -C "$REPO_DIR" fetch --quiet --tags origin
+        retry git -C "$REPO_DIR" fetch --quiet --tags origin
         git -C "$REPO_DIR" fetch --quiet origin "$REPO_REF" 2>/dev/null || true
         if ! git -C "$REPO_DIR" checkout "$REPO_REF" 2>/dev/null; then
             git -C "$REPO_DIR" checkout -B "$REPO_REF" "origin/$REPO_REF" 2>/dev/null || git -C "$REPO_DIR" checkout --detach "origin/$REPO_REF"
@@ -941,10 +1131,11 @@ echo "Using astro-research commit: $ACTIVE_COMMIT ($(git -C "$REPO_DIR" rev-pars
 # 4. Pre-install Python venv packages needed by bright_stars.py and share_gaia.sh
 if [[ ! -x "$REPO_DIR/.venv/bin/python" ]] || ! "$REPO_DIR/.venv/bin/python" -c 'import numpy, pyarrow' 2>/dev/null; then
     python3 -m venv "$REPO_DIR/.venv"
-    "$REPO_DIR/.venv/bin/python" -m pip install --quiet numpy pyarrow
+    retry "$REPO_DIR/.venv/bin/python" -m pip install --quiet numpy pyarrow
 fi
 
 # 5. Build release binaries (reuses cached target/ on persistent disk across VM recreations)
+retry cargo fetch --manifest-path "$REPO_DIR/Cargo.toml"
 cargo build --release -p survey -p changes --manifest-path "$REPO_DIR/Cargo.toml"
 
 # 6. Install runner wrapper + systemd service (+ optional periodic GCS sync timer)
@@ -954,29 +1145,6 @@ STARTUP_BODY_EOF
         cat <<'STARTUP_TAIL_EOF'
 GAIA_RUNNER_EOF
 chmod +x /usr/local/bin/gaia-survey-runner.sh
-
-cat >/etc/systemd/system/gaia-survey.service <<'SVCEOF'
-[Unit]
-Description=Gaia DR4 astro-research runner (resumes on boot unless halted)
-After=network-online.target
-Wants=network-online.target
-RequiresMountsFor=/mnt/gaia
-StartLimitIntervalSec=0
-
-[Service]
-Type=simple
-ExecStart=/usr/local/bin/gaia-survey-runner.sh
-Restart=on-failure
-RestartSec=30
-TimeoutStopSec=120
-KillMode=mixed
-KillSignal=SIGTERM
-StandardOutput=journal
-StandardError=journal
-
-[Install]
-WantedBy=multi-user.target
-SVCEOF
 
 if [[ -n "$GCS_BUCKET" && "$SYNC_HOURS" -gt 0 ]]; then
     cat >/etc/systemd/system/gaia-sync.service <<'SYNCSVC'
@@ -1005,6 +1173,30 @@ Persistent=false
 WantedBy=timers.target
 SYNCTMR
 fi
+
+# Last, because the next boot takes this file as the sign that setup got here.
+cat >/etc/systemd/system/gaia-survey.service <<'SVCEOF'
+[Unit]
+Description=Gaia DR4 astro-research runner (resumes on boot unless halted)
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/mnt/gaia
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/gaia-survey-runner.sh
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=120
+KillMode=mixed
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+SVCEOF
 
 systemctl daemon-reload
 if [[ -n "$GCS_BUCKET" && "$SYNC_HOURS" -gt 0 ]]; then
@@ -1105,6 +1297,7 @@ case "$CMD" in
             echo "Hard non-resetting VM deadline (--termination-time): $deadline_utc (${MAX_HOURS}h from launch)"
         fi
         echo "Note: If Spot preempts the VM, GCP leaves it STOPPED; run 'scripts/gcp_gaia_run.sh start --name $VM_NAME --zone $ZONE' to resume."
+        echo "To have Google Cloud do that by itself: scripts/gcp_gaia_run.sh auto-restart on --name $VM_NAME --zone $ZONE"
         if [[ "$PROGRESS" -eq 1 ]]; then
             echo "Progress page, in a few minutes: $(progress_url)"
         fi
@@ -1281,6 +1474,14 @@ fi
             exit 1
         fi
         ;;
+    auto-restart)
+        case "$POSITIONAL_ARG" in
+            on) auto_restart_on ;;
+            off) auto_restart_off ;;
+            status) auto_restart_status ;;
+            *) echo "Usage: scripts/gcp_gaia_run.sh auto-restart on|off|status [options]" >&2; exit 2 ;;
+        esac
+        ;;
     resume)
         run_cmd "${GCLOUD_BASE[@]}" compute ssh "$VM_NAME" --zone "$ZONE" --command \
             'sudo rm -f /mnt/gaia/.runner-halt /mnt/gaia/.runner-failures /var/lib/gaia-setup-failed && sudo systemctl restart gaia-survey.service && systemctl is-active gaia-survey.service'
@@ -1325,6 +1526,9 @@ fi
         if [[ "$DELETE_DISK" -eq 1 ]]; then
             run_cmd "${GCLOUD_BASE[@]}" compute disks delete "$DISK_NAME" --zone "$ZONE" --quiet
             rm -f "$(receipt_file)"
+            if [[ "$DRY_RUN" -eq 1 ]] || auto_restart_job_exists; then
+                auto_restart_off
+            fi
         else
             echo "Kept persistent disk '$DISK_NAME'. Pass --delete-disk to remove it and stop disk billing."
         fi

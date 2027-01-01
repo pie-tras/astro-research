@@ -39,6 +39,12 @@ class Spec:
         f = self.file(name)
         return pd.read_parquet(f) if f.suffix == ".parquet" else pd.read_csv(f)
 
+    def renamed(self, name):
+        """A table with the column names that `columns` maps to ours. What already had one of those names gives way."""
+        t, new = self.table(name), self.source.get("columns", {})
+        new = {k: v for k, v in new.items() if k in t and k != v}
+        return t.drop(columns=[v for v in new.values() if v in t]).rename(columns=new)
+
     def count(self, c):
         """A number, or the rows of a table, so that the chart cannot drift from the data."""
         if not isinstance(c, dict):
@@ -51,7 +57,7 @@ class Spec:
         if self.source["kind"] == "movers":
             t = self.table(self.source["movers"]).rename(columns={"mjd_utc": "mjd"})
         elif self.source["kind"] == "periodic":
-            t = self.table(self.source["stars"]).rename(columns={"source_id": "id", "ra_deg": "ra", "dec_deg": "dec"})
+            t = self.renamed(self.source["stars"]).rename(columns={"source_id": "id", "ra_deg": "ra", "dec_deg": "dec"})
             t["mjd"] = self.table(self.source["exposures"]).mjd_utc.median()
         else:
             run = self.source["run"]

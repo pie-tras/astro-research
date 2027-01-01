@@ -18,12 +18,54 @@ a:focus-visible{outline:3px solid var(--known);outline-offset:3px}
 article{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:36px;align-items:center;padding:32px 0;border-top:1px solid var(--line)}
 img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:top;border-radius:6px;background:#000}
 .links{display:flex;flex-wrap:wrap;gap:4px 24px;color:var(--ink)}
+#tools{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:end;padding-bottom:24px}#tools[hidden]{display:none}
+#tools label,#kinds{font-size:14px;color:var(--soft);border:0;margin:0;padding:0}#kinds legend{padding:0;margin-bottom:4px}#tools label>*{display:block;margin-top:4px}
+#kinds div{display:flex;flex-wrap:wrap;gap:8px}
+button,select,input{font:inherit;font-size:16px;color:var(--ink);background:#171920;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px}button{cursor:pointer}
+input{width:min(280px,86vw)}input::placeholder{color:var(--soft)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--known);outline-offset:2px}
+.new{font-size:15px}.new b{color:var(--ink);font-weight:500}
+.hits{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:10px}.hits:empty{display:none}
+article[hidden]{display:none}#none{padding:24px 0 48px}
 footer{padding-top:24px;padding-bottom:56px;border-top:1px solid var(--line)}
 @media(max-width:760px){article{grid-template-columns:1fr;gap:18px}}
 </style></head><body>
 <header><h1>Findings</h1><p>What our searches of public telescope data turned up. Each page has the real images, maps that turn, and the steps from raw data to result.</p><p>New to this? <a href="methods.html">How we search</a> explains every step without jargon.</p></header>
 <main>
+<div id="tools" hidden>
+<fieldset id="kinds"><legend>Show</legend><div><button data-tag="" aria-pressed="true">All</button><button data-tag="bodies" aria-pressed="false">Distant bodies</button><button data-tag="stars" aria-pressed="false">Variable stars</button><button data-tag="orbits" aria-pressed="false">With orbits</button><button data-tag="skydex" aria-pressed="false">On Skydex</button></div></fieldset>
+<label>Sort by<select id="sort"><option value="updated">Latest update</option><option value="added">Newest finding</option><option value="oldest">Oldest finding</option><option value="count">Most objects</option></select></label>
+<label>Find an object or a word<input id="find" type="search" placeholder="RXL0182"></label>
+</div>
+<div id="list">
 CARDS
+</div>
+<p id="none" role="status" hidden>No finding matches. <button id="reset">Show all</button></p>
 </main>
 <footer><p>These are candidates unless a page says otherwise. <a href="https://github.com/pie-tras/astro-research/tree/main/findings">All candidates, ranked</a> and the code are on GitHub.</p></footer>
+<script>
+{
+const $ = id => document.getElementById(id), cards = [...document.querySelectorAll('article')], buttons = [...document.querySelectorAll('#kinds button')];
+let tag = '';
+function apply() {
+  const by = $('sort').value, word = $('find').value.trim().toLowerCase();
+  const order = { updated: (a, b) => b.updated.localeCompare(a.updated), added: (a, b) => b.added.localeCompare(a.added), oldest: (a, b) => a.added.localeCompare(b.added), count: (a, b) => b.count - a.count }[by];
+  $('list').append(...cards.sort((a, b) => order(a.dataset, b.dataset)));
+  for (const c of cards) {
+    const names = word ? c.dataset.names.split('|').filter(n => n.toLowerCase().includes(word)) : [], page = c.querySelector('h2 a').getAttribute('href');
+    c.hidden = !((!tag || c.dataset.tags.split(' ').includes(tag)) && (!word || names.length || c.querySelector('div').textContent.toLowerCase().includes(word)));
+    // Straight to the object that was asked for, unless there are too many.
+    c.querySelector('.hits').replaceChildren(...names.length > 8 ? [`${names.length} objects match`] : names.map(n => { const a = document.createElement('a'); a.textContent = n; a.href = `${page}#${encodeURIComponent(n)}`; return a; }));
+  }
+  $('none').hidden = cards.some(c => !c.hidden);
+  for (const b of buttons) b.setAttribute('aria-pressed', b.dataset.tag === tag);
+}
+for (const b of buttons) b.onclick = () => { tag = b.dataset.tag; apply(); };
+$('sort').onchange = apply; $('find').oninput = apply;
+$('reset').onclick = () => { tag = ''; $('find').value = ''; apply(); };
+// The browser may have kept the choices from before a reload.
+$('tools').hidden = false; apply();
+}
+</script>
 </body></html>

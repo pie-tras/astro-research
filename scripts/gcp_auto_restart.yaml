@@ -1,0 +1,138 @@
+# Google Cloud workflow that starts a Spot VM again after Google has taken it back.
+# `scripts/gcp_gaia_run.sh auto-restart on` installs it, and Cloud Scheduler runs it every 5 minutes.
+#
+# It starts the machine only if all of these hold:
+#   - the machine is stopped, and its last stop was by Google (not by its owner, and not by the finished run itself);
+#   - the machine has a hard stop time, and that time is still ahead. The account this runs as cannot change it.
+#
+# Arguments: vm, zone, and check (true: only say what it would do).
+main:
+  params: [args]
+  steps:
+    - init:
+        assign:
+          - api: ${"https://compute.googleapis.com/compute/v1/projects/" + sys.get_env("GOOGLE_CLOUD_PROJECT_ID") + "/zones/" + args.zone}
+          - check: ${default(map.get(args, "check"), false)}
+          - by_google: ["compute.instances.preempted", "compute.instances.hostError", "compute.instances.terminateOnHostMaintenance"]
+          - by_owner: ["stop", "suspend"]
+          # Times of the last stop of each kind, in seconds since 1970.
+          - google: 0
+          - itself: 0
+          - other: 0
+          - query:
+              # A workflow has little memory, so ask only for what is used.
+              maxResults: 200
+              fields: "items(operationType,insertTime,targetId),nextPageToken"
+    - get_vm:
+        try:
+          call: http.get
+          args:
+            url: ${api + "/instances/" + args.vm}
+            auth:
+              type: OAuth2
+            query:
+              fields: "id,status,selfLink,lastStartTimestamp,scheduling/terminationTime"
+          result: vm
+        except:
+          as: e
+          steps:
+            - no_vm:
+                switch:
+                  - condition: ${default(map.get(e, "code"), 0) == 404}
+                    return: "There is no such machine. Nothing to do."
+            - other_error:
+                raise: ${e}
+    - read_vm:
+        assign:
+          - vm: ${vm.body}
+          - stopped: ${vm.status == "TERMINATED" or vm.status == "STOPPED"}
+          - started: ${time.parse(default(map.get(vm, "lastStartTimestamp"), "1970-01-01T00:00:00Z"))}
+          - query.filter: ${"targetLink=\"" + vm.selfLink + "\" AND operationType!=\"start\""}
+          - deadline: ${default(map.get(vm, ["scheduling", "terminationTime"]), "")}
+    - usual_case:
+        switch:
+          - condition: ${not(stopped) and not(check)}
+            return: ${"The machine is " + vm.status + ". Nothing to do."}
+    # The API cannot filter and sort in one request, so read all of this machine's operations and keep the latest stops.
+    - get_operations:
+        call: http.get
+        args:
+          url: ${api + "/operations"}
+          auth:
+            type: OAuth2
+          query: ${query}
+        result: operations
+    - read_operations:
+        for:
+          value: op
+          in: ${default(map.get(operations.body, "items"), [])}
+          steps:
+            - sort_operation:
+                switch:
+                  # An earlier machine with the same name has another id.
+                  - condition: ${op.targetId != vm.id}
+                    next: continue
+                  - condition: ${op.operationType in by_google}
+                    assign:
+                      - google: ${math.max(google, time.parse(op.insertTime))}
+                  - condition: ${op.operationType == "compute.instances.guestTerminate"}
+                    assign:
+                      - itself: ${math.max(itself, time.parse(op.insertTime))}
+                  - condition: ${op.operationType == "compute.instances.automaticRestart"}
+                    next: continue
+                  # Its owner's stop, the hard stop time, or something Google adds later.
+                  - condition: ${op.operationType in by_owner or text.match_regex(op.operationType, "^compute[.]instances[.]")}
+                    assign:
+                      - other: ${math.max(other, time.parse(op.insertTime))}
+    - more_pages:
+        switch:
+          - condition: ${default(map.get(operations.body, "nextPageToken"), "") != ""}
+            assign:
+              - query.pageToken: ${operations.body.nextPageToken}
+            next: get_operations
+    - decide:
+        switch:
+          - condition: ${google == 0 and itself == 0 and other == 0}
+            assign:
+              - go: false
+              - why: "Google Cloud's list of operations shows no stop of it, or no longer does."
+          - condition: ${other >= google and other >= itself}
+            assign:
+              - go: false
+              - why: ${"The last stop (" + time.format(other) + ") was not by Google taking it back, so it stays off until you start it."}
+          # Shutting down for Google might also be noted as the machine switching itself off, moments later. It is the
+          # run that ended if the machine was started in between, however short that was.
+          - condition: ${itself > google + 300 or (itself > started and started > google)}
+            assign:
+              - go: false
+              - why: ${"It switched itself off (" + time.format(itself) + "), because the run ended or failed, so it stays off until you start it."}
+          - condition: true
+            assign:
+              - go: true
+              - why: ${"The last stop (" + time.format(google) + ") was by Google, so it gets started again."}
+    - respect_hard_stop:
+        switch:
+          - condition: ${deadline == ""}
+            assign:
+              - go: false
+              - why: ${why + " But it has no hard stop time, so automatic restart leaves it alone."}
+          - condition: ${time.parse(deadline) <= sys.now() + 600}
+            assign:
+              - go: false
+              - why: ${why + " But its hard stop time (" + deadline + ") has come, so automatic restart leaves it alone."}
+          - condition: true
+            assign:
+              - why: ${why + " Hard stop time " + deadline + "."}
+    - report:
+        switch:
+          - condition: ${check or not(go)}
+            return: ${"The machine is " + vm.status + ". " + why}
+    # If Google has no room right now, the machine stays off and the next run tries again.
+    - start_vm:
+        call: http.post
+        args:
+          url: ${api + "/instances/" + args.vm + "/start"}
+          auth:
+            type: OAuth2
+    - done:
+        return: ${"Starting the machine. " + why}

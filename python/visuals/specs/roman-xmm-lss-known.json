@@ -80,7 +80,7 @@
    "methods": [
     "data"
    ],
-   "text": "The deep part of program 1400 in the XMM-LSS field, scanned 12 times from 23 to 28 December 2026.",
+   "text": "The deep part of program 1400 in the XMM-LSS field, scanned 12 times from December 23 to 28, 2026.",
    "tool": "roman_movers.py list",
    "from": [
     "MAST archive, Roman Space Telescope program 1400: times, outlines and telescope positions of 30,924 images"
@@ -153,7 +153,7 @@
    "text": "Predict where every known distant object was, and match place and motion.",
    "tool": "roman_movers.py known",
    "from": [
-    "Orbit catalogues of JPL and the Minor Planet Center"
+    "Orbit catalogs of JPL and the Minor Planet Center"
    ],
    "count": {
     "rows": "roman-1400/full-field/movers.csv",
@@ -171,5 +171,15 @@
    ]
   }
  ],
- "summary": "Four catalogued objects that the search found without being told. Where Roman's images put them agrees with their published orbits, which tests both the search and these pictures."
+ "summary": "Four cataloged objects that the search found without being told. Where Roman's images put them agrees with their published orbits, which tests both the search and these pictures.",
+ "log": [
+  {
+   "when": "2026-12-29T10:44",
+   "text": "First version, with four known objects and their published orbits."
+  },
+  {
+   "when": "2026-12-30T01:57",
+   "text": "Added what they are, the other explanations, and what would settle it."
+  }
+ ]
 }

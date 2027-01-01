@@ -1,0 +1,58 @@
+[
+ {
+  "event": "GW150914",
+  "detector": "H1",
+  "event_gps": 1126259462.4,
+  "url": "https://gwosc.org/eventapi/json/GWTC-1-confident/GW150914/v3/H-H1_GWOSC_4KHZ_R1-1126257415-4096.hdf5",
+  "sha256": "8ef8b762cff53b422429c474b1e35a6d9bfa86f3ed0c0d3e855f599781390a27"
+ },
+ {
+  "event": "GW150914",
+  "detector": "L1",
+  "event_gps": 1126259462.4,
+  "url": "https://gwosc.org/eventapi/json/GWTC-1-confident/GW150914/v3/L-L1_GWOSC_4KHZ_R1-1126257415-4096.hdf5",
+  "sha256": "bdd2dca270ad5205355b35d1a0da764c3927650917d971a10ecc6113efe4ebf4"
+ },
+ {
+  "event": "GW191109",
+  "detector": "H1",
+  "event_gps": 1257296855.2,
+  "url": "https://gwosc.org/eventapi/json/GWTC-3-confident/GW191109_010717/v1/H-H1_GWOSC_4KHZ_R1-1257294808-4096.hdf5",
+  "sha256": "1b3c5c703cfd4b55e249854c788339da3bb04fb93b8783e94cbce03de3f1a19e"
+ },
+ {
+  "event": "GW191109",
+  "detector": "L1",
+  "event_gps": 1257296855.2,
+  "url": "https://gwosc.org/eventapi/json/GWTC-3-confident/GW191109_010717/v1/L-L1_GWOSC_4KHZ_R1-1257294808-4096.hdf5",
+  "sha256": "c742318ff53c11a1ff63c1f0932b7eb4c3c5d282be245cbde3392e926b93c578"
+ },
+ {
+  "event": "GW200129",
+  "detector": "H1",
+  "event_gps": 1264316116.4,
+  "url": "https://gwosc.org/eventapi/json/GWTC-3-confident/GW200129_065458/v1/H-H1_GWOSC_4KHZ_R1-1264314069-4096.hdf5",
+  "sha256": "e991fc097f863afbaf3a2071b01dd562d89fe68ca1458e543fae664fd153105c"
+ },
+ {
+  "event": "GW200129",
+  "detector": "L1",
+  "event_gps": 1264316116.4,
+  "url": "https://gwosc.org/eventapi/json/GWTC-3-confident/GW200129_065458/v1/L-L1_GWOSC_4KHZ_R1-1264314069-4096.hdf5",
+  "sha256": "1bd4d71a0641ea1264abc4b2929ae6c044c0eaa2a2b6de046f9a9fc62b711709"
+ },
+ {
+  "event": "GW200224",
+  "detector": "H1",
+  "event_gps": 1266618172.4,
+  "url": "https://gwosc.org/eventapi/json/GWTC-3-confident/GW200224_222234/v1/H-H1_GWOSC_4KHZ_R1-1266616125-4096.hdf5",
+  "sha256": "88f7c835fad96c0245bbc09352e20b6447131cc002a45b1f39ab280ee925e68b"
+ },
+ {
+  "event": "GW200224",
+  "detector": "L1",
+  "event_gps": 1266618172.4,
+  "url": "https://gwosc.org/eventapi/json/GWTC-3-confident/GW200224_222234/v1/L-L1_GWOSC_4KHZ_R1-1266616125-4096.hdf5",
+  "sha256": "e75321ac4c94e1d560377851d4075d6709fffea7f6974514a758edf6e45d751b"
+ }
+]

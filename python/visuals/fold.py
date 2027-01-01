@@ -12,7 +12,7 @@ from spec import slug
 from style import FAINT, FIND, INK, NIGHT_RGB, SOFT, save
 
 WIDE, PIXELS = 3.6, 66  # arcsec, and half a Roman pixel for each of ours
-COLOURS = (INK, *("#%02x%02x%02x" % c for c in NIGHT_RGB))
+COLORS = (INK, *("#%02x%02x%02x" % c for c in NIGHT_RGB))
 
 
 def phases(t, y, period, bins=40):
@@ -23,9 +23,19 @@ def phases(t, y, period, bins=40):
     return lambda s: (np.asarray(s) / period - low + 0.25) % 1
 
 
+def level(c, period, harmonics):
+    """The brightness with one level for every visit. A visit that saw little but the dip has a low average, which would lift it above the others."""
+    visits = list(dict.fromkeys(c.sort_values("t_bary", ascending=False).visit))
+    a = 2 * np.pi * c.t_bary.values / period
+    own = np.column_stack([c.visit == v for v in visits]).astype(float)
+    waves = [f(k * a) for k in range(1, harmonics + 1) for f in (np.cos, np.sin)]
+    fit = np.linalg.lstsq(np.column_stack([own, *waves]), c.rel_flux_pct.values, rcond=None)[0][: len(visits)]
+    return c.assign(rel_flux_pct=c.rel_flux_pct - own @ (fit - fit[0]))
+
+
 def run(spec, work, out, skydex, threads=8):
     src = spec.source
-    stars, light, e = spec.table(src["stars"]).set_index("source_id"), spec.table(src["photometry"]), spec.table(src["exposures"])
+    stars, light, e = spec.renamed(src["stars"]).set_index("source_id"), spec.renamed(src["photometry"]), spec.table(src["exposures"])
     e = e.iloc[np.unique(np.linspace(0, len(e) - 1, src.get("frames", 60)).round().astype(int))]
     names = [n.removesuffix("_cal.asdf") for n in e.name]
     # Every detector takes the same exposures, so one table does for stars on several of them.
@@ -45,13 +55,16 @@ def run(spec, work, out, skydex, threads=8):
     for i in spec.ids:
         name, period = spec.labels[i], stars.period_d[i]
         c = light[light.source_id == i]
+        if "level" in src:
+            fitted, waves = (stars[k][i] for k in src["level"])
+            c = level(c, fitted, int(waves))
         phase = phases(c.t_bary.values, c.rel_flux_pct.values, period)
         cube = np.stack([np.load(f) for f in files[i]])
         cube -= np.nanmedian(cube, axis=(1, 2), keepdims=True)
         cube = gaussian_filter(np.nan_to_num(cube), (0, 0.8, 0.8))
-        # The contrast suits the star itself, which its neighbours would hide.
+        # The contrast suits the star itself, which its neighbors would hide.
         core, middle = (slice(PIXELS // 2 - k, PIXELS // 2 + k) for k in (5, 2))
-        # A change larger than the whole star is not the star's: at some pointings a bright neighbour's glare lands on it.
+        # A change larger than the whole star is not the star's: at some pointings a bright neighbor's glare lands on it.
         usual = np.median(cube, 0)
         good = abs(cube - usual)[:, core, core].max((1, 2)) < usual[middle, middle].max()
         cube, seen = cube[good], e[good]
@@ -60,10 +73,10 @@ def run(spec, work, out, skydex, threads=8):
         see = lambda f: np.arcsinh(np.clip(f / top, 0, 1) * 4) / np.arcsinh(4)
 
         def curve(ax):
-            for (visit, label), colour in zip(src["visits"].items(), COLOURS):
+            for (visit, label), color in zip(src["visits"].items(), COLORS):
                 v = c[c.visit == visit]
                 few = len(v) < 30
-                ax.plot(phase(v.t_bary) * period * 24, 1 + v.rel_flux_pct / 100, "o", c=colour, ms=7 if few else 3.5, mew=0, label=label, zorder=3 if few else 2)
+                ax.plot(phase(v.t_bary) * period * 24, 1 + v.rel_flux_pct / 100, "o", c=color, ms=7 if few else 3.5, mew=0, label=label, zorder=3 if few else 2)
             ax.set(xlabel=f"Hours within one cycle of {period * 24:.1f} hours", ylabel="Brightness", xlim=(0, period * 24))
             ax.grid(color=FAINT, lw=0.5)
             ax.tick_params(length=0)
