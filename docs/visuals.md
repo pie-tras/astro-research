@@ -76,7 +76,23 @@ Seven descriptions are in `python/visuals/specs/`: the unlisted slow movers, the
 ## Orbits
 
 An orbit is drawn only if `orbits` gives one. An arc of a few days fixes the distance and hardly anything else, so the `axis_au` and `e` that the linker writes are never drawn. Without an
-orbit the map shows the line of sight, the distance and its formal error.
+orbit the map shows the line of sight, and the distance with a bar for its error.
+
+A body with an orbit is drawn where the orbit puts it on the day of the images, and its distance is the one from the orbit. The distance from the images alone stands beside it on the page.
+
+The error of a distance without an orbit is given as three times the formal one. Seven bodies show why: their distances from a few days of Roman images can be compared with an orbit from more data.
+
+| Body | Images alone (au) | Formal error | Orbit (au) | Off by, in formal errors |
+| --- | --- | --- | --- | --- |
+| 2015 TP362 | 40.80 | 0.05 | 40.81 | 0.1 |
+| 2017 RZ137 | 38.81 | 0.07 | 38.77 | 0.6 |
+| 2025 WX46 | 46.13 | 0.48 | 45.78 | 0.7 |
+| RXL0158 | 56.20 | 1.97 | 52.12 | 2.1 |
+| RXL0182 | 39.74 | 0.08 | 39.91 | 2.2 |
+| 2025 VG39 | 39.80 | 0.04 | 39.70 | 2.4 |
+| RXL0204 | 38.91 | 0.68 | 37.15 | 2.6 |
+
+The formal errors are about 1.8 times too small (root mean square). Three of them cover all seven, but seven bodies are few.
 
 On the page, "Whole orbit" fills the view with the orbit of the chosen body, marks its closest and farthest points, and lets time run along it. Only the Sun pulls on the bodies there, so it shows the shape
 of the motion and not a prediction.
@@ -84,7 +100,7 @@ of the motion and not a prediction.
 ## How it was checked
 
 * The planets agree with astropy's to within 1% of their distance from the Sun.
-* The four known objects are drawn from the distance our search measured, and their orbits from JPL. They miss each other by 0.01, 0.04, 0.10 and 0.35 au. The last is 2025 WX46, whose distance has an
+* The four known objects are drawn on their orbits from JPL. The distances that our search measured miss those by 0.01, 0.04, 0.10 and 0.35 au. The last is 2025 WX46, whose distance has an
   error of 0.48 au and whose orbit JPL gives without errors.
 * The signal to noise behind the choice of frames is 0.94 times that of an independent measurement in 67 exposures, with a correlation of 0.996.
 * `python python/visuals/test_visuals.py` checks the geometry without a download, and is part of `scripts/ci.sh`.

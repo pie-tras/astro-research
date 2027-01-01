@@ -35,7 +35,7 @@ def season(maps, weight=2.0):
     """A Season of one image per night, 200 pixels wide, without files."""
     s = object.__new__(p.Season)
     n, size = len(maps), maps[0].shape[0]
-    s.centre, s.year = (35.8, -6.45), 2025
+    s.centre, s.year, s.px = (35.8, -6.45), 2025, 0.25
     s.maps = np.concatenate([np.rint(m * 10).astype("i1").ravel() for m in maps])
     s.meta = np.array([(-size // 2, -size // 2, size, size, k * size * size) for k in range(n)], np.int64)
     s.weight, s.fwhm = np.full(n, weight, "f4"), [1.0] * n
@@ -74,6 +74,40 @@ class Orbits(unittest.TestCase):
 
 
 class Scores(unittest.TestCase):
+    def test_still_sources_are_masked_and_movers_kept(self):
+        maps = [np.zeros((60, 60)) for _ in range(5)]
+        for k, m in enumerate(maps):
+            m[10, 12] = 4  # a star
+            m[30, 5 + 10 * k] = 4  # something that moves
+        s = season(maps)
+        out = p.without_still(s.maps, s.meta, s.weight, s.night).reshape(5, 60, 60)
+        self.assertTrue((out[:, 10, 12] == p.MASKED).all())
+        self.assertTrue(all(out[k, 30, 5 + 10 * k] == 40 for k in range(5)))
+
+    def test_paths_apart(self):
+        paths = np.array([[0.0, 0, 0, 0], [0, 1, 1, 0], [0, 0, 9, 0]])
+        self.assertEqual(p.rows_apart(paths, 1.5), [0, 2])
+
+    def test_a_good_path_is_followed_into_another_season(self):
+        b = p.Body(arc(0.007)[0])
+        rng, seasons = np.random.default_rng(5), []
+        q = b.sample(200, seed=3)[7]
+        for year in (1, 2):
+            s = season([rng.normal(0, 1, (400, 400)).clip(-5, 5) for _ in range(20)], weight=2.0)
+            s.t = T0 - 365 * year + np.arange(20) / 24
+            s.observer = p.blanco(s.t)
+            ra, dec = b.sky(q, s.t[10], s.observer[10])
+            s.centre = float(ra[0]), float(dec[0])
+            seasons.append(s)
+        f = p.Family(b, seasons[0], n=20000)
+        follow = p.Follower(b, seasons, f, n=20000)
+        follow.limit, follow.least = 60, 1
+        true = [b.path(q, s)[0] for s in seasons]
+        maps = [s.planted(t) for s, t in zip(seasons, true)]
+        score, orbit, each = follow.best(true[0] + 0.3, maps)
+        self.assertGreater(score, 8)
+        self.assertLess(np.abs(b.path(orbit, seasons[1])[0] - true[1]).max(), 2)
+
     def test_one_bright_night_is_limited(self):
         m = [np.zeros((200, 200)) for _ in range(4)]
         m[0][:] = 12
@@ -102,6 +136,12 @@ class Relay(unittest.TestCase):
         self.assertTrue(all(a <= b for a, b in s))
         self.assertTrue(all(decam_relay.mjd(b) + 1 == decam_relay.mjd(c) for (_, b), (c, _) in zip(s, s[1:])))
 
+    def test_shallow_exposures_are_left_out(self):
+        rows = [dict(caldat="2025-10-01", mjd=str(k), band="r", depth=d) for k, d in enumerate([24.0, 24.0, 24.0, 21.0, None])]
+        kept = [r["mjd"] for r in decam_relay.deepest(rows, 0.95)]
+        self.assertEqual(kept, ["0", "1", "2", "4"])
+        self.assertEqual(len(decam_relay.deepest(rows, 1)), 5)
+
     def test_listing_keeps_what_covers_the_path(self):
         def row(ra, version=1, exposure=90, band="r", md5="a"):
             return {"md5sum": md5, "dateobs_center": "2025-09-10T05:00:00.5Z", "caldat": "2025-09-09", "ifilter": f"{band} DECam", "exposure": exposure, "proposal": "x",
@@ -123,7 +163,7 @@ class Files(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             w = Path(d) / "work"
             arc(0.007)[0].assign(object="X").to_csv(Path(d) / "a.csv", index=False)
-            p.start(w, Namespace(positions=Path(d) / "a.csv", object="X", mag=24.5))
+            p.start(w, Namespace(positions=Path(d) / "a.csv", object="X", mag=24.5, pixel=0.25, still=False))
             p.paths(w, p.Body(pd.read_csv(w / "positions.csv")), Namespace(first="2025-06-01", last="2025-07-01", frozen=False))
             self.assertTrue((w / "paths.json.gz").exists())
 
