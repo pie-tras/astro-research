@@ -7,6 +7,7 @@ pub mod detect;
 pub mod events;
 pub mod fetch;
 pub mod fits;
+pub mod follow;
 pub mod frame;
 pub mod kernel;
 pub mod linalg;

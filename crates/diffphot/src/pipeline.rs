@@ -303,6 +303,14 @@ pub(crate) struct Alignment {
     pub(crate) spread: f64,
 }
 
+impl Alignment {
+    /// Whether the image lies close enough to the reference, `nx` pixels wide, and is not rotated against it.
+    pub(crate) fn near(&self, nx: usize) -> bool {
+        let far = (self.shift.0 as f64 + self.offset.mid.0).abs().max((self.shift.1 as f64 + self.offset.mid.1).abs());
+        self.spread <= MAX_SPREAD && far <= nx as f64 / 2.0
+    }
+}
+
 /// Whole-pixel shift, sub-pixel dither offset with its slope over the field, and max corner spread (px) relative to `points`/`sky`.
 pub(crate) fn align_wcs(wcs: &Wcs, points: [(f64, f64); 5], sky: [(f64, f64); 5], name: &str) -> Result<Alignment> {
     let mut d = [(0.0, 0.0); 5];

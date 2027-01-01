@@ -1,8 +1,8 @@
 # Rehearsal for Roman's bulge season
 
 On 1 January 2027 our tools ran on real Roman images of the galactic bulge, six weeks before the first season
-(12 February to 24 April 2027). **They work in these crowded fields, after one repair.** What is missing is the part around them:
-fetching new images as they appear, and rejecting stars that vary all the time.
+(12 February to 24 April 2027). **They work in these crowded fields, after one repair.** `diffphot follow` now measures
+new images as they appear. What is missing is a way to reject stars that vary all the time, and a test over weeks.
 
 ## The images
 
@@ -81,12 +81,13 @@ Memory stayed below 5 GB with `run` and 3 GB with the streaming commands. Images
 
 ## Before 12 February
 
-1. **Follow the season:** a command that fetches the new images of one field and detector, measures them and deletes them. `fetch-roman`
-   can only choose by file name, and the field is not in an obvious place in the name.
-2. **Update light curves:** `subtract` starts from the beginning each time. It should add new images to what is there.
-3. **Fit fewer stars:** only those with a brightening need the slow lens fit.
-4. **Known variables:** compare candidates with OGLE and VVV lists of variable stars, and with moving objects in the same images.
-5. **The galactic center field** is more crowded, and has not been tried.
+Done: **[`diffphot follow`](usage.md)** fetches the new images of one field and detector, adds them to what is there and deletes them.
+On the 35 images of `wfi05`, in batches and once killed halfway, every flux came out identical to one run over all of them.
+The errors differ by up to about 10%, since each batch estimates its own.
+
+1. **Fit fewer stars:** only those with a brightening need the slow lens fit, which starts from the beginning each time.
+2. **Known variables:** compare candidates with OGLE and VVV lists of variable stars, and with moving objects in the same images.
+3. **The galactic center field** is more crowded, and has not been tried.
 
 ## Run it again
 

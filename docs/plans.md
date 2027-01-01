@@ -111,7 +111,7 @@ Agreed on 1 January 2027. Two dates set the order: the end of the Gaia run and t
 | | Work | When |
 | --- | --- | --- |
 | 1 | Let the [Gaia run](gcp-gaia.md) finish. Change nothing in `survey` | To about 10 January; its time limit ends on 18 January |
-| 2 | **Roman bulge rehearsal: [first results](roman-bulge.md).** `diffphot` and the lens searches hold up in crowded fields. Still to build: following the season's new images, adding to light curves, and comparing with known variable stars | Now to 12 February |
+| 2 | **Roman bulge rehearsal: [first results](roman-bulge.md).** `diffphot` and the lens searches hold up in crowded fields. `diffphot follow` measures new images as they appear. Still to build: comparing with known variable stars, and a faster lens search | Now to 12 February |
 | 3 | After Gaia: export, bright-star step, rank the events. Then the [`changes`](changes.md) pass: eclipses that stop, stars that vanish | Mid-January |
 | 4 | Merge PR #77 (binary lenses) when the Gaia run has ended and step 2 gives a believable false-alarm rate. Use it on Roman first | Before 12 February |
 | 5 | Follow Roman's first bulge season as its images appear, starting with a few detectors | From 12 February |

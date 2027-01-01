@@ -144,6 +144,14 @@ pub struct RefModelMeta {
 }
 
 impl RefModelMeta {
+    /// Whether `subtract` can use an image with this header.
+    pub fn covers(&self, m: &RomanMeta) -> bool {
+        (m.nx, m.ny) == (self.nx, self.ny)
+            && m.filter == self.filter
+            && m.instrument == self.instrument
+            && align_wcs(&m.wcs, self.points, self.sky, &m.name).is_ok_and(|a| a.near(self.nx))
+    }
+
     fn radii(&self) -> Radii {
         Radii { ap: self.r_ap, inner: self.r_in, outer: self.r_out }
     }

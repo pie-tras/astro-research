@@ -1,6 +1,7 @@
 //! Download public images: Roman level 2 from STScI's bucket on AWS, ZTF from IRSA.
 
 use crate::asdf;
+use crate::frame::{self, RomanMeta};
 use anyhow::{Context, Result, ensure};
 use gaiaphot::remote::{get, get_range, in_io_pool};
 use rayon::prelude::*;
@@ -26,10 +27,36 @@ fn list(prefix: &str) -> Result<Vec<String>> {
 /// Calibrated images of one Roman program, detector and filter whose name starts with `prefix`, every `every`-th one.
 /// Keeps the science, quality and error planes, which are the first half of each file.
 pub fn roman(program: &str, prefix: &str, detector: &str, filter: &str, every: usize, limit: usize, dir: &Path) -> Result<Vec<PathBuf>> {
-    let tail = format!("_{}_{}_cal.asdf", detector.to_lowercase(), filter.to_lowercase());
-    let keys = list(&format!("roman/public/{program}/L2/{prefix}"))?;
-    let keys: Vec<_> = keys.iter().filter(|k| k.ends_with(&tail)).step_by(every.max(1)).take(limit).collect();
+    let keys = roman_keys(program, prefix, detector, filter)?;
+    let keys: Vec<&str> = keys.iter().map(String::as_str).step_by(every.max(1)).take(limit).collect();
     ensure!(!keys.is_empty(), "no level 2 images of program {program} match");
+    roman_files(&keys, dir)
+}
+
+/// Names in the bucket of all calibrated images of one program, detector and filter.
+pub fn roman_keys(program: &str, prefix: &str, detector: &str, filter: &str) -> Result<Vec<String>> {
+    let tail = format!("_{}_{}_cal.asdf", detector.to_lowercase(), filter.to_lowercase());
+    let mut keys = list(&format!("roman/public/{program}/L2/{prefix}"))?;
+    keys.retain(|k| k.ends_with(&tail));
+    Ok(keys)
+}
+
+/// Headers of images in the bucket, without their pixels.
+pub fn roman_headers(keys: &[String]) -> Result<Vec<RomanMeta>> {
+    let one = |k: &String| -> Result<RomanMeta> {
+        let url = format!("{ROMAN}{k}");
+        let (mut head, _) = get_range(&url, "0-99999")?;
+        if asdf::tree_end(&head).is_err() {
+            head = get_range(&url, "0-5999999")?.0;
+        }
+        let tree = asdf::parse_yaml(std::str::from_utf8(&head[..asdf::tree_end(&head)?])?)?;
+        frame::roman_meta_from_tree(&tree, k.rsplit('/').next().unwrap().to_string())
+    };
+    in_io_pool(|| keys.par_iter().map(|k| one(k).with_context(|| k.clone())).collect())
+}
+
+/// Download images of the bucket, unless they are in `dir` already.
+pub fn roman_files(keys: &[&str], dir: &Path) -> Result<Vec<PathBuf>> {
     std::fs::create_dir_all(dir)?;
     in_io_pool(|| {
         keys.par_iter()
