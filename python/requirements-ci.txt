@@ -1,4 +1,4 @@
-# Offline Python parity validation dependencies for ./scripts/ci.sh --python
+# Offline Python parity and unit-test dependencies for ./scripts/ci.sh --python
 numpy
 scipy
 astropy
@@ -8,3 +8,6 @@ pyarrow
 matplotlib
 pandas
 pillow
+pyyaml
+h5py
+numba

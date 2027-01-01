@@ -115,7 +115,7 @@ Agreed on 1 January 2027. Two dates set the order: the end of the Gaia run and t
 | 3 | After Gaia: export, bright-star step, rank the events. Then the [`changes`](changes.md) pass: eclipses that stop, stars that vanish | Mid-January |
 | 4 | Merge PR #77 (binary lenses) when the Gaia run has ended and step 2 gives a believable false-alarm rate. Use it on Roman first | Before 12 February |
 | 5 | Follow Roman's first bulge season as its images appear, starting with a few detectors | From 12 February |
-| 6 | Small repairs: unused tests into `scripts/ci.sh`, stale libraries in `python/` | In between |
+| 6 | Small repairs: unused tests into `scripts/ci.sh`, stale libraries in `python/`, post-run helper tests (`bright_stars.py`, `quiet_dips.py`) | Done |
 | 7 | Transit detrending, then a benchmark on TESS or Kepler planets. In the LMC, `wfi05` and `wfi09` at most, since others have searched all 18 detectors | Later |
 | - | LIGO and gravitational collapse: [parked](naked-singularities.md#steps-and-when-to-stop) | When someone publishes a signal shape |
 
@@ -127,7 +127,7 @@ A full season is about 190 TB, so it will not be searched whole. What one detect
 
 The order of 29 December 2026, with what has been done. Each step is useful by itself.
 
-1. **Automatic checks — Done locally (PR #19):** `./scripts/ci.sh` runs Clippy, Rust tests, doc links, and offline parity checks; GH Actions automatic triggers are paused on quota.
+1. **Automatic checks — Done locally (PR #19, hardened):** `./scripts/ci.sh` runs Clippy, Rust tests, doc/findings links, GCP runner shell tests, and all offline Python parity & unit suites with `PYTHONSAFEPATH=1` guarding against stale `python/*.so` files; GH Actions automatic triggers are paused on quota.
 2. **Gaia events in the viewer — Mostly done:** `eventview --store` opens linked events (`PR #12`); light curves without images open too, up to 20,000 events. Open: several bands at once, more events, and saving verdicts.
 3. **A 1% Gaia run — Done:** `335` files searched by both `survey` and `changes` ([rare-events.md](rare-events.md), [changes.md](changes.md)), and northern dips cross-checked against ZTF DR24 ([ztf.md](ztf.md)).
 4. **Full Gaia run — Active (Spot GCP):** Running on GCP Spot VM via [gcp-gaia.md](gcp-gaia.md); the binary lens search (PR #77) waits for it to end.

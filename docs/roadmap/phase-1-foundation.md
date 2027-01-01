@@ -7,7 +7,7 @@ Lomb-Scargle power, `--band` self-vetting, TPV export, the opposite-sky guard, d
 slow variables, diagonal dithers, the ZTF download, the ephemeris check, `relative` curves without a sources table, the
 Gaia epoch test, the debug viewer test, **PR #28** (`Local::put` unique `(pid, seq)` temp staging), `vet()` on synthetic dips in `survey`, **PR #52** (clustered-eclipse dither-step fix in `diffphot/src/phase.rs`), **PR #53** (bright-star same-row readout filter), **PR #55** (missed-dither event retention), `./setup-python`, and `py.detach` in `photdata.read_ztf`.
 
-**Newly diagnosed in the [1 Jan 2027 audit](../audit.md#full-project-audit-1-january-2027-commit-54c0be7):** `scripts/ci.sh` can test a stale library left in `python/` instead of the one it just built (`sys.path[0]`), which probably explains a reported failure of `diffphot_validate.py --synthetic` (it passes on a fresh build); 10 existing offline test suites and the critical GCP post-run helpers (`bright_stars.py`, `quiet_dips.py`) are not yet wired into `scripts/ci.sh`.
+**Resolved from the [1 Jan 2027 audit](../audit.md#full-project-audit-1-january-2027-commit-54c0be7):** `scripts/ci.sh` now sets `PYTHONSAFEPATH=1` (`-P`) and asserts PyO3 imports come from `$TMP_PY` so stale `python/*.so` files cannot shadow fresh builds, checks links across `findings/**/*.md`, and runs `scripts/test_gcp_gaia_run.sh`, `ztf_validate.py --synthetic`, all offline Python unit suites, and new fixture tests for `bright_stars.py` and `quiet_dips.py`.
 
 **Recommended execution order:** `P1.1`, `P1.2`, and `P1.3` can proceed in parallel as focused bug-fix PRs; `P1.4` locks them in with CI; `P1.5` hardens and packages Python bindings; `P1.6` performs structural refactoring (PRs #11 and #12 have landed).
 
@@ -150,8 +150,8 @@ Gaia epoch test, the debug viewer test, **PR #28** (`Local::put` unique `(pid, s
 - Added `scripts/ci.sh` as the single local/CI entry point running:
   1. `cargo clippy --workspace --all-targets -- -D warnings -A clippy::neg_cmp_op_on_partial_ord`
   2. `cargo test --workspace` (supports `--release` for fast `eventview` window tests; uses Mesa `lavapipe` headlessly on Linux)
-  3. Relative Markdown link verification across `README.md` and `docs/**/*.md`
-  4. Offline Python parity checks (`validate.py --synthetic`, `photdata_validate.py --synthetic`, `diffphot_validate.py --synthetic`, `lens_validate.py --fast` with `python/requirements-ci.txt`, requiring zero ESA/MAST/IRSA network downloads).
+  3. Relative Markdown link verification across `README.md`, `docs/**/*.md`, and `findings/**/*.md`, plus the GCP Spot runner shell suite (`scripts/test_gcp_gaia_run.sh`)
+  4. Offline Python parity & unit checks (`validate.py --synthetic`, `photdata_validate.py --synthetic`, `diffphot_validate.py --synthetic`, `ztf_validate.py --synthetic`, `lens_validate.py --fast`, `visuals/test_visuals.py`, `scripts/test_gcp_auto_restart.py`, post-run `test_bright_stars.py`/`test_quiet_dips.py`, and all offline `python/test_*.py` suites with `python/requirements-ci.txt` and `PYTHONSAFEPATH=1` guarding against stale `python/*.so` files, requiring zero ESA/MAST/IRSA network downloads).
 - Added `.github/workflows/ci.yml` invoking `./scripts/ci.sh`, with **`push` and `pull_request` triggers commented out for now** (`workflow_dispatch` only) while GitHub Actions minutes are exhausted. Run `./scripts/ci.sh` locally until minutes renew, then uncomment those triggers.
 - Cleaned up existing workspace Clippy warnings across all 10 crates.
 - Remaining in `P1.4`: add a repository `LICENSE` file (MIT / Apache-2.0).

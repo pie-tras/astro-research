@@ -633,6 +633,10 @@ def rows_apart(path, apart):
     return kept
 
 
+def joint_memo(work, a):
+    return work / f"joint_{'blind' if a.blind else 'real'}_{'_'.join(map(str, a.season))}_{a.threshold:g}_m{a.most}_s{a.spacing:g}_f{a.floor:g}.jsonl"
+
+
 def joint(work, body, a):
     seasons, start = [Season.load(work, y) for y in a.season], time.time()
     f = Family(body, seasons[0], step=a.spacing)
@@ -647,14 +651,17 @@ def joint(work, body, a):
 
     def sky(maps, shift=(0, 0), only=None):
         b, g = f.scan(seasons[0], a.floor, maps[0], shift)
+        best_first = float(b.max()) if len(b) else -9.0
         k = np.where(b > a.threshold)[0]
+        if not len(k):
+            return (-9.0, None, None, 0, best_first)
         k = k[np.argsort(-b[k])][:6000]
         p = np.array([f.path(i, g[i]) for i in k]).reshape(len(k), -1)
         k = rows_apart(p, 1.5)[: a.most]
         found = [follow.best(p[i], maps, shift) for i in k]
-        return (*max(found, key=lambda x: x[0], default=(-9.0, None, None)), len(k), float(b.max()))
+        return (*max(found, key=lambda x: x[0], default=(-9.0, None, None)), len(k), best_first)
 
-    memo = work / f"joint_{'blind' if a.blind else 'real'}_{'_'.join(map(str, a.season))}_{a.threshold:g}.jsonl"
+    memo = joint_memo(work, a)
     done = dict(json.loads(x) for x in memo.read_text().splitlines()) if memo.exists() else {}
 
     def once(name, make):
@@ -670,15 +677,17 @@ def joint(work, body, a):
     won = None
     if not a.blind:
         won = once("real", lambda: sky([s.maps for s in seasons]))
-        print(f"best joint score {won[0]:.2f}; " + ", ".join(f"{s.year} {v:.2f}" for s, v in zip(seasons, won[2])) + f"; {won[3]} paths followed; {time.time() - start:.0f} s", flush=True)
-        true = [body.path(won[1], s)[0] for s in seasons]
-        table = pd.DataFrame([x for s, p in zip(seasons, true) for x in s.values(p)])
-        for n, q in (("g", table[table.band == "g"]), ("riz", table[table.band != "g"])):
-            print(f"  {n} alone {(q.snr * q.expected).sum() / np.sqrt((q.expected**2).sum()):.2f} from {len(q)} images")
-        table.round(4).to_csv(work / "joint_images.csv", index=False)
-        save(work, "joint", dict(score=won[0], each=won[2], orbit=won[1], seasons=a.season))
-        for s, p in zip(seasons, true):  # from here on without the best path, so that it cannot be found again
-            s.maps = s.masked(p)
+        by_season = ", ".join(f"{s.year} {v:.2f}" for s, v in zip(seasons, won[2] or []))
+        print(f"best joint score {won[0]:.2f}" + (f"; {by_season}" if by_season else "") + f"; {won[3]} paths followed; {time.time() - start:.0f} s", flush=True)
+        if won[1] is not None:
+            true = [body.path(won[1], s)[0] for s in seasons]
+            table = pd.DataFrame([x for s, p in zip(seasons, true) for x in s.values(p)])
+            for n, q in (("g", table[table.band == "g"]), ("riz", table[table.band != "g"])):
+                print(f"  {n} alone {(q.snr * q.expected).sum() / np.sqrt((q.expected**2).sum()):.2f} from {len(q)} images")
+            table.round(4).to_csv(work / "joint_images.csv", index=False)
+            save(work, "joint", dict(score=won[0], each=won[2], orbit=won[1], seasons=a.season))
+            for s, p in zip(seasons, true):  # from here on without the best path, so that it cannot be found again
+                s.maps = s.masked(p)
     blank = [s.maps for s in seasons]
     rng, control = np.random.default_rng(3), []
     for n in range(a.controls):
@@ -688,7 +697,7 @@ def joint(work, body, a):
             print(f"  {n + 1} shifted skies: best {max(c[0] for c in control):.2f}, usual {np.median([c[0] for c in control]):.2f}, "
                   f"{np.median([c[3] for c in control]):.0f} paths followed; {time.time() - start:.0f} s", flush=True)
     high = max((c[0] for c in control), default=0)
-    if won:
+    if won and won[1] is not None:
         print(f"{sum(c[0] >= won[0] for c in control)} of {len(control)} shifted skies as high, best {high:.2f}", flush=True)
     aside = (0, 100) if a.blind else (0, 0)  # so that the real sky stays unseen
     for brighter in (0, 0.3):
@@ -701,7 +710,7 @@ def joint(work, body, a):
             got.append((round(x[0], 1), [round(v, 1) for v in x[2] or []], bool(near and x[0] > high), round(float(np.sqrt(sum(s.score(p[None])[0, 1] for s, p in zip(seasons, there)))), 1)))
         if got:
             print(f"planted at r {config(work)['mag'] - brighter:.2f}: {sum(g[2] for g in got)} of {len(got)} found; (score, by season, found, expected): {got}; {time.time() - start:.0f} s", flush=True)
-    if won:
+    if won and won[1] is not None:
         save(work, "joint", dict(score=won[0], each=won[2], orbit=won[1], control=[c[0] for c in control], seasons=a.season))
 
 

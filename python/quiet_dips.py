@@ -172,15 +172,21 @@ def main():
         p.add_argument("--" + name.replace("_", "-"), type=type(value), default=value, help="default %(default)s")
     a = p.parse_args()
     limits = {k: getattr(a, k) for k in LIMITS}
-    events = sorted((a.run / "store/events/gaia_dr4").glob("*.parquet"))
+    events = sorted((a.run / "store/events/gaia_dr4").glob("[!._]*.parquet"))
     done = [f for f in events if Path(str(f).replace("/events/", "/measurements/")).exists()]
     if not done:
         p.error(f"no finished sections with light curves in {a.run}")
     rows, count = [], collections.Counter()
-    with Pool(a.threads) as pool:
-        for r, c in pool.imap_unordered(section, [(f, limits) for f in done], chunksize=4):
+    jobs = [(f, limits) for f in done]
+    if a.threads <= 1:
+        for r, c in map(section, jobs):
             rows += r
             count += c
+    else:
+        with Pool(a.threads) as pool:
+            for r, c in pool.imap_unordered(section, jobs, chunksize=4):
+                rows += r
+                count += c
     rows.sort(key=lambda r: (r["grade"], -r["depth"] / max(r["scatter"], 1e-4)))
     with open(a.out, "w", newline="") as f:
         w = csv.DictWriter(f, rows[0].keys() if rows else ["source_id"])
