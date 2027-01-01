@@ -1,5 +1,5 @@
 //! Second-stage screening for anomalous microlensing: binary / planetary caustics,
-//! localized substructure, and time-varying-mass (truncated) lenses, separated from
+//! and localized substructure, separated from
 //! single-peak flares, multi-peak complex flares, and variable stars.
 //!
 //! Runs after [`crate::lens::classify`] only on isolated brightenings whose baseline
@@ -13,30 +13,9 @@ use rayon::prelude::*;
 
 /// Maximum physical flare rise-to-decay ratio. Real TESS 2-min flares and MOA-II
 /// novae/flares called `flare` stay below ~3.8; allowing `rise = 10..20` lets a
-/// backwards slow-rise/sharp-drop curve (truncated lens or fold-caustic exit) pass
+/// backwards slow-rise/sharp-drop curve (a fold-caustic exit) pass
 /// as a flare.
 pub const DEFAULT_MAX_FLARE_RISE: f64 = 3.5;
-
-/// Physical magnification of a point lens whose mass drops smoothly from 1 to `f_rem`:
-/// `m(t) = f_rem + (1 - f_rem) / (1 + exp((t - t_drop) / tau_drop))`,
-/// scaling `u_eff(t) = hypot((t - t0) / te, u0) / sqrt(m(t))`.
-pub fn mass_drop_magnification(
-    t: f64,
-    t0: f64,
-    te: f64,
-    u0: f64,
-    t_drop: f64,
-    tau_drop: f64,
-    f_rem: f64,
-) -> f64 {
-    let arg = ((t - t_drop) / tau_drop.max(1e-9)).clamp(-60.0, 60.0);
-    let m = f_rem + (1.0 - f_rem) / (1.0 + arg.exp());
-    if m <= 1e-8 {
-        return 1.0;
-    }
-    let u = ((t - t0) / te).hypot(u0) / m.sqrt();
-    lens::point(u.max(1e-12))
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnomalousVerdict {
@@ -49,9 +28,6 @@ pub enum AnomalousVerdict {
     /// Isolated brightening on a quiet baseline with binary/planetary caustic or
     /// localized substructure on a Paczynski envelope that beats single and double flares.
     AnomalousLens,
-    /// Isolated brightening whose smooth Paczynski rise drops sharply / truncates
-    /// (time-varying lens mass), beating single lens and physical single/double flares.
-    MassDropLens,
     /// Single physical stellar flare (`rise <= max_flare_rise`).
     Flare,
     /// Multi-peak / complex stellar flare better described by two overlapping physical flares.
@@ -69,7 +45,6 @@ impl AnomalousVerdict {
             Self::Variable => "variable",
             Self::SingleLens => "single_lens",
             Self::AnomalousLens => "anomalous_lens",
-            Self::MassDropLens => "mass_drop_lens",
             Self::Flare => "flare",
             Self::MultiFlare => "multi_flare",
             Self::Unclear => "unclear",
@@ -81,12 +56,14 @@ impl AnomalousVerdict {
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
     pub base: lens::Options,
-    /// BIC improvement over single-lens required to flag an event as anomalous or mass-drop.
+    /// BIC improvement over single-lens required to flag an event as anomalous.
     pub anomaly_margin: f64,
+    /// Points that must stand out by 3 sigma on their own during an anomalous lens.
+    pub min_clear_points: usize,
+    /// Largest unexplained share of the chi-squared when the misfit is above `base.max_misfit`.
+    pub max_left_over: f64,
     /// Upper bound on physical stellar flare rise-to-decay ratio.
     pub max_flare_rise: f64,
-    /// Maximum remnant mass fraction `f_rem` to classify an event as `MassDropLens`.
-    pub max_f_rem: f64,
 }
 
 impl Default for Options {
@@ -94,21 +71,11 @@ impl Default for Options {
         Self {
             base: lens::Options::default(),
             anomaly_margin: 25.0,
+            min_clear_points: 8,
+            max_left_over: 0.1,
             max_flare_rise: DEFAULT_MAX_FLARE_RISE,
-            max_f_rem: 0.75,
         }
     }
-}
-
-#[derive(Clone, Debug)]
-pub struct MassDropFit {
-    pub t0: f64,
-    pub te: f64,
-    pub u0: f64,
-    pub t_drop: f64,
-    pub tau_drop: f64,
-    pub f_rem: f64,
-    pub chi2: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -123,6 +90,12 @@ pub struct CausticFit {
     pub chi2: f64,
     /// True when the winning anomalous-lens shape used the double-horn + trough model.
     pub double_horn: bool,
+    /// Points in the event that stand out by 3 sigma or more on their own.
+    pub points: usize,
+    /// Chi-squared per point during the event, like [`lens::Report::misfit`].
+    pub misfit: f64,
+    /// Chi-squared during the event that the model leaves unexplained.
+    pub left_over: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -143,15 +116,13 @@ pub struct AnomalousReport {
     pub quiet_outside: bool,
     pub physical_flare_chi2: f64,
     pub double_flare: Option<DoubleFlareFit>,
-    pub mass_drop: Option<MassDropFit>,
     pub caustic: Option<CausticFit>,
     pub lens_bic: f64,
     pub flare_bic: f64,
-    pub mass_drop_bic: f64,
     pub caustic_bic: f64,
-    /// `flare_bic - min(mass_drop_bic, caustic_bic)`: positive favours anomalous lensing over single/double flares.
+    /// `flare_bic - caustic_bic`: positive favours anomalous lensing over single/double flares.
     pub anomaly_preference: f64,
-    /// `lens_bic - min(mass_drop_bic, caustic_bic)`: positive favours anomalous lensing over single-lens PSPL/FSPL.
+    /// `lens_bic - caustic_bic`: positive favours anomalous lensing over single-lens PSPL/FSPL.
     pub anomaly_gain: f64,
 }
 
@@ -780,80 +751,35 @@ fn fit_double_flare(
     }
 }
 
-// ---- Model 2: Time-varying-mass / truncated microlensing ----
-
-fn fit_mass_drop(d: &Data, thin: &Data, base: &Report, span: f64, ev_box: Option<(f64, f64)>) -> MassDropFit {
-    let best_b = base.best();
-    let t0_b = best_b.t0;
-    let te_b = best_b.te.clamp(1e-4, 0.5 * span);
-    let u0_b = best_b.u0.clamp(0.01, 1.8);
-    let ln_te_lo = (1e-6 * span).ln();
-    let ln_te_hi = (5.0 * span).ln();
-
-    // Parameters: [t0, ln(te), u0^2, (t_drop - t0)/te, ln(tau_drop / te), logit(f_rem)]
-    let decode = |p: &[f64; 6]| -> (f64, f64, f64, f64, f64, f64) {
-        let t0 = p[0];
-        let te = p[1].clamp(ln_te_lo, ln_te_hi).exp();
-        let u0 = p[2].clamp(1e-6, 4.0).sqrt();
-        let t_drop = t0 + p[3].clamp(-1.5, 2.0) * te;
-        let tau_drop = p[4].clamp(-5.5, -0.7).exp() * te;
-        let f_rem = 0.98 * sigmoid(p[5].clamp(-8.0, 4.0));
-        (t0, te, u0, t_drop, tau_drop, f_rem)
-    };
-
-    let eval = |data: &Data, p: &[f64; 6]| -> f64 {
-        let (t0, te, u0, t_drop, tau_drop, f_rem) = decode(p);
-        let shape: Vec<f64> = data
-            .t
-            .iter()
-            .map(|&t| mass_drop_magnification(t, t0, te, u0, t_drop, tau_drop, f_rem))
-            .collect();
-        let mut fl = Vec::new();
-        lens::solve(data, &shape, true, &mut fl)
-    };
-
-    let mut starts: Vec<[f64; 6]> = Vec::new();
-    // Seed both near PSPL t0 and shifted slightly later (since early truncation pulls apparent peak left).
-    for &(dt0_frac, drop_off) in &[(0.0, 0.25), (0.25, 0.0), (0.0, -0.15), (0.4, -0.25)] {
-        for &(ln_tau, logit_f) in &[(-3.2, -3.5), (-2.0, -1.2)] {
-            starts.push([t0_b + dt0_frac * te_b, te_b.ln(), u0_b * u0_b, drop_off, ln_tau, logit_f]);
-        }
-    }
-    if let Some((ep_mid, ep_span)) = ev_box {
-        let te_e = (0.35 * ep_span).clamp(1e-4, 0.5 * span);
-        starts.push([ep_mid, te_e.ln(), 0.12, 0.1, -3.0, -3.5]);
-        starts.push([ep_mid + 0.2 * te_e, te_e.ln(), 0.12, -0.1, -2.5, -2.0]);
-    }
-    // Also seed near a reversed-flare peak if the flare fit had a slow rise.
-    if base.flare.rise > 2.0 {
-        let te_f = (0.6 * base.flare.width * base.flare.rise).clamp(1e-4, 0.5 * span);
-        starts.push([base.flare.peak, te_f.ln(), 0.09, 0.05, -3.0, -3.5]);
-        starts.push([base.flare.peak + 0.2 * te_f, te_f.ln(), 0.09, -0.15, -3.5, -4.0]);
-    }
-
-    let mut scored: Vec<(f64, [f64; 6])> = starts.into_iter().map(|s| (eval(thin, &s), s)).collect();
-    scored.sort_by(|a, b| a.0.total_cmp(&b.0));
-    scored.truncate(4);
-
-    let mut best = (f64::INFINITY, scored[0].1);
-    for (_, s) in scored {
-        let te_s = s[1].clamp(ln_te_lo, ln_te_hi).exp();
-        let step = [0.25 * te_s, 0.35, 0.2 * s[2].max(0.05), 0.3, 0.5, 1.0];
-        let cand = nelder_mead(s, step, 240, |p| eval(thin, p));
-        if cand.0 < best.0 {
-            best = cand;
-        }
-    }
-    let te_best = best.1[1].clamp(ln_te_lo, ln_te_hi).exp();
-    let (_, p) = nelder_mead(best.1, [0.06 * te_best, 0.1, 0.05 * best.1[2].max(0.04), 0.08, 0.2, 0.4], 140, |p| {
-        eval(d, p)
-    });
-    let chi2 = eval(d, &p);
-    let (t0, te, u0, t_drop, tau_drop, f_rem) = decode(&p);
-    MassDropFit { t0, te, u0, t_drop, tau_drop, f_rem, chi2 }
+/// A measurement as the caustic model sees it.
+struct Point {
+    model_excess: f64,
+    /// Measured excess and residual, both in sigma.
+    excess: f64,
+    residual: f64,
 }
 
-// ---- Model 3: Paczynski envelope + localized anomaly (single bump/dip OR double-horn fold caustic) ----
+fn points_of<const M: usize>(each: &mut Vec<Point>, f: &[f64], w: &[f64], basis: &[[f64; M]], coeffs: &[f64; M]) {
+    for ((f, w), row) in f.iter().zip(w).zip(basis) {
+        let model_excess: f64 = (1..M).map(|c| coeffs[c] * row[c]).sum();
+        let excess = f - coeffs[0] * row[0];
+        each.push(Point { model_excess, excess: excess * w, residual: (excess - model_excess) * w });
+    }
+}
+
+/// Number of clear points, chi-squared per point and unexplained chi-squared during the event, which is
+/// where the model exceeds a tenth of its peak.
+fn quality(eval: impl Fn(&mut Vec<Point>) -> f64, unit: f64) -> (usize, f64, f64) {
+    let mut each = Vec::new();
+    eval(&mut each);
+    let top = each.iter().fold(0.0f64, |a, p| a.max(p.model_excess));
+    let inside: Vec<&Point> = each.iter().filter(|p| p.model_excess > 0.1 * top).collect();
+    let n = inside.len().max(1) as f64;
+    let chi2 = inside.iter().map(|p| p.residual * p.residual).sum::<f64>() / unit;
+    (inside.iter().filter(|p| p.excess > 3.0 * unit.sqrt()).count(), chi2 / n, (chi2 - n).max(0.0))
+}
+
+// ---- Model 2: Paczynski envelope + localized anomaly (single bump/dip OR double-horn fold caustic) ----
 
 /// Fit `PSPL + 1 localized Gaussian bump/dip` (5 nonlinear + 1 linear amp per band)
 /// and `PSPL + double-horn fold caustic + U-trough` (7 nonlinear + 3 non-negative linear amps per band),
@@ -889,7 +815,7 @@ fn fit_caustic_models(
     // ---- 3a: PSPL + 1 localized bump/dip (planetary / single caustic spike) ----
     // Params: [t0, ln(te), u0^2, (t1 - t0)/te, ln(w1 / te)]
     // Constrain w1 <= 0.30 * te so a negative dip on a wing cannot mimic a flare's steep rise.
-    let eval_one = |data: &Data, p: &[f64; 5]| -> f64 {
+    let eval_one = |data: &Data, p: &[f64; 5], mut each: Option<&mut Vec<Point>>| -> f64 {
         let t0 = p[0];
         let te = p[1].clamp(ln_te_lo, ln_te_hi).exp();
         let u0 = p[2].clamp(1e-6, 4.0).sqrt();
@@ -907,7 +833,7 @@ fn fit_caustic_models(
                 basis.push([1.0, a, g]);
             }
             // Col 1 (Paczynski host) non-negative; Col 2 (localized perturbation) signed.
-            let (mut c, coeffs) = solve_basis_band(&data.f[b[0]..b[1]], &data.w[b[0]..b[1]], &basis, 3, 0b01, least);
+            let (mut c, mut coeffs) = solve_basis_band(&data.f[b[0]..b[1]], &data.w[b[0]..b[1]], &basis, 3, 0b01, least);
             // Physical lensing floor: model must stay >= baseline (A >= 1) and Paczynski host must carry real flux.
             let host_peak = coeffs[1] * max_ex;
             if coeffs[2] < 0.0 {
@@ -917,6 +843,7 @@ fn fit_caustic_models(
                     // Fall back to non-negative bump.
                     let (c_pos, co_pos) = solve_basis_band(&data.f[b[0]..b[1]], &data.w[b[0]..b[1]], &basis, 3, 0b11, least);
                     c = c_pos;
+                    coeffs = co_pos;
                     if co_pos[1] * max_ex < 0.06 * (co_pos[1] * max_ex + co_pos[2].max(0.0)) {
                         c += 1e6;
                     }
@@ -926,6 +853,9 @@ fn fit_caustic_models(
                 c += 1e6;
             }
             chi2 += c;
+            if let Some(each) = each.as_deref_mut() {
+                points_of(each, &data.f[b[0]..b[1]], &data.w[b[0]..b[1]], &basis, &coeffs);
+            }
         }
         chi2
     };
@@ -950,21 +880,22 @@ fn fit_caustic_models(
     for s in starts1 {
         let te_s = s[1].clamp(ln_te_lo, ln_te_hi).exp();
         let step = [0.2 * te_s, 0.3, 0.2 * s[2].max(0.05), 0.25, 0.5];
-        let cand = nelder_mead(s, step, 180, |p| eval_one(thin, p));
+        let cand = nelder_mead(s, step, 180, |p| eval_one(thin, p, None));
         if cand.0 < best1.0 {
             best1 = cand;
         }
     }
     let te1_b = best1.1[1].clamp(ln_te_lo, ln_te_hi).exp();
     let (_, p1) = nelder_mead(best1.1, [0.05 * te1_b, 0.1, 0.05 * best1.1[2].max(0.04), 0.08, 0.2], 100, |p| {
-        eval_one(d, p)
+        eval_one(d, p, None)
     });
-    let chi2_one = eval_one(d, &p1);
+    let chi2_one = eval_one(d, &p1, None);
     let te1 = p1[1].clamp(ln_te_lo, ln_te_hi).exp();
     let u0_1 = p1[2].clamp(1e-6, 4.0).sqrt();
     let t1_1 = p1[0] + p1[3].clamp(-2.0, 2.0) * te1;
     let w1_1 = (p1[4].clamp(-4.5, 0.30f64.ln()).exp() * te1).max(1.5 * dt_min);
     let k_one = 5 + n_bands;
+    let quality_one = quality(|each| eval_one(d, &p1, Some(each)), unit);
     let bic_one = chi2_one / unit + k_one as f64 * n.ln();
 
     // ---- 3b: PSPL + Double-horn fold-caustic crossing + elevated U-trough ----
@@ -972,7 +903,7 @@ fn fit_caustic_models(
     // Entry horn has steep outer rise + 1/sqrt(dt) inner fold decay; exit horn has 1/sqrt(dt) inner
     // fold rise + steep outer cliff drop (opposite parity from a double stellar flare).
     // All 4 shape amplitudes [fs, c_horn1, c_horn2, c_trough] are strictly NON-NEGATIVE.
-    let eval_two = |data: &Data, p: &[f64; 7]| -> f64 {
+    let eval_two = |data: &Data, p: &[f64; 7], mut each: Option<&mut Vec<Point>>| -> f64 {
         let t0 = p[0];
         let te = p[1].clamp(ln_te_lo, ln_te_hi).exp();
         let u0 = p[2].clamp(1e-6, 4.0).sqrt();
@@ -1014,6 +945,9 @@ fn fit_caustic_models(
                 c += 1e6;
             }
             chi2 += c;
+            if let Some(each) = each.as_deref_mut() {
+                points_of(each, &data.f[b[0]..b[1]], &data.w[b[0]..b[1]], &basis, &coeffs);
+            }
         }
         chi2
     };
@@ -1048,7 +982,7 @@ fn fit_caustic_models(
     for s in starts2 {
         let te_s = s[1].clamp(ln_te_lo, ln_te_hi).exp();
         let step = [0.2 * te_s, 0.3, 0.2 * s[2].max(0.05), 0.25, 0.45, 0.5, 0.5];
-        let cand = nelder_mead(s, step, 220, |p| eval_two(thin, p));
+        let cand = nelder_mead(s, step, 220, |p| eval_two(thin, p, None));
         if cand.0 < best2.0 {
             best2 = cand;
         }
@@ -1058,9 +992,9 @@ fn fit_caustic_models(
         best2.1,
         [0.05 * te2_b, 0.1, 0.05 * best2.1[2].max(0.04), 0.08, 0.15, 0.2, 0.2],
         120,
-        |p| eval_two(d, p),
+        |p| eval_two(d, p, None),
     );
-    let chi2_two = eval_two(d, &p2);
+    let chi2_two = eval_two(d, &p2, None);
     let te2 = p2[1].clamp(ln_te_lo, ln_te_hi).exp();
     let u0_2 = p2[2].clamp(1e-6, 4.0).sqrt();
     let t_mid2 = p2[0] + p2[3].clamp(-1.8, 1.8) * te2;
@@ -1068,6 +1002,7 @@ fn fit_caustic_models(
     let w1_2 = (p2[5].clamp(-4.8, 0.28f64.ln()).exp() * te2).max(1.5 * dt_min);
     let w2_2 = (p2[6].clamp(-4.8, 0.28f64.ln()).exp() * te2).max(1.5 * dt_min);
     let k_two = 7 + 3 * n_bands;
+    let quality_two = quality(|each| eval_two(d, &p2, Some(each)), unit);
     let bic_two = chi2_two / unit + k_two as f64 * n.ln();
 
     if bic_two < bic_one {
@@ -1082,6 +1017,9 @@ fn fit_caustic_models(
                 w2: Some(w2_2),
                 chi2: chi2_two,
                 double_horn: true,
+                points: quality_two.0,
+                misfit: quality_two.1,
+                left_over: quality_two.2,
             },
             bic_two,
         )
@@ -1097,6 +1035,9 @@ fn fit_caustic_models(
                 w2: None,
                 chi2: chi2_one,
                 double_horn: false,
+                points: quality_one.0,
+                misfit: quality_one.1,
+                left_over: quality_one.2,
             },
             bic_one,
         )
@@ -1125,11 +1066,9 @@ pub fn classify(bands: &[Band], opt: Options) -> Option<AnomalousReport> {
             quiet_outside,
             physical_flare_chi2: f64::NAN,
             double_flare: None,
-            mass_drop: None,
             caustic: None,
             lens_bic,
             flare_bic,
-            mass_drop_bic: f64::INFINITY,
             caustic_bic: f64::INFINITY,
             anomaly_preference: 0.0,
             anomaly_gain: 0.0,
@@ -1160,11 +1099,9 @@ pub fn classify(bands: &[Band], opt: Options) -> Option<AnomalousReport> {
                 quiet_outside: false,
                 physical_flare_chi2: f64::NAN,
                 double_flare: None,
-                mass_drop: None,
                 caustic: None,
                 lens_bic,
                 flare_bic,
-                mass_drop_bic: f64::INFINITY,
                 caustic_bic: f64::INFINITY,
                 anomaly_preference: 0.0,
                 anomaly_gain: 0.0,
@@ -1188,11 +1125,9 @@ pub fn classify(bands: &[Band], opt: Options) -> Option<AnomalousReport> {
             base,
             quiet_outside: true,
             double_flare: None,
-            mass_drop: None,
             caustic: None,
             lens_bic,
             flare_bic,
-            mass_drop_bic: f64::INFINITY,
             caustic_bic: f64::INFINITY,
             anomaly_preference: flare_bic - lens_bic,
             anomaly_gain: 0.0,
@@ -1235,14 +1170,10 @@ pub fn classify(bands: &[Band], opt: Options) -> Option<AnomalousReport> {
     let double_flare_bic = bic(double_flare.chi2, 6 + n_bands);
     let flare_bic = phys_flare_bic.min(double_flare_bic);
 
-    let mass_drop = fit_mass_drop(&d, &thin, &base, span, ev_box);
-    let mass_drop_bic = bic(mass_drop.chi2, 6);
-
     let (caustic, caustic_bic) = fit_caustic_models(&d, &thin, &base, &res_peaks, &flux_peaks, span, unit, ev_box);
 
-    let best_anom_bic = mass_drop_bic.min(caustic_bic);
-    let anomaly_preference = flare_bic - best_anom_bic;
-    let anomaly_gain = lens_bic - best_anom_bic;
+    let anomaly_preference = flare_bic - caustic_bic;
+    let anomaly_gain = lens_bic - caustic_bic;
 
     let whole = match ep_hint {
         Some((ep_mid, ep_span)) => {
@@ -1253,26 +1184,29 @@ pub fn classify(bands: &[Band], opt: Options) -> Option<AnomalousReport> {
 
     // Decision logic: compare all competing physical families honestly in BIC.
     let single_flare_wins = phys_flare_bic + opt.base.margin < lens_bic
-        && phys_flare_bic + opt.base.margin < best_anom_bic
+        && phys_flare_bic + opt.base.margin < caustic_bic
         && phys_flare_bic <= double_flare_bic + opt.base.margin;
     let multi_flare_wins = double_flare_bic + opt.base.margin < phys_flare_bic
         && double_flare_bic + opt.base.margin < lens_bic
-        && double_flare_bic + opt.base.margin < best_anom_bic;
-
-    let mass_drop_valid = mass_drop.f_rem <= opt.max_f_rem
-        && mass_drop_bic + opt.anomaly_margin < lens_bic
-        && mass_drop_bic + opt.base.margin < flare_bic
-        && mass_drop_bic <= caustic_bic + opt.base.margin;
+        && double_flare_bic + opt.base.margin < caustic_bic;
 
     let caustic_valid = caustic_bic + opt.anomaly_margin < lens_bic
         && caustic_bic + opt.base.margin < flare_bic;
 
-    let verdict = if mass_drop_valid && mass_drop_bic <= caustic_bic {
-        if !whole { AnomalousVerdict::Unclear } else { AnomalousVerdict::MassDropLens }
-    } else if caustic_valid {
-        if !whole { AnomalousVerdict::Unclear } else { AnomalousVerdict::AnomalousLens }
-    } else if mass_drop_valid {
-        if !whole { AnomalousVerdict::Unclear } else { AnomalousVerdict::MassDropLens }
+    // A model that wins can still fit badly. A few odd points, a lens that lasts longer than the data, or
+    // much unexplained light are not a candidate. Bright events may keep some misfit: the shape is approximate.
+    let improvement = (base.chi2_constant - caustic.chi2) / unit;
+    let enough = caustic.points >= opt.min_clear_points;
+    let close = caustic.misfit <= opt.base.max_misfit || caustic.left_over <= opt.max_left_over * improvement;
+
+    let verdict = if caustic_valid {
+        if !whole || caustic.te > 0.5 * span || !enough {
+            AnomalousVerdict::Unclear
+        } else if !close {
+            AnomalousVerdict::OtherAnomaly
+        } else {
+            AnomalousVerdict::AnomalousLens
+        }
     } else if multi_flare_wins {
         AnomalousVerdict::MultiFlare
     } else if single_flare_wins && base.misfit <= opt.base.max_misfit && ep_hint.is_none() {
@@ -1280,21 +1214,13 @@ pub fn classify(bands: &[Band], opt: Options) -> Option<AnomalousReport> {
     } else if ep_hint.is_none() && base.verdict == Verdict::Lens && lens_bic + opt.base.margin < flare_bic {
         AnomalousVerdict::SingleLens
     } else if base.misfit > opt.base.max_misfit || ep_hint.is_some() {
-        // High-SNR complex event whose baseline is quiet: check if lensing still beats flares clearly.
-        if best_anom_bic + opt.base.margin < flare_bic && best_anom_bic < lens_bic {
-            if !whole {
-                AnomalousVerdict::Unclear
-            } else if mass_drop_bic < caustic_bic && mass_drop.f_rem <= opt.max_f_rem {
-                AnomalousVerdict::MassDropLens
-            } else {
-                AnomalousVerdict::AnomalousLens
-            }
-        } else if double_flare_bic + opt.base.margin < best_anom_bic.min(lens_bic) {
+        // Nothing fits well enough to name it.
+        if double_flare_bic + opt.base.margin < caustic_bic.min(lens_bic) {
             AnomalousVerdict::MultiFlare
         } else {
             AnomalousVerdict::OtherAnomaly
         }
-    } else if phys_flare_bic + opt.base.margin < lens_bic.min(best_anom_bic) {
+    } else if phys_flare_bic + opt.base.margin < lens_bic.min(caustic_bic) {
         AnomalousVerdict::Flare
     } else {
         AnomalousVerdict::Unclear
@@ -1306,15 +1232,84 @@ pub fn classify(bands: &[Band], opt: Options) -> Option<AnomalousReport> {
         quiet_outside: true,
         physical_flare_chi2: phys_flare_chi2,
         double_flare: Some(double_flare),
-        mass_drop: Some(mass_drop),
         caustic: Some(caustic),
         lens_bic,
         flare_bic,
-        mass_drop_bic,
         caustic_bic,
         anomaly_preference,
         anomaly_gain,
     })
+}
+
+/// Does the event have the same strength in another color, as lensing must?
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Color {
+    Agrees,
+    Differs,
+    /// Too faint, or not measured during the event.
+    Unknown,
+}
+
+impl Color {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Agrees => "agrees",
+            Self::Differs => "differs",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+/// Median flux, and errors stretched to match the scatter.
+fn level(b: &Band) -> Option<(f64, f64)> {
+    let middle = |mut v: Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v.get(v.len() / 2).copied()
+    };
+    let good = || b.flux.iter().zip(b.err).filter(|(f, e)| f.is_finite() && **e > 0.0);
+    let m = middle(good().map(|(f, _)| *f).collect())?;
+    let stretch = 1.4826 * middle(good().map(|(f, e)| ((f - m) / e).abs()).collect())?;
+    (m > 0.0).then_some((m, stretch.max(1.0)))
+}
+
+/// Compare the relative brightening in `others` with that in `main`, at the measurements of `main` that stand
+/// out by 3 sigma. Other light in the star's image can change the ratio, so half to double still agrees.
+pub fn color(main: &Band, others: &[Band]) -> Color {
+    const SAME_VISIT: f64 = 0.02; // days
+    let Some((m, s)) = level(main) else { return Color::Unknown };
+    let mut event: Vec<(f64, f64)> = (0..main.time.len())
+        .filter(|&i| main.flux[i] - m > 3.0 * s * main.err[i])
+        .map(|i| (main.time[i], main.flux[i] / m - 1.0))
+        .collect();
+    event.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut all = Color::Unknown;
+    for b in others {
+        let Some((m, s)) = level(b) else { continue };
+        let (mut xy, mut xx) = (0.0, 0.0);
+        for i in 0..b.time.len() {
+            let (y, e) = (b.flux[i] / m - 1.0, s * b.err[i] / m);
+            if !(y.is_finite() && e > 0.0) {
+                continue;
+            }
+            let k = event.partition_point(|x| x.0 < b.time[i]);
+            let near = event[k.saturating_sub(1)..(k + 1).min(event.len())].iter().min_by(|a, c| (a.0 - b.time[i]).abs().total_cmp(&(c.0 - b.time[i]).abs()));
+            if let Some(x) = near.filter(|x| (x.0 - b.time[i]).abs() < SAME_VISIT) {
+                xy += x.1 * y / (e * e);
+                xx += x.1 * x.1 / (e * e);
+            }
+        }
+        if xx <= 0.0 {
+            continue;
+        }
+        let (ratio, error) = (xy / xx, xx.sqrt().recip());
+        if ratio + 3.0 * error < 0.5 || ratio - 3.0 * error > 2.0 {
+            return Color::Differs;
+        }
+        if ratio > 3.0 * error && (0.5..=2.0).contains(&ratio) {
+            all = Color::Agrees;
+        }
+    }
+    all
 }
 
 /// Classify many stars in parallel.
@@ -1334,24 +1329,6 @@ mod tests {
             .map(|(i, &ti)| 100.0 * shape(ti) + 50.0 + ((i * 7919) % 101) as f64 / 45.0 - 1.11)
             .collect();
         (t, f, vec![1.0; n])
-    }
-
-    #[test]
-    fn mass_drop_limits_match_pspl_and_baseline() {
-        let a_full = mass_drop_magnification(1.0, 0.0, 1.0, 0.3, 0.2, 0.05, 1.0);
-        let a_ps = lens::point(1.0f64.hypot(0.3));
-        assert!((a_full - a_ps).abs() < 1e-14);
-        let a_late = mass_drop_magnification(2.0, 0.0, 1.0, 0.3, 0.0, 0.02, 0.0);
-        assert!((a_late - 1.0).abs() < 1e-12);
-    }
-
-    #[test]
-    fn classifies_mass_drop_lens_and_not_as_flare() {
-        let (t, f, e) = make_curve(2500, 0.02, |ti| mass_drop_magnification(ti, 25.0, 2.0, 0.2, 25.3, 0.12, 0.05));
-        let r = classify(&[Band { time: &t, flux: &f, err: &e }], Options::default()).unwrap();
-        assert_eq!(r.verdict, AnomalousVerdict::MassDropLens, "{r:?}");
-        let md = r.mass_drop.as_ref().unwrap();
-        assert!(md.f_rem < 0.25 && (md.t_drop - 25.3).abs() < 0.3, "{md:?}");
     }
 
     #[test]
@@ -1381,6 +1358,29 @@ mod tests {
         let r = classify(&[Band { time: &t, flux: &f, err: &e }], Options::default()).unwrap();
         assert!(r.quiet_outside, "{r:?}");
         assert_eq!(r.verdict, AnomalousVerdict::AnomalousLens, "{r:?}");
+    }
+
+    #[test]
+    fn a_few_odd_points_are_no_lens() {
+        let (t, mut f, e) = make_curve(100, 20.0, |_| 1.0);
+        for (i, x) in [(20, 14.0), (22, 9.0), (23, 30.0), (26, 12.0), (70, 8.0)] {
+            f[i] += x;
+        }
+        let r = classify(&[Band { time: &t, flux: &f, err: &e }], Options::default()).unwrap();
+        assert_ne!(r.verdict, AnomalousVerdict::AnomalousLens, "{r:?}");
+    }
+
+    #[test]
+    fn color_must_agree() {
+        let (t, f, e) = make_curve(100, 1.0, |ti| lens::point(((ti - 50.0) / 9.0).hypot(0.3)));
+        let main = Band { time: &t, flux: &f, err: &e };
+        let scaled: Vec<f64> = f.iter().map(|x| 0.4 * x).collect();
+        let flat: Vec<f64> = t.iter().map(|x| 60.0 + x % 2.0).collect();
+        let weak = vec![1e4; 100];
+        assert_eq!(color(&main, &[Band { time: &t, flux: &scaled, err: &e }]), Color::Agrees);
+        assert_eq!(color(&main, &[Band { time: &t, flux: &flat, err: &e }]), Color::Differs);
+        assert_eq!(color(&main, &[Band { time: &t, flux: &flat, err: &weak }]), Color::Unknown);
+        assert_eq!(color(&main, &[]), Color::Unknown);
     }
 
     #[test]

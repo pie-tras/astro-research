@@ -1,11 +1,11 @@
 """Validate anomalous microlensing screening across Levels 1-4:
 
-  Level 1 (Arithmetic): Rust vs Python mass-drop magnification, Witt 2L1S lens-equation
+  Level 1 (Arithmetic): Witt 2L1S lens-equation
                         residuals, finite-source IRS vs gaiaphot.lens_magnification.
   Level 2 (Recovery):   Roman GBTDS (12.1 min, 70 d) and Gaia DR4 sparse multi-year cadence
                         synthetic populations: 1L1S planets, 2L1S binary caustics, 2L1S
-                        planetary anomalies, time-varying-mass (truncated) lenses, caustic
-                        echoes, single/multi-peak flares, periodic variables, and pure noise.
+                        planetary anomalies, invented multi-spike lenses,
+                        single/multi-peak flares, periodic variables, and pure noise.
   Level 3 (Known):      Optional --real benchmark on real MOA-II binary/single/variable/nova
                         curves (data/moa) and real TESS 2-min & 12-min flares (data/tess).
   Level 4 (Nulls):      Pure-noise false-alarm rate and multi-peak flare contamination rate.
@@ -35,7 +35,6 @@ BASE_VERDICTS = ("lens", "flare", "unclear", "neither", "nothing")
 ANOM_VERDICTS = (
     "single_lens",
     "anomalous_lens",
-    "mass_drop_lens",
     "flare",
     "multi_flare",
     "unclear",
@@ -137,31 +136,18 @@ def make_roman_suite(n_per_class: int, seed: int):
             out.append(_add_noise(t, a - 1.0, rng))
         return out
 
-    def gen_mass_drop():
-        out = []
-        for _ in range(n_per_class):
-            te = 10 ** rng.uniform(np.log10(0.2), np.log10(5.0))
-            u0 = rng.uniform(0.05, 0.65)
-            t0 = rng.uniform(18.0, 52.0)
-            t_drop = t0 + rng.uniform(-0.25, 0.5) * te
-            tau_drop = rng.uniform(0.015, 0.18) * te
-            f_rem = rng.uniform(0.0, 0.45)
-            ex = sim.mass_drop_magnification(t, t0, te, u0, t_drop, tau_drop, f_rem) - 1.0
-            out.append(_add_noise(t, ex, rng))
-        return out
-
-    def gen_caustic_echo():
+    def gen_multi_spike():
         out = []
         for _ in range(n_per_class):
             te = 10 ** rng.uniform(np.log10(0.3), np.log10(5.0))
             u0 = rng.uniform(0.1, 0.6)
             t0 = rng.uniform(18.0, 52.0)
-            t_echo = t0 + rng.uniform(-0.4, 0.4) * te
-            dt_echo = rng.uniform(0.02, 0.12) * te
+            t_spike = t0 + rng.uniform(-0.4, 0.4) * te
+            dt_spike = rng.uniform(0.02, 0.12) * te
             peak_ps = sim.pspl_point(np.array([u0]))[0] - 1.0
-            amp_echo = rng.uniform(0.25, 1.2) * peak_ps
+            amp_spike = rng.uniform(0.25, 1.2) * peak_ps
             n_e = int(rng.integers(1, 4))
-            ex = sim.caustic_echo_magnification(t, t0, te, u0, t_echo, dt_echo, amp_echo, n_echoes=n_e) - 1.0
+            ex = sim.multi_spike_magnification(t, t0, te, u0, t_spike, dt_spike, amp_spike, n_spikes=n_e) - 1.0
             out.append(_add_noise(t, ex, rng))
         return out
 
@@ -207,8 +193,7 @@ def make_roman_suite(n_per_class: int, seed: int):
         ("1L1S planet", gen_single()),
         ("2L1S binary caustic", gen_binary_caustic()),
         ("2L1S planetary anom", gen_planetary()),
-        ("Mass-drop / trunc", gen_mass_drop()),
-        ("Caustic-echo lens", gen_caustic_echo()),
+        ("Multi-spike lens", gen_multi_spike()),
         ("Single flare", gen_single_flare()),
         ("Multi-peak flare", gen_multi_flare()),
         ("Periodic variable", gen_periodic()),
@@ -263,20 +248,6 @@ def make_gaia_suite(n_per_class: int, seed: int):
             out.append(_add_noise(t, a - 1.0, rng, 3.0, 4.5))
         return out
 
-    def gen_md():
-        out = []
-        for _ in range(n_per_class):
-            t = _gaia_times(rng)
-            te = rng.uniform(45.0, 150.0)
-            u0 = rng.uniform(0.08, 0.55)
-            t0 = rng.uniform(350.0, 1650.0)
-            t_drop = t0 + rng.uniform(-0.2, 0.4) * te
-            tau_drop = rng.uniform(0.02, 0.15) * te
-            f_rem = rng.uniform(0.0, 0.4)
-            ex = sim.mass_drop_magnification(t, t0, te, u0, t_drop, tau_drop, f_rem) - 1.0
-            out.append(_add_noise(t, ex, rng, 3.0, 4.5))
-        return out
-
     def gen_fl():
         out = []
         for _ in range(n_per_class):
@@ -297,7 +268,6 @@ def make_gaia_suite(n_per_class: int, seed: int):
     return [
         ("Gaia 1L1S long lens", gen_1l()),
         ("Gaia 2L1S binary", gen_2l()),
-        ("Gaia Mass-drop", gen_md()),
         ("Gaia Outburst/flare", gen_fl()),
         ("Gaia Pure noise", gen_noise()),
     ]
@@ -305,7 +275,7 @@ def make_gaia_suite(n_per_class: int, seed: int):
 
 def print_anomalous_table(title: str, groups, difference_flux: bool = False):
     print(f"\n=== {title} ===")
-    hdr = f"{'Class':<22} {'n':>4} | {'1L1S':>6} {'AnomL':>6} {'MDrop':>6} | {'AnyL':>6} | {'Flare':>6} {'MFlr':>6} {'Uncl':>6} {'OthA':>6} {'Var':>6} {'Noth':>6} | {'ms/st':>5}"
+    hdr = f"{'Class':<22} {'n':>4} | {'1L1S':>6} {'AnomL':>6} | {'AnyL':>6} | {'Flare':>6} {'MFlr':>6} {'Uncl':>6} {'OthA':>6} {'Var':>6} {'Noth':>6} | {'ms/st':>5}"
     print(hdr)
     print("-" * len(hdr))
     summary = {}
@@ -316,13 +286,12 @@ def print_anomalous_table(title: str, groups, difference_flux: bool = False):
         cnt = collections.Counter(r["verdict"] for r in reps if r)
         n = max(len(curves), 1)
         p = lambda k: 100.0 * cnt[k] / n
-        any_l = p("single_lens") + p("anomalous_lens") + p("mass_drop_lens")
+        any_l = p("single_lens") + p("anomalous_lens")
         summary[name] = {v: cnt[v] / n for v in ANOM_VERDICTS}
         summary[name]["any_lens"] = any_l / 100.0
-        summary[name]["anom_or_md"] = (cnt["anomalous_lens"] + cnt["mass_drop_lens"]) / n
         print(
             f"{name:<22} {len(curves):>4} | "
-            f"{p('single_lens'):5.1f}% {p('anomalous_lens'):5.1f}% {p('mass_drop_lens'):5.1f}% | "
+            f"{p('single_lens'):5.1f}% {p('anomalous_lens'):5.1f}% | "
             f"{any_l:5.1f}% | "
             f"{p('flare'):5.1f}% {p('multi_flare'):5.1f}% {p('unclear'):5.1f}% "
             f"{p('other_anomaly'):5.1f}% {p('variable'):5.1f}% {p('nothing'):5.1f}% | "
@@ -378,13 +347,6 @@ def run_real_benchmarks():
 
 def verify_rust_parity() -> int:
     failures = sim.verify_level1()
-    t = np.linspace(-5.0, 5.0, 1001)
-    py_a = sim.mass_drop_magnification(t, 0.2, 1.3, 0.25, 0.5, 0.08, 0.2)
-    rs_a = gaiaphot.mass_drop_magnification(t, 0.2, 1.3, 0.25, 0.5, 0.08, 0.2)
-    err = float(np.max(np.abs(py_a - rs_a)))
-    ok = err < 1e-13
-    failures += int(not ok)
-    print(f"{'ok  ' if ok else 'FAIL'} {'Rust vs Python mass_drop_magnification':<62} err={err:.2e} (lim 1.0e-13)")
     a0 = float(gaiaphot.lens_magnification(np.array([0.0]), 0.15, 0.36, False)[0])
     ae = float(gaiaphot.lens_magnification(np.array([1e-7]), 0.15, 0.36, False)[0])
     err0 = abs(a0 / ae - 1.0) if np.isfinite(a0) else np.inf
@@ -414,8 +376,7 @@ if __name__ == "__main__":
         ("1L1S called single_lens >= 90%", res["1L1S planet"]["single_lens"] >= 0.90),
         ("2L1S binary caustic caught as any lens >= 75%", res["2L1S binary caustic"]["any_lens"] >= 0.75),
         ("2L1S planetary caught as any lens >= 85%", res["2L1S planetary anom"]["any_lens"] >= 0.85),
-        ("Mass-drop caught as mass_drop/any lens >= 80%", res["Mass-drop / trunc"]["any_lens"] >= 0.80),
-        ("Caustic-echo caught as any lens >= 85%", res["Caustic-echo lens"]["any_lens"] >= 0.85),
+        ("Multi-spike caught as any lens >= 85%", res["Multi-spike lens"]["any_lens"] >= 0.85),
         ("Single flare lens false positive <= 2%", res["Single flare"]["any_lens"] <= 0.02),
         ("Multi-peak flare lens false positive <= 12%", res["Multi-peak flare"]["any_lens"] <= 0.12),
         ("Periodic variable lens false positive <= 2%", res["Periodic variable"]["any_lens"] <= 0.02),

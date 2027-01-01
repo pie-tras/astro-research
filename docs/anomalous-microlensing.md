@@ -1,186 +1,171 @@
-# Anomalous microlensing: binary caustics, mass-drop lenses, and relativistic-collapse limits
+# Anomalous microlensing: lenses that are two bodies
 
-**Validated (Levels 1–4); offline post-processing screen isolated from `survey`.**
+**Status: on hold until the full Gaia run has finished. Main target: Roman.** It reads saved light curves and changes nothing in `survey`.
 
-`gaiaphot anomalous-microlens` runs a second-stage physical model comparison on top of the single-lens baseline ([microlensing.md](microlensing.md)) to recover **binary and planetary caustic crossings**, **time-varying-mass / truncated lensing events**, and **caustic-echo substructure**, while separating them from single-peak flares, multi-peak flares, and repeating variable stars.
+`gaiaphot anomalous-microlens` is a second step after the [single-lens fit](microlensing.md). It finds **binary lenses**: two stars, or a star with a planet, that brighten a star behind them in a shape with extra peaks. The single-lens fit throws most of these away: of 72 real binary lenses found by MOA-II it recovers 12.5%, this step 70.8%.
 
 ```sh
-# Saved Gaia DR4 full-run light curves (common measurements table, G band alone)
-gaiaphot anomalous-microlens store/measurements/part-00000.parquet --bands G --only-events --out anom.parquet
-
-# Difference-image photometry (Roman diffphot / MOA-II)
+# Difference images (Roman diffphot, MOA-II)
 gaiaphot anomalous-microlens flux.parquet --bands F146 --difference-flux --only-events --out anom.csv
+
+# Gaia DR4: find in G, then ask BP and RP for the same brightening
+gaiaphot anomalous-microlens store/measurements/part-00000.parquet --bands G --color-bands BP,RP --only-events --out anom.parquet
 ```
 
-From Rust use `gaiaphot::anomalous_lens::classify` / `classify_all`; from Python use `gaiaphot.anomalous_microlens` and `gaiaphot.mass_drop_magnification`.
+From Rust use `gaiaphot::anomalous_lens::classify` / `classify_all` and `color`; from Python use `gaiaphot.anomalous_microlens`.
 
----
+## 1. What it is for
 
-## 1. Search goal and scientific motivation
+| Target | What the light curve shows |
+| --- | --- |
+| Two stars, or a dark remnant with a star | Two sharp peaks with a raised floor between them, on top of a smooth rise and fall |
+| A star with a planet | A smooth rise and fall with one short bump or dip |
 
-The baseline single-lens classifier ([microlensing.md](microlensing.md)) fits only a symmetric single-lens Paczyński / finite-source curve against one empirical flare template. That design works well for isolated free-floating planets (`1L1S`), but it leaves two major blind spots across both Roman and Gaia DR4:
-
-1. **Binary and planetary caustics (`2L1S`) are buried in `neither`.** In the repository's own MOA-II benchmark ([microlensing.md#real-light-curves](microlensing.md#real-light-curves)), **55 of 71** real binary lenses ended up as `neither` (mixed in with variable stars) and **5** were misclassified as flares, leaving only **12.7%** recovered as lensing. Bound exoplanets, binary stars, and compact-object (white-dwarf, neutron-star, black-hole) binary lenses are therefore largely discarded.
-2. **Rapidly truncated / mass-losing lenses are misclassified as reversed flares.** Because `lens::Shape::Flare` permits a rise-to-decay ratio up to `exp(3) ≈ 20.1`, a slow Paczyński rise followed by a steep brightness drop is often fit better by a time-reversed flare than by a symmetric Paczyński curve (`34.0%` misclassified as `flare` at Roman cadence and `36.2%` at Gaia DR4 cadence).
-
-Our search goal is to **screen high-cadence Roman light curves and saved Gaia DR4 full-run light curves for quiet-baseline anomalous brightenings** across three physical target families:
-
-| Target family | Observable optical signature | Primary astrophysical sources |
-| --- | --- | --- |
-| **Binary & planetary caustics (`2L1S`)** | Paczyński envelope plus either a localized planetary bump/dip or a double-horned fold-caustic crossing (steep outer rise + `1/sqrt(Δt)` inner decay, elevated U-trough, `1/sqrt(Δt)` inner rise + steep outer cliff) | Bound exoplanets, stellar binaries, dark-remnant (WD/NS/BH) binaries |
-| **Time-varying-mass / truncated lensing (`mass_drop_lens`)** | Smooth Paczyński rise on timescale `t_E` followed by a rapid transition (`tau_drop << t_E`) to a lower remnant mass `f_rem * M_0` (or unlensed baseline) | Relativistic mass-losing lenses, sudden lens disruption/ejection, extreme unresolved occultation/truncation anomalies |
-| **Caustic-echo / complex compact lensing (`anomalous_lens`)** | Paczyński wings with multiple localized sharp spikes or non-standard compact-lens substructure that still beats single and double physical flares in BIC | Triple lenses, strong-field / relativistic caustics, complex high-magnification anomalies |
-
-### Relation to vacuum gravitational collapse and naked singularities (honest scope limits)
-
-This search goal was partly motivated by the December 30, 2026 OpenAI mathematical-relativity preprints on vacuum gravitational collapse ([*Vacuum gravitational collapse I: Failure of weak and strong cosmic censorship in vacuum*](https://github.com/openai/math/blob/main/preprints/Vacuum-gravitational-collapse-I-Failure-of-weak-and-strong-cosmic-censorship-in-vacuum-December-30-2026/paper.pdf), Family 390), which construct classical vacuum Einstein initial data exhibiting naked-singularity behaviour.
-
-We explicitly separate **what optical photometry can and cannot test** ([science.md](science.md)):
-
-* **Optical microlensing is not a primary discovery channel for vacuum gravitational collapse or naked singularities.** Gravitational-wave interferometers (LIGO/Virgo/KAGRA, LISA) and high-energy transient monitors are the direct physical probes.
-* **Timescale mismatch:** the dynamical collapse timescale of a stellar-mass compact object is `t_collapse ~ G M / c^3 ≈ 5 µs (M / M_☉)`, far shorter than Roman's 12.1-minute cadence or Gaia's 6-hour scan-law pairs. Any relativistic mass loss during an ongoing microlensing event would therefore appear optically as an unresolved step/truncation (`tau_drop << t_E`), not a resolved collapse profile.
-* **Rate and amplitude limits:** the geometric probability that a rare catastrophic relativistic collapse happens inside the Einstein ring of a monitored background star during a survey window is minuscule (roughly `10^-16` per collapse at Galactic bulge optical depths `τ ~ 10^-6`), and ordinary black-hole mergers radiate at most `~5–10%` of their rest mass in gravitational waves (`f_rem ≈ 0.90–0.95`), whereas a high-significance `mass_drop_lens` detection requires substantial effective mass drop (`f_rem <= 0.70`).
-* **Practical value:** framing the detector around general **anomalous microlensing** (`2L1S` caustics + `mass_drop_lens` + `anomalous_lens`) yields real, high-value science on ordinary binary/planetary/compact-object lenses immediately — while guaranteeing that any extreme truncated-mass or multi-spike relativistic lensing anomaly sitting in Roman or Gaia data is flagged cleanly rather than silently discarded as `flare` or `neither`.
+It does **not** look for naked singularities or any other collapse. Those give off gravitational waves and no light ([naked-singularities.md](naked-singularities.md)). An earlier version had a "mass drop" model, a lens that suddenly loses mass. It was removed: no known event does this, and on real Gaia stars it only found false alarms.
 
 ---
 
 ## 2. Models and classification logic
 
-`gaiaphot::anomalous_lens::classify` first runs the unchanged baseline `gaiaphot::lens::classify`. Stars classified as `nothing` exit immediately.
+`gaiaphot::anomalous_lens::classify` first runs the unchanged single-lens fit, `gaiaphot::lens::classify`. Stars it calls `nothing` stop there.
 
-### Quiet baseline and localized episode rescue
+### Quiet outside the event
 
-A periodic variable star fails baseline `elsewhere` across the entire light curve and exits immediately as `variable`. However, on a wide double-horned `2L1S` binary caustic, the single-lens baseline fit can lock onto one sharp horn and count the second horn in `base.elsewhere` (causing `23%` of synthetic Roman `2L1S` caustics to be mislabelled `variable` before rescue).
-
-When `base.elsewhere` exceeds the baseline limit, `localized_episode` checks whether **all** `> 4σ` excursions fall inside one contiguous brightening episode covering at most `38%` of the light-curve span, with:
-
-* at least `20` points and `45%` of the light curve outside the padded episode window,
-* net brightening (`max_pos_snr > 1.5 * max_neg_snr`) so eclipses and deep dips are never rescued, and
-* outside multi-width boxcar residuals passing the same `elsewhere` threshold relative to the outside weighted mean and outside variance `out_unit`.
-
-If rescued, `unit` is updated to the true outside baseline variance `out_unit`, and all second-stage models are evaluated using the compact episode extent so a diverged single-lens `t_E` (`> span`) cannot smear out sharp caustic horns during thinning or peak discovery.
+A star that varies all the time is called `variable` and stops. One exception: the single-lens fit can lock onto one of two sharp peaks and count the other as variation elsewhere. So when all excursions above 4 sigma lie inside one brightening that covers at most 38% of the light curve, with at least 20 points and 45% of the light curve outside it, and the star is quiet there, the star goes on to the next step.
 
 ### Competing physical models
 
-For every quiet-baseline (or episode-rescued) event that is not an obvious fast-rise single flare (`base.verdict == Flare`, `rise <= 1.5`, `misfit <= 1.8`, `preference < -25`), `classify` fits four physical model families with identical glitch rejection and non-negative blend constraints (`--difference-flux` disables the blend floor):
+For every quiet-baseline (or episode-rescued) event that is not an obvious fast-rise single flare (`base.verdict == Flare`, `rise <= 1.5`, `misfit <= 1.8`, `preference < -25`), `classify` fits three model families with identical glitch rejection and non-negative blend constraints (`--difference-flux` disables the blend floor):
 
 1. **Single lens (`SingleLens`, `k = 3` point / `k = 4` limb-darkened disc):** unchanged `lens::classify` fits.
 2. **Physical single & double stellar flare (`Flare`, `k = 3`; `MultiFlare`, `k = 6 + n_bands`):**
-   * Single Davenport (2014) flare refit with `rise <= max_flare_rise` (default `3.5`). Across 113 real TESS flares and 34 real MOA novae called `flare` by baseline, none exceed `rise = 3.75` and `3.0` respectively, whereas truncated lenses routinely hit `rise = 8–20`.
+   * Single Davenport (2014) flare refit with `rise <= max_flare_rise` (default `3.5`). Across 113 real TESS flares and 34 real MOA novae called `flare` by baseline, none exceed `rise = 3.75` and `3.0` respectively, so a flare that runs backwards is not accepted.
    * Two-component non-negative least-squares Davenport flare with each component capped at `rise <= min(max_flare_rise, 1.8)`. Capping double-flare rise enforces physical fast-to-moderate flare parity so a second flare cannot turn backwards to mimic a slow-rise/cliff-drop caustic exit.
-3. **Time-varying-mass / truncated point lens (`MassDropLens`, `k = 6`):**
-   * Lens mass transitions smoothly as `M(t) / M_0 = f_rem + (1 - f_rem) / (1 + exp((t - t_drop) / tau_drop))`, scaling the Einstein radius as `theta_E(t) ∝ sqrt(M(t) / M_0)` and hence `u_eff(t) = u_0(t) / sqrt(M(t) / M_0)` (taking `A -> 1` cleanly as `M -> 0`).
-   * Valid `MassDropLens` requires `f_rem <= 0.70`, BIC gain `>= anomaly_margin` (default `25.0`) over single lens, and BIC gain `>= 10.0` over the best physical flare/double-flare model.
-4. **Paczyński envelope + caustic substructure (`AnomalousLens`):** competes two sub-models in BIC and picks the better one:
+3. **Paczyński envelope + caustic substructure (`AnomalousLens`):** competes two sub-models in BIC and picks the better one:
    * **Single localized bump/dip (`k = 5 + n_bands`):** `PSPL + Gaussian`, with signed perturbation allowed only when the total flux stays above baseline and `w1 <= 0.25 * t_E`; requires the Paczyński host to carry at least `6%` of total excess.
    * **Double-horn fold caustic + U-trough (`k = 7 + 3 * n_bands`):** strictly non-negative linear combination of Paczyński wings, an **entry fold horn** (steep Gaussian outer edge + `(1 + (t - t1)/w1)^(-1/2)` inner decay cut off past `t2`), an **exit fold horn** (`(1 + (t2 - t)/w2)^(-1/2)` inner rise + steep Gaussian outer cliff), and an interior sigmoid U-trough. Notice the opposite parity on the second peak relative to a double stellar flare, with zero extra parameters; requires the Paczyński host to carry at least `2.5%` of total peak excess.
+
+### Checks on a binary lens
+
+A better fit than the others is not enough. On real Gaia stars most false alarms were a few odd points on a faint star. So `anomalous_lens` also needs:
+
+* at least `8` points that the brightening lifts clearly (`min_clear_points`), and an event no longer than half the light curve; otherwise `unclear`;
+* a good fit: a misfit of at most 3, or at most 10% of the improvement left over (`max_left_over`); otherwise `other_anomaly`.
+
+### Color
+
+A lens brightens all colors by the same factor. `--color-bands` fits the same shape to other bands and writes `color`:
+
+| `color` | Meaning |
+| --- | --- |
+| `agrees` | At least one other band clearly brightens with it, by half to twice the factor, and none disagrees |
+| `differs` | They do not, or by another factor. Mostly false, but 8 to 18% of faint real lenses end up here because of light from neighbors |
+| `unknown` | The other bands are too noisy to tell |
+
+For Gaia, start with `agrees`.
 
 ### Verdicts
 
 | Verdict | Meaning |
 | --- | --- |
-| `single_lens` | Clean single-lens Paczyński or finite-source disc; anomalous models do not earn `anomaly_margin` in BIC |
-| `anomalous_lens` | Quiet-baseline event where Paczyński + localized caustic/fold-crossing model beats single lens by `>= 25` BIC and beats single/double physical flares by `>= 10` BIC, with both rise and fall inside the data |
-| `mass_drop_lens` | Quiet-baseline event where truncated/mass-drop lensing (`f_rem <= 0.70`) beats single lens by `>= 25` BIC, beats single/double physical flares by `>= 10` BIC, and beats caustic models |
-| `flare` | Single physical flare (`rise <= 3.5`) wins by `>= 10` BIC |
-| `multi_flare` | Two-component physical flare (`rise <= 1.8` each) wins by `>= 10` BIC |
-| `variable` | Significant variability outside the event that is not a single compact brightening episode |
-| `other_anomaly` | Quiet-baseline, high-misfit complex brightening where neither anomalous lensing nor double flare wins clearly |
-| `unclear` | Competing models within margin, or event edges fall outside the time span |
-| `nothing` | Chi-squared improvement `< 100` or fewer than `5` points in the event |
+| `single_lens` | One lens explains the brightening |
+| `anomalous_lens` | A binary lens beats one lens by 25 or more in BIC and beats one or two flares by 10 or more, and passes the checks above |
+| `flare`, `multi_flare` | One or two flares win by 10 or more in BIC |
+| `variable` | The star also varies outside the event |
+| `other_anomaly` | A real-looking brightening that no model fits |
+| `unclear` | Models too close, too few clear points, or the event runs past the data |
+| `nothing` | Chi-squared improvement below 100, or fewer than 5 points in the event |
 
 ---
 
-## 3. Four-level validation
+## 3. Validation
 
-Validation follows [science.md](science.md) with frozen parameters tuned only on development `seed=7` and evaluated without change on an independent blind holdout `seed=99` plus real MOA-II and TESS data.
+Limits were first chosen on seed 7; seed 99 was not used for choosing any. The checks on points and fit quality were then chosen on four real Gaia files and tested on four others. **The real MOA-II and TESS light curves were used to tune the flare limits, so their rates are not independent.**
 
-### Level 1: Arithmetic parity and synthetic physics
+### Level 1: arithmetic
 
-The synthetic benchmark generator (`python/anomalous_lens_sim.py`) solves the exact binary-lens (`2L1S`) equation via Witt's (1990) 5th-degree complex polynomial in Skowron–Gould lighter-lens-at-origin coordinates with 3 Newton-Raphson polish iterations, paired with localized inverse ray shooting (`irs_grid`) for finite limb-darkened sources near caustics.
+`python/anomalous_lens_sim.py` solves the exact binary-lens equation (Witt's fifth-degree polynomial) and shoots rays back for sources of finite size.
 
-| Level 1 check | Measured error | Limit |
+| Check | Error | Limit |
 | --- | ---: | ---: |
-| Witt 5th-deg lens-equation residual (`s ∈ [0.8, 2.2]`, `q ∈ [10^-4, 1.0]`) | `1.98e-14` to `9.85e-14` | `1.0e-10` |
-| `2L1S` `q = 10^-9` point-source limit vs analytic PSPL | `5.45e-09` | `1.0e-07` |
-| `2L1S` finite-source IRS (`q = 10^-10`, `gamma = 0.0 / 0.36`) vs `gaiaphot.lens_magnification` | `4.99e-03 / 3.23e-03` | `5.0e-03` |
-| `mass_drop_magnification` Rust vs Python parity (`1,001` points) | `8.88e-16` | `1.0e-13` |
-| `gaiaphot.lens_magnification(u=0.0, rho=0.15, gamma=0.36)` finiteness fix | `1.55e-13` | `1.0e-08` |
+| Residual of the lens equation, 5 geometries | `2.0e-14` to `9.9e-14` | `1.0e-10` |
+| Very light second body against the exact single lens | `5.5e-09` | `1.0e-07` |
+| The same for a source of finite size, uniform / limb-darkened | `5.0e-03` / `3.2e-03` | `5.0e-03` |
+| `lens_magnification(u=0, rho=0.15, gamma=0.36)` is finite | `1.6e-13` | `1.0e-08` |
 
-> **Bug fixed during Level 1 validation:** `lens::magnification(u=0.0, rho, gamma > 0)` in `crates/gaiaphot/src/lens.rs` previously returned `NaN` because `k = (0/rho).asin() = 0` evaluated `0.0 * uniform(0.0, 0.0)` (`0 * inf`). Guarding `if u > 0.0 && u < rho` restored exact finite values (`err = 1.55e-13` vs `u = 1e-7`) and passed all `lens_validate.py --fast` checks unchanged.
+The last one was a bug: `lens::magnification` gave NaN for a limb-darkened source exactly behind the lens. Fixed in `lens.rs`.
 
-### Level 2: Synthetic recovery — Roman GBTDS (12.1-min, 70 d)
+### Level 2: made-up light curves
 
-Each class has `n = 100` light curves (`~8,330` epochs each), with `Δχ^2 ∈ [10^3, 10^5]` over the baseline.
+Percent of 100 per class at Roman's cadence (every 12.1 minutes, 70 days) and 80 per class at Gaia's (about 100 points in 5.5 years, events of 35 to 160 days). "Any lens" is `single_lens` or `anomalous_lens`. The multi-spike shape is invented, to see what happens to a lens more complex than the models.
 
-#### Development seed (`seed = 7`) — Before (`microlens`) vs After (`anomalous-microlens`)
+| Class | `anomalous_lens`, seed 7 | Any lens, seed 7 | `anomalous_lens`, seed 99 | Any lens, seed 99 |
+| --- | ---: | ---: | ---: | ---: |
+| Roman, one lens | 0 | 100 | 0 | 99 |
+| Roman, two stars | 81 | 86 | 84 | 88 |
+| Roman, star and planet | 68 | 93 | 80 | 93 |
+| Roman, multi-spike | 60 | 94 | 70 | 97 |
+| Roman, flare | 0 | 0 | 0 | 0 |
+| Roman, several flares | 8 | 8 | 4 | 4 |
+| Roman, periodic star or noise | 0 | 0 | 0 | 0 |
+| Gaia, one lens | 0 | 67.5 | 0 | 67.5 |
+| Gaia, binary lens | 41.2 | 71.2 | 43.8 | 63.8 |
+| Gaia, outburst or noise | 0 | 0 | 0 | 0 |
 
-| Synthetic class (`n = 100`) | Baseline `lens` | Baseline `flare` | Baseline `neither` | New `1L1S` | New `AnomL` | New `MDrop` | **New `AnyL`** | New `Flare` | New `MFlr` | New `Var` | New `Noth` | `ms/star` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `1L1S planet` | 100.0% | 0.0% | 0.0% | 100.0% | 0.0% | 0.0% | **100.0%** | 0.0% | 0.0% | 0.0% | 0.0% | 38.9 |
-| `2L1S binary caustic` | 22.0% | 8.0% | 61.0% | 4.0% | 84.0% | 2.0% | **90.0%** | 1.0% | 6.0% | 0.0% | 0.0% | 68.2 |
-| `2L1S planetary anom` | 56.0% | 8.0% | 34.0% | 25.0% | 66.0% | 4.0% | **95.0%** | 0.0% | 2.0% | 1.0% | 0.0% | 68.5 |
-| `Mass-drop / trunc` | 37.0% | **34.0%** | 20.0% | 20.0% | 4.0% | 64.0% | **88.0%** | **0.0%** | 0.0% | 0.0% | 0.0% | 41.2 |
-| `Caustic-echo lens` | 49.0% | 8.0% | 31.0% | 21.0% | 68.0% | 1.0% | **90.0%** | 0.0% | 0.0% | 0.0% | 0.0% | 53.6 |
-| `Single flare` | 0.0% | 100.0% | 0.0% | 0.0% | 0.0% | 0.0% | **0.0%** | 100.0% | 0.0% | 0.0% | 0.0% | 20.3 |
-| `Multi-peak flare` | 0.0% | 20.0% | 79.0% | 0.0% | 5.0% | 0.0% | **5.0%** | 6.0% | 86.0% | 0.0% | 0.0% | 53.5 |
-| `Periodic variable` | 0.0% | 0.0% | 54.0% | 0.0% | 0.0% | 0.0% | **0.0%** | 0.0% | 0.0% | 54.0% | 46.0% | 25.4 |
-| `Pure noise` | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | **0.0%** | 0.0% | 0.0% | 0.0% | 100.0% | 10.7 |
+### Level 3: known real stars
 
-#### Independent blind holdout (`seed = 99`, zero parameter changes)
+332 light curves of MOA-II, with the types given by its authors, and 298 TESS flares of nine active stars.
 
-| Synthetic class (`n = 100`) | `1L1S` | `AnomL` | `MDrop` | **`AnyL`** | `Flare` | `MFlr` | `Uncl` | `OthA` | `Var` | `Noth` | Gate |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| `1L1S planet` | 99.0% | 0.0% | 0.0% | **99.0%** | 0.0% | 0.0% | 1.0% | 0.0% | 0.0% | 0.0% | `>= 90%` (`1L1S`) PASS |
-| `2L1S binary caustic` | 4.0% | 86.0% | 1.0% | **91.0%** | 1.0% | 5.0% | 2.0% | 1.0% | 0.0% | 0.0% | `>= 75%` PASS |
-| `2L1S planetary anom` | 13.0% | 80.0% | 1.0% | **94.0%** | 0.0% | 4.0% | 2.0% | 0.0% | 0.0% | 0.0% | `>= 85%` PASS |
-| `Mass-drop / trunc` | 19.0% | 8.0% | 67.0% | **94.0%** | 0.0% | 0.0% | 6.0% | 0.0% | 0.0% | 0.0% | `>= 80%` PASS |
-| `Caustic-echo lens` | 21.0% | 69.0% | 2.0% | **92.0%** | 0.0% | 0.0% | 8.0% | 0.0% | 0.0% | 0.0% | `>= 85%` PASS |
-| `Single flare` | 0.0% | 0.0% | 0.0% | **0.0%** | 100.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | `<= 2%` PASS |
-| `Multi-peak flare` | 0.0% | 8.0% | 0.0% | **8.0%** | 4.0% | 85.0% | 2.0% | 1.0% | 0.0% | 0.0% | `<= 12%` PASS |
-| `Periodic variable` | 0.0% | 0.0% | 0.0% | **0.0%** | 0.0% | 0.0% | 0.0% | 0.0% | 52.0% | 48.0% | `<= 2%` PASS |
-| `Pure noise` | 0.0% | 0.0% | 0.0% | **0.0%** | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 100.0% | `== 0%` PASS |
+| Real class | Stars | `single_lens` | `anomalous_lens` | Any lens |
+| --- | ---: | ---: | ---: | ---: |
+| MOA binary lens (`cb`) | 72 | 2.8% | 68.1% | **70.8%** |
+| MOA single lens (`c`) | 120 | 82.5% | 5.8% | 88.3% |
+| MOA variable (`v`) | 80 | 1.2% | 1.2% | 2.5% |
+| MOA nova or flare (`n`) | 60 | 3.3% | 13.3% | **16.7%** |
+| TESS flares, every 12 min | 298 | 0.7% | 1.0% | 1.7% |
+| TESS flares, every 2 min | 298 | 0.3% | 6.7% | 7.0% |
 
-### Level 2B: Synthetic recovery — Gaia DR4 sparse cadence (5.5 yr, ~90–130 epochs, `t_E = 35–160 d`)
+### Level 4: real Gaia stars
 
-| Gaia DR4 class (`n = 80`) | Baseline `lens` (`seed=7`) | Baseline `flare` (`seed=7`) | New `AnyL` (`seed=7`) | New `AnomL / MDrop` (`seed=7`) | New `AnyL` (`seed=99` holdout) | New `AnomL / MDrop` (`seed=99`) | `ms/star` |
-| --- | ---: | ---: | ---: | --- | ---: | --- | ---: |
-| `Gaia 1L1S long lens` | 67.5% | 0.0% | **67.5%** | 0.0% / 0.0% | **67.5%** | 0.0% / 0.0% | 3.9–4.2 |
-| `Gaia 2L1S binary` | 32.5% | 6.2% | **73.8%** | 41.2% / 2.5% | **67.5%** | 46.2% / 1.2% | 4.4–4.8 |
-| `Gaia Mass-drop` | 27.5% | **36.2%** | **71.2%** | 3.8% / **50.0%** | **82.5%** | 5.0% / **53.8%** | 4.6–4.8 |
-| `Gaia Outburst/flare` | 0.0% | 100.0% | **0.0%** | 0.0% / 0.0% | **0.0%** | 0.0% / 0.0% | 2.4–2.9 |
-| `Gaia Pure noise` | 0.0% | 0.0% | **0.0%** | 0.0% / 0.0% | **0.0%** | 0.0% / 0.0% | 0.6–0.8 |
+**False alarms.** Eight DR4 files, all stars, `--bands G --color-bands BP,RP`. Almost everything found here should be false.
 
-At ~`4–5 ms/star` on Gaia DR4 curves (~100 epochs), screening 100,000 saved Gaia DR4 event light curves takes under 10 minutes on a single multi-core machine.
+| Files | Stars | `anomalous_lens` | of these `agrees` / `differs` / `unknown` |
+| --- | ---: | ---: | --- |
+| 4 used to choose the checks | 320,971 | 26 (183 before the checks, 21 of them "mass drop") | **0** / 7 / 19 |
+| 4 others | 352,822 | 45 | **0** / 12 / 33 |
 
-### Level 3 & Level 4: Real MOA-II survey curves and real TESS flares
+Without the color that would be roughly 200,000 over all of Gaia, far more than the real ones. With `agrees` it was 0 in 674,000 stars. That only says fewer than about 1 in 220,000 (95%), so up to some 8,000 in 1.8 billion stars are still possible.
 
-Evaluated on 332 real MOA-II difference-image light curves (`difference_flux=True`: all 72 available `cb` binary lenses across fields 3/18/19 plus 120 `c`, 80 `v`, and 60 `n` curves) and all 298 real TESS flares from the 9 active stars in [microlensing.md](microlensing.md).
+**Losses.** Binary lenses of 35 to 160 days added to 600 real Gaia stars, in all three bands:
 
-| Real survey class | `n` | Baseline `lens` | Baseline `neither` | New `1L1S` | New `AnomL` | New `MDrop` | **New `AnyL`** | New `Flare` | New `MFlr` | New `Var` | New `Noth` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **MOA-II binary (`cb`)** | 72 | **12.5%** | 76.4% | 2.8% | **66.7%** | 1.4% | **70.8%** | 2.8% | 8.3% | 5.6% | 1.4% |
-| **MOA-II single (`c`)** | 120 | 88.3% | 0.0% | 81.7% | 5.0% | 1.7% | **88.3%** | 0.0% | 0.0% | 0.0% | 0.0% |
-| **MOA-II variable (`v`)** | 80 | 1.2% | 68.8% | 1.2% | 2.5% | **0.0%** | **3.8%** | 3.8% | 2.5% | 66.2% | 0.0% |
-| **MOA-II nova/flare (`n`)** | 60 | 8.3% | 28.3% | 3.3% | 13.3% | **0.0%** | **16.7%** | 51.7% | 8.3% | 10.0% | 5.0% |
-| **TESS flares 12 min** | 298 | 1.3% | 7.4% | 0.7% | 1.3% | 0.3% | **2.3%** | 7.7% | 5.7% | 0.0% | 77.2% |
-| **TESS flares 2 min** | 298 | 0.7% | 50.3% | 0.3% | 7.4% | **0.0%** | **7.7%** | 30.9% | 29.9% | 18.1% | 7.0% |
+| G | `anomalous_lens` | Any lens | Single-lens fit alone | Light curve saved by `survey` |
+| --- | ---: | ---: | ---: | ---: |
+| 13 to 16 | 74% | 87% | 21% | 32% |
+| 16 to 18 | 64% | 81% | 22% | 31% |
+| 18 to 19.5 | 45% | 83% | 43% | 13% |
+| 19.5 to 20.7 | 30% | 67% | 41% | 9% |
 
-Key takeaways from real data:
-* Real MOA-II binary-lens recovery jumped **5.7×**, from **12.5%** (`9/72`) to **70.8%** (`51/72`, with `48/72` specifically flagged `anomalous_lens`), while preserving **88.3%** recovery on real single lenses (`0.0%` misclassified as flare).
-* At Roman's 12-minute cadence, real TESS flare contamination stays low at **2.3%** (`7/298`, vs `4/298` for baseline `microlens`), and **`mass_drop_lens` false positives are near zero across every real confounder class** (`0/80` MOA variables, `0/60` MOA novae, `0/298` TESS 2-min flares, `1/298` TESS 12-min flares).
+Of the 320 found as `anomalous_lens`, 290 have `color` `agrees`.
+
+**The last column is the main limit for Gaia.** `survey` saves light curves only of stars with a short event that passes its filter, and long lensing events mostly do not. A search of the saved curves therefore misses 70 to 90% of them before it starts. A full Gaia search would have to read all files again.
 
 ---
 
-## 4. Known limitations and required vetting
+## 4. Known limits
 
-Just as in [microlensing.md#known-failures](microlensing.md#known-failures), a verdict of `anomalous_lens` or `mass_drop_lens` means **the light-curve shape passes the BIC screen**, not that the source is a confirmed lens:
+`anomalous_lens` is a shape that passes, not a confirmed lens.
 
-* **Novae and complex multi-peak flares remain the main astrophysical confounder.** `16.7%` of real MOA-II `n` outbursts and `7.7%` of 2-minute TESS flares pass as `anomalous_lens`. Every shortlisted candidate requires multi-band colour constancy (microlensing is achromatic; flares and novae are strongly chromatic), historical quiescence checks (ZTF, OGLE, Gaia, VSX), and pixel/image inspection.
-* **No ensemble or moving-object check yet.** Simultaneous brightenings across neighbouring stars (camera/flat-field/sky artifacts, such as MOA's `j` class) and asteroids crossing a background star still pass single-star shape tests. Cross-check against `vet` coincidence metrics, `diffphot` `moving` events, and SkyBoT / JPL Horizons.
-* **Screening template vs full physical binary-lens fit.** The Rust fold-caustic + U-trough basis is an analytic screening model designed for speed (`~5–70 ms/star`). Confirmed `anomalous_lens` candidates must be refitted with an exact 2L1S solver (such as `python/anomalous_lens_sim.py` or `VBMicrolensing`) to measure physical `(s, q, alpha, rho)`.
-* **Gaia cadence and band choice.** As noted in [microlensing.md#known-failures](microlensing.md#known-failures), fit Gaia DR4 in **G band alone** (`--bands G` on the common `measurements` table) because BP/RP contain frequent single-epoch outliers; use BP and RP afterwards to test achromaticity.
-* **Active Gaia full-run isolation.** `anomalous_lens` does not touch `crates/survey`, `events.rs`, `vet.rs`, `run.toml`, or `lens::Verdict`. Do not fold it into `survey` mid-run; instead run it offline on the saved `store/measurements/` Parquet files once the Spot VM run exports or finishes ([gcp-gaia.md](gcp-gaia.md)).
+* **Novae are the main false alarm:** 17% of MOA-II's pass. Check the color, older data (ZTF, OGLE, VSX) and the images.
+* **Single stars only.** Nothing here notices neighbors that brighten together (camera or sky) or an asteroid that passes over a star.
+* **The model is a quick stand-in.** Refit every candidate with an exact binary-lens solver, such as `python/anomalous_lens_sim.py` or VBMicrolensing, to get masses and separations.
+* **Speed:** about 2 to 15 ms per Gaia star and 20 to 220 ms per Roman season, on a shared 4-core machine.
+* **Not yet run on real Roman light curves.** Roman's bulge survey looks where such lenses are common and measures every 12.1 minutes.
+
+### After the Gaia run
+
+1. Keep this separate from `survey`: the run must finish with the settings it started with.
+2. Try it on Roman's public bulge light curves from `diffphot` and measure the false alarms there, before any list of candidates.
+3. Then run it on Gaia's saved light curves, knowing what those miss.
 
 ---
 
@@ -190,23 +175,20 @@ Just as in [microlensing.md#known-failures](microlensing.md#known-failures), a v
 
 * `source_id`, `verdict`, `base_verdict`, `quiet_outside`
 * Baseline single-lens parameters: `t0`, `te`, `u0`, `rho`, `noise`, `misfit`, `elsewhere`
-* BIC comparison scores: `lens_bic`, `flare_bic`, `mass_drop_bic`, `caustic_bic`, `anomaly_preference` (`flare_bic - min(mass_drop_bic, caustic_bic)`), `anomaly_gain` (`lens_bic - min(mass_drop_bic, caustic_bic)`)
-* Best mass-drop parameters: `mass_drop_t`, `mass_drop_tau`, `mass_drop_f_rem`
-* Best caustic parameters: `caustic_t1`, `caustic_w1`, `caustic_t2`, `caustic_double_horn`
+* BIC scores: `lens_bic`, `flare_bic`, `caustic_bic`, `anomaly_preference` (`flare_bic - caustic_bic`), `anomaly_gain` (`lens_bic - caustic_bic`)
+* Best binary lens: `caustic_t1`, `caustic_w1`, `caustic_t2`, `caustic_double_horn`, `caustic_te` (days), `caustic_points` (clearly lifted points), `caustic_misfit`
+* `color`: `agrees`, `differs` or `unknown`
 
-### Running on saved Gaia DR4 full-run light curves
-
-After the GCP Spot VM run exports or completes ([gcp-gaia.md](gcp-gaia.md), [run-manager.md](run-manager.md)), screen every saved passing-event light curve in `store/measurements/` without re-downloading any ESA data:
+### On Gaia's saved light curves, after the run
 
 ```sh
+mkdir -p data/gaia-anom
 for f in /mnt/gaia/run/store/measurements/*.parquet; do
-  out="data/gaia-anom/$(basename "$f")"
-  mkdir -p data/gaia-anom
-  gaiaphot anomalous-microlens "$f" --bands G --only-events --out "$out"
+  gaiaphot anomalous-microlens "$f" --bands G --color-bands BP,RP --only-events --out "data/gaia-anom/$(basename "$f")"
 done
 ```
 
-Keep only `verdict IN ('anomalous_lens', 'mass_drop_lens')` with `anomaly_preference > 25` and `anomaly_gain > 25`, then verify achromaticity in `BP`/`RP`, check `store/events/` `vet_status`, and cross-match against Gaia DR3/DR4 microlensing tables, OGLE, ZTF, and VSX.
+Keep `verdict = 'anomalous_lens' AND color = 'agrees'`, then check `vet_status` in `store/events/` and the published lists (Gaia DR4 microlensing, OGLE, ZTF, VSX).
 
 ### Repeat the validation
 
@@ -214,6 +196,6 @@ Keep only `verdict IN ('anomalous_lens', 'mass_drop_lens')` with `anomaly_prefer
 ./setup-python && . .venv/bin/activate
 python python/anomalous_lens_sim.py --verify                       # Level 1 arithmetic checks (~2 s)
 python python/anomalous_lens_validate.py --fast                    # Fast Level 1-2 CI smoke check (~30 s)
-python python/anomalous_lens_validate.py --seed 7 --gaia --real    # Full dev + Gaia + real MOA-II/TESS
+python python/anomalous_lens_validate.py --seed 7 --gaia --real    # Full, with real MOA-II and TESS stars in data/
 python python/anomalous_lens_validate.py --seed 99 --gaia          # Independent blind holdout seed
 ```

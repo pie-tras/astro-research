@@ -6,11 +6,8 @@ Models implemented:
      polynomial for point sources, upgraded to exact surface-brightness-conserving
      localized inverse ray shooting (with optional linear limb darkening) whenever
      a finite source passes near a caustic or lens.
-  2. Exact time-varying-mass (truncated / mass-loss) microlensing where the lens
-     mass transitions smoothly M0 -> f_rem * M0 on timescale tau_drop, scaling
-     both u(t) and rho(t) by 1 / sqrt(M(t) / M0).
-  3. Paczynski envelope + short localized caustic / echo substructure.
-  4. Confounders: single-lens finite-source planets (1L1S), single-peak and
+  2. Paczynski envelope + short extra spikes (an invented shape, for stress tests).
+  3. Confounders: single-lens finite-source planets (1L1S), single-peak and
      multi-peak Davenport (2014) stellar flares, periodic variables, and quiet noise.
 
 Run Level-1 arithmetic verification:
@@ -368,69 +365,24 @@ def pspl_point(u: np.ndarray) -> np.ndarray:
     return (s + 2.0) / (u * np.sqrt(s + 4.0))
 
 
-def mass_drop_magnification(
+def multi_spike_magnification(
     t: np.ndarray,
     t0: float,
     te: float,
     u0: float,
-    t_drop: float,
-    tau_drop: float,
-    f_rem: float = 0.0,
+    t_spike: float,
+    dt_spike: float,
+    amp_spike: float,
+    n_spikes: int = 2,
+    spike_ratio: float = 0.55,
     rho: float = 0.0,
     gamma: float = 0.0,
     gaiaphot_mod=None,
 ) -> np.ndarray:
-    """Time-varying-mass (truncated / mass-loss) microlensing magnification.
+    """Smooth Paczynski envelope plus one to three ever narrower spikes inside the event.
 
-    Lens mass evolves smoothly as:
-        m(t) = f_rem + (1 - f_rem) / (1 + exp((t - t_drop) / tau_drop))
-    scaling Einstein radius R_E(t) = R_E0 * sqrt(m(t)), so
-        u_eff(t) = u(t) / sqrt(m(t)),  rho_eff(t) = rho / sqrt(m(t)).
-    """
-    t = np.asarray(t, dtype=np.float64)
-    u_base = np.hypot((t - t0) / te, u0)
-    arg = np.clip((t - t_drop) / max(tau_drop, 1e-9), -60.0, 60.0)
-    m = f_rem + (1.0 - f_rem) / (1.0 + np.exp(arg))
-
-    out = np.ones_like(t)
-    pos = m > 1e-8
-    if not np.any(pos):
-        return out
-
-    sqrt_m = np.sqrt(m[pos])
-    u_eff = u_base[pos] / sqrt_m
-    if rho <= 0.0 or gaiaphot_mod is None:
-        out[pos] = pspl_point(u_eff)
-    else:
-        # Evaluate per-point finite-source magnification when rho_eff is significant
-        rho_eff = rho / sqrt_m
-        # Where rho_eff / u_eff < 0.05, point-source is accurate to < 1e-4
-        fs_mask = (rho_eff > 0.05 * u_eff) & (u_eff < 20.0)
-        vals = pspl_point(u_eff)
-        for j in np.flatnonzero(fs_mask):
-            vals[j] = float(gaiaphot_mod.lens_magnification(np.array([u_eff[j]]), float(rho_eff[j]), gamma, False)[0])
-        out[pos] = vals
-    return out
-
-
-def caustic_echo_magnification(
-    t: np.ndarray,
-    t0: float,
-    te: float,
-    u0: float,
-    t_echo: float,
-    dt_echo: float,
-    amp_echo: float,
-    n_echoes: int = 2,
-    echo_ratio: float = 0.55,
-    rho: float = 0.0,
-    gamma: float = 0.0,
-    gaiaphot_mod=None,
-) -> np.ndarray:
-    """Smooth Paczynski envelope plus localized sharp caustic/echo spike(s) inside the event.
-
-    Models short strong-field substructure (such as high-frequency caustic crossings or
-    log-spaced sub-spikes) superposed on an isolated lensing envelope.
+    An invented shape, not a physical model: it checks that the screen also catches
+    events that its own templates do not describe.
     """
     t = np.asarray(t, dtype=np.float64)
     u = np.hypot((t - t0) / te, u0)
@@ -439,15 +391,15 @@ def caustic_echo_magnification(
     else:
         base = pspl_point(u)
     extra = np.zeros_like(t)
-    cur_t = t_echo
-    cur_dt = dt_echo
-    cur_amp = amp_echo
-    for k in range(max(1, n_echoes)):
+    cur_t = t_spike
+    cur_dt = dt_spike
+    cur_amp = amp_spike
+    for k in range(max(1, n_spikes)):
         # Sharp fold-caustic-like skewed or symmetric spike
         x = (t - cur_t) / max(cur_dt, 1e-6)
         extra += cur_amp * np.exp(-0.5 * x * x)
         cur_t = cur_t + 2.5 * cur_dt
-        cur_dt *= echo_ratio
+        cur_dt *= spike_ratio
         cur_amp *= 0.72
     return base + extra
 
@@ -528,14 +480,6 @@ def verify_level1() -> int:
     t_c = np.linspace(-1.5, 1.5, 301)
     a_fs = binary_lens_magnification(t_c, 0.0, 1.0, 0.15, s=1.0, q=0.5, alpha=0.7, rho=0.03)
     check("2L1S caustic crossing finite & >= 1", float(0.0 if (np.all(np.isfinite(a_fs)) and a_fs.min() >= 0.999 and a_fs.max() > 5.0) else 1.0), 0.0)
-
-    # 5. Mass-drop lens limits: f_rem=1 -> exact PSPL; f_rem=0, t >> t_drop -> A=1
-    a_same = mass_drop_magnification(t, 0.0, 1.0, 0.3, t_drop=0.2, tau_drop=0.05, f_rem=1.0)
-    a_ps2 = pspl_point(np.hypot(t, 0.3))
-    check("mass_drop f_rem=1 vs analytic PSPL", float(np.max(np.abs(a_same / a_ps2 - 1.0))), 1e-12)
-    a_vanish = mass_drop_magnification(t, 0.0, 1.0, 0.3, t_drop=0.0, tau_drop=0.02, f_rem=0.0)
-    check("mass_drop f_rem=0 late tail -> 1.0", float(np.max(np.abs(a_vanish[t > 0.5] - 1.0))), 1e-6)
-    check("mass_drop f_rem=0 early rise matches PSPL", float(np.max(np.abs(a_vanish[t < -0.5] / a_ps2[t < -0.5] - 1.0))), 1e-6)
 
     print("Level-1 verification PASSED" if failures == 0 else f"Level-1 verification FAILED ({failures})")
     return failures
