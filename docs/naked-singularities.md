@@ -7,8 +7,8 @@ The physics that is still missing, and the plan for getting it, are in [visible-
 
 **Short answer.** Not with Gaia, Roman or ZTF. The collapse in the paper is made of gravitational waves only, so there is nothing to photograph, and the papers
 predict no flash: light from near the singularity arrives ever redder. The data that could show such an event is the public record of LIGO, Virgo and KAGRA.
-Even there we lack a predicted signal shape and a reason for nature to make one. We tried a [pilot on four hours of that data](#pilot-on-real-ligo-data): a test for repeating bursts does not
-find more than a plain burst search, so we advise against a large search until someone publishes a waveform. Nothing in the running Gaia search should change.
+Even there we lack a predicted signal shape and a reason for nature to make one. We tried a [pilot on four hours of that data](#pilot-on-real-ligo-data): a test for repeating bursts mostly
+finds fewer than a plain burst search, so we advise against a large search until someone publishes a waveform. Nothing in the running Gaia search should change.
 
 ## What the paper claims
 
@@ -136,8 +136,8 @@ time-shifted data for each file. Those days reuse the same hour of noise. Share 
 * The artificial trains have five bursts, and the echo test adds up three. All pitches share one threshold.
 * Two protections (both detectors about equally loud, no copy louder than expected) were chosen after seeing the 2015 file, so only the other three files test them.
 * Reviews of the first version found three faults: flagged data could count as an echo, a low-pitched burst could count as its own echo, and false alarms were counted inexactly. All are fixed and everything was run again.
-  The echo search still loses, but the second look became much better, mainly for weak copies.
-* LIGO's steady test signals (`NO_CW_HW_INJ` unset) run through 7 of the 8 files. We kept those data, because such signals are far too weak to look like a burst.
+  The echo search still loses, but the second look became much better (with copies x 0.5 at SNR 15, from 43-82% to at least 99%).
+* LIGO's steady test signals (`NO_CW_HW_INJ` unset) run through 6 of the 8 files. We kept those data, because such signals are far too weak to look like a burst.
 
 Input files with checksums: [collapse-pilot-files.json](collapse-pilot-files.json). Checks without downloads: `python3 -m unittest discover -s python -p test_collapse_pilot.py`.
 
@@ -151,9 +151,9 @@ python3 python/collapse_pilot.py H.hdf5 L.hdf5 --known 1126259462.4    # files: 
 | Step | Work | Stop if | State |
 | --- | --- | --- | --- |
 | 1 | Read the 32 s around one known merger (GW150914) from both detectors, whiten it and recover it at its published time | We cannot recover it | Done, recovered |
-| 2 | Add artificial echo trains to real noise. Measure how often we find them and how often we mistake a merger or glitch for one | The echo test does no better than a plain burst search | Done. **It does no better, so we stop here** |
-| 3 | Look at the published burst candidates and unexplained triggers, not at all data | None is left after the filters. This is the likely outcome, and still gives a limit | Not started |
-| 4 | Search one full run | Step 2 shows no real gain | Not justified |
+| 2 | Add artificial echo trains to real noise. Measure how often we find them and how often we mistake a merger or glitch for one | The echo test does no better than a plain burst search | Done. **As a search, this echo test does worse, so no large search.** As a second look it works on clean signals |
+| 3 | Look at the published burst candidates and unexplained triggers, not at all data | None is left after the filters. This is the likely outcome, and still gives a limit | Possible with the second look, but first test it on real groups of glitches and on mergers |
+| 4 | Search one full run | Step 2 shows no gain | Not justified |
 | 5 | Compare a surviving candidate with Fermi, then ZTF and Rubin | | No candidate |
 
 Even a surviving event would be "a burst we cannot explain", not a naked singularity. That claim needs a predicted waveform, which means solving the collapse numerically out to a distant observer.
