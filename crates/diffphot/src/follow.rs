@@ -21,7 +21,7 @@ use arrow::datatypes::{Float64Type, Int32Type, Int64Type};
 use arrow::record_batch::RecordBatch;
 use parquet::arrow::arrow_reader::{ParquetRecordBatchReader, ParquetRecordBatchReaderBuilder};
 use std::collections::HashSet;
-use std::io::Write;
+use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 
 pub struct FollowConfig {
@@ -46,6 +46,10 @@ pub struct FollowConfig {
 /// Fewer new images wait for the next run. `subtract` takes its errors from the scatter in the batch: with 5 images some
 /// came out a third too small, with 10 all but 1% were within about 10% of those from 35 images.
 const FEWEST: usize = 10;
+/// Headers to fetch before writing down what they showed.
+const HEADERS: usize = 500;
+/// Files that `join` reads side by side. More batches than that are joined in several rounds.
+const SIDE_BY_SIDE: usize = 64;
 /// An image is of the field if its middle lies this close to the position asked for, pixels.
 const REACH: f64 = 2000.0;
 
@@ -60,7 +64,7 @@ fn batches(out: &Path) -> Result<Vec<PathBuf>> {
         return Ok(Vec::new());
     }
     let mut v: Vec<PathBuf> = std::fs::read_dir(&dir)?.map(|e| e.map(|e| e.path())).collect::<Result<_, _>>()?;
-    v.retain(|p| p.file_name().is_some_and(|n| n.to_string_lossy().bytes().all(|b| b.is_ascii_digit())));
+    v.retain(|p| p.is_dir() && p.file_name().is_some_and(|n| n.to_string_lossy().bytes().all(|b| b.is_ascii_digit())));
     v.sort();
     Ok(v)
 }
@@ -99,9 +103,24 @@ fn distance(m: &RomanMeta, near: (f64, f64)) -> f64 {
     if x.is_finite() { x.hypot(y) * 3600.0 / 0.11 } else { f64::INFINITY }
 }
 
+fn same(a: &Path, b: &Path) -> Result<bool> {
+    let (a, b) = (std::fs::File::open(a)?, std::fs::File::open(b)?);
+    if a.metadata()?.len() != b.metadata()?.len() {
+        return Ok(false);
+    }
+    let (mut a, mut b) = (BufReader::with_capacity(1 << 20, a).bytes(), BufReader::with_capacity(1 << 20, b).bytes());
+    loop {
+        match (a.next().transpose()?, b.next().transpose()?) {
+            (None, None) => return Ok(true),
+            (x, y) if x != y => return Ok(false),
+            _ => {}
+        }
+    }
+}
+
 /// Make `copy` another name of `original` if their contents are equal. Without hard links, the copy stays.
 fn share(original: &Path, copy: &Path) -> Result<()> {
-    if std::fs::read(original)? == std::fs::read(copy)? {
+    if same(original, copy)? {
         let link = copy.with_extension("link");
         if std::fs::hard_link(original, &link).is_ok() {
             std::fs::rename(&link, copy)?;
@@ -137,31 +156,39 @@ pub fn follow(c: &FollowConfig) -> Result<usize> {
         Ok(Some(serde_json::from_str(&std::fs::read_to_string(&model_path)?)?))
     };
     let mut model = load()?;
-    let metas = fetch::roman_headers(&keys)?;
     let leave_out = |names: &[&str]| -> Result<()> {
         let mut f = std::fs::File::options().append(true).open(&other)?;
         Ok(f.write_all(names.iter().map(|n| format!("{n}\n")).collect::<String>().as_bytes())?)
     };
-    let (far, mut new): (Vec<_>, Vec<_>) = keys.iter().zip(metas).partition(|(_, m)| distance(m, c.near) > REACH);
-    leave_out(&far.iter().map(|(k, _)| file(k)).collect::<Vec<_>>())?;
-    if new.is_empty() && let Some((_, m)) = far.iter().min_by(|a, b| distance(&a.1, c.near).total_cmp(&distance(&b.1, c.near))) {
+    let (mut new, mut others, mut nearest): (Vec<(&String, RomanMeta)>, usize, Option<RomanMeta>) = (Vec::new(), 0, None);
+    for some in keys.chunks(HEADERS) {
+        let (far, here): (Vec<_>, Vec<_>) = some.iter().zip(fetch::roman_headers(some)?).partition(|(_, m)| distance(m, c.near) > REACH);
+        // Written down at once, so that a lost connection does not cost what was already looked at.
+        leave_out(&far.iter().map(|(k, _)| file(k)).collect::<Vec<_>>())?;
+        others += far.len();
+        new.extend(here);
+        nearest = far.into_iter().map(|f| f.1).chain(nearest).min_by(|a, b| distance(a, c.near).total_cmp(&distance(b, c.near)));
+    }
+    if new.is_empty() && let Some(m) = &nearest {
         let (ra, dec) = middle(m);
         eprintln!("the nearest of the other fields has its middle at --near {ra:.3},{dec:.3}");
     }
     new.sort_by(|a, b| a.1.mjd_utc.total_cmp(&b.1.mjd_utc));
-    eprintln!("{} new images of this field, {} of others", new.len(), far.len());
+    eprintln!("{} new images of this field, {} of others", new.len(), others);
 
     // Leftovers of a run that was stopped.
     let images = c.out.join("images.tmp");
     let clear = || if images.exists() { std::fs::remove_dir_all(&images) } else { Ok(()) };
     clear()?;
     if model.is_none() {
-        if new.len() < c.ref_images {
-            eprintln!("waiting for {} images to build the reference", c.ref_images);
+        let fits = streaming::one_pointing(&new.iter().map(|n| n.1.clone()).collect::<Vec<_>>());
+        let keys: Vec<&str> = new.iter().zip(&fits).filter(|f| *f.1).map(|n| n.0.0.as_str()).collect();
+        if keys.len() < c.ref_images {
+            eprintln!("waiting for {} images to build the reference, {} line up so far", c.ref_images, keys.len());
             return Ok(0);
         }
-        let keys: Vec<&str> = new[..c.ref_images].iter().map(|n| n.0.as_str()).collect();
-        let inputs = fetch::roman_files(&keys, &images)?;
+        let keys = &keys[..c.ref_images];
+        let inputs = fetch::roman_files(keys, &images)?;
         let part = c.out.join("reference.tmp");
         if part.exists() {
             std::fs::remove_dir_all(&part)?;
@@ -246,9 +273,12 @@ impl Curves {
     fn star(&mut self, out: &mut Vec<(f64, f64, i32)>) -> Result<Option<i64>> {
         let mut id = None;
         for _ in 0..self.n {
-            if self.rows.as_ref().is_none_or(|r| self.at == r.num_rows()) {
+            while self.rows.as_ref().is_none_or(|r| self.at == r.num_rows()) {
                 self.rows = self.reader.next().transpose()?;
                 self.at = 0;
+                if self.rows.is_none() {
+                    break;
+                }
             }
             let Some(r) = &self.rows else {
                 ensure!(id.is_none(), "a light curve is cut short");
@@ -277,7 +307,8 @@ pub fn join(dir: &Path) -> Result<(usize, usize)> {
     let m = images.num_rows();
     let times = column(&images, "time")?.as_primitive::<Float64Type>().values().to_vec();
     let mut order: Vec<usize> = (0..m).collect();
-    order.sort_by(|&a, &b| times[a].total_cmp(&times[b]));
+    let names = column(&images, "name")?.as_string::<i32>();
+    order.sort_by(|&a, &b| times[a].total_cmp(&times[b]).then_with(|| names.value(a).cmp(names.value(b))));
     let take = UInt32Array::from_iter_values(order.iter().map(|&i| i as u32));
     let columns: Vec<(&str, ArrayRef)> = images
         .schema_ref()
@@ -297,14 +328,43 @@ pub fn join(dir: &Path) -> Result<(usize, usize)> {
         .filter_map(|k| Some((k.key.as_str(), k.value.clone()?)))
         .collect();
 
-    let mut curves: Vec<Curves> = parts
+    // Rounds of joining, until few enough files are left to be read side by side.
+    let scratch = crate::pipeline::TempDir::create(dir, "join")?;
+    let mut files: Vec<(PathBuf, usize)> = parts.iter().zip(&tables).map(|(p, t)| (p.join("flux.parquet"), t.num_rows())).collect();
+    let mut round = 0;
+    while files.len() > SIDE_BY_SIDE {
+        let (mut next, mut first) = (Vec::new(), 0);
+        for (i, some) in files.chunks(SIDE_BY_SIDE).enumerate() {
+            let n = some.iter().map(|f| f.1).sum::<usize>();
+            let out = scratch.path().join(format!("{round}-{i}.parquet"));
+            merge(some, &times[first..first + n], &(0..n).collect::<Vec<_>>(), &meta, &out)?;
+            next.push((out, n));
+            first += n;
+        }
+        if round > 0 {
+            files.iter().try_for_each(|f| std::fs::remove_file(&f.0))?;
+        }
+        (files, round) = (next, round + 1);
+    }
+    let at = |n: &str| scratch.path().join(n);
+    let stars = merge(&files, &times, &order, &meta, &at("flux.parquet"))?;
+    std::fs::copy(parts[0].join("sources.parquet"), at("sources.parquet"))?;
+    output::table(&at("images.parquet"), &meta, columns)?;
+    for n in ["sources.parquet", "images.parquet", "flux.parquet"] {
+        std::fs::rename(at(n), dir.join(n))?;
+    }
+    Ok((stars, m))
+}
+
+/// Put the light curves of several files side by side, each given with its number of images. `times` holds the images of
+/// one file after the other, and `order` the order to write them in. Returns the number of stars.
+fn merge(files: &[(PathBuf, usize)], times: &[f64], order: &[usize], meta: &[(&str, String)], out: &Path) -> Result<usize> {
+    let m = times.len();
+    let mut curves: Vec<Curves> = files
         .iter()
-        .zip(&tables)
-        // Small pieces, since one is held for every batch.
-        .map(|(p, t)| Ok(Curves { reader: read(&p.join("flux.parquet"))?.with_batch_size(8192).build()?, rows: None, at: 0, n: t.num_rows() }))
+        .map(|(p, n)| Ok(Curves { reader: read(p)?.with_batch_size(8192).build()?, rows: None, at: 0, n: *n }))
         .collect::<Result<_>>()?;
-    let tmp = dir.join("flux.tmp");
-    let mut w = TableWriter::create(&tmp, &meta, flux_schema())?;
+    let mut w = TableWriter::create(out, meta, flux_schema())?;
     let (mut ids, mut rows, mut star) = (Vec::new(), Vec::new(), Vec::with_capacity(m));
     let mut stars = 0;
     loop {
@@ -312,7 +372,7 @@ pub fn join(dir: &Path) -> Result<(usize, usize)> {
         let mut id = None;
         for (i, c) in curves.iter_mut().enumerate() {
             let got = c.star(&mut star)?;
-            ensure!(i == 0 || got == id, "{} has other stars than the first batch", parts[i].display());
+            ensure!(i == 0 || got == id, "{} has other stars than the first batch", files[i].0.display());
             id = got;
         }
         if let Some(id) = id {
@@ -337,10 +397,7 @@ pub fn join(dir: &Path) -> Result<(usize, usize)> {
         }
     }
     w.finish()?;
-    std::fs::copy(parts[0].join("sources.parquet"), dir.join("sources.parquet"))?;
-    output::table(&dir.join("images.parquet"), &meta, columns)?;
-    std::fs::rename(&tmp, dir.join("flux.parquet"))?;
-    Ok((stars, m))
+    Ok(stars)
 }
 
 #[cfg(test)]
@@ -390,6 +447,20 @@ mod tests {
             }
         }
         assert_eq!(measured(&dir).unwrap().len(), 5);
+        // More batches than are read side by side.
+        for i in 0..SIDE_BY_SIDE {
+            batch(&dir, &format!("1{i:04}"), &[100.0 - i as f64], &[7, 3]);
+        }
+        let n = 5 + SIDE_BY_SIDE;
+        assert_eq!(join(&dir).unwrap(), (2, n));
+        let f = whole(&dir.join("flux.parquet")).unwrap();
+        let (time, flux) = (column(&f, "g_obs_time").unwrap().as_primitive::<Float64Type>(), column(&f, "g_flux").unwrap().as_primitive::<Float64Type>());
+        for i in 0..2 * n {
+            let t = time.value(i);
+            assert!(i % n == 0 || t > time.value(i - 1));
+            assert!(t == 4.0 || flux.value(i) == if i < n { 7.0 } else { 3.0 } + t / 10.0);
+        }
+        assert!(std::fs::read_dir(&dir).unwrap().all(|e| !e.unwrap().file_name().to_string_lossy().starts_with("join")));
         // Batches measured against another reference cannot be joined.
         batch(&dir, "00002", &[6.0], &[7, 4]);
         assert!(join(&dir).is_err());

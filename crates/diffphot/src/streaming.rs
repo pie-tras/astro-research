@@ -270,6 +270,17 @@ impl RefPlanes {
     }
 }
 
+/// Which of these images `build_ref` can put into one reference: those that line up with the typical pointing.
+pub fn one_pointing(metas: &[RomanMeta]) -> Vec<bool> {
+    if metas.is_empty() {
+        return Vec::new();
+    }
+    let first = &metas[typical_pointing_meta(metas)];
+    let points = alignment_points(first.nx, first.ny);
+    let sky = points.map(|(x, y)| first.wcs.to_world(x, y));
+    metas.iter().map(|m| (m.nx, m.ny) == (first.nx, first.ny) && align_wcs(&m.wcs, points, sky, &m.name).is_ok_and(|a| a.near(first.nx))).collect()
+}
+
 /// Stage A: build and persist a reusable Roman dither-phase reference model in `c.out`.
 pub fn build_ref(c: &BuildRefConfig) -> Result<RefModelMeta> {
     ensure!(c.inputs.len() >= 5, "need at least 5 images, got {}", c.inputs.len());

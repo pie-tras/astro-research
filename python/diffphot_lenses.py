@@ -37,19 +37,21 @@ stars = pd.read_parquet(a.run + "/sources.parquet")
 
 def near(table, places, reach):
     """Distance from each place to the nearest row, infinite beyond reach, and which row that is."""
+    if table.empty or places.empty:
+        return np.full(len(places), np.inf), np.zeros(len(places), int)
     return cKDTree(table[["x", "y"]].to_numpy()).query(places[["x", "y"]].to_numpy(), distance_upper_bound=reach)
 
 
 if a.cmd == "make":
     rng = np.random.default_rng(a.seed)
     lo, hi = map(int, a.mag.split(","))
-    t = images.mjd_utc.to_numpy()
+    t = images.mjd_utc[images.used].to_numpy()
     hours = (t - t.min()) * 24
     size = stars[["x", "y"]].max().min()
     stars["mag"] = 23.9 - 2.5 * np.log10(stars.ref_flux)
     stars["bin"] = np.floor(stars.mag)
     f = stars[stars[["x", "y"]].min(axis=1).gt(50) & stars[["x", "y"]].max(axis=1).lt(size - 50) & stars.mag.between(lo, hi, "left")]
-    f = f.groupby("bin", group_keys=False).sample(n=a.n // (hi - lo), random_state=a.seed)
+    f = f.sample(frac=1, random_state=a.seed).groupby("bin").head(a.n // (hi - lo))
     # Far enough apart that no event lies in another's background.
     close = {j for _, j in cKDTree(f[["x", "y"]].to_numpy()).query_pairs(25)}
     f = f.iloc[[i for i in range(len(f)) if i not in close]].reset_index(drop=True)
@@ -69,7 +71,7 @@ else:
     f = pd.read_parquet(a.fakes)
     found = pd.read_parquet(a.lenses).merge(stars[["source_id", "x", "y", "ref_flux"]], on="source_id")
     d, i = near(found, f, 1.5)
-    f["verdict"] = np.where(np.isfinite(d), found.verdict.to_numpy()[np.minimum(i, len(found) - 1)], "nothing")
+    f["verdict"] = ["nothing" if np.isinf(d) else found.verdict.iloc[i] for d, i in zip(d, i)]
     f["event"] = np.isfinite(near(pd.read_parquet(a.run + "/events.parquet"), f, 1.5)[0])
     f["hours"] = pd.cut(f.te, np.geomspace(f.te.min() * 0.999, f.te.max() * 1.001, 4)).astype(str)
     for by in ("bin", "hours"):

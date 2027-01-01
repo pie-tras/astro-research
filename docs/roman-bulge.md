@@ -10,7 +10,7 @@ Program 1054 took six bulge fields. Each has 45 `F146` images per detector: 10 f
 The two dates point 1,700 pixels apart, too far to share a reference, so only the 35 are used. That covers short events,
 not a season: nothing here says how the tools behave over weeks.
 
-Two detectors in two fields were run, `wfi05` at RA 268.01, Dec -29.62 and `wfi11` in the field next to it.
+Two detectors in two fields were run, `wfi05` with its middle at RA 268.04, Dec -29.70 and `wfi11` in the field next to it.
 Each has about 376,000 measured stars, 1.9 for every square arcsecond.
 
 ## The repair: where each image points
@@ -82,7 +82,8 @@ Memory stayed below 5 GB with `run` and 3 GB with the streaming commands. Images
 ## Before 12 February
 
 Done: **[`diffphot follow`](usage.md)** fetches the new images of one field and detector, adds them to what is there and deletes them.
-On the 35 images of `wfi05`, in batches and once killed halfway, every flux came out identical to one run over all of them.
+On the 35 images of `wfi05`, in batches and once killed halfway, every flux came out identical to one `subtract` of all of them.
+`diffphot run` solves the offsets slightly differently: typically 0.03 of the error bar.
 The errors differ by up to about 10%, since each batch estimates its own.
 
 1. **Fit fewer stars:** only those with a brightening need the slow lens fit, which starts from the beginning each time.

@@ -27,7 +27,7 @@ impl Offset {
     }
 
     fn uv(&self, x: f64, y: f64) -> (f64, f64) {
-        if self.half.0 > 0.0 { (x / self.half.0 - 1.0, y / self.half.1 - 1.0) } else { (0.0, 0.0) }
+        if self.half.0 > 0.0 && self.half.1 > 0.0 { (x / self.half.0 - 1.0, y / self.half.1 - 1.0) } else { (0.0, 0.0) }
     }
 
     pub fn at(&self, x: f64, y: f64) -> (f64, f64) {
@@ -47,6 +47,25 @@ impl Offset {
         phase::basis(o.0, o.1, degree).into_iter().map(|v| v as f32).collect()
     }
 
+    /// Shift and slope for x, then for y, in the order of [`Normal`].
+    fn terms(&self) -> [f64; 6] {
+        [self.mid.0, self.slope[0], self.slope[1], self.mid.1, self.slope[2], self.slope[3]]
+    }
+
+    /// What was added to `start` to get here.
+    fn since(&self, start: &Offset) -> [f64; 6] {
+        let (a, b) = (self.terms(), start.terms());
+        std::array::from_fn(|i| a[i] - b[i])
+    }
+
+    /// The offset after one more step, or `start` again if that leads further away than header positions are ever wrong.
+    fn step(&self, d: &[f64; 6], start: &Offset) -> Offset {
+        let mut next = *self;
+        next.add(d);
+        let far = next.since(start).iter().enumerate().any(|(i, d)| d.abs() > if i % 3 == 0 { LIMIT.0 } else { LIMIT.1 });
+        if far { *start } else { next }
+    }
+
     fn add(&mut self, d: &[f64; 6]) {
         self.mid.0 += d[0];
         self.mid.1 += d[3];
@@ -61,6 +80,8 @@ const ROWS: usize = 24;
 const PIECE: usize = 256;
 /// Errors of the header positions to expect, pixels: for the shift and for its slope.
 const PRIOR: (f64, f64) = (0.1, 0.05);
+/// Largest corrections to believe, pixels: of the shift and of its slope.
+const LIMIT: (f64, f64) = (0.5, 0.25);
 /// Stop when no image moves by more than this, pixels.
 const DONE: f64 = 0.002;
 /// Residuals beyond this many errors are something else, such as a cosmic ray or a variable star.
@@ -93,11 +114,13 @@ impl Normal {
         self
     }
 
-    /// The step, held back to the sizes expected where the image has too few stars to tell.
-    fn solve(mut self) -> [f64; 6] {
-        for i in 0..6 {
-            let s = if i % 3 == 0 { PRIOR.0 } else { PRIOR.1 };
-            self.0[i * 7] += s.powi(-2);
+    /// The next step of an image that has moved by `gone` already. All steps together are held back to the sizes
+    /// expected, which matters where the image has too few stars to tell.
+    fn solve(mut self, gone: [f64; 6]) -> [f64; 6] {
+        for (i, gone) in gone.iter().enumerate() {
+            let w = if i % 3 == 0 { PRIOR.0 } else { PRIOR.1 }.powi(-2);
+            self.0[i * 7] += w;
+            self.1[i] -= w * gone;
         }
         if solve_spd(&mut self.0, 6, &mut self.1) && self.1.iter().all(|v| v.is_finite()) { self.1 } else { [0.0; 6] }
     }
@@ -126,12 +149,39 @@ fn dot(a: &[f32], b: &[f32]) -> f32 {
     a.iter().zip(b).map(|(a, b)| a * b).sum()
 }
 
+/// Take out of the corrections what the images can't tell: a shift that all share, and one that is proportional to the
+/// offset itself. Both only give the same phase model other coefficients, and the header is the better guide to them.
+fn keep_scale(offsets: &mut [Offset], start: &[Offset]) {
+    let n = offsets.len() as f64;
+    let mean = |v: &dyn Fn(usize) -> [f64; 6]| (0..offsets.len()).map(v).fold([0.0; 6], |a, b| std::array::from_fn(|i| a[i] + b[i] / n));
+    let (o, moved) = (mean(&|e| offsets[e].terms()), mean(&|e| offsets[e].since(&start[e])));
+    // Least squares of the corrections in the middle of the field on the offsets there.
+    let (mut xx, mut xy, mut yy, mut r) = (0.0, 0.0, 0.0, [0.0; 4]);
+    for (a, b) in offsets.iter().zip(start) {
+        let (x, y, d) = (a.mid.0 - o[0], a.mid.1 - o[3], a.since(b));
+        (xx, xy, yy) = (xx + x * x, xy + x * y, yy + y * y);
+        r.iter_mut().zip([x * (d[0] - moved[0]), y * (d[0] - moved[0]), x * (d[3] - moved[3]), y * (d[3] - moved[3])]).for_each(|(r, v)| *r += v);
+    }
+    let det = xx * yy - xy * xy;
+    let b = if det > 1e-9 * xx * yy { [(r[0] * yy - r[1] * xy) / det, (r[1] * xx - r[0] * xy) / det, (r[2] * yy - r[3] * xy) / det, (r[3] * xx - r[2] * xy) / det] } else { [0.0; 4] };
+    for v in offsets {
+        let t = v.terms();
+        let d: [f64; 6] = std::array::from_fn(|i| {
+            let (x, y) = (t[i % 3] - o[i % 3], t[3 + i % 3] - o[3 + i % 3]);
+            let row = if i < 3 { [b[0], b[1]] } else { [b[2], b[3]] };
+            -(moved[i] + row[0] * x + row[1] * y)
+        });
+        v.add(&d);
+    }
+}
+
 fn pieces(nx: usize, ny: usize) -> Vec<(usize, usize, usize)> {
     (ROWS / 2..ny).step_by(ROWS).flat_map(|y| (0..nx).step_by(PIECE).map(move |x| (x, y, PIECE.min(nx - x)))).collect()
 }
 
 /// Improve the offsets of a set of images that share one phase model, which is fitted again after each step.
-/// `sci` and `sig` are on the reference grid. Returns the largest correction made to any image, in pixels.
+/// `sci` and `sig` are on the reference grid. Returns the largest correction made in
+/// any corner of an image, in pixels.
 pub fn refine(sci: &[&[f16]], sig: &[&[f16]], nx: usize, ny: usize, offsets: &mut [Offset], degree: usize) -> f64 {
     let n = offsets.len();
     if degree == 0 || n < phase::terms(degree) + 3 {
@@ -166,8 +216,10 @@ pub fn refine(sci: &[&[f16]], sig: &[&[f16]], nx: usize, ny: usize, offsets: &mu
                         }
                         let floor = MODEL * top.abs();
                         for e in 0..n {
+                            // A pixel without an error is masked, which the floor would hide.
+                            let known = s[e] > 0.0 && s[e].is_finite();
                             let s = s[e].hypot(floor);
-                            if res[e].is_finite() && s > 0.0 && res[e].abs() < CLIP * s {
+                            if known && res[e].is_finite() && res[e].abs() < CLIP * s {
                                 let m = (dot(&g[e].0[..k], &c[..k]) as f64, dot(&g[e].1[..k], &c[..k]) as f64);
                                 sums[e].push(m, now[e].uv((x0 + p) as f64, ym), res[e] as f64, (s as f64).powi(-2));
                             }
@@ -178,13 +230,16 @@ pub fn refine(sci: &[&[f16]], sig: &[&[f16]], nx: usize, ny: usize, offsets: &mu
             )
             .map(|s| s.0)
             .reduce(|| vec![Normal::new(); n], |a, b| a.into_iter().zip(&b).map(|(a, b)| a.merge(b)).collect());
-        let steps: Vec<[f64; 6]> = sums.into_iter().map(Normal::solve).collect();
-        offsets.iter_mut().zip(&steps).for_each(|(o, d)| o.add(d));
+        let steps: Vec<[f64; 6]> = sums.into_iter().enumerate().map(|(e, s)| s.solve(offsets[e].since(&before[e]))).collect();
+        offsets.iter_mut().enumerate().for_each(|(e, o)| *o = o.step(&steps[e], &before[e]));
         if steps.iter().flatten().all(|d| d.abs() < DONE) {
             break;
         }
     }
-    before.iter().zip(offsets.iter()).map(|(a, b)| (a.mid.0 - b.mid.0).hypot(a.mid.1 - b.mid.1)).fold(0.0, f64::max)
+    keep_scale(offsets, &before);
+    let corners = [(0.0, 0.0), (nx as f64, 0.0), (0.0, ny as f64), (nx as f64, ny as f64)];
+    let moved = |a: &Offset, b: &Offset| corners.iter().map(|&(x, y)| (a.at(x, y), b.at(x, y))).map(|(a, b)| (a.0 - b.0).hypot(a.1 - b.1)).fold(0.0, f64::max);
+    before.iter().zip(offsets.iter()).map(|(a, b)| moved(a, b)).fold(0.0, f64::max)
 }
 
 /// The offset of one image against a saved phase model (`coefs`, term by pixel). `sci` and `sigma` are as read, not yet
@@ -214,8 +269,9 @@ pub fn locate(coefs: &[f32], nx: usize, ny: usize, degree: usize, sci: &[f32], s
                     let i = sy as usize * nx + sx as usize;
                     (0..k).for_each(|t| c[t] = coefs[t * npix + y * nx + x]);
                     let r = sci[i] - b.iter().zip(&c).map(|(b, c)| *b as f32 * c).sum::<f32>();
+                    let known = sigma[i] > 0.0 && sigma[i].is_finite();
                     let s = sigma[i].hypot(MODEL * c[0].abs());
-                    if r.is_finite() && s > 0.0 && r.abs() < CLIP * s {
+                    if known && r.is_finite() && r.abs() < CLIP * s {
                         let m = (dot(&g.0[..k], &c[..k]) as f64, dot(&g.1[..k], &c[..k]) as f64);
                         sum.push(m, offset.uv(x as f64, y as f64), r as f64, (s as f64).powi(-2));
                     }
@@ -223,8 +279,8 @@ pub fn locate(coefs: &[f32], nx: usize, ny: usize, degree: usize, sci: &[f32], s
                 sum
             })
             .reduce(Normal::new, |a, b| a.merge(&b));
-        let d = sum.solve();
-        offset.add(&d);
+        let d = sum.solve(offset.since(&start));
+        offset = offset.step(&d, &start);
         if d.iter().all(|d| d.abs() < DONE) {
             break;
         }
@@ -291,6 +347,34 @@ mod tests {
         refine(&refs(&sh), &refs(&eh), nx, ny, &mut got, 3);
         let (before, after) = (typical(&header), typical(&got));
         assert!(before > 0.025 && after < 0.3 * before, "{before} {after}");
+        // Nor may the images drift away together, or stretch the grid.
+        let moved: Vec<[f64; 6]> = got.iter().zip(&header).map(|(a, b)| a.since(b)).collect();
+        for axis in [0, 3] {
+            let sum = |w: &dyn Fn(usize) -> f64| (0..n).map(|e| w(e) * moved[e][axis]).sum::<f64>() / n as f64;
+            for v in [sum(&|_| 1.0), sum(&|e| got[e].mid.0), sum(&|e| got[e].mid.1)] {
+                assert!(v.abs() < 1e-3, "{v}");
+            }
+        }
+    }
+
+    #[test]
+    fn takes_out_a_common_shift_and_stretch() {
+        let start: Vec<Offset> = (0..30).map(|i| Offset { slope: [0.01, 0.0, -0.02, 0.01], ..Offset::new(((i as f64 * 0.618).fract() - 0.5, (i as f64 * 0.414).fract() - 0.5), 100, 100) }).collect();
+        let mut v = start.clone();
+        for o in &mut v {
+            let t = o.terms();
+            o.add(&std::array::from_fn(|i| if i < 3 { 0.05 * t[i] + 0.02 * t[i + 3] + 0.03 } else { -0.04 * t[i] + 0.01 }));
+        }
+        keep_scale(&mut v, &start);
+        assert!(v.iter().zip(&start).all(|(a, b)| a.since(b).iter().all(|d| d.abs() < 1e-9)));
+    }
+
+    #[test]
+    fn a_step_too_far_goes_back() {
+        let start = Offset::new((0.2, 0.1), 100, 100);
+        let near = start.step(&[0.3, 0.0, 0.0, 0.0, 0.0, 0.0], &start);
+        assert_eq!(near.mid, (0.5, 0.1));
+        assert_eq!(near.step(&[0.3, 0.0, 0.0, 0.0, 0.0, 0.0], &start), start);
     }
 
     #[test]

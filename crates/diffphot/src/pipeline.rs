@@ -238,6 +238,8 @@ struct Epoch {
     observer: [f64; 3],
     /// Version of the calibration that made the image.
     version: Option<String>,
+    /// Microjansky per image unit.
+    ujy: f64,
     planes: Option<Planes>,
     /// Scatter of the significance map; multiplies the pixel errors.
     noise: f64,
@@ -381,7 +383,7 @@ fn roman_stack(c: &Config) -> Result<Stack> {
         let sky = Wcs::Tan(wcs.clone());
         epochs.par_iter_mut().for_each(|e| {
             if let Some(p) = &mut e.planes {
-                fakes_on_grid(&c.inject, &sky, e.mjd_utc, (0, 0), &e.offset, fwhm, first.ujy, (nx, ny), |i, v| p.science.add(i, v));
+                fakes_on_grid(&c.inject, &sky, e.mjd_utc, (0, 0), &e.offset, fwhm, e.ujy, (nx, ny), |i, v| p.science.add(i, v));
             }
         });
     }
@@ -530,6 +532,7 @@ fn epoch(f: &Frame, sky: (f64, f64), shift: (i32, i32), offset: Offset) -> Epoch
         corners: outline(&f.wcs, f.image.nx, f.image.ny),
         observer: f.observer,
         version: f.version.clone(),
+        ujy: f.ujy,
         planes: None,
         noise: 1.0,
         scale: 1.0,
