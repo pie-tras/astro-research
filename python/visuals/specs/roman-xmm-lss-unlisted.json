@@ -84,7 +84,7 @@
     "why": "It moves between 39 and 52 au, once in about 308 years, and never comes near Neptune. Its orbit is tilted by 23 degrees. Astronomers call such bodies hot classical ones, where hot means stirred up, not warm."
    },
    {
-    "what": "9 at 39 to 58 au",
+    "what": "9 at 37 to 58 au",
     "why": "In the main Kuiper Belt or just outside it, where most known bodies of this kind are. RXL0182 and RXL0204 are among them, but they are only passing through."
    },
    {
@@ -341,6 +341,10 @@
   {
    "when": "2027-01-01T03:31",
    "text": "The orbit of RXL0158 is on Skydex, as a follow-up to the entry of @lbillings-pixel."
+  },
+  {
+   "when": "2027-01-01T03:44",
+   "text": "The maps now show the three bodies with an orbit where their orbit puts them: RXL0158 at 52 au instead of 56, RXL0204 at 37 instead of 39. The first distances came from a few days of Roman images. For the other eight, red bars show how far the distance could be off."
   }
  ]
 }
