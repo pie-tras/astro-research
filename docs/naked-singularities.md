@@ -7,8 +7,8 @@ The physics that is still missing, and the plan for getting it, are in [visible-
 
 **Short answer.** Not with Gaia, Roman or ZTF. The collapse in the paper is made of gravitational waves only, so there is nothing to photograph, and the papers
 predict no flash: light from near the singularity arrives ever redder. The data that could show such an event is the public record of LIGO, Virgo and KAGRA.
-Even there we lack a predicted signal shape (we made [six plausible ones](#reference-signals) to test with) and a reason for nature to make one. We tried a [pilot on four hours of that data](#pilot-on-real-ligo-data): a test for repeating bursts mostly
-finds fewer than a plain burst search, so we advise against a large search until someone publishes a waveform. Nothing in the running Gaia search should change.
+Even there we lack a predicted signal shape (we made [six plausible ones](#reference-signals) to test with) and a reason for nature to make one. We tried a [pilot on four hours of that data](#pilot-on-real-ligo-data) — where a test for repeating bursts mostly
+found fewer than a plain burst search — and compared [nine published unexplained bursts](collapse-bursts.md), leaving no candidate. **This line of work is parked** until someone publishes a usable waveform; nothing in the running Gaia search should change.
 
 ## What the paper claims
 
