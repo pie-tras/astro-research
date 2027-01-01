@@ -18,6 +18,7 @@
 | [radio-telescope-opportunities.md](radio-telescope-opportunities.md) | Which public radio datasets are useful for our searches, and what small experiments should we test? |
 | [radio-r0a-r1a-pilots.md](radio-r0a-r1a-pilots.md) | Live radio archive proof, VAST variability and forced-flux reproduction; remaining access/science gates. |
 | [radio-r1b-cat-feasibility.md](radio-r1b-cat-feasibility.md) | Frozen radio-star cohort, direct optical timing coverage, synthetic GLS validation and R1b-cat stop decision. |
+| [visible-vacuum-collapse-observation.md](visible-vacuum-collapse-observation.md) | What is still missing before anyone could search for a visible vacuum collapse, and how would a fair search work? |
 | [plans.md](plans.md) | How large are the full datasets, what would running them take, and in what order do we build? |
 | [science.md](science.md) | What does each method compute, how was it checked, and where does it stop being valid? |
 | [discovery-techniques.md](discovery-techniques.md) | Which additional discovery methods are worth testing, in what order, and how will we validate them? |
@@ -26,6 +27,7 @@
 | [anomalous-microlensing.md](anomalous-microlensing.md) | Finding lenses that are two stars, or a star with a planet: models, checks, and rates on made-up and real stars. On hold until the Gaia run has finished. |
 | [two-telescopes.md](two-telescopes.md) | Did Gaia and a survey on the ground catch the same free-floating planet, and which pairs could? |
 | [rare-events.md](rare-events.md) | Which rare events can Gaia still show, and who has searched for them already? |
+| [naked-singularities.md](naked-singularities.md) | Could a naked singularity be observed, with which data and filters, and when do we stop? |
 | [changes.md](changes.md) | How do I search all of Gaia for changing eclipses, vanished stars and lasting changes? |
 | [diffphot-format.md](diffphot-format.md) | What files does `diffphot` write? |
 | [event-filter.md](event-filter.md) | Which one-time events are rejected, why, and how well does that work? |
