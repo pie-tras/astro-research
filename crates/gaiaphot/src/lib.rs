@@ -1,4 +1,5 @@
 //! Fast access to Gaia data and fast photometry kernels.
+pub mod anomalous_lens;
 pub mod bls;
 pub mod catalog;
 pub mod ccd;

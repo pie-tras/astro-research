@@ -24,6 +24,7 @@
 | [discovery-techniques.md](discovery-techniques.md) | Which additional discovery methods are worth testing, in what order, and how will we validate them? |
 | [cross-survey-hypotheses.md](cross-survey-hypotheses.md) | Can combined observables predict independent verification targets? Research hypotheses and a bounded synthetic test. |
 | [microlensing.md](microlensing.md) | How are microlensing events told apart from flares, and how often does it go wrong? |
+| [anomalous-microlensing.md](anomalous-microlensing.md) | Finding lenses that are two stars, or a star with a planet: models, checks, and rates on made-up and real stars. On hold until the Gaia run has finished. |
 | [two-telescopes.md](two-telescopes.md) | Did Gaia and a survey on the ground catch the same free-floating planet, and which pairs could? |
 | [rare-events.md](rare-events.md) | Which rare events can Gaia still show, and who has searched for them already? |
 | [naked-singularities.md](naked-singularities.md) | Could a naked singularity be observed, with which data and filters, and when do we stop? |

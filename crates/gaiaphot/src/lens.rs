@@ -138,7 +138,7 @@ pub fn magnification(u: f64, rho: f64, gamma: f64) -> f64 {
         let s = a.sin();
         s * s * s * uniform(u, rho * s)
     };
-    let stack = if u < rho {
+    let stack = if u > 0.0 && u < rho {
         // The slope jumps where the rim of a disc crosses the lens, so crowd the points there.
         let k = (u / rho).asin();
         integrate(0.0, 1.0, |v| 2.0 * v * k * f(k - k * v * v))
@@ -286,20 +286,20 @@ impl Report {
 
 // ---- Fitting ----
 
-struct Data {
+pub(crate) struct Data {
     /// Chi-squared already lost by merging points.
-    lost: f64,
+    pub(crate) lost: f64,
     /// Time, flux, inverse error, time-ordered within each band.
-    t: Vec<f64>,
-    f: Vec<f64>,
-    w: Vec<f64>,
-    bands: Vec<usize>,
+    pub(crate) t: Vec<f64>,
+    pub(crate) f: Vec<f64>,
+    pub(crate) w: Vec<f64>,
+    pub(crate) bands: Vec<usize>,
     /// Smallest blended flux of a lens, in each band, in units of its source flux.
-    least_blend: Vec<f64>,
+    pub(crate) least_blend: Vec<f64>,
 }
 
 impl Data {
-    fn new(bands: &[Band], max_source: f64) -> Data {
+    pub(crate) fn new(bands: &[Band], max_source: f64) -> Data {
         let mut d = Data { lost: 0.0, t: vec![], f: vec![], w: vec![], bands: vec![0], least_blend: vec![] };
         for b in bands {
             assert!(b.time.len() == b.flux.len() && b.time.len() == b.err.len());
@@ -326,7 +326,7 @@ impl Data {
 
     /// Merge neighbours that are close together compared with their distance from an event at `t0`.
     /// Away from the event the shapes hardly change, so the search needs only a few points there.
-    fn thin(&self, t0: f64, width: f64) -> Data {
+    pub(crate) fn thin(&self, t0: f64, width: f64) -> Data {
         let mut d = Data { lost: 0.0, t: vec![], f: vec![], w: vec![], bands: vec![0], least_blend: self.least_blend.clone() };
         for b in self.bands.windows(2) {
             let mut i = b[0];
@@ -462,7 +462,7 @@ struct Work {
 
 /// Best fluxes of each band for given shape values. A brightening must have a positive source flux, and
 /// a `lens` at least the least blended flux.
-fn solve(d: &Data, shape: &[f64], lens: bool, fluxes: &mut Vec<[f64; 2]>) -> f64 {
+pub(crate) fn solve(d: &Data, shape: &[f64], lens: bool, fluxes: &mut Vec<[f64; 2]>) -> f64 {
     fluxes.clear();
     let mut chi2 = d.lost;
     for (b, &least) in d.bands.windows(2).zip(&d.least_blend) {
@@ -924,6 +924,10 @@ mod tests {
         // Far away the disc is close to a point whatever its profile.
         assert!((magnification(3.0, 0.01, 0.5) - point(3.0)).abs() < 1e-6);
         assert!((magnification(0.4, 1.0, 1e-12) - uniform(0.4, 1.0)).abs() < 1e-9);
+        // Exact central passage (u = 0) with limb darkening must stay finite and match u -> 0+.
+        let a0 = magnification(0.0, 0.15, 0.36);
+        let a_eps = magnification(1e-7, 0.15, 0.36);
+        assert!(a0.is_finite() && (a0 / a_eps - 1.0).abs() < 1e-9, "{a0} vs {a_eps}");
     }
 
     fn curve(shape: impl Fn(f64) -> f64) -> (Vec<f64>, Vec<f64>, Vec<f64>) {

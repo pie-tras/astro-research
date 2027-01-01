@@ -128,7 +128,7 @@ Both free-floating planet candidates in these fields, MOA-9y-5919 and MOA-9y-770
   lens. It was an asteroid that `diffphot` had already found, 0.2 arcsec from the star. Lens events should be compared
   with the `moving` events of the same field; nothing does that yet.
 * **Weak events stay unclear.** At Roman's sampling about 1,000 in chi-squared is needed for a verdict.
-* **Two lenses.** Binary lenses end up as `neither`, so a planet with its star is not found here.
+* **Two lenses.** Binary lenses end up as `neither`, so a planet with its star is not found here. Use `gaiaphot anomalous-microlens` ([anomalous-microlensing.md](anomalous-microlensing.md)) to look for them.
 * **Gaia.** Of 80 events from its microlensing table, 20 are `lens` in G and 29 are `nothing`, mostly because
   Gaia has too few points during the event. Adding BP and RP lowers the 20 to 9, since they have many
   bad points. Use G alone.

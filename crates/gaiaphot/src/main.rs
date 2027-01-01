@@ -1,11 +1,11 @@
 use anyhow::{Context, Result, ensure};
-use arrow::array::{Array, ArrayRef, AsArray, Float64Array, Int64Array, RecordBatch, StringArray, UInt32Array};
+use arrow::array::{Array, ArrayRef, AsArray, BooleanArray, Float64Array, Int64Array, RecordBatch, StringArray, UInt32Array};
 use arrow::compute::cast;
 use arrow::datatypes::{DataType, Float64Type, Int64Type};
 use clap::{Args, Parser, Subcommand};
 use gaiaphot::catalog::{self, Cone, Release};
 use gaiaphot::lightcurve::{self, Options};
-use gaiaphot::{ccd, events, lens, lens_events, mag, remote, vet};
+use gaiaphot::{anomalous_lens, ccd, events, lens, lens_events, mag, remote, vet};
 use photdata::ztf::Tile;
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -66,6 +66,8 @@ enum Command {
     Events(Events),
     /// Fit microlensing and a stellar flare to each star, and say which describes it better
     Microlens(Microlens),
+    /// Screen quiet-baseline brightenings for binary/planetary caustics and multi-peak flares
+    AnomalousMicrolens(AnomalousMicrolens),
     /// Fit every star of a dataset in the common store, and save those that look like lensing to its events table
     LensEvents(LensEvents),
     /// Search the Gaia DR4 per-CCD fluxes (4.4 s each, stars brighter than G = 16) for events
@@ -180,6 +182,21 @@ struct Microlens {
     /// Output file, .parquet or .csv
     #[arg(long, short)]
     out: PathBuf,
+}
+
+#[derive(Args)]
+struct AnomalousMicrolens {
+    #[command(flatten)]
+    base: Microlens,
+    /// BIC gain over single-lens required to flag an event as anomalous
+    #[arg(long, default_value_t = 25.0)]
+    anomaly_margin: f64,
+    /// Other bands in which the brightening must be as strong, such as bp,rp. Lensing does not change the color
+    #[arg(long, value_delimiter = ',')]
+    color_bands: Vec<String>,
+    /// Maximum physical stellar flare rise-to-decay ratio
+    #[arg(long, default_value_t = anomalous_lens::DEFAULT_MAX_FLARE_RISE)]
+    max_flare_rise: f64,
 }
 
 #[derive(Args)]
@@ -519,6 +536,107 @@ fn microlens(a: &Microlens) -> Result<()> {
     Ok(())
 }
 
+fn anomalous_microlens(args: &AnomalousMicrolens) -> Result<()> {
+    let a = &args.base;
+    let start = Instant::now();
+    ensure!((0.0..=1.0).contains(&a.limb_darkening), "limb-darkening must be between 0 and 1");
+    ensure!(!a.bands.is_empty() && a.bands.iter().enumerate().all(|(i, b)| !a.bands[..i].contains(b)), "bands must be given once each");
+    let curves = a.bands.iter().map(|b| Ok(read_curves(&a.input, b, &[])?.0)).collect::<Result<Vec<_>>>()?;
+    let rows_of: Vec<std::collections::HashMap<i64, std::ops::Range<usize>>> =
+        curves.iter().map(|c| c.sources.iter().zip(c.offsets.windows(2)).map(|(&id, w)| (id, w[0]..w[1])).collect()).collect();
+    let mut seen = std::collections::HashSet::new();
+    let ids: Vec<i64> = curves.iter().flat_map(|c| &c.sources).copied().filter(|&id| seen.insert(id)).collect();
+    let stars: Vec<Vec<lens::Band>> = ids
+        .iter()
+        .map(|id| {
+            curves
+                .iter()
+                .zip(&rows_of)
+                .map(|(c, rows)| {
+                    let r = rows.get(id).cloned().unwrap_or(0..0);
+                    lens::Band { time: &c.t[r.clone()], flux: &c.f[r.clone()], err: &c.e[r] }
+                })
+                .collect()
+        })
+        .collect();
+    let opt = anomalous_lens::Options {
+        base: lens::Options {
+            gamma: a.limb_darkening,
+            min_improvement: a.min_improvement,
+            max_source: max_source(a.difference_flux),
+            ..Default::default()
+        },
+        anomaly_margin: args.anomaly_margin,
+        max_flare_rise: args.max_flare_rise,
+        ..Default::default()
+    };
+    let found = anomalous_lens::classify_all(&stars, opt);
+    let others = args.color_bands.iter().map(|b| Ok(read_curves(&a.input, b, &[])?.0)).collect::<Result<Vec<_>>>()?;
+    let rows_in: Vec<std::collections::HashMap<i64, std::ops::Range<usize>>> =
+        others.iter().map(|c| c.sources.iter().zip(c.offsets.windows(2)).map(|(&id, w)| (id, w[0]..w[1])).collect()).collect();
+    let color_of = |id: i64, star: &[lens::Band]| {
+        let bands: Vec<lens::Band> = others
+            .iter()
+            .zip(&rows_in)
+            .filter_map(|(c, rows)| {
+                let r = rows.get(&id)?.clone();
+                Some(lens::Band { time: &c.t[r.clone()], flux: &c.f[r.clone()], err: &c.e[r] })
+            })
+            .collect();
+        anomalous_lens::color(&star[0], &bands)
+    };
+    let rows: Vec<(i64, &anomalous_lens::AnomalousReport, anomalous_lens::Color)> = ids
+        .iter()
+        .zip(&stars)
+        .zip(&found)
+        .filter_map(|((&id, star), r)| Some((id, r.as_ref()?, color_of(id, star))))
+        .filter(|r| !a.only_events || r.1.verdict != anomalous_lens::AnomalousVerdict::Nothing)
+        .collect();
+    let col = |g: &dyn Fn(&anomalous_lens::AnomalousReport) -> f64| {
+        Arc::new(Float64Array::from_iter_values(rows.iter().map(|r| g(r.1)))) as ArrayRef
+    };
+    let opt_col = |g: &dyn Fn(&anomalous_lens::AnomalousReport) -> Option<f64>| {
+        Arc::new(Float64Array::from_iter(rows.iter().map(|r| g(r.1)))) as ArrayRef
+    };
+    let table: Vec<(String, ArrayRef)> = vec![
+        ("source_id".into(), Arc::new(Int64Array::from_iter_values(rows.iter().map(|r| r.0)))),
+        ("verdict".into(), Arc::new(StringArray::from_iter_values(rows.iter().map(|r| r.1.verdict.name())))),
+        ("base_verdict".into(), Arc::new(StringArray::from_iter_values(rows.iter().map(|r| r.1.base.verdict.name())))),
+        ("quiet_outside".into(), Arc::new(BooleanArray::from_iter(rows.iter().map(|r| Some(r.1.quiet_outside))))),
+        ("t0".into(), col(&|r| r.base.best().t0)),
+        ("te".into(), col(&|r| r.base.best().te)),
+        ("u0".into(), col(&|r| r.base.best().u0)),
+        ("rho".into(), opt_col(&|r| r.base.best().rho)),
+        ("anomaly_preference".into(), col(&|r| r.anomaly_preference)),
+        ("anomaly_gain".into(), col(&|r| r.anomaly_gain)),
+        ("lens_bic".into(), col(&|r| r.lens_bic)),
+        ("flare_bic".into(), col(&|r| r.flare_bic)),
+        ("caustic_bic".into(), col(&|r| r.caustic_bic)),
+        ("caustic_t1".into(), opt_col(&|r| r.caustic.as_ref().map(|c| c.t1))),
+        ("caustic_w1".into(), opt_col(&|r| r.caustic.as_ref().map(|c| c.w1))),
+        ("caustic_t2".into(), opt_col(&|r| r.caustic.as_ref().and_then(|c| c.t2))),
+        ("caustic_double_horn".into(), Arc::new(BooleanArray::from_iter(rows.iter().map(|r| r.1.caustic.as_ref().map(|c| c.double_horn))))),
+        ("caustic_te".into(), opt_col(&|r| r.caustic.as_ref().map(|c| c.te))),
+        ("caustic_points".into(), opt_col(&|r| r.caustic.as_ref().map(|c| c.points as f64))),
+        ("caustic_misfit".into(), opt_col(&|r| r.caustic.as_ref().map(|c| c.misfit))),
+        ("color".into(), Arc::new(StringArray::from_iter_values(rows.iter().map(|r| r.2.name())))),
+        ("noise".into(), col(&|r| r.base.noise)),
+        ("misfit".into(), col(&|r| r.base.misfit)),
+        ("elsewhere".into(), col(&|r| r.base.elsewhere)),
+    ];
+    write(&a.out, &[RecordBatch::try_from_iter_with_nullable(table.into_iter().map(|(n, c)| (n, c, true)))?])?;
+    let single = rows.iter().filter(|r| r.1.verdict == anomalous_lens::AnomalousVerdict::SingleLens).count();
+    let anom = rows.iter().filter(|r| r.1.verdict == anomalous_lens::AnomalousVerdict::AnomalousLens).count();
+    let same = rows.iter().filter(|r| r.1.verdict == anomalous_lens::AnomalousVerdict::AnomalousLens && r.2 == anomalous_lens::Color::Agrees).count();
+    let flares = rows.iter().filter(|r| matches!(r.1.verdict, anomalous_lens::AnomalousVerdict::Flare | anomalous_lens::AnomalousVerdict::MultiFlare)).count();
+    eprintln!(
+        "{single} single_lens, {anom} anomalous_lens ({same} with the same strength in another color), {flares} flare/multi_flare in {} stars, {:.2?}",
+        stars.len(),
+        start.elapsed()
+    );
+    Ok(())
+}
+
 fn lens_events_of(a: &LensEvents) -> Result<()> {
     let start = Instant::now();
     ensure!((0.0..=1.0).contains(&a.limb_darkening), "limb-darkening must be between 0 and 1");
@@ -673,6 +791,7 @@ fn main() -> Result<()> {
         Command::Lightcurves(a) => lightcurves(&a),
         Command::Events(a) => events(&a),
         Command::Microlens(a) => microlens(&a),
+        Command::AnomalousMicrolens(a) => anomalous_microlens(&a),
         Command::LensEvents(a) => lens_events_of(&a),
         Command::CcdEvents(a) => ccd_events(&a),
         Command::Ztf { tiles, bands, out } => ztf_files(&tiles, &bands, &out),

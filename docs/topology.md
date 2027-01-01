@@ -22,6 +22,7 @@ needed for checking and benchmarks.
 | `python/validate.py` | Compares every kernel with astropy; exits non-zero on a mismatch |
 | `python/bench.py` | Times every kernel against astropy |
 | `python/lens_validate.py`, `lens_known.py`, `lens_bench.py` | Check and time the [microlensing fit](microlensing.md) |
+| `python/anomalous_lens_sim.py`, `anomalous_lens_validate.py` | Made-up binary lenses and the validation for [anomalous microlensing](anomalous-microlensing.md) |
 | `python/ztf_validate.py`, `python/ztf_stars.py`, `python/ztf_dips.py` | Checks and times the ZTF reader; fetches single stars; tests whether Gaia dips repeat in [ZTF](ztf.md) |
 | `python/photdata_validate.py` | Compares `photdata` with astropy and times both |
 | `python/collapse_reach.py`, `collapse_pilot.py`, `collapse_signals.py`, `collapse_scalar.py` and their tests | Estimate [how far gravitational waves from a collapse](naked-singularities.md) could be seen; test a search for them in LIGO data |
@@ -47,6 +48,7 @@ needed for checking and benchmarks.
 | `events.rs`, `ccd.rs` | Search for one-time dips and brightenings; the same on Gaia's per-CCD fluxes |
 | `events.rs`, `vet.rs` | One-time events, and the filter for false ones |
 | `lens.rs` | Fits microlensing and flares, and says which describes a star better |
+| `anomalous_lens.rs` | Second-stage [anomalous microlensing](anomalous-microlensing.md) screening (binary lenses, several flares, color check) |
 | `lens_events.rs` | Runs that fit on a dataset in the common store, and writes its events |
 | `simd.rs` | Vectorised sine, exponential and logarithm |
 
