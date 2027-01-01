@@ -33,6 +33,7 @@
   ]
  },
  "orbits": "roman-xmm-lss-known-orbits.csv",
+ "orbit_errors": "orbit-errors/roman-xmm-lss-known.json",
  "meaning": {
   "probably": "Icy bodies beyond Neptune, left over from the time when the planets formed. Their orbits are published, so this is not in question.",
   "groups": [
@@ -184,6 +185,10 @@
   {
    "when": "2027-01-01T03:44",
    "text": "The maps now show each object exactly where its published orbit puts it. Our own distances, from a few days of images, differ by 0.35 au or less and are given beside it."
+  },
+  {
+   "when": "2027-01-01T03:57",
+   "text": "The maps can now show how far two of the orbits could be off, with a button that enlarges the error 100 times. For 2025 VG39 and 2025 WX46 the catalog gives no error."
   }
  ]
 }

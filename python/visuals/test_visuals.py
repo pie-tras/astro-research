@@ -76,6 +76,20 @@ for f in (methods.HERE.parents[1] / "findings/visuals").glob("*/finding.js"):
             r = [np.linalg.norm(q[k]) for k in ("near", "at", "far")]
             assert np.allclose(r, [q["au"] - q["err"], q["au"], q["au"] + q["err"]], atol=0.02), q["name"]
 
+# The sideways error of an orbit, against the spread of orbits drawn from the same errors.
+import kepler
+w = pd.Series(dict(a=89.8, e=0.578, i=20.0, om=106.3, w=315.9))
+s = np.array([0.03, 2e-4, 1e-3, 1e-3, 0.03])
+mix = np.eye(5)
+mix[0, 1] = mix[1, 0] = 0.9
+cov, turn = mix * s * s[:, None], np.linspace(0, 2 * np.pi, 5)[:4]
+got, rng = np.linalg.norm(kepler.line_error(w, cov, turn), axis=1), np.random.default_rng(2)
+drawn = w.values + rng.multivariate_normal(np.zeros(5), mix, 400) * s
+for m, one in zip(turn, got):
+    spot, fine = kepler.on_ellipse(*w, np.array([m])), m + np.linspace(-0.01, 0.01, 2001)
+    far = [((kepler.on_ellipse(*q, fine) - spot) ** 2).sum(1).min() for q in drawn]
+    assert 0.85 < np.sqrt(np.mean(far)) / one < 1.2, "the band must be as wide as the orbits spread"
+
 import fold
 
 t = np.r_[np.linspace(20, 20.9, 90), np.linspace(0.05, 0.12, 20)]

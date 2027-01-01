@@ -168,6 +168,7 @@ Sources: [The Kuiper Belt (NASA)](https://science.nasa.gov/solar-system/kuiper-b
 
 ## Updates to this page
 
+* January 1, 2027: The maps can now show how far the three orbits could be off. That is 0.3 au at most, too little to see, so a button enlarges it 100 times.
 * January 1, 2027: The maps now show the three bodies with an orbit where their orbit puts them: RXL0158 at 52 au instead of 56, RXL0204 at 37 instead of 39. The first distances came from a few days of Roman images. For the other eight, red bars show how far the distance could be off.
 * January 1, 2027: The orbit of RXL0158 is on Skydex, as a follow-up to the entry of @lbillings-pixel.
 * January 1, 2027: Added the orbit of RXL0158, which we traced back to 2013. It had been held back as undecided. On December 31 @lbillings-pixel listed it on Skydex too, without an orbit.

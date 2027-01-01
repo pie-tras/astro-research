@@ -22,3 +22,20 @@ def on_day(w, mjd):
     """Mean anomaly in radians and place in au, from a row of an `orbits` table: a, e, i, om, w, ma and epoch, a Julian date."""
     m = np.radians(w.ma) + 0.01720209895 / w.a**1.5 * (mjd + 2400000.5 - w.epoch)
     return m, on_ellipse(w.a, w.e, w.i, w.om, w.w, eccentric(m, w.e))
+
+
+def line_error(w, cov, anomaly):
+    """How far the line of an orbit could be off to the side, one standard error, as a vector at each anomaly.
+
+    cov is the covariance of a, e, i, om, w in au and degrees. An error along the line does not move the line, so it is left out. Of what remains
+    the larger direction counts, which for our orbits lies in their plane."""
+    at = np.array([w.a, w.e, w.i, w.om, w.w], float)
+    step = np.array([1e-4, 1e-6, 1e-4, 1e-4, 1e-4])
+    change = np.stack([(on_ellipse(*(at + h), anomaly) - on_ellipse(*(at - h), anomaly)) / (2 * h.sum()) for h in np.diag(step)], -1)
+    along = on_ellipse(*at, anomaly + 1e-5) - on_ellipse(*at, anomaly - 1e-5)
+    along /= np.linalg.norm(along, axis=1)[:, None]
+    change -= along[:, :, None] * np.einsum("ni,nik->nk", along, change)[:, None]
+    size, way = np.linalg.eigh(change @ np.asarray(cov) @ change.transpose(0, 2, 1))
+    out = way[:, :, -1] * np.sqrt(size[:, -1:])
+    # The sign of each is free: point all of them outward.
+    return out * np.where((out * on_ellipse(*at, anomaly)).sum(1) < 0, -1, 1)[:, None]

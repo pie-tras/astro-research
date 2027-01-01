@@ -14,7 +14,7 @@ from matplotlib.collections import LineCollection
 from PIL import Image
 
 from blink import animate
-from kepler import eccentric, on_day, on_ellipse
+from kepler import eccentric, line_error, on_day, on_ellipse
 from style import FAINT, FIND, GROUND, INK, KNOWN, SOFT, save
 
 HERE = Path(__file__).parent
@@ -117,10 +117,14 @@ def scene(spec, work):
         q.update(at=at(t.distance_au), near=at(max(t.distance_au - err, 2)), far=at(t.distance_au + err), au=round(float(t.distance_au), 2), err=round(err, 2))
     if spec.raw.get("orbits"):
         k = spec.table(spec.raw["orbits"]).set_index("name")
+        known = json.loads(spec.file(spec.raw["orbit_errors"]).read_text())["bodies"] if spec.raw.get("orbit_errors") else {}
         for q in s["objects"]:
             if q["name"] in k.index:
                 w = k.loc[q["name"]]
                 q["orbit"] = ellipse(w.a, w.e, w.i, w.om, w.w, 361).round(3).tolist()
+                if q["name"] in known:
+                    off = ERRORS * line_error(w, known[q["name"]]["covariance"], np.linspace(0, 2 * np.pi, 361))
+                    q["spread"], q["spread_most"] = off.round(5).tolist(), round(float(np.linalg.norm(off, axis=1).max()), 3)
                 # Without an error the catalog itself calls the orbit unsettled.
                 q["rough"] = bool(pd.isna(w.get("a_error", np.nan)))
                 m, place = on_day(w, day)
@@ -356,6 +360,8 @@ def run(spec, work, out, skydex, turning=True):
             text += " For the others only direction and distance are known, the distance within the red bar."
     else:
         text = "Only direction and distance are measured, the distance within the red bar. The orbits are not known, so none are drawn."
+    if off := [q["spread_most"] for q in drawn if "spread_most" in q]:
+        text += f"\nThe {'solid ' if any(q['rough'] for q in drawn) else ''}orbits could be off by up to {max(off):.1f} au, less than the width of the lines."
     head(fig, 0.47, 0.97, f"How far: {span} from the Sun", text + "\nGray dots: known distant bodies on the same day. Thin upright lines: from each object to the planets' plane.")
     ax = fig.add_axes([0.46, 0.0, 0.54, 0.87])
     flat = solar(ax, s, side_on(s), 33)

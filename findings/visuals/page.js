@@ -11,11 +11,13 @@ const start = Math.atan2(far[1], far[0]) / rad - 90;
 let chosen = F.lead, mode = S.planets ? 'solar' : 'sky', turning = !still, hits = [], W = 0, H = 0;
 const at = { solar: { a: start, h: 30, z: 1 }, orbits: { a: start, h: 42, z: 1 }, sky: { a: S.center[0], h: S.center[1], z: 1 } };
 const withOrbit = S.objects.filter(o => o.orbit);
-let fit = 0, years = 0, playing = false;  // fit: 0 shows where the objects are today, 1 a whole orbit
+const ENLARGED = 100, withError = withOrbit.filter(o => o.spread);
+let enlarged = false, fit = 0, years = 0, playing = false;  // fit: 0 shows where the objects are today, 1 a whole orbit
 $('summary').textContent = F.summary;
 for (const x of F.links || []) { const a = el('a', x.text); a.href = x.url; $('links').append(a); }
 $('how').textContent = F.flow_title;
 if (!S.planets) $('solar').remove();
+if (!withError.length) $('errors').remove(); else $('errors').textContent = `Orbit errors × ${ENLARGED}`;
 if (!withOrbit.length) $('orbits').remove(); else if (withOrbit.length > 1) $('orbits').textContent = 'Whole orbits';
 
 function line(points, color, width, dash) {
@@ -33,6 +35,14 @@ function bar(p, q) {
   const x = q[0] - p[0], y = q[1] - p[1], n = Math.hypot(x, y) || 1, u = -y / n * 5, v = x / n * 5;
   line([p, q], FIND, 2);
   for (const e of [p, q]) line([[e[0] - u, e[1] - v], [e[0] + u, e[1] + v]], FIND, 2);
+}
+// How far an orbit could be off to either side, so many times enlarged.
+function band(o, to, times, color, edge) {
+  const side = s => o.orbit.map((p, i) => to(p.map((x, j) => x + s * times * o.spread[i][j]))), a = side(1), b = side(-1);
+  c.beginPath();
+  for (let i = 1; i < a.length; i++) { const q = [a[i - 1], a[i], b[i], b[i - 1]]; if (q.every(Boolean)) { q.forEach((p, n) => n ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); } }
+  c.fillStyle = color; c.fill();
+  for (const s of [a, b]) line(s, edge, 1);
 }
 // Where a body is, so many years after the day of the images. Only the Sun pulls on it here.
 function along([a, e, i, node, peri, mean], after) {
@@ -73,6 +83,7 @@ function solar() {
     const on = o.name === chosen;
     if (!later) line([to(S.here), p], on ? '#ff7a52b0' : '#ff7a5238', on ? 1.6 : 1);
     line([p, to([g[0], g[1], 0])], '#5a5f6c', 1);
+    if (o.spread) band(o, to, enlarged ? ENLARGED : 1, on ? '#5fa8e840' : '#5fa8e81c', on ? '#5fa8e8b0' : '#5fa8e850');
     if (o.orbit) line(o.orbit.map(to), on ? KNOWN : '#5fa8e870', on ? 2.2 : 1.3, o.rough && [7, 5]);
     if (!later && o.near) bar(to(o.near), to(o.far));
     if (on && o.orbit && fit > 0.6) for (const [i, text] of [[0, `Closest: ${o.reach[0].toFixed(0)} au`], [180, `Farthest: ${o.reach[1].toFixed(0)} au`]]) {
@@ -83,8 +94,10 @@ function solar() {
   }
   spots(o => { const g = place(o); return g && to(g); }, later);
   const orbits = withOrbit;
-  if (later) { $('says').textContent = 'Only the Sun pulls on them here, so centuries ahead is approximate.' + (orbits.length < S.objects.length ? ' Bodies without an orbit are left out.' : '') + ' The planets inside Uranus are too fast to show.'; return; }
-  $('says').textContent = (orbits.length ? 'Blue: published orbits.' + (orbits.some(o => o.rough) ? ' Dashed: still rough.' : '') + (orbits.length < S.objects.length ? ' For the others only direction and distance are known, the distance within the red bar.' : '') : 'No orbit is known yet, so none is drawn. Direction and distance are measured, the distance within the red bar.') + ' Gray dots: known distant bodies on the same day.';
+  const most = Math.max(...withError.map(o => o.spread_most)), which = orbits.some(o => o.rough) ? 'solid orbits' : 'orbits';
+  const errors = !withError.length ? '' : enlarged ? ` Blue bands: how far the ${which} could be off, drawn ${ENLARGED} times too large.` : ` The ${which} could be off by up to ${most.toFixed(1)} au, too little to see here.`;
+  if (later) { $('says').textContent = 'Only the Sun pulls on them here, so centuries ahead is approximate.' + (orbits.length < S.objects.length ? ' Bodies without an orbit are left out.' : '') + ' The planets inside Uranus are too fast to show.' + (enlarged ? errors : ''); return; }
+  $('says').textContent = (orbits.length ? 'Blue: published orbits.' + (orbits.some(o => o.rough) ? ' Dashed: still rough, without a known error.' : '') + (orbits.length < S.objects.length ? ' For the others only direction and distance are known, the distance within the red bar.' : '') : 'No orbit is known yet, so none is drawn. Direction and distance are measured, the distance within the red bar.') + errors + ' Gray dots: known distant bodies on the same day.';
 }
 
 function sky() {
@@ -156,6 +169,7 @@ function turn(dx, dy) {
 if ($('solar')) $('solar').onclick = () => show('solar');
 if ($('orbits')) $('orbits').onclick = () => show('orbits');
 $('sky').onclick = () => show('sky');
+if ($('errors')) $('errors').onclick = () => { enlarged = !enlarged; $('errors').setAttribute('aria-pressed', enlarged); if (mode === 'sky') show('solar'); else draw(); };
 $('play').onclick = () => { playing = !playing; clock(); };
 $('when').oninput = e => { playing = false; years = e.target.value / 1000 * cycle(S.objects.find(o => o.name === chosen)); clock(); draw(); };
 $('near').onclick = () => zoom(1.5); $('wide').onclick = () => zoom(1 / 1.5);
@@ -185,6 +199,7 @@ function choose(name) {
   else if (o.au) fact(`${o.au.toFixed(1)} au`, `from the Sun, as its orbit gives it. The Roman images alone gave ${o.images_au.toFixed(1)} ± ${o.images_err.toFixed(1)}`);
   fact(`${o.ra.toFixed(4)}°, ${o.dec.toFixed(4)}°`, 'right ascension, declination');
   if (o.reach) fact(`${o.reach[0].toFixed(0)} to ${o.reach[1].toFixed(0)} au`, `closest and farthest, one orbit in about ${(Math.round(o.reach[2] / 10) * 10).toLocaleString('en-US')} years${o.rough ? ', still rough' : ''}`);
+  if (o.spread) fact(`± ${o.spread_most.toFixed(2)} au`, 'the most this orbit could be off to the side, three times the formal error');
   if (o.path) { const [p, q] = [o.path[0], o.path.at(-1)], m = Math.hypot((q[0] - p[0]) * Math.cos(p[1] * rad), q[1] - p[1]) * 3600; fact(`${m.toFixed(0)} arcsec`, 'moved during the survey'); }
   if (o.note) { const [big, ...rest] = o.note.split(': '); fact(big, rest.join(': ') || 'status'); };
   const shots = $('shots'); shots.replaceChildren();

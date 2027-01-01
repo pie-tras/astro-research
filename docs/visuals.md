@@ -65,6 +65,7 @@ A JSON file. Paths are looked up beside it first, then under `--data`, then in t
 | `objects`, `lead` | `id`, `name` and an optional `note` of each object, and which one the page opens with |
 | `source.kind` | `movers`, from `roman_movers.py`: give `exposures`, `places`, `movers`, `sightings` and `skip_bands`. `diffphot`, for a star that changed: give `run`, a [run directory](diffphot-format.md), and `frames`, the most images in each animation (60 by default). `periodic`, for stars that repeat over several nights: give `stars` (with `source_id, ra_deg, dec_deg, period_d`), `photometry` (with `source_id, visit, t_bary, rel_flux_pct`), `exposures` of one night, `frames`, and `visits` with the label of each night. If the stars lie on several detectors, `detector` names the column of `stars` that says which (`wfi13`). `columns` maps other column names to these, such as `{"day": "t_bary"}`. If each visit is measured against its own average, `level` names two columns, the period and the number of waves to fit, and the visits are then moved to one level. It fetches 82 MB for each frame and detector |
 | `orbits` | A CSV with `name, a, e, i, om, w, ma, epoch, a_error`, or null. Leave `a_error` empty for a rough orbit. `closest_au`, `farthest_au` and `years` are optional: what the page says of the orbit, if a better value than the one from `a` and `e` is known, such as one about the barycenter |
+| `orbit_errors` | A JSON file with the covariance of `a, e, i, om, w` (au, degrees) and its `source` for each body, or null. Bodies in `orbits` that it leaves out get no error band |
 | `log` | Updates to the finding, each with `when` (UTC, such as `2026-12-31T04:19`) and `text`. **Add a line whenever a finding changes.** The page shows them, and the list of findings sorts by the newest. The tests require it |
 | `meaning` | What the finding probably is, for people who know no astronomy. `probably` is the opening. `groups`, `others` and `next` are lists of `what` and `why`: the parts of the finding, the other explanations (each with a `verdict`, such as "Unlikely"), and what would settle it. `sources` has `text` and `url`. The tests require it for every finding |
 | `flow_title`, `flow` | The steps, in order: `step`, `text`, `tool`, `from`, `count`, `unit`, `out` for what was set aside, and `methods` for the [sections](#the-methods-page) that explain it |
@@ -93,6 +94,20 @@ The error of a distance without an orbit is given as three times the formal one.
 | RXL0204 | 38.91 | 0.68 | 37.15 | 2.6 |
 
 The formal errors are about 1.8 times too small (root mean square). Three of them cover all seven, but seven bodies are few.
+
+The same goes for an orbit: the band around it is three times the formal error, from `orbit_errors`. It is the sideways error of the line, since an error along the line does not move it. On the maps it is thinner than the
+line, so the button "Orbit errors × 100" enlarges it, and the page then says so.
+
+| Orbit | Most it could be off to the side (au) | Where the error comes from |
+| --- | --- | --- |
+| RXL0158 | 0.10 | 5,000 orbits that fit, from `precovery.py` |
+| RXL0182 | 0.25 | The same. It is about three times the error in the Skydex follow-up, which came from an earlier fit of the same images, so the page shows the more cautious one |
+| RXL0204 | 0.11 | Recomputed from the 25 positions in Devanshi Singh's follow-up, which has no covariance. It repeats the errors published there |
+| 2015 TP362 | 0.12 | JPL's covariance |
+| 2017 RZ137 | 0.16 | JPL's covariance |
+| 2025 VG39, 2025 WX46 | not known | JPL gives no error |
+
+The first two come from motion around the barycenter alone, without the pull of the planets on the way, which could add more than these errors.
 
 On the page, "Whole orbit" fills the view with the orbit of the chosen body, marks its closest and farthest points, and lets time run along it. Only the Sun pulls on the bodies there, so it shows the shape
 of the motion and not a prediction.
