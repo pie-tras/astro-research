@@ -381,16 +381,35 @@ impl TimeHistogram {
             return 0.0;
         }
         let n_bins = self.prefix.len() - 1;
-        let b0 = (((lo_t - self.t_min) / self.bin_dt).floor() as isize).clamp(0, (n_bins - 1) as isize) as usize;
-        let b1 = (((hi_t - self.t_min) / self.bin_dt).floor() as isize).clamp(0, (n_bins - 1) as isize) as usize;
-        let in_bins = self.prefix[b1 + 1] - self.prefix[b0];
-        let covered = (b1 - b0 + 1) as f64 * self.bin_dt;
-        let scale = ((hi_t - lo_t) / covered).clamp(0.0, 1.0);
-        ((in_bins as f64 * scale) / self.total as f64).clamp(0.0, 1.0)
+        let cdf = |t: f64| -> f64 {
+            let pos = ((t - self.t_min) / self.bin_dt).clamp(0.0, n_bins as f64);
+            let b = pos.floor() as usize;
+            if b >= n_bins {
+                return self.total as f64;
+            }
+            let frac = pos - b as f64;
+            let base = self.prefix[b] as f64;
+            let count = (self.prefix[b + 1] - self.prefix[b]) as f64;
+            base + frac * count
+        };
+        ((cdf(hi_t) - cdf(lo_t)) / self.total as f64).clamp(0.0, 1.0)
+    }
+
+    /// Uniform calendar fraction of `[center - half_width, center + half_width]` clipped to `[t_min, t_max]`.
+    fn span_fraction(&self, center: f64, half_width: f64) -> f64 {
+        if self.total == 0 || !(self.t_max > self.t_min) || !(half_width > 0.0) {
+            return 1.0;
+        }
+        let lo_t = (center - half_width).max(self.t_min);
+        let hi_t = (center + half_width).min(self.t_max);
+        if hi_t <= lo_t {
+            return 0.0;
+        }
+        ((hi_t - lo_t) / (self.t_max - self.t_min)).clamp(0.0, 1.0)
     }
 }
 
-/// Exact upper-tail Poisson probability `P(X >= k | X ~ Poisson(lambda))` without cancellation in the tail.
+/// Exact upper-tail Poisson probability `P(X >= k | X ~ Poisson(lambda))` without cancellation or underflow.
 pub(crate) fn poisson_tail(k: usize, lambda: f64) -> f64 {
     if k == 0 {
         return 1.0;
@@ -398,13 +417,30 @@ pub(crate) fn poisson_tail(k: usize, lambda: f64) -> f64 {
     if !(lambda > 0.0) {
         return 0.0;
     }
+    if lambda.is_infinite() {
+        return 1.0;
+    }
+    if k == 1 {
+        return -(-lambda).exp_m1();
+    }
     if (k as f64) <= lambda {
-        // Lower tail is <= 0.5, so 1 - lower_tail has minimal rounding error.
-        let mut term = (-lambda).exp();
+        // Lower tail P(X <= k - 1) <= 0.5; sum downward from its largest term j = k - 1 in log-space
+        // so large lambda (>= 745, where exp(-lambda) underflows to 0) stays accurate.
+        let km1 = (k - 1) as f64;
+        let ln_p = -lambda + km1 * lambda.ln() - libm::lgamma(k as f64);
+        let mut term = ln_p.exp();
+        if term == 0.0 {
+            return 1.0;
+        }
         let mut sum = term;
-        for j in 1..k {
-            term *= lambda / j as f64;
+        let mut j = k - 1;
+        while j > 0 && term > 1e-16 * sum {
+            term *= j as f64 / lambda;
             sum += term;
+            j -= 1;
+            if (k - 1) - j > 100_000 {
+                break;
+            }
         }
         return (1.0 - sum).clamp(0.0, 1.0);
     }
@@ -421,7 +457,7 @@ pub(crate) fn poisson_tail(k: usize, lambda: f64) -> f64 {
         j += 1;
         term *= lambda / j as f64;
         sum += term;
-        if j - k > 10_000 {
+        if j - k > 100_000 {
             break;
         }
     }
@@ -465,13 +501,25 @@ pub(crate) fn sinusoid_amplitude(t: &[f64], y: &[f64], dy: &[f64], freq: f64) ->
     }
     let (lo, hi) = t.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &x| (a.min(x), b.max(x)));
     let mid = 0.5 * (lo + hi);
+    // Scale errors by the smallest positive error before squaring, then normalize weights by `sw`
+    // so the normal matrix has a[0][0] == 1 at any flux scale (from Jy to bright Gaia counts).
+    let min_err = dy.iter().copied().filter(|&e| e > 0.0 && e.is_finite()).fold(f64::INFINITY, f64::min);
+    if !min_err.is_finite() {
+        return 0.0;
+    }
     let mut a = [[0.0f64; 3]; 3];
     let mut rhs = [0.0f64; 3];
+    let mut sw = 0.0;
     for i in 0..n {
-        let w = 1.0 / (dy[i] * dy[i]);
+        if !(t[i].is_finite() && y[i].is_finite() && dy[i] > 0.0 && dy[i].is_finite()) {
+            continue;
+        }
+        let rel = dy[i] / min_err;
+        let w = 1.0 / (rel * rel);
         if !w.is_finite() {
             continue;
         }
+        sw += w;
         let (s, c) = (TAU * freq * (t[i] - mid)).sin_cos();
         let row = [1.0, c, s];
         for r in 0..3 {
@@ -481,9 +529,15 @@ pub(crate) fn sinusoid_amplitude(t: &[f64], y: &[f64], dy: &[f64], freq: f64) ->
             }
         }
     }
+    if !(sw > 0.0 && sw.is_finite()) {
+        return 0.0;
+    }
+    let inv_sw = 1.0 / sw;
     for r in 0..3 {
-        for col in 0..r {
-            a[r][col] = a[col][r];
+        rhs[r] *= inv_sw;
+        for col in r..3 {
+            a[r][col] *= inv_sw;
+            a[col][r] = a[r][col];
         }
     }
     let Some(sol) = solve3(a, rhs) else { return 0.0 };
@@ -498,7 +552,7 @@ fn solve3(mut a: [[f64; 3]; 3], mut b: [f64; 3]) -> Option<[f64; 3]> {
                 (p, best) = (i, row[k].abs());
             }
         }
-        if !(best > 1e-18) {
+        if !(best > 1e-12) {
             return None;
         }
         if p != k {
@@ -571,7 +625,9 @@ fn check_coincident_peaks(cand: &Found, peak_times: &[f64], hist: &TimeHistogram
         .copied()
         .filter(|&w| w > 0.0 && w.is_finite())
         .filter_map(|w| {
-            let f = hist.fraction(t0, w);
+            // Floor empirical observation density by uniform calendar span so peaks falling inside
+            // daytime, weather, or scanning-law gaps never collapse expected counts to 0 (p = 0).
+            let f = hist.fraction(t0, w).max(hist.span_fraction(t0, w));
             (f < opt.max_window_obs_fraction).then_some((w, f))
         })
         .collect();
@@ -602,6 +658,29 @@ fn check_coincident_peaks(cand: &Found, peak_times: &[f64], hist: &TimeHistogram
     }
 }
 
+/// Magnification excess `A(t) - 1`, clamping `u` to `>= 1e-12` like `crate::lens` so `u0 = 0` point sources stay finite.
+fn mag_excess(fit: &Fit, gamma: f64, t: f64) -> f64 {
+    let u = fit.u0.hypot((t - fit.t0) / fit.te).max(1e-12);
+    lens::magnification(u, fit.rho.unwrap_or(0.0), gamma) - 1.0
+}
+
+/// Peak magnification excess `A - 1` actually reached across the star's observed epochs
+/// (matching `crate::lens::classify` and avoiding singular `u0 = 0` point-source blowup in gaps).
+fn observed_peak_excess(star: &Star, fit: &Fit, gamma: f64) -> f64 {
+    let mut peak = 0.0f64;
+    for b in &star.bands {
+        for &t in &b.time {
+            if t.is_finite() {
+                let ex = mag_excess(fit, gamma, t);
+                if ex.is_finite() {
+                    peak = peak.max(ex);
+                }
+            }
+        }
+    }
+    peak
+}
+
 fn check_correlated_neighbors(
     cand: &Found,
     stars: &[Star],
@@ -615,8 +694,11 @@ fn check_correlated_neighbors(
     let fit = cand.report.best();
     let band_idx = primary_band(cand.star, fit);
     let rho = fit.rho.unwrap_or(0.0);
-    let peak_excess = lens::magnification(fit.u0, rho, gamma) - 1.0;
-    if !(peak_excess > 0.0 && fit.te > 0.0) {
+    if !(fit.te > 0.0) {
+        return;
+    }
+    let peak_excess = observed_peak_excess(cand.star, fit, gamma);
+    if !(peak_excess > 0.0) {
         return;
     }
 
@@ -646,25 +728,30 @@ fn check_correlated_neighbors(
 
     let te_eff = fit.te * rho.max(1.0);
     let local_half = 5.0 * te_eff;
-    let template = |t: f64| ((lens::magnification(fit.u0.hypot((t - fit.t0) / fit.te), rho, gamma) - 1.0) / peak_excess).clamp(0.0, 1.0);
+    let template = |t: f64| (mag_excess(fit, gamma, t) / peak_excess).clamp(0.0, 1.0);
 
     let mut snrs: Vec<f64> = Vec::with_capacity(selected.len());
     let mut single_hit = false;
     let mut multi_hits = 0usize;
+    let mut best_tier = 0u8;
 
     for idx in selected {
         let pts = &stars[idx].bands[band_idx];
         let Some((snr, corr)) = neighbor_template_match(pts, fit.t0, local_half, template) else { continue };
         snrs.push(snr);
-        if !vr.neighbor_max_snr.is_finite() || snr > vr.neighbor_max_snr {
-            vr.neighbor_max_snr = snr;
-            vr.neighbor_max_corr = corr;
-        }
-        if snr >= opt.neighbor_single_snr && corr >= opt.neighbor_single_corr {
+        let is_single = snr >= opt.neighbor_single_snr && corr >= opt.neighbor_single_corr;
+        let is_multi = snr >= opt.neighbor_multi_snr && corr >= opt.neighbor_multi_corr;
+        if is_single {
             single_hit = true;
         }
-        if snr >= opt.neighbor_multi_snr && corr >= opt.neighbor_multi_corr {
+        if is_multi {
             multi_hits += 1;
+        }
+        let tier = if is_single { 2 } else if is_multi { 1 } else { 0 };
+        if tier > best_tier || (tier == best_tier && (!vr.neighbor_max_snr.is_finite() || snr > vr.neighbor_max_snr)) {
+            best_tier = tier;
+            vr.neighbor_max_snr = snr;
+            vr.neighbor_max_corr = corr;
         }
     }
 
@@ -729,6 +816,11 @@ fn without_glitches_sorted(mut rows: Vec<(f64, f64, f64)>) -> Vec<(f64, f64, f64
 }
 
 /// Compute `(template_snr, weighted_pearson_r)` of a neighbor's light curve against a candidate's normalized lens profile.
+///
+/// Both metrics come from the same MAD-rescaled weighted linear regression (`f = c + A * m`) over the
+/// local window `|t - t0| <= local_half` (falling back to all points when the local window is sparse),
+/// so flat seasonal zero-point offsets cannot bias `snr`, baseline uncertainty is properly accounted for,
+/// and `snr` and `corr` always share the same sign.
 fn neighbor_template_match(pts: &Points, t0: f64, local_half: f64, template: impl Fn(f64) -> f64) -> Option<(f64, f64)> {
     let clean = without_glitches_sorted(
         (0..pts.time.len())
@@ -740,51 +832,57 @@ fn neighbor_template_match(pts: &Points, t0: f64, local_half: f64, template: imp
     );
     let n = clean.len();
     let mut m_vals = Vec::with_capacity(n);
-    let mut out_flux = Vec::new();
-    let mut n_in = 0usize;
-    for &(t, f, _) in &clean {
+    let (mut n_in, mut n_out, mut local_in, mut local_out) = (0usize, 0usize, 0usize, 0usize);
+    for &(t, _, _) in &clean {
         let m = template(t);
         m_vals.push(m);
+        let in_local = (t - t0).abs() <= local_half;
         if m > 0.1 {
             n_in += 1;
+            if in_local {
+                local_in += 1;
+            }
         } else {
-            out_flux.push(f);
+            n_out += 1;
+            if in_local {
+                local_out += 1;
+            }
         }
     }
-    if n_in < 5 || out_flux.len() < 8 {
+    if n_in < 5 || n_out < 8 {
         return None;
     }
-    let base = median_in_place(&mut out_flux);
+    let use_all = local_out < 8 || local_in < 5;
+
+    let mut base_flux: Vec<f64> = (0..n)
+        .filter(|&i| (use_all || (clean[i].0 - t0).abs() <= local_half) && m_vals[i] <= 0.1)
+        .map(|i| clean[i].1)
+        .collect();
+    let base = median_in_place(&mut base_flux);
     let mut out_z: Vec<f64> = (0..n)
-        .filter(|&i| m_vals[i] <= 0.1)
+        .filter(|&i| (use_all || (clean[i].0 - t0).abs() <= local_half) && m_vals[i] <= 0.1)
         .map(|i| ((clean[i].1 - base) / clean[i].2).abs())
         .collect();
     let scale = (1.4826 * median_in_place(&mut out_z)).max(1.0);
 
-    let (mut num, mut den2) = (0.0, 0.0);
-    for i in 0..n {
-        let m = m_vals[i];
-        if m > 0.05 {
-            let e = clean[i].2 * scale;
-            let w = 1.0 / (e * e);
-            num += w * m * (clean[i].1 - base);
-            den2 += w * m * m;
+    // Rescale formal errors by the smallest error in the active window so weights lie in (0, 1] without overflow.
+    let mut min_err = f64::INFINITY;
+    for &(t, _, e) in &clean {
+        if use_all || (t - t0).abs() <= local_half {
+            min_err = min_err.min(e);
         }
     }
-    if !(den2 > 0.0) {
+    if !(min_err > 0.0 && min_err.is_finite()) {
         return None;
     }
-    let snr = num / den2.sqrt();
 
-    // Compute weighted Pearson correlation over the local window (expanding to all points if the local window is too sparse).
-    let local_out = (0..n).filter(|&i| (clean[i].0 - t0).abs() <= local_half && m_vals[i] <= 0.1).count();
-    let use_all = local_out < 8;
     let (mut sw, mut sm, mut sf) = (0.0, 0.0, 0.0);
     for i in 0..n {
         if !use_all && (clean[i].0 - t0).abs() > local_half {
             continue;
         }
-        let w = 1.0 / (clean[i].2 * clean[i].2);
+        let rel = clean[i].2 / min_err;
+        let w = 1.0 / (rel * rel);
         sw += w;
         sm += w * m_vals[i];
         sf += w * (clean[i].1 - base);
@@ -798,28 +896,36 @@ fn neighbor_template_match(pts: &Points, t0: f64, local_half: f64, template: imp
         if !use_all && (clean[i].0 - t0).abs() > local_half {
             continue;
         }
-        let w = 1.0 / (clean[i].2 * clean[i].2);
+        let rel = clean[i].2 / min_err;
+        let w = 1.0 / (rel * rel);
         let dm = m_vals[i] - mean_m;
         let df = (clean[i].1 - base) - mean_f;
         cov += w * dm * df;
         vm += w * dm * dm;
         vf += w * df * df;
     }
-    let corr = if vm > 0.0 && vf > 0.0 { cov / (vm * vf).sqrt() } else { 0.0 };
+    if !(vm > 0.0) {
+        return None;
+    }
+    let snr = cov / (vm.sqrt() * min_err * scale);
+    let corr = if vf > 0.0 { cov / (vm * vf).sqrt() } else { 0.0 };
     Some((snr, corr))
 }
 
 fn check_baseline_activity(cand: &Found, gamma: f64, opt: &VetOptions, vr: &mut VetReport) {
     let fit = cand.report.best();
-    let rho = fit.rho.unwrap_or(0.0);
-    let peak_excess = lens::magnification(fit.u0, rho, gamma) - 1.0;
-    if !(peak_excess > 0.0 && fit.te > 0.0) {
+    if !(fit.te > 0.0) {
+        return;
+    }
+    let peak_excess = observed_peak_excess(cand.star, fit, gamma);
+    if !(peak_excess > 0.0) {
         return;
     }
 
     let mut prepared = ls::Prepared::default();
     let mut ws = ls::Workspace::default();
     let mut power = Vec::new();
+    let (mut ls_triggered, mut drift_triggered, mut corr_triggered) = (false, false, false);
 
     for (b_idx, pts) in cand.star.bands.iter().enumerate() {
         let Some(&fs) = fit.source_flux.get(b_idx) else { continue };
@@ -833,10 +939,13 @@ fn check_baseline_activity(cand: &Found, gamma: f64, opt: &VetOptions, vr: &mut 
         // are subtracted out while repeating/drifting variables remain untouched.
         let mut out: Vec<(f64, f64, f64)> = Vec::new();
         for i in 0..pts.time.len() {
-            let a_t = lens::magnification(fit.u0.hypot((pts.time[i] - fit.t0) / fit.te), rho, gamma);
-            if a_t - 1.0 <= 0.1 * peak_excess {
-                let resid = pts.flux[i] - (fb + fs * a_t);
-                if pts.time[i].is_finite() && resid.is_finite() && pts.err[i] > 0.0 && pts.err[i].is_finite() {
+            if !pts.time[i].is_finite() {
+                continue;
+            }
+            let ex = mag_excess(fit, gamma, pts.time[i]);
+            if ex <= 0.1 * peak_excess {
+                let resid = pts.flux[i] - (fb + fs * (ex + 1.0));
+                if resid.is_finite() && pts.err[i] > 0.0 && pts.err[i].is_finite() {
                     out.push((pts.time[i], resid, pts.err[i]));
                 }
             }
@@ -877,13 +986,16 @@ fn check_baseline_activity(cand: &Found, gamma: f64, opt: &VetOptions, vr: &mut 
                 if peak.power.is_finite() && peak.fap.is_finite() {
                     let ls_amp = sinusoid_amplitude(&t_out, &r_out, &e_out, peak.freq);
                     let ls_ratio = ls_amp / amp;
-                    if !vr.baseline_ls_fap.is_finite() || peak.fap < vr.baseline_ls_fap {
+                    let triggered = peak.power >= opt.min_periodic_power && peak.fap <= opt.max_periodic_fap && ls_ratio >= opt.min_periodic_ratio;
+                    if triggered {
+                        vr.reasons |= PERIODIC_BASELINE;
+                    }
+                    let better = !vr.baseline_ls_fap.is_finite() || peak.fap < vr.baseline_ls_fap;
+                    if (triggered && !ls_triggered) || (triggered == ls_triggered && better) {
+                        ls_triggered = triggered;
                         vr.baseline_ls_power = peak.power;
                         vr.baseline_ls_fap = peak.fap;
                         vr.baseline_ls_ratio = ls_ratio;
-                    }
-                    if peak.power >= opt.min_periodic_power && peak.fap <= opt.max_periodic_fap && ls_ratio >= opt.min_periodic_ratio {
-                        vr.reasons |= PERIODIC_BASELINE;
                     }
                 }
             }
@@ -908,12 +1020,15 @@ fn check_baseline_activity(cand: &Found, gamma: f64, opt: &VetOptions, vr: &mut 
             let drift_amp = hi.0 - lo.0;
             let drift_z = drift_amp / lo.1.hypot(hi.1);
             let drift_ratio = drift_amp / amp;
-            if !vr.baseline_drift_z.is_finite() || drift_z > vr.baseline_drift_z {
+            let triggered = drift_z >= opt.min_drift_sigma && drift_ratio >= opt.min_drift_ratio;
+            if triggered {
+                vr.reasons |= ACTIVE_BASELINE;
+            }
+            let better = !vr.baseline_drift_z.is_finite() || drift_z > vr.baseline_drift_z;
+            if (triggered && !drift_triggered) || (triggered == drift_triggered && better) {
+                drift_triggered = triggered;
                 vr.baseline_drift_z = drift_z;
                 vr.baseline_drift_ratio = drift_ratio;
-            }
-            if drift_z >= opt.min_drift_sigma && drift_ratio >= opt.min_drift_ratio {
-                vr.reasons |= ACTIVE_BASELINE;
             }
         }
 
@@ -922,15 +1037,17 @@ fn check_baseline_activity(cand: &Found, gamma: f64, opt: &VetOptions, vr: &mut 
         let corr_ratio = mad_out / sigma_emp;
         let corr_amp = (mad_out * mad_out - sigma_emp * sigma_emp).max(0.0).sqrt();
         let corr_amp_ratio = corr_amp / amp;
-        if !vr.baseline_corr_ratio.is_finite() || corr_ratio > vr.baseline_corr_ratio {
+        let triggered = corr_ratio >= opt.min_corr_scatter_ratio
+            && corr_amp_ratio >= opt.min_corr_amp_ratio
+            && cand.report.noise >= opt.min_active_noise;
+        if triggered {
+            vr.reasons |= ACTIVE_BASELINE;
+        }
+        let better = !vr.baseline_corr_ratio.is_finite() || corr_ratio > vr.baseline_corr_ratio;
+        if (triggered && !corr_triggered) || (triggered == corr_triggered && better) {
+            corr_triggered = triggered;
             vr.baseline_corr_ratio = corr_ratio;
             vr.baseline_corr_amp_ratio = corr_amp_ratio;
-        }
-        if corr_ratio >= opt.min_corr_scatter_ratio
-            && corr_amp_ratio >= opt.min_corr_amp_ratio
-            && cand.report.noise >= opt.min_active_noise
-        {
-            vr.reasons |= ACTIVE_BASELINE;
         }
     }
 }
@@ -962,21 +1079,28 @@ fn split_blocks(t_sorted: &[f64], gap_days: f64) -> Vec<std::ops::Range<usize>> 
     (0..k).map(|i| (i * n / k)..((i + 1) * n / k)).collect()
 }
 
-/// First band with data and positive source flux (falling back to first non-empty band).
+/// Best-sampled band with positive source flux (breaking ties toward earlier bands, falling back to best-sampled non-empty band).
 fn primary_band(star: &Star, fit: &Fit) -> usize {
     star.bands
         .iter()
         .enumerate()
-        .find(|&(i, b)| !b.time.is_empty() && fit.source_flux.get(i).copied().unwrap_or(0.0) > 0.0)
-        .or_else(|| star.bands.iter().enumerate().find(|(_, b)| !b.time.is_empty()))
+        .filter(|&(i, b)| !b.time.is_empty() && fit.source_flux.get(i).copied().unwrap_or(0.0) > 0.0)
+        .max_by(|&(i, a), &(j, b)| a.time.len().cmp(&b.time.len()).then_with(|| j.cmp(&i)))
+        .or_else(|| {
+            star.bands
+                .iter()
+                .enumerate()
+                .filter(|(_, b)| !b.time.is_empty())
+                .max_by(|&(i, a), &(j, b)| a.time.len().cmp(&b.time.len()).then_with(|| j.cmp(&i)))
+        })
         .map_or(0, |(i, _)| i)
 }
 
 /// The points during the event, where the fit exceeds a tenth of its peak: first, nearest to the peak, last, and count.
 fn span(star: &Star, fit: &Fit, gamma: f64) -> (f64, f64, f64, usize) {
-    let excess = |t: f64| lens::magnification(fit.u0.hypot((t - fit.t0) / fit.te), fit.rho.unwrap_or(0.0), gamma) - 1.0;
-    let least = 0.1 * excess(fit.t0);
-    let all = || star.bands.iter().flat_map(|b| &b.time).copied();
+    let excess = |t: f64| mag_excess(fit, gamma, t);
+    let least = 0.1 * observed_peak_excess(star, fit, gamma);
+    let all = || star.bands.iter().flat_map(|b| &b.time).copied().filter(|t| t.is_finite());
     let nearest = all().min_by(|a, b| (a - fit.t0).abs().total_cmp(&(b - fit.t0).abs())).unwrap_or(fit.t0);
     all().filter(|&t| excess(t) > least).fold((nearest, nearest, nearest, 0), |s, t| (s.0.min(t), nearest, s.2.max(t), s.3 + 1))
 }
@@ -1039,7 +1163,14 @@ fn table(dataset: &str, bands: &[String], gamma: f64, found: &[Found], places: &
         ("n_points", i32s(spans.iter().map(|s| s.3 as i32))),
         ("snr", real(&|_, f, r| ((r.chi2_constant - f.chi2) / r.noise.max(1.0)).max(0.0).sqrt())),
         ("baseline", real(&|i, f, _| f.source_flux[seen[i]] + f.blend_flux[seen[i]])),
-        ("amplitude", real(&|i, f, _| f.source_flux[seen[i]] * (lens::magnification(f.u0, f.rho.unwrap_or(0.0), gamma) - 1.0))),
+        ("amplitude", real(&|i, f, _| {
+            let excess = if f.u0 > 0.0 || f.rho.is_some() {
+                lens::magnification(f.u0, f.rho.unwrap_or(0.0), gamma) - 1.0
+            } else {
+                observed_peak_excess(found[i].star, f, gamma)
+            };
+            f.source_flux[seen[i]] * excess
+        })),
         ("params", strings(found.iter().zip(vets).map(|(f, v)| params(&f.report, bands, gamma, v).to_string()))),
         // Unconfirmed when shape and vetting pass; reject when section or baseline vetting triggers.
         ("vet_status", strings(vets.iter().map(|v| if v.reasons == 0 { "unconfirmed" } else { "reject" }))),
@@ -1194,6 +1325,13 @@ mod tests {
         assert!((small - 1.5675e-7).abs() < 1e-10, "small={small}");
         // MOA j-class extreme tail (303 others vs 9.27 expected).
         assert!(poisson_tail(303, 9.27) < 1e-200);
+        // Large lambda (>= 745, where exp(-lambda) underflows to 0) must stay accurate for k <= lambda.
+        let p800 = poisson_tail(800, 800.0);
+        let p801 = poisson_tail(801, 800.0);
+        let pmf800 = (-800.0 + 800.0 * 800.0f64.ln() - libm::lgamma(801.0)).exp();
+        assert!((0.504..0.506).contains(&p800), "p800={p800}");
+        assert!(((p800 - p801) - pmf800).abs() < 1e-12, "p800={p800} p801={p801} pmf800={pmf800}");
+        assert_eq!(poisson_tail(500, 1000.0), 1.0);
     }
 
     #[test]
@@ -1206,9 +1344,11 @@ mod tests {
         let dy: Vec<f64> = (0..t.len()).map(|i| 0.5 + (i % 5) as f64 * 0.2).collect();
         let got = sinusoid_amplitude(&t, &y, &dy, freq);
         assert!((got - amp).abs() < 1e-11, "got={got}");
-        let dy_scaled: Vec<f64> = dy.iter().map(|e| e * 10.0).collect();
-        let got_scaled = sinusoid_amplitude(&t, &y, &dy_scaled, freq);
-        assert!((got_scaled - amp).abs() < 1e-11, "got_scaled={got_scaled}");
+        for scale in [10.0, 1e12, 1e-12] {
+            let dy_scaled: Vec<f64> = dy.iter().map(|e| e * scale).collect();
+            let got_scaled = sinusoid_amplitude(&t, &y, &dy_scaled, freq);
+            assert!((got_scaled - amp).abs() < 1e-11, "scale={scale} got_scaled={got_scaled}");
+        }
     }
 
     #[test]
@@ -1230,6 +1370,9 @@ mod tests {
         // Sub-bin window (±0.01 d = 0.02 d) scales smoothly down rather than inflating to full bin width.
         let f_tiny = hist.fraction(50.0, 0.01);
         assert!(f_tiny < 5e-4, "f_tiny={f_tiny}");
+        // Piecewise-linear CDF must remain strictly monotone across season boundaries.
+        assert!(hist.fraction(99.9, 0.02) <= hist.fraction(99.9, 0.10));
+        assert!(hist.fraction(99.9, 0.10) <= hist.fraction(99.9, 0.50));
     }
 
     #[test]
@@ -1590,5 +1733,116 @@ mod tests {
             }
         }
         assert!(flagged * 100 <= total, "false-rejection rate too high: {flagged}/{total}");
+    }
+
+    #[test]
+    fn gap_peaks_and_u0_zero_and_seasonal_neighbor_offsets_handled_cleanly() {
+        let opt = VetOptions::default();
+
+        // 1. Observing-gap floor: 200 uniformly spaced candidates over a 100-day season with a 10-day gap
+        // [45, 55]; 3 real long-tE events peaking at 49.6, 50.0, 50.4 inside the gap must not get p = 0.
+        let t_gap: Vec<f64> = (0..1000).map(|i| i as f64 * 0.1).filter(|&t| !(45.0..=55.0).contains(&t)).collect();
+        let obs_star = Star { id: 0, bands: vec![Points { time: t_gap.clone(), flux: vec![1.0; t_gap.len()], err: vec![0.1; t_gap.len()] }] };
+        let hist = TimeHistogram::build(&[obs_star]);
+        assert_eq!(hist.fraction(50.0, 0.5), 0.0);
+        let mut peaks: Vec<f64> = (0..200).map(|i| (i as f64 + 0.5) * 0.5).collect();
+        peaks.sort_unstable_by(f64::total_cmp);
+        let mk_report = |t0: f64, u0: f64, te: f64, fs: f64, fb: f64| Report {
+            verdict: Verdict::Lens,
+            point: Fit { t0, te, u0, rho: None, covariance: [[0.0; 4]; 4], source_flux: vec![fs], blend_flux: vec![fb], chi2: 100.0, n: 200 },
+            disc: None,
+            flare: lens::FlareFit { peak: t0, width: 1.0, rise: 0.1, height: vec![fs], chi2: 200.0 },
+            chi2_constant: 2000.0,
+            elsewhere: 1.0,
+            whole: true,
+            at_limit: false,
+            noise: 1.0,
+            preference: 100.0,
+            points: 20,
+            misfit: 1.0,
+        };
+        let dummy = Star { id: 0, bands: vec![] };
+        let gap_cand = Found { star_idx: 0, star: &dummy, report: mk_report(50.0, 0.2, 5.0, 10.0, 90.0) };
+        let mut vr_gap = VetReport::default();
+        check_coincident_peaks(&gap_cand, &peaks, &hist, &opt, &mut vr_gap);
+        assert_eq!(vr_gap.reasons & COINCIDENT_PEAK, 0, "gap peak falsely rejected: {vr_gap:?}");
+
+        // 2. Point-source candidate with exact u0 = 0.0 peaking between epochs must not bail on NaN:
+        // both periodic baseline and synchronous neighbor correlation must still fire.
+        let mut rng = Rng::new(808);
+        let t_u0: Vec<f64> = (0..400).map(|i| 1000.0 + (i as f64 + 0.5) * 0.1).collect(); // avoids exact 1020.0
+        let t0_u0 = 1020.0;
+        let te_u0 = 2.0;
+        let base_fit = Fit { t0: t0_u0, te: te_u0, u0: 0.0, rho: None, covariance: [[0.0; 4]; 4], source_flux: vec![20.0], blend_flux: vec![100.0], chi2: 100.0, n: 400 };
+        let obs_peak = t_u0.iter().map(|&t| mag_excess(&base_fit, 0.0, t)).fold(0.0f64, f64::max);
+        let f_u0: Vec<f64> = t_u0
+            .iter()
+            .map(|&t| 100.0 + 20.0 * (mag_excess(&base_fit, 0.0, t) + 1.0) + 0.20 * (20.0 * obs_peak) * (TAU * t / 1.3).sin() + 1.0 * rng.normal())
+            .collect();
+        let f_u0_nbr: Vec<f64> = t_u0.iter().map(|&t| 80.0 + 5.0 * mag_excess(&base_fit, 0.0, t) + 1.0 * rng.normal()).collect();
+        let stars_u0 = vec![
+            Star { id: 1, bands: vec![Points { time: t_u0.clone(), flux: f_u0, err: vec![1.0; t_u0.len()] }] },
+            Star { id: 2, bands: vec![Points { time: t_u0.clone(), flux: f_u0_nbr, err: vec![1.0; t_u0.len()] }] },
+        ];
+        let sky_u0 = vec![Some([268.0, -29.0]), Some([268.0 + 20.0 / 3600.0, -29.0])];
+        let found_u0 = vec![Found { star_idx: 0, star: &stars_u0[0], report: mk_report(t0_u0, 0.0, te_u0, 20.0, 100.0) }];
+        let vets_u0 = vet_section(&stars_u0, &sky_u0, &found_u0, 0.0, &opt);
+        assert_ne!(vets_u0[0].reasons & PERIODIC_BASELINE, 0, "u0=0 periodic baseline missed: {:?}", vets_u0[0]);
+        assert_ne!(vets_u0[0].reasons & CORRELATED_NEIGHBOR, 0, "u0=0 neighbor missed: {:?}", vets_u0[0]);
+
+        // 3. Multi-season flat seasonal zero-point shift (+0.8 sigma across all of season 1) on 8 nearby
+        // neighbors must NOT falsely trigger CORRELATED_NEIGHBOR on a real microlensing event in season 1.
+        let dir = TempDir::new("seasonal-zp");
+        let mut t_ms = Vec::new();
+        for s in 0..3 {
+            let start = 2000.0 + s as f64 * 365.0;
+            for k in 0..240 {
+                t_ms.push(start + k as f64 * 0.5);
+            }
+        }
+        let mut ms_stars = Vec::new();
+        let f_real = lens_curve(&t_ms, (2425.0, 2.5, 0.20), (100.0, 50.0, 0.8), &mut rng);
+        ms_stars.push(SynthStar { id: 1, ra: 268.0, dec: -29.0, time: t_ms.clone(), flux: f_real, err: vec![0.8; t_ms.len()] });
+        for k in 0..8 {
+            let f_nbr: Vec<f64> = t_ms
+                .iter()
+                .map(|&t| {
+                    let zp = if (2300.0..2600.0).contains(&t) { 0.8 * 0.8 } else { 0.0 };
+                    100.0 + zp + 0.8 * rng.normal()
+                })
+                .collect();
+            ms_stars.push(SynthStar {
+                id: 100 + k,
+                ra: 268.0 + (15.0 + k as f64 * 12.0) / 3600.0,
+                dec: -29.0,
+                time: t_ms.clone(),
+                flux: f_nbr,
+                err: vec![0.8; t_ms.len()],
+            });
+        }
+        let store = write_synth_store(&dir.0, "moa_zp", "s0", "R", &ms_stars);
+        let done = save(&store, "moa_zp", None, &["R".into()], Options::default()).unwrap();
+        let verdicts = read_verdicts(&store);
+        assert_eq!((done[0].lenses, done[0].rejected), (1, 0), "verdicts={verdicts:?}");
+        assert_eq!(verdicts[&1].0, "unconfirmed");
+
+        // 4. primary_band picks the best-sampled band with positive source_flux (tie-breaking to lower index).
+        let mb_star = Star {
+            id: 9,
+            bands: vec![
+                Points { time: vec![1.0; 4], flux: vec![1.0; 4], err: vec![0.1; 4] },
+                Points { time: vec![1.0; 200], flux: vec![1.0; 200], err: vec![0.1; 200] },
+            ],
+        };
+        let mb_fit = Fit { t0: 1.0, te: 1.0, u0: 0.2, rho: None, covariance: [[0.0; 4]; 4], source_flux: vec![5.0, 10.0], blend_flux: vec![10.0, 10.0], chi2: 1.0, n: 204 };
+        assert_eq!(primary_band(&mb_star, &mb_fit), 1);
+        let eq_star = Star {
+            id: 10,
+            bands: vec![
+                Points { time: vec![1.0; 50], flux: vec![1.0; 50], err: vec![0.1; 50] },
+                Points { time: vec![1.0; 50], flux: vec![1.0; 50], err: vec![0.1; 50] },
+            ],
+        };
+        assert_eq!(primary_band(&eq_star, &mb_fit), 0);
     }
 }
