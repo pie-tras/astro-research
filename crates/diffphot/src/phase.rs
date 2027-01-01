@@ -27,7 +27,9 @@ pub fn basis(fx: f64, fy: f64, degree: usize) -> Vec<f64> {
     b
 }
 
-/// Degree the frames can support: at least 8 frames per term, and offsets that vary.
+/// Degree the frames can support: at least 8 frames per term, or 5 for the second degree, and offsets that vary. A straight
+/// line does not follow a star over a whole pixel, so the second degree is worth having early: in 35 bulge images it
+/// brought back more artificial lensing events than the first or the third.
 pub fn auto_degree(offsets: &[(f64, f64)]) -> usize {
     let n = offsets.len() as f64;
     let (mx, my) = (offsets.iter().map(|o| o.0).sum::<f64>() / n, offsets.iter().map(|o| o.1).sum::<f64>() / n);
@@ -36,7 +38,7 @@ pub fn auto_degree(offsets: &[(f64, f64)]) -> usize {
     // Spread along the direction that varies least, which need not be an axis: dithers along a diagonal are a line too.
     let spread = (0.5 * (xx + yy) - (0.5 * (xx - yy)).hypot(xy)).max(0.0).sqrt();
     let limit = if spread < 0.005 { 0 } else if spread < 0.15 { 1 } else { 4 };
-    (0..=limit).rev().find(|&d| offsets.len() >= 8 * terms(d)).unwrap_or(0)
+    (0..=limit).rev().find(|&d| offsets.len() >= if d == 2 { 5 } else { 8 } * terms(d)).unwrap_or(0)
 }
 
 pub struct Fit {
@@ -585,10 +587,14 @@ fn fit_batch_coefs_body<const FMA: bool>(
 }
 
 /// Evaluate a persisted term-major `[k, ny, nx]` dither-phase model against an unshifted `sci` frame at whole-pixel
-/// `shift`, writing `diff[y, x] = sci[y + dy, x + dx] - sum_t basis[t] * coefs[t, y, x]` into `out_diff`.
-pub fn eval_frame(coefs: &[f32], nx: usize, ny: usize, shift: (i32, i32), basis: &[f32], sci: &[f32], out_diff: &mut [f32]) {
+/// `shift`, writing `diff[y, x] = sci[y + dy, x + dx] - sum_t basis[t] * coefs[t, y, x]` into `out_diff`. The basis may
+/// change slowly over the frame; `basis` is asked for it in the middle of every cell of 128 x 128 pixels.
+pub fn eval_frame(coefs: &[f32], nx: usize, ny: usize, shift: (i32, i32), basis: &(impl Fn(f64, f64) -> Vec<f32> + Sync), sci: &[f32], out_diff: &mut [f32]) {
     let npix = nx * ny;
-    assert_eq!(coefs.len(), basis.len() * npix);
+    const CELL: usize = 128;
+    let middle = |i: usize| ((i / CELL) * CELL + CELL / 2) as f64;
+    let cells: Vec<Vec<Vec<f32>>> = (0..ny).step_by(CELL).map(|y| (0..nx).step_by(CELL).map(|x| basis(middle(x), middle(y))).collect()).collect();
+    assert_eq!(coefs.len(), cells[0][0].len() * npix);
     assert_eq!(sci.len(), npix);
     assert_eq!(out_diff.len(), npix);
     let (dx, dy) = (shift.0 as i64, shift.1 as i64);
@@ -598,7 +604,9 @@ pub fn eval_frame(coefs: &[f32], nx: usize, ny: usize, shift: (i32, i32), basis:
             diff_row.fill(f32::NAN);
             return;
         }
-        eval_row_dispatch(coefs, npix, y * nx, basis, &sci[sy as usize * nx..][..nx], dx, diff_row);
+        for ((i, part), basis) in diff_row.chunks_mut(CELL).enumerate().zip(&cells[y / CELL]) {
+            eval_row_dispatch(coefs, npix, y * nx + i * CELL, basis, &sci[sy as usize * nx..][..nx], (i * CELL) as i64 + dx, part);
+        }
     });
 }
 
@@ -626,8 +634,8 @@ fn eval_row_body<const FMA: bool>(
             *o = fma32::<FMA>(bt, c, *o);
         }
     }
-    let a = (-dx).max(0).min(nx as i64) as usize;
-    let b = (nx as i64 - dx.max(0)).clamp(0, nx as i64) as usize;
+    let a = (-dx).clamp(0, nx as i64) as usize;
+    let b = (sci_row.len() as i64 - dx).clamp(0, nx as i64) as usize;
     out_diff[..a].fill(f32::NAN);
     if a < b {
         let src = &sci_row[(a as i64 + dx) as usize..][..b - a];
@@ -797,7 +805,7 @@ mod tests {
         sci[7 * nx + 12] += 7.5;
 
         let mut diff = vec![0f32; npix];
-        eval_frame(&coefs, nx, ny, shift, &b, &sci, &mut diff);
+        eval_frame(&coefs, nx, ny, shift, &|_, _| b.clone(), &sci, &mut diff);
         assert!((diff[8 * nx + 10] - 7.5).abs() < 1e-3, "got {}", diff[8 * nx + 10]);
         assert!(diff[8 * nx + 11].abs() < 1e-3, "got {}", diff[8 * nx + 11]);
         assert!(diff[0].is_nan(), "y=0 with dy=-1 must be NaN");

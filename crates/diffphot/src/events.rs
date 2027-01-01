@@ -1,5 +1,6 @@
 //! Group detections of single frames into events: things that stay in place, and things that move.
 
+use crate::align::Offset;
 use crate::detect::Detection;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
@@ -17,7 +18,8 @@ pub struct Hit {
 }
 
 impl Hit {
-    pub fn new(epoch: usize, d: &Detection, offset: (f64, f64), shift: (i32, i32)) -> Hit {
+    pub fn new(epoch: usize, d: &Detection, offset: &Offset, shift: (i32, i32)) -> Hit {
+        let offset = offset.at(d.x, d.y);
         let detector = (d.x.round() as i32 + shift.0, d.y.round() as i32 + shift.1);
         Hit { epoch, x: d.x - offset.0, y: d.y - offset.1, detector, snr: d.snr }
     }
