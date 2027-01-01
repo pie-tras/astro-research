@@ -65,6 +65,7 @@ A JSON file. Paths are looked up beside it first, then under `--data`, then in t
 | `objects`, `lead` | `id`, `name` and an optional `note` of each object, and which one the page opens with |
 | `source.kind` | `movers`, from `roman_movers.py`: give `exposures`, `places`, `movers`, `sightings` and `skip_bands`. `diffphot`, for a star that changed: give `run`, a [run directory](diffphot-format.md), and `frames`, the most images in each animation (60 by default). `periodic`, for stars that repeat over several nights: give `stars` (with `source_id, ra_deg, dec_deg, period_d`), `photometry` (with `source_id, visit, t_bary, rel_flux_pct`), `exposures` of one night, `frames`, and `visits` with the label of each night. If the stars lie on several detectors, `detector` names the column of `stars` that says which (`wfi13`). `columns` maps other column names to these, such as `{"day": "t_bary"}`. If each visit is measured against its own average, `level` names two columns, the period and the number of waves to fit, and the visits are then moved to one level. It fetches 82 MB for each frame and detector |
 | `orbits` | A CSV with `name, a, e, i, om, w, ma, epoch, a_error`, or null. Leave `a_error` empty for a rough orbit. `closest_au`, `farthest_au` and `years` are optional: what the page says of the orbit, if a better value than the one from `a` and `e` is known, such as one about the barycenter |
+| `orbit_errors` | A JSON file with `at` (a, e and ma), `epoch_mjd` and their `covariance` (au, degrees) for each body, its `source`, and the years with `images` (or the `span` of them), or null. A body in `orbits` that it leaves out gets no graph |
 | `log` | Updates to the finding, each with `when` (UTC, such as `2026-12-31T04:19`) and `text`. **Add a line whenever a finding changes.** The page shows them, and the list of findings sorts by the newest. The tests require it |
 | `meaning` | What the finding probably is, for people who know no astronomy. `probably` is the opening. `groups`, `others` and `next` are lists of `what` and `why`: the parts of the finding, the other explanations (each with a `verdict`, such as "Unlikely"), and what would settle it. `sources` has `text` and `url`. The tests require it for every finding |
 | `flow_title`, `flow` | The steps, in order: `step`, `text`, `tool`, `from`, `count`, `unit`, `out` for what was set aside, and `methods` for the [sections](#the-methods-page) that explain it |
@@ -93,6 +94,21 @@ The error of a distance without an orbit is given as three times the formal one.
 | RXL0204 | 38.91 | 0.68 | 37.15 | 2.6 |
 
 The formal errors are about 1.8 times too small (root mean square). Three of them cover all seven, but seven bodies are few.
+
+The error of an orbit is far too small for the maps. So when a body with a known error is chosen, a graph beside the map shows how far off its distance from the Sun could be in each year from 1980 to 2060, three times the formal
+error again. It is smallest in the years with images and grows away from them. The axis is fitted to each body.
+
+| Orbit | Distance error, December 2026 (au) | In 2060 (au) | Where the error comes from |
+| --- | --- | --- | --- |
+| RXL0158 | 0.005 | 0.060 | 5,000 orbits that fit, from `precovery.py` |
+| RXL0182 | 0.003 | 0.025 | The same |
+| RXL0204 | 0.001 | 0.003 | Recomputed from the 25 positions in Devanshi Singh's follow-up, which has no covariance. It repeats the errors published there |
+| 2015 TP362 | 0.004 | 0.012 | JPL's covariance |
+| 2017 RZ137 | 0.019 | 0.078 | JPL's covariance |
+| 2025 VG39, 2025 WX46 | not known | not known | JPL gives no error |
+
+For RXL0182 the axis and the closest distance are about three times less certain here than in the Skydex follow-up, which came from an earlier fit of the same images. The errors of RXL0158 and RXL0182 come from motion around the barycenter
+alone, without the pull of the planets, which could add more.
 
 On the page, "Whole orbit" fills the view with the orbit of the chosen body, marks its closest and farthest points, and lets time run along it. Only the Sun pulls on the bodies there, so it shows the shape
 of the motion and not a prediction.

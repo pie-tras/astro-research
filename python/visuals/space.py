@@ -14,7 +14,7 @@ from matplotlib.collections import LineCollection
 from PIL import Image
 
 from blink import animate
-from kepler import eccentric, on_day, on_ellipse
+from kepler import distance_error, eccentric, on_day, on_ellipse
 from style import FAINT, FIND, GROUND, INK, KNOWN, SOFT, save
 
 HERE = Path(__file__).parent
@@ -22,6 +22,7 @@ TILT = np.radians(23.4392911)
 # How many formal errors the distance of a body without an orbit is given. Of our distances from a few days of Roman images, seven can be
 # compared with an orbit from years of data. They miss by 0.1 to 2.6 formal errors, so one error says too little. See docs/visuals.md.
 ERRORS = 3
+YEARS = 1980, 2061  # of the graph that shows how well an orbit gives the distance
 # JPL's approximate elements, J2000, good to a fraction of a degree: a, e, i, mean longitude, longitude of perihelion, node, degrees a century
 PLANETS = {
     "Earth": (1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0.0, 35999.37244981),
@@ -117,6 +118,7 @@ def scene(spec, work):
         q.update(at=at(t.distance_au), near=at(max(t.distance_au - err, 2)), far=at(t.distance_au + err), au=round(float(t.distance_au), 2), err=round(err, 2))
     if spec.raw.get("orbits"):
         k = spec.table(spec.raw["orbits"]).set_index("name")
+        known = json.loads(spec.file(spec.raw["orbit_errors"]).read_text())["bodies"] if spec.raw.get("orbit_errors") else {}
         for q in s["objects"]:
             if q["name"] in k.index:
                 w = k.loc[q["name"]]
@@ -132,6 +134,10 @@ def scene(spec, work):
                 q["images_au"], q["images_err"] = q["au"], q.pop("err")
                 del q["near"], q["far"]
                 q["at"], q["au"] = place.round(3).tolist(), round(float(np.linalg.norm(place)), 2)
+                if b := known.get(q["name"]):
+                    off = lambda t: ERRORS * distance_error(b["at"], b["epoch_mjd"], b["covariance"], t)
+                    q["certain"] = {"from": YEARS[0], "au": off(51544.5 + (np.arange(*YEARS) - 2000) * 365.25).round(5).tolist(), "today": round(float(off([day])[0]), 5),
+                                    "images": b.get("images", []), "span": b.get("span")}
     s["bodies"] = known_bodies(work, day).round(1).tolist()
     return s
 

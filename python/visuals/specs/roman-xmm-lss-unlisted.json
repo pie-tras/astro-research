@@ -72,6 +72,7 @@
   ]
  },
  "orbits": "roman-xmm-lss-unlisted-orbits.csv",
+ "orbit_errors": "orbit-errors/roman-xmm-lss-unlisted.json",
  "meaning": {
   "probably": "Icy bodies of the Kuiper Belt, the ring of leftovers from the birth of the planets that lies beyond Neptune. We know how far away they are. Only three have orbits so far, so for the other eight the finer types below are guesses.",
   "groups": [
@@ -345,6 +346,10 @@
   {
    "when": "2027-01-01T03:44",
    "text": "The maps now show the three bodies with an orbit where their orbit puts them: RXL0158 at 52 au instead of 56, RXL0204 at 37 instead of 39. The first distances came from a few days of Roman images. For the other eight, red bars show how far the distance could be off."
+  },
+  {
+   "when": "2027-01-01T03:57",
+   "text": "For the three bodies with an orbit, a graph beside the map now shows how far off the distance could be in each year, and which years have images."
   }
  ]
 }

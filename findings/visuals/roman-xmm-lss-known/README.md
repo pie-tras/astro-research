@@ -90,6 +90,7 @@ Sources: [The Kuiper Belt (NASA)](https://science.nasa.gov/solar-system/kuiper-b
 
 ## Updates to this page
 
+* January 1, 2027: A graph beside the map now shows how far off the distance could be in each year, for the two orbits whose error is known. For 2025 VG39 and 2025 WX46 the catalog gives none.
 * January 1, 2027: The maps now show each object exactly where its published orbit puts it. Our own distances, from a few days of images, differ by 0.35 au or less and are given beside it.
 * December 30, 2026: Added what they are, the other explanations, and what would settle it.
 * December 29, 2026: First version, with four known objects and their published orbits.

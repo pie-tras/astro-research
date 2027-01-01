@@ -76,6 +76,15 @@ for f in (methods.HERE.parents[1] / "findings/visuals").glob("*/finding.js"):
             r = [np.linalg.norm(q[k]) for k in ("near", "at", "far")]
             assert np.allclose(r, [q["au"] - q["err"], q["au"], q["au"] + q["err"]], atol=0.02), q["name"]
 
+# The error of a distance, against the spread of orbits drawn from the same errors.
+import kepler
+at, s = np.array([89.2, 0.575, 353.0]), np.array([0.03, 2e-4, 0.01])
+mix = np.array([[1, 0.9, 0.5], [0.9, 1, 0.6], [0.5, 0.6, 1]])
+days = np.array([mjd - 15000, mjd, mjd + 15000])
+drawn = at + np.random.default_rng(2).multivariate_normal(np.zeros(3), mix, 4000) * s
+far = [a * (1 - e * np.cos(kepler.eccentric(np.radians(m) + 0.01720209895 / a**1.5 * (days - mjd), e))) for a, e, m in drawn]
+assert np.allclose(np.std(far, axis=0), kepler.distance_error(at, mjd, mix * s * s[:, None], days), rtol=0.05)
+
 import fold
 
 t = np.r_[np.linspace(20, 20.9, 90), np.linspace(0.05, 0.12, 20)]
