@@ -44,6 +44,8 @@ def visits(t, f, e):
     t, f, e = t[ok], f[ok], e[ok]
     if not len(t):
         return t, f, e
+    order = np.argsort(t, kind="stable")
+    t, f, e = t[order], f[order], e[order]
     start = np.r_[0, np.flatnonzero(np.diff(t) > 0.5) + 1]
     w = 1 / e**2
     total = np.add.reduceat(w, start)

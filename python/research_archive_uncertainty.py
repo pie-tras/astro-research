@@ -5,7 +5,9 @@ import numpy as np
 
 try:
     from research_archive_selection import normalize, entropy, outcomes
-except ModuleNotFoundError:
+except ModuleNotFoundError as exc:
+    if exc.name != "research_archive_selection":
+        raise
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from research_archive_selection import normalize, entropy, outcomes
 

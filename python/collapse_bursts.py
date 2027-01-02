@@ -34,10 +34,15 @@ class Strain:
             self.start = int(f["meta/GPSstart"][()])
             x = f["strain/Strain"][:]
             dq, names = f["quality/simple/DQmask"][:], [n.decode() for n in f["quality/simple/DQShortnames"][:]]
-            has_inj = "quality/injections/Injmask" in f and "quality/injections/InjShortnames" in f
+            has_inj_mask = "quality/injections/Injmask" in f
+            has_inj_names = "quality/injections/InjShortnames" in f
+            assert has_inj_mask == has_inj_names
+            has_inj = has_inj_mask
             inj = f["quality/injections/Injmask"][:] if has_inj else None
             inames = [n.decode() for n in f["quality/injections/InjShortnames"][:]] if has_inj else []
             assert f["meta/Detector"][()].decode() == name and len(x) == len(dq) * FS
+            if has_inj:
+                assert len(x) == len(inj) * FS
         good = np.isfinite(x) & np.repeat((dq >> names.index("DATA")) & 1 == 1, FS)
         for flag in ("CBC_CAT1", "BURST_CAT1", "BURST_CAT2"):
             if flag in names:

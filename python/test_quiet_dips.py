@@ -261,23 +261,33 @@ class Examine(unittest.TestCase):
         self.assertIsNone(why)
         self.assertEqual(row["grade"], "strong")
 
-    def test_empty_near_window_does_not_crash(self):
+    def test_unsorted_g_band_sorted_in_visits_and_catches_fast_swing(self):
         curves, when, vt = make_curves(dip_indices=(10, 11, 12), depth=0.25, points_per_visit=1)
         t, f, e = curves["G"]
         base_f, base_e = float(f[11]), float(e[11])
         mask = np.ones(len(t), dtype=bool)
         mask[11] = False
-        # Unsorted pair on the middle dip visit yields np.diff < 0 (not > 0.5), so visits() merges them into
-        # one visit centered at vt[11] while both raw points sit 0.7 d away inside in_dip — genuinely producing
-        # an empty abs(tp - t[k]) < 0.5 slice at line 106.
-        curves["G"] = (
+        # Unsorted pair 1.4 d apart must be sorted in visits() and split into two separate dip visits (4 total).
+        curves_split = dict(curves)
+        curves_split["G"] = (
             np.insert(t[mask], 11, [vt[11] + 0.7, vt[11] - 0.7]),
             np.insert(f[mask], 11, [base_f, base_f]),
             np.insert(e[mask], 11, [base_e, base_e]),
         )
-        row, why = qd.examine(curves, when)
+        row, why = qd.examine(curves_split, when)
         self.assertIsNone(why)
         self.assertEqual(row["grade"], "strong")
+        self.assertEqual(row["visits"], 4)
+
+        # Unsorted pair within < 0.5 d with a large flux swing (mean stays at 0.75 * usual) must be caught as "too fast".
+        usual = base_f / 0.75
+        curves_fast = dict(curves)
+        curves_fast["G"] = (
+            np.insert(t[mask], 11, [vt[11] + 0.08, vt[11]]),
+            np.insert(f[mask], 11, [usual, usual * 0.5]),
+            np.insert(e[mask], 11, [base_e, base_e]),
+        )
+        self.assertEqual(qd.examine(curves_fast, when), (None, "too fast"))
 
 
 class EndToEnd(unittest.TestCase):
