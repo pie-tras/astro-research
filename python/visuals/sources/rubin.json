@@ -64,12 +64,12 @@
  },
  "official_links": [
   {
-   "text": "Rubin Observatory Alerts and Brokers",
-   "url": "https://rubinobservatory.org/for-scientists/data-products/alerts-and-brokers"
+   "text": "Rubin Observatory Key Numbers",
+   "url": "https://rubinobservatory.org/for-scientists/rubin-101/key-numbers"
   },
   {
-   "text": "Rubin Key Numbers (Rubin Observatory)",
-   "url": "https://rubinobservatory.org/for-scientists/rubin-101/key-numbers"
+   "text": "Rubin Observatory Alerts and Brokers",
+   "url": "https://rubinobservatory.org/for-scientists/data-products/alerts-and-brokers"
   },
   {
    "text": "LSST Camera Technical Reference (lsst.io)",
@@ -80,8 +80,8 @@
  "how_we_use_it": "For brighter distant bodies (up to ~24 mag) found in Roman images, public Rubin alerts bridge the gap to older archival images: Devanshi Singh (@devanshi-s04) used public Rubin alerts alongside DECam frames to narrow and solve the 12-year orbit of our XMM-LSS body RXL0204. Direct ingestion of Rubin Prompt Products and alert brokers is planned for future cross-survey searches.",
  "facts": [
   {
-   "text": "The 8.4 m Simonyi Survey Telescope and 3.2-gigapixel LSSTCam image 9.6 deg² at 0.2 arcsec/pixel across six optical and near-infrared filters (u, g, r, i, z, y).",
-   "url": "https://lsstcam.lsst.io/"
+   "text": "The 8.4 m Simonyi Survey Telescope on El Peñón, Cerro Pachón (elevation 2,647 m) and 3.2-gigapixel LSSTCam image 9.6 deg² at 0.2 arcsec/pixel across six filters (u, g, r, i, z, y).",
+   "url": "https://rubinobservatory.org/for-scientists/rubin-101/key-numbers"
   },
   {
    "text": "Effective filter wavelengths span 0.372 μm (u) to 0.975 μm (y), reaching r ≈ 24.0 in single visits and r ≈ 26.9 in stacked 10-year maps.",

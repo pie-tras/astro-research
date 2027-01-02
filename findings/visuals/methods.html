@@ -3,8 +3,8 @@
 <title>How we search</title>
 <meta name="description" content="How we find moving bodies and changing stars in public telescope data, and how we check them, explained with interactive visual demos and real data.">
 <meta name="viewport" content="width=device-width">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="site.css">
 <style>
 :root{color-scheme:dark;--bg:#0c0d10;--panel:#171920;--inset:#111319;--ink:#f2f1ec;--soft:#a5a8b0;--line:#3a3e48;--find:#ff7a52;--known:#5fa8e8;--green:#6fd19e}
@@ -81,7 +81,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;f
 @media(max-width:600px){.ov-grid{grid-template-columns:1fr}.demo{padding:14px}.overview{padding:16px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.dip-orb{transition:none}}
 </style></head><body>
-<header><nav class="site" aria-label="Site"><a href="index.html">Findings</a><a href="methods.html" aria-current="page">How we search</a><a href="sources/index.html">Telescopes & data</a><a href="glossary.html">Glossary</a></nav>
+<header><nav class="site" aria-label="Site"><a href="index.html">Findings</a><a href="sources/index.html">Telescopes &amp; data</a><a href="methods.html" aria-current="page">How we search</a><a href="glossary.html">Glossary</a></nav>
 <h1>How we search</h1>
 <p>Space telescopes and ground surveys put their measurements online for everyone. We write software that searches public archives for things that are rare or seldom looked for: icy bodies far beyond Neptune, eclipsing star pairs, and planets that drift through space without a sun.</p>
 <p>This page explains each method from first principles using real measurements and interactive simulations, without hiding the real science. Every finding links directly to the steps it used, and you can look up any term in the <a href="glossary.html">Glossary</a>.</p></header>
@@ -132,7 +132,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;f
 <p class="more"><a href="https://github.com/pie-tras/astro-research/blob/main/docs/dataset-opportunities.md">Technical notes on the data</a></p></section>
 
 <section id="source-lists"><h3>Lists instead of pictures</h3>
-<p>For every Roman picture, the archive also publishes a source list of every detected point of light, recording its sky coordinates (right ascension and declination), brightness, and quality flags. A source list is about 70 times smaller than its pixel image.</p>
+<p>For every Roman picture, the archive also publishes a source list of every detected point of light, recording its sky coordinates (right ascension and declination), brightness, and quality flags. A source list is roughly 70 to 100 times smaller than its pixel image.</p>
 <p>So we search the lists first, and download full pictures only for the handful of places that pass our tests. The 20,778 images of our first deep field came down to 138 million catalog lines (65 GB instead of 6.6 TB), which one computer can screen in minutes.</p>
 <p class="more">Used for: <span><a href="roman-xmm-lss-known/index.html">Known distant objects that Roman saw again</a></span><span><a href="roman-xmm-lss-unlisted/index.html">Slow movers in Roman&#x27;s XMM-LSS field that no list had</a></span></p>
 <p class="more"><a href="https://github.com/pie-tras/astro-research/blob/main/docs/slow-movers.md">Technical notes on this search</a></p></section>
@@ -187,7 +187,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;f
       </div>
       <div class="slider-field">
         <label for="par-day">Elapsed observation time <output id="par-day-out">Day 5.0 of 5</output></label>
-        <input id="par-day" type="range" min="1" max="5" step="0.05" value="5">
+        <input id="par-day" type="range" min="0" max="5" step="0.05" value="5">
       </div>
     </div>
   </div>
@@ -333,12 +333,12 @@ table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;f
     </div>
     <div class="slider-grid">
       <div class="slider-field">
-        <label for="lens-u0">Closest alignment (u₀) <output id="lens-u0-out">u₀ = 0.35 θᴇ</output></label>
-        <input id="lens-u0" type="range" min="0.15" max="1.50" step="0.02" value="0.35">
+        <label for="lens-u0">Closest alignment (u₀) <output id="lens-u0-out">u₀ = 0.35 θₑ</output></label>
+        <input id="lens-u0" type="range" min="0.15" max="1.50" step="0.01" value="0.35">
       </div>
       <div class="slider-field">
-        <label for="lens-t">Time around peak <output id="lens-t-out">+0.00 tᴇ</output></label>
-        <input id="lens-t" type="range" min="-2.5" max="2.5" step="0.04" value="0">
+        <label for="lens-t">Time around peak <output id="lens-t-out">+0.00 tₑ</output></label>
+        <input id="lens-t" type="range" min="-2.5" max="2.5" step="0.05" value="0">
       </div>
     </div>
   </div>

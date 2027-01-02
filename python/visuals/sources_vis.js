@@ -176,8 +176,9 @@
       svg.append(el('text', { x: 522, y: 24, fill: INK, 'font-size': 13, 'font-weight': 700 }, 'Side view (angle off plane)'));
 
       const leftPane = el('g', { 'clip-path': 'url(#roman-orbit-left-clip)' });
+      const halo = 'paint-order:stroke;stroke:#0c0d10;stroke-width:3.5px;stroke-linejoin:round';
 
-      // Month reference ticks around Earth's orbit
+      // Month reference ticks neatly inside Earth's orbit ring (clear of Earth, Roman, and target rays)
       const marks = [
         [1, 'Jan'], [4, 'Apr'], [7, 'Jul'], [10, 'Oct'],
       ];
@@ -186,10 +187,10 @@
         const mp = earthHelioEcl(dateToMjd(2026, m, 15));
         const mx = CX + mp[0] * AU_PX;
         const my = CY - mp[1] * AU_PX;
-        const lx = CX + mp[0] * (AU_PX + 16);
-        const ly = CY - mp[1] * (AU_PX + 16);
+        const lx = CX + mp[0] * (AU_PX - 16);
+        const ly = CY - mp[1] * (AU_PX - 16);
         leftPane.append(el('circle', { cx: mx, cy: my, r: 2.2, fill: '#4e5566' }));
-        leftPane.append(el('text', { x: lx, y: ly + 4, fill: '#7f8594', 'font-size': 11, 'text-anchor': 'middle' }, name));
+        leftPane.append(el('text', { x: lx, y: ly + 4, fill: '#7f8594', 'font-size': 10.5, 'text-anchor': 'middle', style: halo }, name));
       }
 
       // Field of Regard cones centered on Roman (sunAngle points from Roman toward Sun)
@@ -262,13 +263,20 @@
         const labelOffX = Math.cos(t.lon) >= 0 ? 8 : -8;
         const labelAnchor = Math.cos(t.lon) >= 0 ? 'start' : 'end';
         const labelText = t.id === 'lmc' ? 'LMC (−85° south)' : 'XMM-LSS';
+        let lx = Math.max(24, Math.min(486, tx + labelOffX));
+        let ly = Math.max(50, Math.min(352, ty + 4));
+        // Push target label clear of Sun disc & Sun caption when ray passes near the Sun (e.g., mid-April)
+        if (Math.hypot(tx - CX, ty - CY) < 38 || (Math.abs(lx - CX) < 58 && Math.abs(ly - (CY + 8)) < 32)) {
+          ly = ty <= CY ? Math.min(ly, CY - 24) : Math.max(ly, CY + 40);
+        }
         leftPane.append(el('text', {
-          x: Math.max(24, Math.min(486, tx + labelOffX)),
-          y: Math.max(50, Math.min(352, ty + 4)),
+          x: lx,
+          y: ly,
           fill: visible ? t.color : '#8b91a0',
           'font-size': 12,
           'font-weight': 700,
           'text-anchor': labelAnchor,
+          style: halo,
         }, labelText));
         return { ...t, elong, visible, cosLat };
       });
@@ -276,29 +284,33 @@
       // Sun
       leftPane.append(el('circle', { cx: CX, cy: CY, r: 15, fill: '#fff1bf', 'fill-opacity': 0.16 }));
       leftPane.append(el('circle', { cx: CX, cy: CY, r: 8.5, fill: '#ffd97d' }));
-      leftPane.append(el('text', { x: CX, y: CY + 23, fill: '#ffd97d', 'font-size': 12, 'font-weight': 700, 'text-anchor': 'middle' }, 'Sun'));
+      leftPane.append(el('text', { x: CX, y: CY + 23, fill: '#ffd97d', 'font-size': 12, 'font-weight': 700, 'text-anchor': 'middle', style: halo }, 'Sun'));
 
-      // Earth & Roman markers
+      // Earth & Roman markers (placed on opposite sides of the radial vector so labels never collide)
       leftPane.append(el('circle', { cx: ex, cy: ey, r: 5, fill: '#5fa8e8', stroke: '#0c0d10', 'stroke-width': 1.4 }));
-      const eLabelAng = eAng + Math.PI * 0.72;
+      const eLabelAng = trueScale ? (eAng + Math.PI) : (eAng + Math.PI * 0.78);
+      const eLabelDist = trueScale ? 18 : 16;
       leftPane.append(el('text', {
-        x: ex + Math.cos(eLabelAng) * 16,
-        y: ey - Math.sin(eLabelAng) * 16 + 4,
+        x: ex + Math.cos(eLabelAng) * eLabelDist,
+        y: ey - Math.sin(eLabelAng) * eLabelDist + 4,
         fill: '#9fd0ff',
         'font-size': 11,
         'text-anchor': 'middle',
+        style: halo,
       }, 'Earth'));
 
       leftPane.append(el('circle', { cx: rx, cy: ry, r: 5.5, fill: FIND, stroke: INK, 'stroke-width': 1.5 }));
-      const rLabX = rx + Math.cos(eAng + 0.35) * 16;
-      const rLabY = ry - Math.sin(eAng + 0.35) * 16 + 4;
+      const rLabAng = eAng + 0.35;
+      const rLabX = rx + Math.cos(rLabAng) * 16;
+      const rLabY = ry - Math.sin(rLabAng) * 16 + 4;
       leftPane.append(el('text', {
         x: Math.max(48, Math.min(450, rLabX)),
         y: Math.max(50, Math.min(354, rLabY)),
         fill: INK,
         'font-size': 12,
         'font-weight': 700,
-        'text-anchor': Math.cos(eAng + 0.35) >= 0 ? 'start' : 'end',
+        'text-anchor': Math.cos(rLabAng) >= 0 ? 'start' : 'end',
+        style: halo,
       }, 'Roman (L2)'));
       svg.append(leftPane);
 
@@ -449,14 +461,14 @@
     const findingBtns = [...root.querySelectorAll('button[data-finding]')];
     const overlayBtns = [...root.querySelectorAll('button[data-overlay]')];
 
-    // Real arcsec focal-plane layout from STScI's Roman aperture file (pysiaf 0.30.0), good to 4"
+    // Real arcsec focal-plane layout as seen on the sky (not mirrored) from STScI's Roman aperture file (pysiaf 0.30.0), good to 4"
     const COLS = [-1222, -733, -244, 244, 733, 1222];
     const RISE = [331, 96, 0, 0, 96, 331];
-    const ROW_Y = [476, -50, -521]; // top, mid, bottom (north = +Y, flipped in SVG)
+    const ROW_Y = [476, -50, -521]; // top, mid, bottom (up = +Y, flipped in SVG)
     const GRID = [
-      ['WFI07', 'WFI04', 'WFI01', 'WFI10', 'WFI13', 'WFI16'],
-      ['WFI08', 'WFI05', 'WFI02', 'WFI11', 'WFI14', 'WFI17'],
-      ['WFI09', 'WFI06', 'WFI03', 'WFI12', 'WFI15', 'WFI18'],
+      ['WFI16', 'WFI13', 'WFI10', 'WFI01', 'WFI04', 'WFI07'],
+      ['WFI17', 'WFI14', 'WFI11', 'WFI02', 'WFI05', 'WFI08'],
+      ['WFI18', 'WFI15', 'WFI12', 'WFI03', 'WFI06', 'WFI09'],
     ];
     const SIZE = 447; // active area in arcsec (4088 px at 0.1093"/px)
 
@@ -482,7 +494,8 @@
       svg.setAttribute('viewBox', '-1720 -1260 3440 2640');
       svg.append(el('rect', { x: -1720, y: -1260, width: 3440, height: 2640, fill: '#0c0d10' }));
 
-      // Legend safely inside top-right margin
+      // Sky orientation indicator top-left & legend top-right
+      svg.append(el('text', { x: -1560, y: -1118, fill: SOFT, 'font-size': 62 }, 'As seen on the sky'));
       svg.append(el('rect', { x: 240, y: -1160, width: 78, height: 48, rx: 10, fill: FIND, 'fill-opacity': 0.88 }));
       svg.append(el('text', { x: 340, y: -1118, fill: INK, 'font-size': 66 }, 'Searched'));
       svg.append(el('rect', { x: 740, y: -1160, width: 78, height: 48, rx: 10, fill: KNOWN, 'fill-opacity': 0.45, stroke: KNOWN, 'stroke-width': 10 }));

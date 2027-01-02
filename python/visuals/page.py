@@ -1,4 +1,5 @@
 """One page that shows everything about a finding. It opens from disk, and publishes as it is."""
+import html
 import json
 import shutil
 from pathlib import Path
@@ -30,12 +31,12 @@ def script(name, value, path):
 
 
 # The menu at the top of every page: label and path from the folder of the findings. Add a line for a new kind of page.
-NAV = [("Findings", "index.html"), ("How we search", "methods.html"), ("Telescopes & data", "sources/index.html"), ("Glossary", "glossary.html")]
+NAV = [("Findings", "index.html"), ("Telescopes & data", "sources/index.html"), ("How we search", "methods.html"), ("Glossary", "glossary.html")]
 
 
 def nav(root, here=None):
     """The menu, with links that start at `root` ("" or "../"). `here` is the path of the page it is on."""
-    links = "".join(f'<a href="{root}{path}"' + (' aria-current="page"' if path == here else "") + f">{label}</a>" for label, path in NAV)
+    links = "".join(f'<a href="{root}{path}"' + (' aria-current="page"' if path == here else "") + f">{html.escape(label)}</a>" for label, path in NAV)
     return f'<nav class="site" aria-label="Site">{links}</nav>'
 
 
@@ -45,8 +46,8 @@ def render(title, shared):
     if shared:
         for name in SHARED_SCRIPTS:
             html = html.replace(f'src="{name}"', f'src="../{name}"')
-        for name in ("site.css", "favicon.svg"):
-            html = html.replace(f'href="{name}"', f'href="../{name}"')
+        html = html.replace('href="site.css"', 'href="../site.css"')
+        html = html.replace('href="favicon.svg"', 'href="../favicon.svg"')
     return html.replace("<!--NAV-->", nav("../") if shared else "")
 
 

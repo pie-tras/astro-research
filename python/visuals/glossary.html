@@ -3,15 +3,15 @@
 <title>Glossary</title>
 <meta name="description" content="Plain-language explanations of the astronomy, telescope, and statistics terms used across our findings, with technical details kept intact.">
 <meta name="viewport" content="width=device-width">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="site.css">
 <style>
 :root{color-scheme:dark;--bg:#0c0d10;--panel:#171920;--ink:#f2f1ec;--soft:#a5a8b0;--line:#3a3e48;--find:#ff7a52;--known:#5fa8e8}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:24px}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
-header,main,footer{max-width:1120px;margin:auto;padding:0 20px}
+header,main,footer{max-width:1240px;margin:auto;padding:0 20px}
 header{padding-top:32px;padding-bottom:24px}
 h1{font-size:clamp(36px,5vw,52px);line-height:1.05;margin:0 0 12px}
 header p{max-width:64ch;margin:0 0 12px;color:var(--soft)}
@@ -138,7 +138,12 @@ footer p{max-width:64ch;margin:0}
 
   // If the URL deep-links to a specific term (#id), ensure it is visible even if filters were cached by the browser.
   function ensureTargetVisible() {
-    const id = decodeURIComponent(location.hash.slice(1));
+    let id;
+    try {
+      id = decodeURIComponent(location.hash.slice(1));
+    } catch (_) {
+      return;
+    }
     if (!id) return;
     const target = document.getElementById(id);
     if (target && target.classList.contains('term-card') && target.hidden) {

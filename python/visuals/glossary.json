@@ -13,7 +13,6 @@
     "id": "declination",
     "term": "Declination (Dec)",
     "aliases": ["declination"],
-    "acronyms": ["Dec"],
     "category": "Coordinates & Sky",
     "short": "The north-south coordinate on the sky, like latitude on Earth, running from +90° at the north celestial pole to −90° at the south pole.",
     "detail": "Our XMM-LSS distant bodies sit near −4.5° (just south of the celestial equator), while our Large Magellanic Cloud variable stars sit near −69.3°, deep in the southern sky.",
@@ -87,7 +86,7 @@
     "aliases": ["parallax"],
     "category": "Orbits & Solar System",
     "short": "The apparent shift of a foreground object against distant background stars when the observer moves to a different vantage point.",
-    "detail": "As Earth and Roman travel roughly 13 million kilometers around the Sun in five days, closer bodies shift further across the background stars than distant ones. That geometric shift measures distance to ~1% in just days — and with two separated telescopes, microlensing parallax can also measure a free-floating planet's mass.",
+    "detail": "As Earth and Roman travel roughly 13 million kilometers around the Sun in five days, closer bodies shift further across the background stars than distant ones. That geometric shift measures distance to ~1% in just days — and with two separated telescopes, microlensing parallax helps measure a free-floating planet's mass.",
     "method": "distance"
   },
   {
@@ -150,7 +149,7 @@
     "aliases": ["precovery", "precoveries"],
     "category": "Orbits & Solar System",
     "short": "Finding a newly spotted object in older archive images taken years earlier for completely different projects.",
-    "detail": "Short for 'pre-discovery recovery'. By tracing RXL0182 back to 2014 and RXL0158 back to 2013 in public Dark Energy Camera images, a 4-day sighting became a 12- to 13-year orbit without waiting a decade for new observations.",
+    "detail": "Short for 'pre-discovery recovery'. By tracing RXL0182 back to 2014 and RXL0158 back to 2013 in public Dark Energy Camera images, a 2- to 4-day sighting became a 12- to 13-year orbit without waiting a decade for new observations.",
     "method": "older-images"
   },
   {
@@ -289,7 +288,7 @@
   {
     "id": "infrared-filter",
     "term": "Infrared filter",
-    "aliases": ["infrared filter", "infrared light", "infrared"],
+    "aliases": ["infrared filter", "infrared filters", "WFI filter", "infrared light", "infrared"],
     "acronyms": ["F146", "F213", "F106", "F087", "F129"],
     "category": "Images & Data",
     "short": "A piece of glass that lets only a specific slice of wavelengths reach the detector. Roman observes in near-infrared light, just redder than human eyes can see.",
@@ -302,8 +301,8 @@
     "aliases": ["detector", "detectors"],
     "acronyms": ["WFI", "SCA"],
     "category": "Images & Data",
-    "short": "One of the light-sensing silicon chips inside a telescope camera. Roman's Wide Field Instrument (WFI) has 18 detectors (SCAs) arranged in a mosaic.",
-    "detail": "Seeing the same variable star repeat its dips on a completely different detector at a rotated telescope angle rules out pixel defects or stray-light glitches.",
+    "short": "One of the light-sensing semiconductor chips inside a telescope camera. Roman's Wide Field Instrument (WFI) arranges 18 near-infrared detectors (SCAs) in a mosaic.",
+    "detail": "Because silicon cuts off near 1.1 µm, Roman's WFI uses H4RG-10 mercury-cadmium-telluride (HgCdTe) near-infrared arrays (bonded to a silicon readout circuit) to observe out to 2.3 µm. Seeing the same variable star repeat its dips on a different detector at a rotated telescope angle rules out pixel defects or stray-light glitches.",
     "method": "data"
   },
   {
@@ -312,7 +311,7 @@
     "aliases": ["source list", "source lists"],
     "category": "Images & Data",
     "short": "A compact table published alongside telescope images listing the position, brightness, and quality flags of every detected point of light.",
-    "detail": "Because source lists are roughly 70× smaller than raw pixel files (65 GB vs. 6.6 TB for Roman program 1400), we can screen 138 million detections in minutes before downloading pixels only for top candidates.",
+    "detail": "Because source lists are roughly 70 to 100× smaller than raw pixel files (65 GB vs. 6.6 TB for Roman program 1400), we can screen 138 million detections in minutes before downloading pixels only for top candidates.",
     "method": "source-lists"
   },
   {

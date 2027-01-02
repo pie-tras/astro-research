@@ -111,6 +111,8 @@ SOURCE_LABELS = {
     "meerkat": "MeerKAT",
     "panstarrs": "Pan-STARRS",
     "pan-starrs": "Pan-STARRS",
+    "mpc-jpl": "MPC & JPL",
+    "skydex": "Skydex",
 }
 
 TOPIC_COLORS = {
@@ -237,8 +239,14 @@ def _static_card(item):
         badges.append(f'<span class="badge badge-find">{n_orb} orbit{"s" if n_orb != 1 else ""}</span>')
     if item["known"]:
         badges.append('<span class="badge badge-known">Known benchmark</span>')
-    for src in item["used"]:
-        badges.append(f'<span class="badge badge-neutral">{esc(source_label(src))}</span>')
+    if len(item["used"]) <= 3:
+        for src in item["used"]:
+            badges.append(f'<span class="badge badge-neutral">{esc(source_label(src))}</span>')
+    else:
+        for src in item["used"][:2]:
+            badges.append(f'<span class="badge badge-neutral">{esc(source_label(src))}</span>')
+        all_src = ", ".join(source_label(s) for s in item["used"])
+        badges.append(f'<span class="badge badge-neutral" title="{esc(all_src)}">+{len(item["used"]) - 2}</span>')
     ext = ""
     if item["links"]:
         first = item["links"][0]

@@ -1,5 +1,5 @@
 // Where the telescope was and what it was doing when the data of a finding came in. Reads window.FINDING.observations
-// and fills <section id="observed">. Without observations the section stays hidden.
+// and fills <section id="observed">. Without observations the section stays hidden. See docs/visuals.md.
 (() => {
   const F = window.FINDING;
   const sec = document.getElementById('observed');
@@ -20,17 +20,19 @@
   const sourceHref = id => `${baseRoot}sources/${id}.html`;
 
   const SOURCE_NAMES = {
-    roman: 'Nancy Grace Roman Space Telescope',
-    gaia: 'ESA Gaia',
-    decam: 'Dark Energy Camera (DECam)',
-    rubin: 'Vera C. Rubin Observatory',
-    ztf: 'Zwicky Transient Facility (ZTF)',
-    jwst: 'James Webb Space Telescope',
-    hubble: 'Hubble Space Telescope',
-    ogle: 'OGLE (Optical Gravitational Lensing Experiment)',
-    'mpc-jpl': 'Minor Planet Center & JPL Horizons',
-    skydex: 'Skydex',
+    decam: ['Dark Energy Camera (DECam)', 'DECam'],
+    gaia: ['ESA Gaia', 'Gaia'],
+    hubble: ['Hubble Space Telescope (HST)', 'Hubble'],
+    jwst: ['James Webb Space Telescope (JWST)', 'JWST'],
+    'mpc-jpl': ['Minor Planet Center & JPL Horizons / Small-Body Database', 'MPC & JPL'],
+    ogle: ['Optical Gravitational Lensing Experiment (OGLE)', 'OGLE'],
+    roman: ['Nancy Grace Roman Space Telescope', 'Roman'],
+    rubin: ['Vera C. Rubin Observatory', 'Rubin'],
+    skydex: ['Skydex', 'Skydex'],
+    ztf: ['Zwicky Transient Facility (ZTF)', 'ZTF'],
   };
+  const sourceFullName = id => (SOURCE_NAMES[id] ? SOURCE_NAMES[id][0] : id);
+  const sourceShortName = id => (SOURCE_NAMES[id] ? SOURCE_NAMES[id][1] : id);
 
   const ROLE_LABELS = {
     search: 'Primary search',
@@ -61,6 +63,7 @@
 #observed .obs-stats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
 #observed .obs-pill{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:500;border:1px solid var(--line);background:#171920;color:var(--ink)}
 #observed .obs-pill.ok{color:#a8efc4;border-color:#2d6143;background:#112319}
+#observed .obs-pill.warn{color:#ffb399;border-color:#6a3d2d;background:#261813}
 #observed .obs-pill.info{color:#9fd0ff;border-color:#3a5675;background:#132030}
 #observed .obs-subhead{font-size:20px;line-height:1.25;margin:28px 0 12px;color:var(--ink)}
 #observed .obs-list{display:grid;gap:12px}
@@ -315,18 +318,21 @@
       svg.append(svgEl('text', { x: 518, y: 24, fill: INK, 'font-size': 13, 'font-weight': 700 }, 'Side view (angle off plane)'));
 
       const leftPane = svgEl('g', { 'clip-path': 'url(#obs-orbit-left-clip)' });
+      const halo = 'paint-order:stroke;stroke:#0c0d10;stroke-width:3.5px;stroke-linejoin:round';
+      const fmtSigned = (v, d) => (v < 0 ? `−${Math.abs(v).toFixed(d)}` : `+${v.toFixed(d)}`);
 
-      // Earth orbit ring and seasonal compass marks
+      // Earth orbit ring and seasonal compass marks neatly inside the orbit ring (clear of Roman & target labels)
       leftPane.append(svgEl('circle', { cx: CX, cy: CY, r: AU_PX, fill: 'none', stroke: '#2d3240', 'stroke-width': 1.4, 'stroke-dasharray': '4 4' }));
       for (const [m, name] of [[0, 'Jan'], [3, 'Apr'], [6, 'Jul'], [9, 'Oct']]) {
         const mp = earthHelioEcl(msToMjd(Date.UTC(2026, m, 15)));
         leftPane.append(svgEl('circle', { cx: CX + mp[0] * AU_PX, cy: CY - mp[1] * AU_PX, r: 2.2, fill: '#4e5566' }));
         leftPane.append(svgEl('text', {
-          x: CX + mp[0] * (AU_PX + 15),
-          y: CY - mp[1] * (AU_PX + 15) + 4,
+          x: CX + mp[0] * (AU_PX - 16),
+          y: CY - mp[1] * (AU_PX - 16) + 4,
           fill: '#7f8594',
-          'font-size': 11,
+          'font-size': 10.5,
           'text-anchor': 'middle',
+          style: halo,
         }, name));
       }
 
@@ -390,6 +396,7 @@
 
       // Target pointing ray
       const inCvz = Math.abs(targetLatDeg) >= 54;
+      const isNorth = targetLatDeg >= 0;
       const rayLen = inCvz ? 54 : 84;
       const tx = rx + Math.cos(targetLon) * rayLen;
       const ty = ry - Math.sin(targetLon) * rayLen;
@@ -410,39 +417,50 @@
           ? F.field
           : (F.scene && F.scene.place ? `${F.scene.place} field` : 'Target field'));
       const labelDir = Math.cos(targetLon) >= 0 ? 1 : -1;
+      let tLabX = Math.max(24, Math.min(480, tx + labelDir * 8));
+      let tLabY = Math.max(50, Math.min(336, ty + 4));
+      if (Math.hypot(tx - CX, ty - CY) < 38 || (Math.abs(tLabX - CX) < 58 && Math.abs(tLabY - (CY + 8)) < 32)) {
+        tLabY = ty <= CY ? Math.min(tLabY, CY - 24) : Math.max(tLabY, CY + 40);
+      }
+      const cvzDir = isNorth ? 'north' : 'south';
       leftPane.append(svgEl('text', {
-        x: Math.max(24, Math.min(480, tx + labelDir * 8)),
-        y: Math.max(50, Math.min(336, ty + 4)),
+        x: tLabX,
+        y: tLabY,
         fill: FIND,
         'font-size': 12,
         'font-weight': 700,
         'text-anchor': labelDir > 0 ? 'start' : 'end',
-      }, inCvz ? `${fieldLabel} (${Math.abs(targetLatDeg).toFixed(0)}° ${targetLatDeg < 0 ? 'south' : 'north'})` : fieldLabel));
+        style: halo,
+      }, inCvz ? `${fieldLabel} (${fmtSigned(targetLatDeg, 0)}° ${cvzDir})` : fieldLabel));
 
       // Sun
       leftPane.append(svgEl('circle', { cx: CX, cy: CY, r: 14, fill: '#fff1bf', 'fill-opacity': 0.16 }));
       leftPane.append(svgEl('circle', { cx: CX, cy: CY, r: 8, fill: '#ffd97d' }));
-      leftPane.append(svgEl('text', { x: CX, y: CY + 22, fill: '#ffd97d', 'font-size': 12, 'font-weight': 700, 'text-anchor': 'middle' }, 'Sun'));
+      leftPane.append(svgEl('text', { x: CX, y: CY + 22, fill: '#ffd97d', 'font-size': 12, 'font-weight': 700, 'text-anchor': 'middle', style: halo }, 'Sun'));
 
-      // Earth & Roman
+      // Earth & Roman (kept clear of each other and the orbit-ring month markers)
       leftPane.append(svgEl('circle', { cx: ex, cy: ey, r: 4.8, fill: KNOWN, stroke: '#0c0d10', 'stroke-width': 1.4 }));
-      const eLabA = eAng + Math.PI * 0.72;
+      const eLabA = eAng + Math.PI;
+      const eLabDist = trueScale ? 18 : 17;
       leftPane.append(svgEl('text', {
-        x: ex + Math.cos(eLabA) * 16,
-        y: ey - Math.sin(eLabA) * 16 + 4,
+        x: ex + Math.cos(eLabA) * eLabDist,
+        y: ey - Math.sin(eLabA) * eLabDist + 4,
         fill: '#9fd0ff',
         'font-size': 11,
         'text-anchor': 'middle',
+        style: halo,
       }, 'Earth'));
 
       leftPane.append(svgEl('circle', { cx: rx, cy: ry, r: 5.2, fill: FIND, stroke: INK, 'stroke-width': 1.5 }));
+      const rLabA = eAng + 0.35;
       leftPane.append(svgEl('text', {
-        x: Math.max(46, Math.min(450, rx + Math.cos(eAng + 0.35) * 15)),
-        y: Math.max(50, Math.min(336, ry - Math.sin(eAng + 0.35) * 15 + 4)),
+        x: Math.max(46, Math.min(450, rx + Math.cos(rLabA) * 15)),
+        y: Math.max(50, Math.min(336, ry - Math.sin(rLabA) * 15 + 4)),
         fill: INK,
         'font-size': 12,
         'font-weight': 700,
-        'text-anchor': Math.cos(eAng + 0.35) >= 0 ? 'start' : 'end',
+        'text-anchor': Math.cos(rLabA) >= 0 ? 'start' : 'end',
+        style: halo,
       }, 'Roman'));
       svg.append(leftPane);
 
@@ -477,12 +495,13 @@
       svg.append(svgEl('circle', { cx: sx, cy: sy, r: 4.2, fill: FIND, stroke: INK, 'stroke-width': 1.2 }));
       svg.append(svgEl('text', {
         x: inCvz ? sx + dx - 8 : sx + dx + 8,
-        y: inCvz ? sy + dy - 5 : sy + dy + 17,
+        y: inCvz ? (isNorth ? sy + dy + 14 : sy + dy - 5) : (isNorth ? sy + dy - 8 : sy + dy + 17),
         fill: FIND,
         'font-size': 11,
         'font-weight': 700,
         'text-anchor': 'end',
-      }, `${fieldLabel} (${targetLatDeg >= 0 ? '+' : ''}${targetLatDeg.toFixed(1)}°)`));
+        style: halo,
+      }, `${fieldLabel} (${fmtSigned(targetLatDeg, 1)}°)`));
 
       svg.append(svgEl('text', { x: 518, y: 364, fill: SOFT, 'font-size': 11 },
         inCvz ? 'Inside Roman\'s Continuous Viewing' : 'Outside the Continuous Viewing Zone;'
@@ -510,8 +529,11 @@
       const elongStr = Math.abs(elongS - elongE) >= 0.3
         ? `${elongS.toFixed(1)}° → ${elongE.toFixed(1)}° from Sun`
         : `${elongMid.toFixed(1)}° from Sun`;
-      const allowed = Math.min(elongS, elongE) >= 54 && Math.max(elongS, elongE) <= 126;
-      addPill(allowed ? 'ok' : 'info', `Sun angle: ${elongStr}${allowed ? ' (inside 54°–126° limit)' : ''}`);
+      const inFor = elongS >= 54 && elongS <= 126 && elongE >= 54 && elongE <= 126 && elongMid >= 54 && elongMid <= 126;
+      addPill(
+        inFor ? 'ok' : 'warn',
+        `Sun angle: ${elongStr} (${inFor ? 'inside' : 'outside'} 54°–126° limit)`
+      );
       const dur = formatDuration(sMs, eMs);
       if (dur) addPill('info', `Window: ${formatDateSpan(obs.start, obs.end)} (${dur})`);
       if (travelKm >= 100000) addPill('info', `Orbit travel: ${(travelKm / 1e6).toFixed(1)} million km`);
@@ -519,17 +541,27 @@
       readout.append(stats);
 
       const durAdj = dur ? dur.replace(/ hours$/, '-hour').replace(/ days$/, '-day') : 'multi-day';
+      const poleName = isNorth ? 'north' : 'south';
+      const isMoverFinding = F.kind === 'movers' || F.topic === 'distant-bodies';
       const why = document.createElement('p');
       if (inCvz) {
-        why.textContent = `This field sits at ecliptic latitude ${targetLatDeg.toFixed(1)}° — just ${(90 - Math.abs(targetLatDeg)).toFixed(1)}° from the ${targetLatDeg < 0 ? 'south' : 'north'} ecliptic pole. Because it lies inside Roman's Continuous Viewing Zone (within 36° of either pole), its angle from the Sun stays near 90° all year and Roman can revisit it in any month.`;
+        why.textContent = `This field sits at ecliptic latitude ${fmtSigned(targetLatDeg, 1)}° — just ${(90 - Math.abs(targetLatDeg)).toFixed(1)}° from the ${poleName} ecliptic pole. Because it lies inside Roman's Continuous Viewing Zone (within 36° of either pole), its angle from the Sun stays near 90° all year and Roman can revisit it in any month.`;
+      } else if (isMoverFinding) {
+        why.textContent = `This field lies at ecliptic latitude ${fmtSigned(targetLatDeg, 1)}°, close to Earth's orbital plane. Roman can only point there during two seasonal windows each year when the field sits between 54° and 126° from the Sun. During this ${durAdj} window, Earth and Roman moved ${(travelKm / 1e6).toFixed(1)} million km along orbit — creating the parallax shift that measures how far away the icy bodies are.`;
       } else {
-        why.textContent = `This field lies at ecliptic latitude ${targetLatDeg.toFixed(1)}°, close to Earth's orbital plane. Roman can only point there during two seasonal windows each year when the field sits between 54° and 126° from the Sun. During this ${durAdj} window, Earth and Roman moved ${(travelKm / 1e6).toFixed(1)} million km along their orbit${F.kind === 'movers' ? ', which creates the parallax shift that measures how far away the icy bodies are' : ''}.`;
+        why.textContent = `This field lies at ecliptic latitude ${fmtSigned(targetLatDeg, 1)}°, outside Roman's polar Continuous Viewing Zones. Roman can only observe it during two seasonal windows each year when the field sits between 54° and 126° from the Sun. During this ${durAdj} window, Earth and Roman traveled ${(travelKm / 1e6).toFixed(1)} million km along orbit.`;
       }
       readout.append(why);
 
+      const launchMs = Date.UTC(2026, 7, 30);
       if (midMs < l2InsertMs) {
+        const midDate = new Date(midMs);
+        const fullMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+        const whenStr = `${fullMonths[midDate.getUTCMonth()]} ${midDate.getUTCFullYear()}`;
         const transit = document.createElement('p');
-        transit.textContent = 'Orbit note: when these images were taken, Roman was still cruising outward toward Sun-Earth L2; it entered its L2 halo orbit on December 8, 2026.';
+        transit.textContent = midMs < launchMs
+          ? `Orbit note: ${whenStr} precedes Roman's August 30, 2026 launch; the diagram shows the nominal Sun-Earth L2 geometry for that date.`
+          : `Orbit note: During ${whenStr} commissioning, Roman was still cruising outward toward Sun-Earth L2; it entered its L2 halo orbit on December 8, 2026.`;
         readout.append(transit);
       }
 
@@ -565,7 +597,7 @@
     titleWrap.className = 'obs-item-title';
     const link = document.createElement('a');
     link.href = sourceHref(obs.telescope);
-    link.textContent = SOURCE_NAMES[obs.telescope] || obs.telescope;
+    link.textContent = sourceFullName(obs.telescope);
     titleWrap.append(link);
 
     const tags = [];
@@ -616,7 +648,7 @@
     }
     if (Array.isArray(obs.pointing) && obs.pointing.length === 2) {
       const [ra, dec] = obs.pointing;
-      addMeta(`Pointing: RA ${ra.toFixed(2)}°, Dec ${dec >= 0 ? '+' : ''}${dec.toFixed(2)}°`);
+      addMeta(`Pointing: RA ${ra.toFixed(2)}°, Dec ${dec >= 0 ? '+' : '−'}${Math.abs(dec).toFixed(2)}°`);
     }
     if (obs.source) {
       const srcLink = document.createElement('a');
@@ -638,7 +670,7 @@
   for (const tid of uniqueTelescopes) {
     const a = document.createElement('a');
     a.href = sourceHref(tid);
-    a.textContent = (SOURCE_NAMES[tid] || tid).replace('Nancy Grace ', '').replace(' (Optical Gravitational Lensing Experiment)', '');
+    a.textContent = sourceShortName(tid);
     foot.append(a);
   }
   const allLink = document.createElement('a');

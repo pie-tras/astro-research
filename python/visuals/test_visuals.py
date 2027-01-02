@@ -1,4 +1,5 @@
 """Checks that need no download: python python/visuals/test_visuals.py"""
+import html
 import json
 import re
 from datetime import datetime
@@ -101,57 +102,6 @@ for f in site.glob("*/finding.js"):
 for name in {*page.SHARED_SCRIPTS, *page.SHARED_FILES} - {"sky.js"}:
     assert (site / name).read_bytes() == (page.HERE / name).read_bytes(), f"{name} is out of date: python python/visuals/rebuild.py"
 
-# Telescope & data-source registry, spec observations, generated sources/ pages, and US spelling on all new source files.
-import sources
-
-registry = sources.load_registry()
-source_ids = {s["id"] for s in registry}
-assert "roman" in source_ids and len(registry) >= 10, "registry must include Roman and supporting telescopes/catalogs"
-valid_kinds = {"space-telescope", "ground-survey", "catalog"}
-valid_roles = {"search", "check", "older-images", "comparison"}
-repo_root = methods.HERE.parents[1]
-for s in registry:
-    assert s["kind"] in valid_kinds, f"{s['id']}: bad kind {s['kind']}"
-    assert s["name"] and s["short_name"] and s["summary"] and s["how_we_use_it"], s["id"]
-    assert s.get("facts") and all(x.get("text") and x.get("url", "").startswith("http") for x in s["facts"]), f"{s['id']}: cited facts required"
-    assert s.get("official_links") and all(x.get("text") and x.get("url", "").startswith("http") for x in s["official_links"]), f"{s['id']}: official links required"
-    for fl in s.get("filters", []):
-        assert fl["name"] and 0 < fl["min_um"] < fl["max_um"], f"{s['id']}: bad filter {fl}"
-
-for f in methods.HERE.glob("specs/*.json"):
-    spec_data = json.loads(f.read_text())
-    obs = spec_data.get("observations")
-    assert obs and isinstance(obs, list), f"{f.name}: must define observations"
-    for o in obs:
-        assert o["telescope"] in source_ids, f"{f.name}: unknown telescope {o['telescope']!r}"
-        assert o["role"] in valid_roles, f"{f.name}: unknown role {o['role']!r}"
-        assert o.get("what"), f"{f.name}: observation missing what"
-        if "start" in o:
-            datetime.fromisoformat(o["start"].rstrip("Z"))
-        if "end" in o:
-            datetime.fromisoformat(o["end"].rstrip("Z"))
-        if "source" in o:
-            assert (repo_root / o["source"]).exists(), f"{f.name}: missing repo source {o['source']}"
-
-sources_out = repo_root / "findings/visuals/sources"
-assert (sources_out / "index.html").exists() and (sources_out / "sources_vis.js").exists(), "run python python/visuals/rebuild.py"
-for sid in source_ids:
-    p = sources_out / f"{sid}.html"
-    assert p.exists(), f"missing generated source page {p}"
-assert (sources_out / "sources_vis.js").read_text() == (methods.HERE / "sources_vis.js").read_text(), "sources_vis.js is out of date"
-assert (repo_root / "findings/visuals/observatory.js").read_text() == (methods.HERE / "observatory.js").read_text(), "observatory.js is out of date"
-
-new_source_files = [
-    *methods.HERE.glob("sources/*.json"),
-    methods.HERE / "sources_index.html",
-    methods.HERE / "source_page.html",
-    methods.HERE / "sources_vis.js",
-    methods.HERE / "observatory.js",
-    *sources_out.glob("*.html"),
-]
-for f in new_source_files:
-    assert not (m := british.search(f.read_text())), f"{f}: {m[0]} should have the US spelling"
-
 # Shared design system, favicon, US spelling on site.css/index.html, and landing() scaling behavior.
 import tempfile
 from pathlib import Path
@@ -246,8 +196,8 @@ with tempfile.TemporaryDirectory() as td:
     }))
     repo.landing(tmp, other_pages=False)
     out_plain = (tmp / "index.html").read_text()
-    start = lambda text, to: f'class="start-link" href="{to}"' in text  # the menu always names every page
-    assert not start(out_plain, "sources/index.html") and not start(out_plain, "glossary.html")
+    start_plain = re.search(r'<div class="start-here".*?</div>', out_plain, re.S)[0]
+    assert 'href="sources/index.html"' not in start_plain and 'href="glossary.html"' not in start_plain
     assert "Telescopes &amp; sources" in out_plain and "Roman, DECam, Gaia" in out_plain
     assert "Exoplanet Transits" in out_plain and "Radio sources" in out_plain
     sub_idx = json.loads(re.search(r'<script id="findings-data" type="application/json">(.*?)</script>', out_plain, re.S)[1].replace("<\\/", "</"))
@@ -263,7 +213,8 @@ with tempfile.TemporaryDirectory() as td:
     (tmp / "glossary.html").write_text("<!doctype html>")
     repo.landing(tmp, other_pages=False)
     out_full = (tmp / "index.html").read_text()
-    assert start(out_full, "sources/index.html") and start(out_full, "glossary.html")
+    start_full = re.search(r'<div class="start-here".*?</div>', out_full, re.S)[0]
+    assert 'href="sources/index.html"' in start_full and 'href="glossary.html"' in start_full
 
 
 # Science communication: methods anchors, glossary data, generated files, offline safety, and US spelling.
@@ -287,6 +238,7 @@ for item in glossary_items:
         assert m_id in known_methods, f"glossary {item['id']} links to unknown method #{m_id}"
 
 site_dir = methods.HERE.parents[1] / "findings/visuals"
+assert (site_dir / "methods.html").read_text() == methods.methods_html_text(site_dir), "methods.html is out of date: python python/visuals/rebuild.py"
 assert (site_dir / "glossary.js").read_text() == methods.glossary_js_text(), "glossary.js is out of date: python python/visuals/rebuild.py"
 assert (methods.HERE / "glossary.js").read_text() == methods.glossary_js_text(), "python/visuals/glossary.js is out of date: python python/visuals/rebuild.py"
 assert (site_dir / "glossary.html").read_text() == methods.glossary_html_text(), "glossary.html is out of date: python python/visuals/rebuild.py"
@@ -307,5 +259,83 @@ for f in (
     site_dir / "methods.html",
 ):
     assert not (m := british.search(f.read_text())), f"{f.name}: {m[0]} should have the US spelling"
+
+# Telescope & data-source registry, spec observations, generated sources/ pages, and US spelling on all new source files.
+import sources
+
+registry = sources.load_registry()
+source_ids = {s["id"] for s in registry}
+assert "roman" in source_ids and len(registry) >= 10, "registry must include Roman and supporting telescopes/catalogs"
+valid_kinds = {"space-telescope", "ground-survey", "catalog"}
+valid_roles = {"search", "check", "older-images", "comparison"}
+repo_root = methods.HERE.parents[1]
+for s in registry:
+    assert s["kind"] in valid_kinds, f"{s['id']}: bad kind {s['kind']}"
+    assert s["name"] and s["short_name"] and s["summary"] and s["how_we_use_it"], s["id"]
+    assert s.get("facts") and all(x.get("text") and x.get("url", "").startswith("http") for x in s["facts"]), f"{s['id']}: cited facts required"
+    assert s.get("official_links") and all(x.get("text") and x.get("url", "").startswith("http") for x in s["official_links"]), f"{s['id']}: official links required"
+    for fl in s.get("filters", []):
+        assert fl["name"] and 0 < fl["min_um"] < fl["max_um"], f"{s['id']}: bad filter {fl}"
+
+for f in methods.HERE.glob("specs/*.json"):
+    spec_data = json.loads(f.read_text())
+    obs = spec_data.get("observations")
+    assert obs and isinstance(obs, list), f"{f.name}: must define observations"
+    for o in obs:
+        assert o["telescope"] in source_ids, f"{f.name}: unknown telescope {o['telescope']!r}"
+        assert o["role"] in valid_roles, f"{f.name}: unknown role {o['role']!r}"
+        assert o.get("what"), f"{f.name}: observation missing what"
+        if "start" in o:
+            datetime.fromisoformat(o["start"].rstrip("Z"))
+        if "end" in o:
+            datetime.fromisoformat(o["end"].rstrip("Z"))
+        if "source" in o:
+            assert (repo_root / o["source"]).exists(), f"{f.name}: missing repo source {o['source']}"
+
+sources_out = repo_root / "findings/visuals/sources"
+assert (sources_out / "index.html").exists() and (sources_out / "sources_vis.js").exists(), "run python python/visuals/rebuild.py"
+by_source, _ = sources.scan_findings(repo_root / "findings/visuals")
+roman_findings = []
+for rf in by_source.get("roman", []):
+    sd, cd, fl = set(), set(), set()
+    for e in rf["entries"]:
+        fl.update(e.get("filters", []))
+        for det in e.get("detectors", []):
+            (sd if e.get("role") == "search" else cd).add(det)
+    roman_findings.append({"id": rf["id"], "title": rf["title"], "search_detectors": sorted(sd), "check_detectors": sorted(cd - sd), "filters": sorted(fl)})
+assert (sources_out / "index.html").read_text() == sources.render_index(registry, by_source), "sources/index.html is out of date: python python/visuals/rebuild.py"
+for s in registry:
+    p = sources_out / f"{s['id']}.html"
+    assert p.exists(), f"missing generated source page {p}"
+    used_f = by_source.get(s["id"], [])
+    used_flts = {fl for item in used_f for e in item["entries"] for fl in e.get("filters", [])}
+    assert p.read_text() == sources.render_source_page(s, used_f, roman_findings, used_flts), f"sources/{s['id']}.html is out of date: python python/visuals/rebuild.py"
+assert (sources_out / "sources_vis.js").read_text() == (methods.HERE / "sources_vis.js").read_text(), "sources_vis.js is out of date"
+assert (repo_root / "findings/visuals/observatory.js").read_text() == (methods.HERE / "observatory.js").read_text(), "observatory.js is out of date"
+
+# observatory.js SOURCE_NAMES stays in sync with python/visuals/sources/*.json, and Roman WFI GRID uses sky orientation (WFI16 upper-left).
+obs_js = (methods.HERE / "observatory.js").read_text()
+for s in registry:
+    assert f"{s['name']!r}" in obs_js and f"{s['short_name']!r}" in obs_js, f"observatory.js SOURCE_NAMES missing or out of sync for {s['id']}"
+assert "['WFI16', 'WFI13', 'WFI10', 'WFI01', 'WFI04', 'WFI07']" in (methods.HERE / "sources_vis.js").read_text(), "WFI sky orientation must place WFI16 upper-left"
+
+new_source_files = [
+    *methods.HERE.glob("sources/*.json"),
+    methods.HERE / "sources_index.html",
+    methods.HERE / "source_page.html",
+    methods.HERE / "sources_vis.js",
+    methods.HERE / "observatory.js",
+    *sources_out.glob("*.html"),
+]
+for f in new_source_files:
+    assert not (m := british.search(f.read_text())), f"{f}: {m[0]} should have the US spelling"
+
+# Cross-workstream integration: unified 4-item nav and favicon.svg on every generated HTML page.
+assert [label for label, _ in page.NAV] == ["Findings", "Telescopes & data", "How we search", "Glossary"]
+for html_file in [site_dir / "index.html", site_dir / "methods.html", site_dir / "glossary.html", *site_dir.glob("*/index.html"), *sources_out.glob("*.html")]:
+    txt = html_file.read_text()
+    assert "favicon.svg" in txt, f"{html_file} missing unified favicon.svg link"
+    for label, _ in page.NAV:
+        assert html.escape(label) in txt, f"{html_file} missing nav link {label}"
 
 print("all checks pass")

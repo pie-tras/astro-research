@@ -100,7 +100,7 @@ def render_specs_dl(src):
     add("Main instrument", escape(src.get("instrument")))
     add("Detectors", escape(src.get("detectors")))
     if src.get("pixel_scale_arcsec") is not None:
-        add("Pixel scale", f'{src["pixel_scale_arcsec"]} arcsec / pixel')
+        add("Pixel scale", f'{src["pixel_scale_arcsec"]} arcsec / pixel', src.get("pixel_scale_note"))
     if src.get("fov_deg2") is not None:
         add("Field of view", f'{src["fov_deg2"]} deg²', src.get("fov_note"))
     elif src.get("fov_note"):
@@ -205,7 +205,7 @@ def render_roman_visuals(roman_findings):
   </div>
   <svg class="vis-svg" viewBox="-1720 -1260 3440 2640" role="img" aria-label="To-scale diagram of Roman's 18 Wide Field Instrument detectors arranged in three curved rows of six, with buttons to highlight detectors used by each finding and overlay the full Moon, Hubble, and JWST."></svg>
   <div class="vis-readout" id="wfi-detail" aria-live="polite" style="margin-top:14px"></div>
-  <p class="vis-note">Detector geometry follows the detector positions in STScI's Roman aperture file, as packaged in pysiaf 0.30.0 (4,088 × 4,088 active pixels, about 447" × 447" each; gaps of about 41" between columns, 79" between rows 1 and 2, and 24" between rows 2 and 3). Click or tab to any detector to inspect it.</p>
+  <p class="vis-note">Detector geometry follows the detector positions in STScI's Roman aperture file, as packaged in pysiaf 0.30.0 (4,088 × 4,088 active pixels, about 447" × 447" each; gaps of about 41" between columns, 79" between rows 1 and 2, and 24" between rows 2 and 3). It is drawn as seen on the sky, and turns with the telescope's roll: in our XMM-LSS images north is at the bottom. Click or tab to any detector to inspect it.</p>
 </div>
 </section>
 
@@ -248,7 +248,7 @@ def render_roman_visuals(roman_findings):
   <div class="info-box">
     <h3>Source catalogs (Level-4)</h3>
     <p>For each exposure, MAST publishes a table listing every point of light detected, with its sky position, brightness, and quality flags. A catalog is roughly <strong>70 to 100 times smaller</strong> than the full image.</p>
-    <p>For our XMM-LSS moving-body search, reading 20,778 source catalogs took 65 GB instead of 6.6 TB — letting one computer scan 138 million detections in minutes and download full images only for winning candidates.</p>
+    <p>For our XMM-LSS moving-body search, reading 20,778 in-field source catalogs took 65 GB instead of ~4.5 TB of images (6.6 TB for the full 30,924-image program) — letting one computer scan 138 million detections in minutes and download full images only for winning candidates.</p>
   </div>
   <div class="info-box">
     <h3>Calibrated images (Level-2 ASDF)</h3>
@@ -387,7 +387,7 @@ def render_source_page(src, used_findings, roman_findings, used_filters):
 
     out = tpl
     replacements = {
-        "<!--NAV-->": page.nav("../", "sources/index.html"),
+        "<!--NAV-->": page.nav("../"),
         "<!--TITLE-->": escape(src["name"]),
         "<!--DESCRIPTION-->": escape(src["summary"]),
         "<!--KIND_CLASS-->": escape(kind),
