@@ -20,7 +20,7 @@
 | `multiband_ls` / `multiband_ls_par` | Joint VanderPlas & Ivezić (2015) model over `MultiBandCurve` (`BandSeries` slices) with shared base harmonics (`nterms_base` in `1..=5`, penalty `reg_base`), unregularized per-band zero-point offsets, and L2-regularized per-band residual harmonics (`nterms_band` in `0..=2`, penalty `reg_band`). Defaults: `(1, 1, 0.0, 1e-6)`. Subtracts each band's weighted mean baseline prior to fitting (with exact constant-band zero guard), filters non-finite/`err <= 0` points cleanly, and returns `P(f) = 1 - chi2(f) / chi2_band_means` clamped to `[0, 1]`. |
 | `flux_periodogram` / `flux_periodogram_par` | Multi-harmonic GLS (`nterms` in `1..=5`) operating directly on arbitrary finite fluxes—including zero and negative difference fluxes—without magnitude conversion. |
 | `window_function(t, dy, grid)` | Exact weighted spectral window `W(f) = |sum w_j exp(-2π i f t_j)|^2 / (sum w_j)^2` (uniform weights when `dy` is `None`, inverse-variance `1 / dy^2` otherwise). |
-| `check_aliases(f_peak, t, dy, opt)` | Returns `AliasReport { is_alias, window_power_at_peak, matched_aliases }`. Checks `W(f_peak)`, standard cadence frequencies (`1.000000 c/d` solar day, `1.002738 c/d` sidereal day, and Gaia 6-h spin harmonics `2, 4, 8, 12 c/d`), top local maxima of `W(f)` (skipping the DC main lobe), and beat frequencies `|f_peak ± f_win|` landing on significant window peaks (guarded away from DC). `AliasOptions::tol_df` is in cycles per time unit (days). |
+| `check_aliases(f_peak, t, dy, opt)` | Returns `AliasReport { is_alias, window_power_at_peak, matched_aliases }`. Checks `W(f_peak)`, standard cadence frequencies, if the data's own window peaks there (`1.000000 c/d` solar day, `1.002738 c/d` sidereal day, and Gaia 6-h spin harmonics `2, 4, 8, 12 c/d`), top local maxima of `W(f)` (skipping the DC main lobe), and beat frequencies `|f_peak ± f_win|` landing on significant window peaks (guarded away from DC). `AliasOptions::tol_df` is in cycles per time unit (days). Finds peaks made by the cadence alone. It does not tell a true frequency `f` from `f ± 1 c/d`. |
 
 ## Variability Features & Two-Band Helpers
 
@@ -43,7 +43,8 @@ metrics undefined at small `n` without panicking or dividing by zero:
 - **Two-band helpers:** `stetson_j_two_band` and `color_slope` match epochs greedily one-to-one
   within `pair_dt_days`. `color_slope` runs York (2004) iteratively reweighted Deming regression on
   fractional flux residuals `(y2 / med2 - 1)` vs `(y1 / med1 - 1)` (yielding `slope ≈ 1.0` for
-  achromatic microlensing without OLS attenuation bias, and `slope != 1.0` for chromatic flares).
+  achromatic microlensing of an unblended star without OLS attenuation bias, and `slope != 1.0` for chromatic flares).
+  With light of other stars, a true lens gives the ratio of the bands' lensed shares instead: 2 for 60% and 30%.
 
 ## Usage Example
 

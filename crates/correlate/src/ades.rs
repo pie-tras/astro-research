@@ -1,8 +1,10 @@
 //! MPC ADES 2022 PSV/XML export, TDB→UTC conversion, and known-body cross-matching.
 //!
-//! Barycentric spacecraft positions passed in [`AdesObservation::observer_km`] are
-//! exported in ADES `ICRF_KM` coordinates with NAIF center `ctr = 0` (Solar System
-//! Barycenter), matching the coordinate frame used throughout `correlate`.
+//! The rest of `correlate` counts positions from the barycentre of the solar system. The Minor Planet Center accepts a
+//! telescope's position only from the centre of the Earth (`ctr = 399`), so [`AdesObservation::observer_km`] is that.
+//! [`crate::observer::earth`] gives the difference.
+//!
+//! These functions write text. Nothing here sends anything.
 
 use crate::heliolinc::OrbitCluster;
 use crate::orbit::{Orbit, direction, dot, norm, ra_dec};
@@ -143,65 +145,131 @@ pub struct AdesObservation {
     pub ast_cat: String,
     pub mag: Option<f64>,
     pub rms_mag: Option<f64>,
+    /// The center's own code of the filter, at most 3 characters. Goes with `mag` only.
     pub band: Option<String>,
-    /// Barycentric ICRS observer position in km (exported as `sys=ICRF_KM`, `ctr=0`).
+    /// Position of a telescope in space from the centre of the Earth, ICRS axes, km (`sys=ICRF_KM`, `ctr=399`).
     pub observer_km: Option<[f64; 3]>,
+    /// Free text, such as the telescope's own name of the filter.
+    pub remarks: Option<String>,
 }
 
-const BASE_COLS: &[&str] = &[
-    "permID", "provID", "trkSub", "mode", "stn", "obsTime", "ra", "dec", "rmsRA", "rmsDec", "astCat", "mag", "rmsMag", "band",
+/// Who and what made the observations, for the head of a report (`obsContext`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct AdesContext {
+    /// MPC observatory code. 289 is the Roman Space Telescope, 500 the centre of the Earth.
+    pub stn: String,
+    /// Initials and surname of whoever sends the report.
+    pub submitter: String,
+    pub observers: String,
+    pub measurers: String,
+    pub telescope_design: String,
+    /// Metres.
+    pub aperture: f64,
+    pub detector: String,
+}
+
+const COLS: &[&str] = &[
+    "permID", "provID", "trkSub", "mode", "stn", "sys", "ctr", "pos1", "pos2", "pos3", "obsTime", "ra", "dec", "rmsRA", "rmsDec",
+    "astCat", "mag", "rmsMag", "band", "remarks",
 ];
-const SPACECRAFT_COLS: &[&str] = &["sys", "ctr", "pos1", "pos2", "pos3"];
+const POSITION: std::ops::Range<usize> = 5..10;
+
+/// Checks the rules of the submission format that the types do not hold. Breaking one gets a whole report refused.
+fn check(obs: &[AdesObservation]) -> Result<()> {
+    ensure!(!obs.is_empty(), "no observations to export");
+    for o in obs {
+        let name = &o.trk_sub;
+        ensure!(
+            (1..=8).contains(&name.len()) && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_'),
+            "`{name}` cannot be a tracklet name: 1 to 8 letters, digits, `.` or `_`"
+        );
+        ensure!(o.stn.len() >= 3 && o.stn.chars().all(|c| c.is_ascii_alphanumeric()), "`{}` is no MPC observatory code", o.stn);
+        ensure!(o.ra.is_finite() && (-90.0..=90.0).contains(&o.dec), "{} has no valid position", o.obs_time_utc);
+        if let Some(b) = &o.band {
+            ensure!(o.mag.is_some(), "a band needs a magnitude");
+            ensure!((1..=3).contains(&b.len()), "`{b}` is no MPC band code (at most 3 characters); put the telescope's own name into the remarks");
+        }
+        if let Some(p) = o.observer_km {
+            ensure!(p.iter().all(|v| v.abs() < 5e7), "the telescope position must be measured from the centre of the Earth, in km: {p:?}");
+        }
+    }
+    Ok(())
+}
+
+/// One observation in the order of `COLS`, empty where nothing is known.
+fn cells(o: &AdesObservation) -> Vec<String> {
+    let text = |v: &Option<String>| v.clone().unwrap_or_default();
+    let number = |v: Option<f64>, digits: usize| v.map_or_else(String::new, |x| format!("{x:.digits$}"));
+    let [sys, ctr, p1, p2, p3] = match o.observer_km {
+        Some([x, y, z]) => ["ICRF_KM".into(), "399".into(), format!("{x:+.2}"), format!("{y:+.2}"), format!("{z:+.2}")],
+        None => Default::default(),
+    };
+    let ra = format!("{:.8}", o.ra.rem_euclid(360.0));
+    vec![
+        text(&o.perm_id),
+        text(&o.prov_id),
+        o.trk_sub.clone(),
+        o.mode.clone(),
+        o.stn.clone(),
+        sys,
+        ctr,
+        p1,
+        p2,
+        p3,
+        o.obs_time_utc.clone(),
+        if ra == "360.00000000" { "0.00000000".into() } else { ra },
+        format!("{:.8}", o.dec),
+        number(o.rms_ra, 4),
+        number(o.rms_dec, 4),
+        o.ast_cat.clone(),
+        number(o.mag, 3),
+        number(o.rms_mag, 3),
+        text(&o.band),
+        text(&o.remarks),
+    ]
+}
+
+/// The head of a report: sections, each with its fields.
+fn head(ctx: &AdesContext) -> Vec<(&'static str, Vec<(&'static str, String)>)> {
+    vec![
+        ("observatory", vec![("mpcCode", ctx.stn.clone())]),
+        ("submitter", vec![("name", ctx.submitter.clone())]),
+        ("observers", vec![("name", ctx.observers.clone())]),
+        ("measurers", vec![("name", ctx.measurers.clone())]),
+        (
+            "telescope",
+            vec![("design", ctx.telescope_design.clone()), ("aperture", format!("{}", ctx.aperture)), ("detector", ctx.detector.clone())],
+        ),
+    ]
+}
+
+/// Keeps text from being read as a new column or line.
+fn plain(s: &str) -> String {
+    s.chars().map(|c| if c == '|' || c.is_control() { ' ' } else { c }).collect()
+}
 
 /// Formats observations as MPC ADES 2022 pipe-separated values (PSV).
 ///
-/// When any observation supplies `observer_km`, spacecraft columns
-/// `sys|ctr|pos1|pos2|pos3` are emitted with `sys=ICRF_KM` and `ctr=0`
-/// (Solar System Barycenter, since `observer_km` is barycentric ICRS km).
-pub fn format_psv(obs: &[AdesObservation]) -> String {
+/// When any observation supplies `observer_km`, the columns `sys|ctr|pos1|pos2|pos3` are written with `sys=ICRF_KM` and
+/// `ctr=399`, the centre of the Earth. The submission format allows no other centre.
+pub fn format_psv(ctx: &AdesContext, obs: &[AdesObservation]) -> Result<String> {
+    check(obs)?;
     let has_sc = obs.iter().any(|o| o.observer_km.is_some());
     let mut out = String::from("# version=2022\n");
-    out.push_str(&BASE_COLS.join("|"));
-    if has_sc {
-        out.push('|');
-        out.push_str(&SPACECRAFT_COLS.join("|"));
-    }
-    out.push('\n');
-
-    fn opt_str(v: &Option<String>) -> &str {
-        v.as_deref().unwrap_or("")
-    }
-    for o in obs {
-        let opt_fmt = |v: Option<f64>, prec: usize| v.map_or_else(String::new, |x| format!("{x:.prec$}"));
-        let _ = write!(
-            out,
-            "{}|{}|{}|{}|{}|{}|{:.8}|{:.8}|{}|{}|{}|{}|{}|{}",
-            opt_str(&o.perm_id),
-            opt_str(&o.prov_id),
-            o.trk_sub,
-            o.mode,
-            o.stn,
-            o.obs_time_utc,
-            o.ra,
-            o.dec,
-            opt_fmt(o.rms_ra, 4),
-            opt_fmt(o.rms_dec, 4),
-            o.ast_cat,
-            opt_fmt(o.mag, 3),
-            opt_fmt(o.rms_mag, 3),
-            opt_str(&o.band),
-        );
-        if has_sc {
-            match o.observer_km {
-                Some([x, y, z]) => {
-                    let _ = write!(out, "|ICRF_KM|0|{x:.3}|{y:.3}|{z:.3}");
-                }
-                None => out.push_str("|||||"),
-            }
+    for (section, fields) in head(ctx) {
+        let _ = writeln!(out, "# {section}");
+        for (name, value) in fields {
+            let _ = writeln!(out, "! {name} {}", plain(&value));
         }
-        out.push('\n');
     }
-    out
+    let mut line = |cells: Vec<String>| {
+        let kept: Vec<String> = cells.into_iter().enumerate().filter(|(i, _)| has_sc || !POSITION.contains(i)).map(|(_, c)| plain(&c)).collect();
+        out.push_str(&kept.join("|"));
+        out.push('\n');
+    };
+    line(COLS.iter().map(|c| c.to_string()).collect());
+    obs.iter().for_each(|o| line(cells(o)));
+    Ok(out)
 }
 
 /// Parses an MPC ADES 2022 PSV document into [`AdesObservation`] records.
@@ -212,7 +280,7 @@ pub fn parse_psv(text: &str) -> Result<Vec<AdesObservation>> {
 
     for (line_no, raw_line) in text.lines().enumerate() {
         let line = raw_line.trim();
-        if line.is_empty() || line.starts_with('#') {
+        if line.is_empty() || line.starts_with('#') || line.starts_with('!') {
             continue;
         }
         let parts: Vec<&str> = raw_line.split('|').map(str::trim).collect();
@@ -261,7 +329,8 @@ pub fn parse_psv(text: &str) -> Result<Vec<AdesObservation>> {
         let p3 = get_f64_opt("pos3")?;
         let observer_km = match (p1, p2, p3) {
             (None, None, None) => None,
-            (Some(x), Some(y), Some(z)) => Some([x, y, z]),
+            (Some(x), Some(y), Some(z)) if get_opt("ctr").as_deref() == Some("399") && get_opt("sys").as_deref() == Some("ICRF_KM") => Some([x, y, z]),
+            (Some(_), Some(_), Some(_)) => anyhow::bail!("ADES PSV line {}: telescope position is not `ICRF_KM` from the centre of the Earth (399)", line_no + 1),
             _ => anyhow::bail!("ADES PSV line {}: incomplete spacecraft position (pos1/pos2/pos3)", line_no + 1),
         };
 
@@ -281,6 +350,7 @@ pub fn parse_psv(text: &str) -> Result<Vec<AdesObservation>> {
             rms_mag: get_f64_opt("rmsMag")?,
             band: get_opt("band"),
             observer_km,
+            remarks: get_opt("remarks"),
         });
     }
     ensure!(header.is_some(), "ADES PSV contained no header row");
@@ -302,57 +372,28 @@ fn escape_xml(s: &str) -> String {
     out
 }
 
-/// Formats observations as a well-formed MPC ADES 2022 XML document.
-///
-/// Escapes `&`, `<`, `>`, `"`, and `'` in all text elements, and emits
-/// `<sys>ICRF_KM</sys><ctr>0</ctr><pos1>...</pos1><pos2>...</pos2><pos3>...</pos3>`
-/// when `observer_km` is present (barycentric ICRS km).
-pub fn format_xml(obs: &[AdesObservation]) -> String {
-    let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ades version=\"2022\">\n");
-    for o in obs {
-        out.push_str("  <optical>\n");
-        let push_text = |buf: &mut String, tag: &str, val: &str| {
-            let _ = writeln!(buf, "    <{tag}>{}</{tag}>", escape_xml(val));
-        };
-        if let Some(ref v) = o.perm_id {
-            push_text(&mut out, "permID", v);
+/// Formats observations as an MPC ADES 2022 XML document in the layout of the center's submission schema (`submit.xsd`):
+/// one `obsBlock` with the head (`obsContext`) and the observations (`obsData`), their elements in the schema's order.
+pub fn format_xml(ctx: &AdesContext, obs: &[AdesObservation]) -> Result<String> {
+    check(obs)?;
+    let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ades version=\"2022\">\n  <obsBlock>\n    <obsContext>\n");
+    for (section, fields) in head(ctx) {
+        let _ = write!(out, "      <{section}>");
+        for (name, value) in fields {
+            let _ = write!(out, "<{name}>{}</{name}>", escape_xml(&value));
         }
-        if let Some(ref v) = o.prov_id {
-            push_text(&mut out, "provID", v);
-        }
-        push_text(&mut out, "trkSub", &o.trk_sub);
-        push_text(&mut out, "mode", &o.mode);
-        push_text(&mut out, "stn", &o.stn);
-        push_text(&mut out, "obsTime", &o.obs_time_utc);
-        let _ = writeln!(out, "    <ra>{:.8}</ra>", o.ra);
-        let _ = writeln!(out, "    <dec>{:.8}</dec>", o.dec);
-        if let Some(v) = o.rms_ra {
-            let _ = writeln!(out, "    <rmsRA>{v:.4}</rmsRA>");
-        }
-        if let Some(v) = o.rms_dec {
-            let _ = writeln!(out, "    <rmsDec>{v:.4}</rmsDec>");
-        }
-        push_text(&mut out, "astCat", &o.ast_cat);
-        if let Some(v) = o.mag {
-            let _ = writeln!(out, "    <mag>{v:.3}</mag>");
-        }
-        if let Some(v) = o.rms_mag {
-            let _ = writeln!(out, "    <rmsMag>{v:.3}</rmsMag>");
-        }
-        if let Some(ref v) = o.band {
-            push_text(&mut out, "band", v);
-        }
-        if let Some([x, y, z]) = o.observer_km {
-            out.push_str("    <sys>ICRF_KM</sys>\n");
-            out.push_str("    <ctr>0</ctr>\n");
-            let _ = writeln!(out, "    <pos1>{x:.3}</pos1>");
-            let _ = writeln!(out, "    <pos2>{y:.3}</pos2>");
-            let _ = writeln!(out, "    <pos3>{z:.3}</pos3>");
-        }
-        out.push_str("  </optical>\n");
+        let _ = writeln!(out, "</{section}>");
     }
-    out.push_str("</ades>\n");
-    out
+    out.push_str("    </obsContext>\n    <obsData>\n");
+    for o in obs {
+        out.push_str("      <optical>\n");
+        for (name, value) in COLS.iter().zip(cells(o)).filter(|(_, v)| !v.is_empty()) {
+            let _ = writeln!(out, "        <{name}>{}</{name}>", escape_xml(&value));
+        }
+        out.push_str("      </optical>\n");
+    }
+    out.push_str("    </obsData>\n  </obsBlock>\n</ades>\n");
+    Ok(out)
 }
 
 /// Known Solar System body represented by its barycentric Keplerian orbit.
@@ -409,6 +450,18 @@ mod tests {
     use crate::heliolinc::Hypothesis;
     use crate::orbit::GM;
 
+    fn context() -> AdesContext {
+        AdesContext {
+            stn: "289".into(),
+            submitter: "A. Nobody".into(),
+            observers: "A. Nobody".into(),
+            measurers: "A. Nobody".into(),
+            telescope_design: "Three-mirror anastigmat".into(),
+            aperture: 2.4,
+            detector: "HgCdTe".into(),
+        }
+    }
+
     #[test]
     fn tdb_to_iso_utc_matches_known_epochs_and_leap_second() {
         // 2017-01-01T00:00:00.000Z has MJD_UTC = 57754.0, TT - UTC = 69.184 s.
@@ -454,8 +507,9 @@ mod tests {
                 ast_cat: "GaiaDR3".into(),
                 mag: Some(24.125),
                 rms_mag: Some(0.085),
-                band: Some("F146".into()),
-                observer_km: Some([149_597_870.123, -12_345_678.456, 3_456_789.789]),
+                band: Some("W".into()),
+                observer_km: Some([-431_683.22, 1_032_107.1, 602_773.33]),
+                remarks: Some("F146".into()),
             },
             AdesObservation {
                 perm_id: None,
@@ -473,13 +527,14 @@ mod tests {
                 rms_mag: None,
                 band: None,
                 observer_km: None,
+                remarks: None,
             },
         ];
 
         // Mixed slice (includes spacecraft columns).
-        let psv = format_psv(&obs);
+        let psv = format_psv(&context(), &obs).unwrap();
         assert!(psv.starts_with("# version=2022\n"));
-        assert!(psv.contains("|ICRF_KM|0|149597870.123|-12345678.456|3456789.789"));
+        assert!(psv.contains("|ICRF_KM|399|-431683.22|+1032107.10|+602773.33|"));
         let parsed = parse_psv(&psv).expect("parse mixed PSV");
         assert_eq!(parsed.len(), 2);
         assert_eq!(parsed[0].perm_id, obs[0].perm_id);
@@ -489,7 +544,7 @@ mod tests {
         assert_eq!(parsed[1].prov_id, obs[1].prov_id);
 
         // Ground-only slice (omits spacecraft columns).
-        let ground_psv = format_psv(&obs[1..]);
+        let ground_psv = format_psv(&context(), &obs[1..]).unwrap();
         assert!(!ground_psv.contains("pos1"));
         let parsed_ground = parse_psv(&ground_psv).expect("parse ground PSV");
         assert_eq!(parsed_ground, obs[1..]);
@@ -500,7 +555,7 @@ mod tests {
         let obs = vec![AdesObservation {
             perm_id: None,
             prov_id: Some("A&B<C>\"D\"'E'".into()),
-            trk_sub: "T&1".into(),
+            trk_sub: "T1".into(),
             mode: "CCD".into(),
             stn: "500".into(),
             obs_time_utc: "2026-09-30T00:00:00.000Z".into(),
@@ -511,18 +566,55 @@ mod tests {
             ast_cat: "UNK".into(),
             mag: None,
             rms_mag: None,
-            band: Some("R".into()),
+            band: None,
             observer_km: Some([1.0, 2.0, 3.0]),
+            remarks: Some("F146 <deep>".into()),
         }];
-        let xml = format_xml(&obs);
+        let xml = format_xml(&context(), &obs).unwrap();
         assert!(xml.contains("<ades version=\"2022\">"));
         assert!(xml.contains("<provID>A&amp;B&lt;C&gt;&quot;D&quot;&apos;E&apos;</provID>"));
-        assert!(xml.contains("<trkSub>T&amp;1</trkSub>"));
+        assert!(xml.contains("<remarks>F146 &lt;deep&gt;</remarks>"));
         assert!(xml.contains("<sys>ICRF_KM</sys>"));
-        assert!(xml.contains("<ctr>0</ctr>"));
-        assert!(xml.contains("<pos1>1.000</pos1>"));
-        assert!(xml.contains("<pos2>2.000</pos2>"));
-        assert!(xml.contains("<pos3>3.000</pos3>"));
+        assert!(xml.contains("<ctr>399</ctr>"));
+        assert!(xml.contains("<pos1>+1.00</pos1>"));
+        assert!(xml.contains("<pos2>+2.00</pos2>"));
+        assert!(xml.contains("<pos3>+3.00</pos3>"));
+    }
+
+    #[test]
+    fn refuses_what_the_center_would_refuse() {
+        let good = AdesObservation {
+            perm_id: None,
+            prov_id: None,
+            trk_sub: "TRK0001".into(),
+            mode: "CMO".into(),
+            stn: "289".into(),
+            obs_time_utc: "2026-09-30T00:00:00.000Z".into(),
+            ra: 10.0,
+            dec: -20.0,
+            rms_ra: None,
+            rms_dec: None,
+            ast_cat: "UNK".into(),
+            mag: Some(25.0),
+            rms_mag: None,
+            band: Some("W".into()),
+            observer_km: Some([-431_683.22, 1_032_107.1, 602_773.33]),
+            remarks: None,
+        };
+        let ok = |o: AdesObservation| format_xml(&context(), &[o.clone()]).is_ok() && format_psv(&context(), &[o]).is_ok();
+        assert!(ok(good.clone()));
+        assert!(!ok(AdesObservation { band: Some("F146".into()), ..good.clone() }));
+        assert!(!ok(AdesObservation { mag: None, ..good.clone() }));
+        assert!(!ok(AdesObservation { trk_sub: "TOO-LONG-NAME".into(), ..good.clone() }));
+        // Counted from the barycentre instead of the Earth.
+        assert!(!ok(AdesObservation { observer_km: Some([149_597_870.0, 0.0, 0.0]), ..good.clone() }));
+        assert!(format_xml(&context(), &[]).is_err());
+
+        // In the schema the place comes before the time, and everything sits in one block.
+        let xml = format_xml(&context(), &[good]).unwrap();
+        let order = ["<obsBlock>", "<obsContext>", "<mpcCode>289<", "<obsData>", "<optical>", "<stn>", "<sys>", "<pos3>", "<obsTime>", "<ra>", "<astCat>", "<band>"];
+        let at: Vec<usize> = order.iter().map(|k| xml.find(k).unwrap_or_else(|| panic!("no {k}"))).collect();
+        assert!(at.is_sorted(), "{at:?}");
     }
 
     #[test]

@@ -52,13 +52,16 @@ see [photometry-format.md](photometry-format.md).
   (`YYYY-MM-DDTHH:MM:SS.sssZ`), applying the periodic `TDB - TT` term, exact
   `TT - TAI = 32.184 s`, and IERS leap seconds from 1972 through 2027+ (including positive
   leap seconds rendered as `:60.sssZ`).
-- **`format_psv` / `parse_psv`**: Emits and parses `# version=2022` pipe-separated values
-  with optional spacecraft columns `sys|ctr|pos1|pos2|pos3`. Because `observer_km` stores
-  **barycentric ICRS km**, spacecraft positions are written with `sys = ICRF_KM` and
-  `ctr = 0` (Solar System Barycenter, NAIF ID 0).
-- **`format_xml`**: Emits well-formed `<ades version="2022">` XML with full XML escaping
-  (`&`, `<`, `>`, `"`, `'`) and `<sys>ICRF_KM</sys><ctr>0</ctr><pos1>..<pos3>` tags when
-  `observer_km` is present.
+- **`format_xml`**: Writes a report in the layout of the center's submission schema
+  (`submit.xsd`): a head (`obsContext`) with observatory, submitter, observers, measurers and
+  telescope, then the observations (`obsData`). Checked with the center's own `valsubmit`.
+- **`format_psv` / `parse_psv`**: The same report as pipe-separated values, and back.
+- **Telescope position**: the stores count from the barycentre of the solar system, but the center
+  accepts only positions from the centre of the Earth (`sys = ICRF_KM`, `ctr = 399`).
+  `correlate::observer::earth` (JPL Horizons, 2014 to 2035) gives the difference.
+- **Filters**: the center's band codes have at most 3 characters and none is for Roman's filters, so
+  the filter's name goes into `remarks`. The command writes no magnitudes.
+- Both refuse names, bands and positions that the center would refuse.
 - **`match_known_bodies`**: Propagates each `KnownBody` orbit to `cluster.orbit.time` and
   computes exact great-circle sky separation from the Solar System Barycenter, returning the
   closest match within `max_sep_arcsec`.
@@ -74,9 +77,18 @@ correlate --store data/store heliolinc \
   --min-tracklets 3 --min-detections 6
 
 # Export a stored link's member observations as ADES 2022 PSV or XML
-correlate --store data/store ades --link <LINK_ID> --format psv --stn 500 --trk-sub TRK0001
-correlate --store data/store ades --link <LINK_ID> --format xml --stn 500 --trk-sub TRK0001
+correlate --store data/store ades --link <LINK_ID> --format xml --trk-sub TRK0001 \
+  --submitter "I. Surname" --observers "I. Surname" --measurers "I. Surname" --catalog Gaia3
 ```
+
+The `ades` command writes a draft to the screen and sends nothing. For Roman the observatory code
+(289) and the telescope are filled in; for others give `--stn` and `--telescope`. Names left out
+read `FILL IN`.
+
+Limits of `heliolinc`: it does not estimate how many links chance would make (`expected_false` is
+empty, unlike for `orbits`), so check its links against images or shuffled data. Many images in one
+night make it slow, because every pair of them is tried. Data shorter than
+`(min_tracklets - 1) * 0.5` days can give no link, and the command says so at once.
 
 `correlate heliolinc` writes rows to `links` (with `hypothesis = "moving_object"` and
 `params` JSON containing `"method": "heliolinc"`, `cov_upper`, `arc_days`, `rms_mas`,
@@ -86,12 +98,16 @@ correlate --store data/store ades --link <LINK_ID> --format xml --stn 500 --trk-
 
 ## Verification
 
+- **Real data**: the 2,960 measurements of 232 slow movers found in Roman program 1400 (five nights in December 2026), given
+  without saying which belong together, and without false detections added. 152 of the bodies were seen twice within half a
+  day on three occasions, which the default settings need. 151 of them were linked, and no link mixed two bodies. It took 5
+  minutes on 4 cores.
 - Unit tests in [`heliolinc.rs`](../crates/correlate/src/heliolinc.rs) verify exact
   `project_tracklet` round-trip recovery for a curved 45 au orbit under L2 parallax, RA=0/360
   and polar tracklet building, and 3-point collinear merging.
 - Unit tests in [`ades.rs`](../crates/correlate/src/ades.rs) verify `tdb_to_iso_utc`
   (including the 2016 leap second), `format_psv` ↔ `parse_psv` round-trips with and without
-  `observer_km`, XML escaping and spacecraft tags, and `match_known_bodies` hit/miss checks.
+  `observer_km`, XML layout and escaping, refusal of invalid reports, and `match_known_bodies` hit/miss checks.
 - Integration test [`tests/heliolinc.rs`](../crates/correlate/tests/heliolinc.rs) simulates
   5 TNOs spanning 35–95 au over a 30-day Roman L2 survey (6 nights, 2 detections/night,
   400 random noise detections/night) and verifies 5/5 recovery, 0 false clusters,

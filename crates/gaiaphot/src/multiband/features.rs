@@ -422,8 +422,11 @@ pub fn stetson_j_two_band(
 /// Compute the weighted errors-in-variables (Deming / York 2004) slope of fractional flux residuals
 /// `(y2 / med2 - 1)` vs `(y1 / med1 - 1)` across nearest epoch pairs within `pair_dt_days`.
 ///
-/// An achromatic magnification event (such as microlensing) produces `slope ≈ 1.0`, whereas
-/// chromatic flares produce `slope` significantly different from `1.0`.
+/// A lensed star that gives all the light in both bands produces `slope ≈ 1.0`, whereas chromatic flares differ from `1.0`.
+///
+/// Light of other stars changes this: the slope of a true lens is the ratio of the two bands' shares of lensed light. With
+/// 60% of the light lensed in one band and 30% in the other it is 2. In crowded fields a slope away from 1 is therefore no
+/// reason to reject a lens; use `ffp_filter::check_achromaticity`, which fits the other light.
 #[allow(clippy::too_many_arguments)]
 pub fn color_slope(
     t1: &[f64],

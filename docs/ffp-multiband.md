@@ -29,6 +29,10 @@ Einstein timescales `t_E ∈ [te_min, te_max]` (default `0.02` to `100.0`, `24` 
   `n_in_event >= min_points_in_event` (default `4` points with `K >= 0.1 * K(0)`), and
   `n_distinct_peaks <= max_distinct_peaks` (default `2`).
 
+The filter is off by default (`VetOptions::use_ffp_prefilter`), and no command turns it on. Keep it off for speed: on a quiet
+star with Roman's 8,000 points it took 148 ms, while `lens::classify` turns the same star away in 2.1 ms. It lost none of
+the simulated events in Roman-like data (`t_E` of 0.1 to 30 days), and 1 of 3 at 30 days in Gaia-like data.
+
 ## Multi-band achromaticity & angular source radius (`check_achromaticity`)
 
 `check_achromaticity(bands, band_names, report, &AchromaticOptions)` evaluates the best lens fit

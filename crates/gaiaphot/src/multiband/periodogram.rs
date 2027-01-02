@@ -650,6 +650,13 @@ fn window_power_at(tc: &[f64], w: &[f64], f: f64) -> f64 {
     (re * re + im * im).clamp(0.0, 1.0)
 }
 
+/// Largest window power within `tol` of `f`. The steps are a tenth of a peak's width.
+fn window_peak_near(tc: &[f64], w: &[f64], f: f64, tol: f64) -> f64 {
+    let (lo, hi) = tc.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &t| (a.min(t), b.max(t)));
+    let steps = (10.0 * tol * (hi - lo)).ceil().clamp(1.0, 1e5) as i64;
+    (-steps..=steps).map(|k| window_power_at(tc, w, f + tol * k as f64 / steps as f64)).fold(0.0, f64::max)
+}
+
 /// Exact weighted spectral window function:
 /// `W(f) = |sum w_j exp(-2π i f t_j)|^2 / (sum w_j)^2`.
 ///
@@ -666,9 +673,15 @@ pub fn window_function(t: &[f64], dy: Option<&[f64]>, grid: Grid) -> Vec<f64> {
 /// Check a candidate peak frequency `f_peak` against:
 /// 1. the window power `W(f_peak)` directly,
 /// 2. standard cadence frequencies (1.000 c/d solar day, 1.002738 c/d sidereal day,
-///    and Gaia 6-h spin harmonics 2, 4, 8, 12 c/d) when `check_standard_aliases` is enabled,
+///    and Gaia 6-h spin harmonics 2, 4, 8, 12 c/d) when `check_standard_aliases` is enabled. They count only if the
+///    data's own window has a peak there (`W >= min_window_power` within `tol_df`): a telescope that observes around
+///    the clock has no daily alias,
 /// 3. top local maxima of the data's spectral window function `W(f)`, and
 /// 4. beat frequencies `|f_peak ± f_win|` landing on another significant window peak.
+///
+/// This finds peaks made by the cadence alone. It cannot tell a true frequency `f` from its aliases `f ± f_win`: with one
+/// observation a night, a signal at 0.3 c/d also peaks at 1.3 and 0.7 c/d, and none of the three is flagged. To decide
+/// between them, compare the fits.
 pub fn check_aliases(f_peak: f64, t: &[f64], dy: Option<&[f64]>, opt: &AliasOptions) -> AliasReport {
     let (tc, w) = prepare_window(t, dy);
     if tc.is_empty() || !f_peak.is_finite() {
@@ -684,7 +697,7 @@ pub fn check_aliases(f_peak: f64, t: &[f64], dy: Option<&[f64]>, opt: &AliasOpti
 
     if opt.check_standard_aliases {
         for &(name, f_std) in STANDARD_ALIASES {
-            if (f_abs - f_std).abs() <= opt.tol_df {
+            if (f_abs - f_std).abs() <= opt.tol_df && window_peak_near(&tc, &w, f_std, opt.tol_df) >= opt.min_window_power {
                 matched_aliases.push(format!("{name}({f_std:.6}cd)"));
             }
         }

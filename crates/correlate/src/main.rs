@@ -1,6 +1,6 @@
 use anyhow::{Context, Result, ensure};
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use correlate::ades::{self, AdesObservation};
+use correlate::ades::{self, AdesContext, AdesObservation};
 use correlate::heliolinc::{self, HelioLincOptions, TrackletOptions};
 use correlate::lens::Source;
 use correlate::link::Sighting;
@@ -122,7 +122,7 @@ enum Command {
         #[arg(long, default_value_t = 5.0)]
         max_chi2_red: f64,
     },
-    /// Export a stored link's member detections as MPC ADES 2022 PSV or XML
+    /// Write a stored link's detections as a draft report for the Minor Planet Center (ADES 2022). Sends nothing
     Ades {
         /// Identifier of the link in `links`
         #[arg(long)]
@@ -130,10 +130,25 @@ enum Command {
         /// Output format: `psv` or `xml`
         #[arg(long, default_value = "psv")]
         format: String,
-        /// MPC observatory code
-        #[arg(long, default_value = "500")]
-        stn: String,
-        /// Submitter tracklet identifier
+        /// MPC observatory code. Left out, it is 289 for datasets of the Roman Space Telescope
+        #[arg(long)]
+        stn: Option<String>,
+        /// Initials and surname of whoever sends the report
+        #[arg(long, default_value = "FILL IN")]
+        submitter: String,
+        /// Who took the images
+        #[arg(long, default_value = "FILL IN")]
+        observers: String,
+        /// Who measured them
+        #[arg(long, default_value = "FILL IN")]
+        measurers: String,
+        /// Design, aperture in metres and detector. Left out, it is filled in for Roman
+        #[arg(long, num_args = 3, value_names = ["DESIGN", "APERTURE", "DETECTOR"])]
+        telescope: Option<Vec<String>>,
+        /// Catalog of the stars that the positions are tied to, in the center's spelling, such as Gaia3
+        #[arg(long, default_value = "UNK")]
+        catalog: String,
+        /// Name of the object in the report: up to 8 letters, digits, `.` or `_`
         #[arg(long, default_value = "TRK0001")]
         trk_sub: String,
     },
@@ -232,9 +247,48 @@ fn read_detection_sightings(
     Ok((sightings, rows, no_observer))
 }
 
-fn export_ades(store: &Store, link_id: i64, format: &str, stn: &str, trk_sub: &str) -> Result<String> {
+/// What the `ades` command was told about the report, apart from the link.
+struct Report {
+    stn: Option<String>,
+    submitter: String,
+    observers: String,
+    measurers: String,
+    telescope: Option<Vec<String>>,
+    catalog: String,
+    trk_sub: String,
+}
+
+/// Position of a telescope from the centre of the Earth, km, or None for one on the ground.
+fn from_earth(observer: [f64; 3], time: f64) -> Result<Option<[f64; 3]>> {
+    let earth = correlate::observer::earth(time).with_context(|| format!("no position of the Earth on day {time:.1}; extend python/observers.py"))?;
+    let km: [f64; 3] = std::array::from_fn(|k| (observer[k] - earth[k]) * AU_KM);
+    // The Earth's radius plus the error of the table. The report gives a place only for telescopes in space.
+    Ok((norm(km) > 6_378.0 + 60.0).then_some(km))
+}
+
+fn export_ades(store: &Store, link_id: i64, format: &str, report: &Report) -> Result<String> {
     let row = tables::read(store)?.into_iter().find(|l| l.link_id == link_id).with_context(|| format!("link {link_id} not found in store"))?;
     let is_heliolinc = row.params.get("method").and_then(|v| v.as_str()) == Some("heliolinc");
+    let roman = row.members.iter().all(|m| m.dataset.as_deref().is_some_and(|d| d.split('_').next() == Some("roman")));
+    let stn = match &report.stn {
+        Some(s) => s.clone(),
+        None if roman => "289".into(),
+        None => anyhow::bail!("give the telescope's MPC observatory code with --stn"),
+    };
+    let (telescope_design, aperture, detector) = match report.telescope.as_deref() {
+        Some([design, aperture, detector]) => (design.clone(), aperture.parse().context("the aperture must be a number of metres")?, detector.clone()),
+        None if stn == "289" => ("Three-mirror anastigmat".into(), 2.4, "HgCdTe".into()),
+        _ => anyhow::bail!("describe the telescope with --telescope DESIGN APERTURE DETECTOR"),
+    };
+    let context = AdesContext {
+        stn: stn.clone(),
+        submitter: report.submitter.clone(),
+        observers: report.observers.clone(),
+        measurers: report.measurers.clone(),
+        telescope_design,
+        aperture,
+        detector,
+    };
     let mut exp_cache: HashMap<String, HashMap<i64, coverage::Exposure>> = HashMap::new();
     let mut obs = Vec::with_capacity(row.members.len());
 
@@ -249,38 +303,41 @@ fn export_ades(store: &Store, link_id: i64, format: &str, stn: &str, trk_sub: &s
             }
             _ => None,
         };
-        let (obs_time_utc, observer_km, band) = match exp {
+        let (obs_time_utc, observer_km, filter) = match exp {
             Some(e) if e.observer.iter().all(|v| v.is_finite()) => (
                 ades::tdb_to_iso_utc(tables::at_telescope(e, direction(m.ra, m.dec))),
-                Some([e.observer[0] * AU_KM, e.observer[1] * AU_KM, e.observer[2] * AU_KM]),
+                from_earth(e.observer, tables::at_telescope(e, direction(m.ra, m.dec)))?,
                 (!e.band.is_empty()).then(|| e.band.clone()),
             ),
             Some(e) => (ades::tdb_to_iso_utc(m.time), None, (!e.band.is_empty()).then(|| e.band.clone())),
             None => (ades::tdb_to_iso_utc(m.time), None, None),
         };
+        ensure!(observer_km.is_some() || stn != "289", "the tables do not say where Roman was at {obs_time_utc}");
         let rms = (is_heliolinc && m.weight > 0.0 && m.weight.is_finite()).then(|| 1.0 / m.weight.sqrt());
         obs.push(AdesObservation {
             perm_id: None,
             prov_id: None,
-            trk_sub: trk_sub.to_string(),
-            mode: "CCD".into(),
-            stn: stn.to_string(),
+            trk_sub: report.trk_sub.clone(),
+            // Roman's infrared detectors are read out like CMOS chips.
+            mode: if stn == "289" { "CMO" } else { "CCD" }.into(),
+            stn: stn.clone(),
             obs_time_utc,
             ra: m.ra,
             dec: m.dec,
             rms_ra: rms,
             rms_dec: rms,
-            ast_cat: "UNK".into(),
+            ast_cat: report.catalog.clone(),
             mag: None,
             rms_mag: None,
-            band,
+            band: None,
             observer_km,
+            remarks: filter,
         });
     }
 
     match format {
-        "psv" => Ok(ades::format_psv(&obs)),
-        "xml" => Ok(ades::format_xml(&obs)),
+        "psv" => ades::format_psv(&context, &obs),
+        "xml" => ades::format_xml(&context, &obs),
         other => anyhow::bail!("unsupported ADES format `{other}`; expected `psv` or `xml`"),
     }
 }
@@ -348,6 +405,11 @@ fn main() -> Result<()> {
                 max_chi2_red,
                 ..Default::default()
             };
+            let (first, last) = sightings.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), s| (a.min(s.time), b.max(s.time)));
+            let needed = heliolinc::needed_span_days(&opt);
+            if last - first < needed {
+                println!("the sightings cover {:.2} days; {min_tracklets} separate epochs need at least {needed:.2}, so nothing can be linked", last - first);
+            }
             let clusters = heliolinc::link_heliolinc(&sightings, &opt);
             let out: Vec<Row> = clusters
                 .into_iter()
@@ -395,8 +457,9 @@ fn main() -> Result<()> {
                 .collect();
             (format!("heliolinc-{dataset}"), out)
         }
-        Command::Ades { link, format, stn, trk_sub } => {
-            let text = export_ades(&store, link, &format, &stn, &trk_sub)?;
+        Command::Ades { link, format, stn, submitter, observers, measurers, telescope, catalog, trk_sub } => {
+            let report = Report { stn, submitter, observers, measurers, telescope, catalog, trk_sub };
+            let text = export_ades(&store, link, &format, &report)?;
             print!("{text}");
             return Ok(());
         }

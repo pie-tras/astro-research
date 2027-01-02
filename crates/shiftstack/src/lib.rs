@@ -9,7 +9,7 @@ pub mod vet;
 
 use anyhow::Result;
 
-pub use reflex::{reflex_pixel_shifts, reflex_pixel_shifts_rotated};
+pub use reflex::{reflex_pixel_shifts, reflex_pixel_shifts_cd, reflex_pixel_shifts_rotated};
 pub use stack::{Candidate, PixelBest, PsiPhiFrame, StackOptions, VelocityGrid, best_map_cpu, search_cpu};
 pub use vet::{VetOptions, VetReport, vet_candidate};
 

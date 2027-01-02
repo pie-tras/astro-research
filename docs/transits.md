@@ -25,7 +25,10 @@ It integrates directly with [`gaiaphot::detrend`](../crates/gaiaphot/src/detrend
 - Sets `p_min` from a circular orbit at `a / R_* = 3.0` and `p_max = baseline / min_transits`.
 - Walks descending in frequency with adaptive spacing
   `df(P) = T14(P) / (oversample * pi * baseline * P)` (proportionally rescaled if the natural
-  count would exceed `25_000`).
+  count would exceed `25_000`). The cap is reached early: for a Sun-like star, the largest drift of a transit between two
+  neighboring periods, in units of half its duration, is 0.1 over 27 days, 8 over one year and 360 over 2,000 days.
+  `refine_tls` closes much of that gap: in simulated curves of 500 points over 2,000 days it found 23 of 24 strong
+  transits, and a fine grid all 24. For weak transits in long data, pass a finer grid to `bls` or `ffa` directly.
 - Generates log-spaced durations spanning `[0.5 * T14(p_min), min(2.0 * T14(p_max), 0.9 * p_min)]`
   so every duration satisfies the `d < p_min` constraint of both `bls::power_par` and
   `ffa::search_par`.
@@ -68,7 +71,8 @@ It integrates directly with [`gaiaphot::detrend`](../crates/gaiaphot/src/detrend
 - **Shape (`shape_test`)**: compares U-shaped limb-darkened planet templates (`b in [0.0, 0.3, 0.5]`)
   against a V-shaped grazing triangle (`delta_chi2_uv = chi2_v - chi2_u`, positive for U-shaped)
   and fits a trapezoidal flat-bottom fraction `t23_over_t14` (`V_SHAPED` when
-  `delta_chi2_uv < -4.0 && t23_over_t14 < 0.35`).
+  `delta_chi2_uv < -4.0 && t23_over_t14 < 0.35`). Planets that only graze the star are V-shaped too: of 100 simulated
+  planets at impact parameter 0.9, 24 to 88 were flagged, depending on the noise, against at most 7 up to 0.8.
 - **Centroid shift (`centroid_shift_test`)**: compares in-transit vs. out-of-transit mean `(x, y)`
   centroids along the shift vector (`CENTROID_SHIFT`).
 - **Transit count**: flags candidates with `fit.n_transits < opt.min_transits`

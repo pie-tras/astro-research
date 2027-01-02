@@ -32,14 +32,45 @@ pub fn reflex_pixel_shifts_rotated(
     dist_au: f64,
     roll_deg: f64,
 ) -> Vec<(f64, f64)> {
+    assert!(pixel_scale_arcsec > 0.0 && pixel_scale_arcsec.is_finite(), "pixel_scale_arcsec must be positive and finite");
+    assert!(roll_deg.is_finite(), "roll_deg must be finite");
+    let (sr, cr) = roll_deg.to_radians().sin_cos();
+    reflex_sky_shifts(frames, ra_deg, dec_deg, dist_au)
+        .into_iter()
+        .map(|(east, north)| (east / pixel_scale_arcsec, north / pixel_scale_arcsec))
+        .map(|(east, north)| (cr * east + sr * north, -sr * east + cr * north))
+        .collect()
+}
+
+/// Same as [`reflex_pixel_shifts`], for a detector described by the `CD` matrix of its image header, in degrees per pixel:
+/// `east = cd[0][0] * dx + cd[0][1] * dy` and `north = cd[1][0] * dx + cd[1][1] * dy`.
+///
+/// Use this for real images. Nearly all of them are mirrored against the convention above (East is to the left when North
+/// is up, a negative determinant), which a rotation alone cannot express.
+pub fn reflex_pixel_shifts_cd(
+    frames: &[PsiPhiFrame],
+    ra_deg: f64,
+    dec_deg: f64,
+    cd: [[f64; 2]; 2],
+    dist_au: f64,
+) -> Vec<(f64, f64)> {
+    let det = cd[0][0] * cd[1][1] - cd[0][1] * cd[1][0];
+    assert!(det.is_finite() && det != 0.0, "the CD matrix cannot be inverted");
+    reflex_sky_shifts(frames, ra_deg, dec_deg, dist_au)
+        .into_iter()
+        .map(|(east, north)| (east / 3600.0, north / 3600.0))
+        .map(|(east, north)| ((cd[1][1] * east - cd[0][1] * north) / det, (cd[0][0] * north - cd[1][0] * east) / det))
+        .collect()
+}
+
+/// Apparent displacement `(east, north)` in arcsec, relative to `frames[0]`, due to the telescope's own motion.
+fn reflex_sky_shifts(frames: &[PsiPhiFrame], ra_deg: f64, dec_deg: f64, dist_au: f64) -> Vec<(f64, f64)> {
     if frames.is_empty() {
         return Vec::new();
     }
     assert!(ra_deg.is_finite() && dec_deg.is_finite(), "non-finite sky coordinates");
     assert!(dec_deg.abs() <= 90.0, "declination {dec_deg} out of [-90, 90]");
-    assert!(pixel_scale_arcsec > 0.0 && pixel_scale_arcsec.is_finite(), "pixel_scale_arcsec must be positive and finite");
     assert!(dist_au > 0.0 && dist_au.is_finite(), "dist_au must be positive and finite");
-    assert!(roll_deg.is_finite(), "roll_deg must be finite");
 
     let (sa, ca) = ra_deg.to_radians().sin_cos();
     let (sd, cd) = dec_deg.to_radians().sin_cos();
@@ -48,8 +79,7 @@ pub fn reflex_pixel_shifts_rotated(
     let north = [-sd * ca, -sd * sa, cd];
 
     let obs0 = frames[0].observer_au;
-    let scale = ARCSEC_PER_RAD / (dist_au * pixel_scale_arcsec);
-    let (sr, cr) = roll_deg.to_radians().sin_cos();
+    let scale = ARCSEC_PER_RAD / dist_au;
 
     frames
         .iter()
@@ -59,9 +89,9 @@ pub fn reflex_pixel_shifts_rotated(
                 f.observer_au[1] - obs0[1],
                 f.observer_au[2] - obs0[2],
             ];
-            let east_px = -(dr[0] * east[0] + dr[1] * east[1] + dr[2] * east[2]) * scale;
-            let north_px = -(dr[0] * north[0] + dr[1] * north[1] + dr[2] * north[2]) * scale;
-            (cr * east_px + sr * north_px, -sr * east_px + cr * north_px)
+            let east_arcsec = -(dr[0] * east[0] + dr[1] * east[1] + dr[2] * east[2]) * scale;
+            let north_arcsec = -(dr[0] * north[0] + dr[1] * north[1] + dr[2] * north[2]) * scale;
+            (east_arcsec, north_arcsec)
         })
         .collect()
 }
@@ -112,6 +142,24 @@ mod tests {
         let rot = reflex_pixel_shifts_rotated(&frames, 0.0, 0.0, pixel_scale, dist_au, 90.0);
         assert!(rot[30].0.abs() < 1e-10, "rot[30].0={}", rot[30].0);
         assert!((rot[30].1 + expected_px).abs() < 1e-10, "rot[30].1={} expected={}", rot[30].1, -expected_px);
+    }
+
+    #[test]
+    fn cd_matrix_matches_rotation_and_handles_mirrored_images() {
+        let frames = vec![dummy_frame(0.0, [0.0; 3]), dummy_frame(10.0, [0.1, 0.2, 0.3])];
+        let (ra, dec, scale, roll) = (270.0, -29.0, 0.11, 33.0f64);
+        let (s, c) = roll.to_radians().sin_cos();
+        let d = scale / 3600.0;
+        let turned = reflex_pixel_shifts_rotated(&frames, ra, dec, scale, 45.0, roll)[1];
+        let same = reflex_pixel_shifts_cd(&frames, ra, dec, [[d * c, -d * s], [d * s, d * c]], 45.0)[1];
+        assert!((turned.0 - same.0).abs() < 1e-8 && (turned.1 - same.1).abs() < 1e-8, "{turned:?} {same:?}");
+
+        // A real Roman image (program 1083): negative determinant. Going back through the matrix gives the place on the sky.
+        let cd = [[3.01e-5, -5.1e-6], [-5.4e-6, -2.96e-5]];
+        let (x, y) = reflex_pixel_shifts_cd(&frames, ra, dec, cd, 45.0)[1];
+        let (east, north) = reflex_sky_shifts(&frames, ra, dec, 45.0)[1];
+        assert!(((cd[0][0] * x + cd[0][1] * y) * 3600.0 - east).abs() < 1e-8);
+        assert!(((cd[1][0] * x + cd[1][1] * y) * 3600.0 - north).abs() < 1e-8);
     }
 
     #[test]

@@ -943,6 +943,11 @@ fn seed_state(projected: &[ProjectedState], idxs: &[usize]) -> (V3, V3) {
     (r, v)
 }
 
+/// Shortest time, in days, that sightings must cover for `min_tracklets` separate epochs. Less can never be linked.
+pub fn needed_span_days(opt: &HelioLincOptions) -> f64 {
+    opt.min_tracklets.saturating_sub(1) as f64 * opt.min_epoch_gap_days
+}
+
 /// Runs HelioLinC across the configured `(r, r_dot)` hypothesis grid in parallel
 /// using Rayon, clusters projected tracklets at `t_ref`, fits exact 6-parameter
 /// Keplerian orbits with `6×6` covariance matrices, and deduplicates overlapping clusters.
@@ -959,6 +964,9 @@ pub fn link_heliolinc(sightings: &[Sighting], opt: &HelioLincOptions) -> Vec<Orb
         .filter(|s| s.time.is_finite())
         .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), s| (a.min(s.time), b.max(s.time)));
     if !(t_min.is_finite() && t_max.is_finite()) {
+        return Vec::new();
+    }
+    if t_max - t_min < needed_span_days(opt) {
         return Vec::new();
     }
     let t_ref = opt.t_ref.unwrap_or(0.5 * (t_min + t_max));

@@ -219,7 +219,7 @@ fn recovers_faint_tno_with_l2_reflex_rejects_crs_and_exports_store() {
         let dec = dec0 + (y - 32.0) * deg_per_px;
         (ra, dec)
     };
-    let (n_ev, n_det) = export::export_to_store(&store, "synth_tno", "field01", "F146", std::slice::from_ref(best), &frames, pixel_to_sky).unwrap();
+    let (n_ev, n_det) = export::export_to_store(&store, "synth_tno", "field01", "F146", std::slice::from_ref(best), &frames, &reflex_shifts, pixel_to_sky).unwrap();
     assert_eq!(n_ev, 1);
     assert!(n_det >= 32, "expected forced detections across track, got {n_det}");
 
@@ -241,6 +241,27 @@ fn recovers_faint_tno_with_l2_reflex_rejects_crs_and_exports_store() {
     assert_eq!(column::texts(&ev_batches[0], "kind").unwrap(), [Some("moving".to_string())]);
     assert_eq!(column::texts(&ev_batches[0], "search").unwrap(), [Some("shiftstack".to_string())]);
     assert!(column::truths(&det_batches[0], "forced").unwrap().into_iter().all(|v| v));
+
+    // The saved track must follow the body, parallax included, and hold its light.
+    let b = &det_batches[0];
+    let n = |c: &str| column::numbers(b, c).unwrap();
+    let (time, ra, dec, snr) = (n("time"), n("ra"), n("dec"), n("snr"));
+    for i in 0..time.len() {
+        let k = ((time[i] - t_start) / dt_step).round() as usize;
+        let dt = time[i] - t_start;
+        let (ra_t, dec_t) = pixel_to_sky(true_x0 + true_vx * dt + reflex_shifts[k].0, true_y0 + true_vy * dt + reflex_shifts[k].1);
+        let off = photdata::sky::separation(ra_t, dec_t, ra[i], dec[i]) / deg_per_px;
+        assert!(off < 2.0, "epoch {k}: saved {off:.1} px from the body");
+    }
+    let mean_snr = snr.iter().sum::<f64>() / snr.len() as f64;
+    assert!(mean_snr > 1.0, "the saved rows miss the body: mean significance {mean_snr:.2} of {tno_amp}");
+    let (x_a, x_b) = (pixel_to_sky(true_x0, true_y0), {
+        let (dt, s) = ((n_epochs - 1) as f64 * dt_step, reflex_shifts[n_epochs - 1]);
+        pixel_to_sky(true_x0 + true_vx * dt + s.0, true_y0 + true_vy * dt + s.1)
+    });
+    let rate = (x_b.1 - x_a.1) / ((n_epochs - 1) as f64 * dt_step) * 150.0;
+    let saved = column::numbers(&ev_batches[0], "rate_dec").unwrap()[0];
+    assert!((rate - saved).abs() < 0.1 * pixel_scale_arcsec / 24.0, "rate {saved} arcsec/h, true {rate}");
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
     eprintln!(

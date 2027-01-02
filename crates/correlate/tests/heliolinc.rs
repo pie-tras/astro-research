@@ -1,7 +1,7 @@
 //! Level 2 integration test for Holman et al. (2018) HelioLinC linking,
 //! 6x6 covariance positive-definiteness, ADES 2022 round-trip, and known-body matching.
 
-use correlate::ades::{self, AdesObservation, KnownBody, match_known_bodies};
+use correlate::ades::{self, AdesContext, AdesObservation, KnownBody, match_known_bodies};
 use correlate::heliolinc::{HelioLincOptions, link_heliolinc};
 use correlate::link::Sighting;
 use correlate::orbit::{Plane, norm, sub};
@@ -144,7 +144,7 @@ fn recovers_five_tnos_over_30_days_from_roman_l2_with_noise() {
                 prov_id: None,
                 trk_sub: "HL0001".into(),
                 mode: "CCD".into(),
-                stn: "500".into(),
+                stn: "289".into(),
                 obs_time_utc: ades::tdb_to_iso_utc(s.time),
                 ra: s.ra,
                 dec: s.dec,
@@ -153,12 +153,22 @@ fn recovers_five_tnos_over_30_days_from_roman_l2_with_noise() {
                 ast_cat: "UNK".into(),
                 mag: None,
                 rms_mag: None,
-                band: Some("F146".into()),
-                observer_km: Some([s.observer[0] * AU_KM, s.observer[1] * AU_KM, s.observer[2] * AU_KM]),
+                band: None,
+                observer_km: Some([0.01 * AU_KM, 0.0, 0.0]),
+                remarks: Some("F146".into()),
             }
         })
         .collect();
-    let psv = ades::format_psv(&sample_obs);
+    let ctx = AdesContext {
+        stn: "289".into(),
+        submitter: "A. Nobody".into(),
+        observers: "A. Nobody".into(),
+        measurers: "A. Nobody".into(),
+        telescope_design: "Three-mirror anastigmat".into(),
+        aperture: 2.4,
+        detector: "HgCdTe".into(),
+    };
+    let psv = ades::format_psv(&ctx, &sample_obs).unwrap();
     let parsed = ades::parse_psv(&psv).expect("round-trip ADES PSV");
     assert_eq!(parsed.len(), sample_obs.len());
     assert!(parsed.iter().all(|o| o.observer_km.is_some()));

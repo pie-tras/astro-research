@@ -366,6 +366,13 @@ fn window_function_and_alias_flagging() {
     let rep_gaia_clean = check_aliases(1.37, &t_gaia, Some(&dy_gaia), &opt);
     eprintln!("Gaia clean report: {rep_gaia_clean:?}");
     assert!(!rep_gaia_clean.is_alias, "unexpectedly flagged 1.37 c/d: {rep_gaia_clean:?}");
+
+    // 3. Roman's bulge cadence (an image every 12.1 minutes for 70 days) has no daily alias, so a true period of a day stays.
+    let t_roman: Vec<f64> = (0..8300).map(|k| k as f64 * 12.1 / 1440.0).collect();
+    for f in [1.0, 1.002_738, 2.0, 4.0, 8.0, 12.0] {
+        let rep = check_aliases(f, &t_roman, None, &opt);
+        assert!(!rep.is_alias, "flagged {f} c/d without a gap in the data: {rep:?}");
+    }
 }
 
 #[test]

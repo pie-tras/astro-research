@@ -10,6 +10,10 @@ use photdata::{id, sky};
 /// Writes moving-object candidates to `Table::Events` (`kind = "moving"`, `search = "shiftstack"`)
 /// and per-epoch forced photometry rows to `Table::Detections` (`forced = true`).
 ///
+/// `reflex_shifts` must be the shifts the search was run with: a candidate lies at `(x0, y0) + v * dt + shift` in each
+/// frame. `rate_ra` and `rate_dec` are the mean motion on the sky from the first to the last epoch, as seen by the
+/// telescope; `vx` and `vy` in `params` are without the telescope's own motion.
+///
 /// Returns `(n_events, n_detections)` written.
 pub fn export_to_store(
     store: &Store,
@@ -18,9 +22,11 @@ pub fn export_to_store(
     band: &str,
     candidates: &[Candidate],
     frames: &[PsiPhiFrame],
+    reflex_shifts: &[(f64, f64)],
     pixel_to_sky: impl Fn(f64, f64) -> (f64, f64),
 ) -> Result<(usize, usize)> {
     ensure!(!frames.is_empty(), "frames must not be empty");
+    ensure!(reflex_shifts.len() == frames.len(), "reflex_shifts length mismatch");
     if candidates.is_empty() {
         return Ok((0, 0));
     }
@@ -34,6 +40,8 @@ pub fn export_to_store(
         time_end = time_end.max(f.time_tdb);
     }
     let duration = time_end - time_start;
+    let first = (0..frames.len()).min_by(|&a, &b| frames[a].time_tdb.total_cmp(&frames[b].time_tdb)).expect("frames checked above");
+    let last = (0..frames.len()).max_by(|&a, &b| frames[a].time_tdb.total_cmp(&frames[b].time_tdb)).expect("frames checked above");
 
     let mut ev_id = Vec::with_capacity(candidates.len());
     let mut ev_hp = Vec::with_capacity(candidates.len());
@@ -58,12 +66,26 @@ pub fn export_to_store(
     let mut det_event = Vec::new();
 
     for c in candidates {
-        let (ra0, dec0) = pixel_to_sky(c.x0, c.y0);
+        let place = |k: usize| {
+            let (dt, (sx, sy)) = (frames[k].time_tdb - t0, reflex_shifts[k]);
+            (c.x0 + c.vx * dt + sx, c.y0 + c.vy * dt + sy)
+        };
+        let sky_at = |k: usize| {
+            let (x, y) = place(k);
+            pixel_to_sky(x, y)
+        };
+        let (ra0, dec0) = sky_at(0);
         let hp0 = sky::try_healpix29(ra0, dec0)?;
-        let event_id = id::event(dataset, "shiftstack", band, hp0, t0);
+        // Two candidates may start in the same pixel and differ only in their motion.
+        let event_id = id::event(dataset, &format!("shiftstack|{:.4}|{:.4}", c.vx, c.vy), band, hp0, t0);
 
-        let (ra1, dec1) = pixel_to_sky(c.x0 + c.vx, c.y0 + c.vy);
-        let (dra_deg, ddec_deg) = sky::offset(ra0, dec0, ra1, dec1);
+        let (dra_deg, ddec_deg) = if duration > 0.0 {
+            let ((ra_a, dec_a), (ra_b, dec_b)) = (sky_at(first), sky_at(last));
+            let (a, d) = sky::offset(ra_a, dec_a, ra_b, dec_b);
+            (a / duration, d / duration)
+        } else {
+            (f64::NAN, f64::NAN)
+        };
         // Convert deg/day to arcsec/hour (3600 / 24 = 150).
         let rate_ra = dra_deg * 150.0;
         let rate_dec = ddec_deg * 150.0;
@@ -91,9 +113,7 @@ pub fn export_to_store(
         ev_params.push(Some(params_json));
 
         for (fi, f) in frames.iter().enumerate() {
-            let dt = f.time_tdb - t0;
-            let xk = c.x0 + c.vx * dt;
-            let yk = c.y0 + c.vy * dt;
+            let (xk, yk) = place(fi);
             let (psi, phi) = stack::sample_frame_f64(f, xk, yk, true);
             if !(phi > 0.0) || !psi.is_finite() || !phi.is_finite() {
                 continue;

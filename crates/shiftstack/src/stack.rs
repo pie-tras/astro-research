@@ -55,26 +55,37 @@ impl PsiPhiFrame {
         Ok(Self { nx, ny, time_tdb, observer_au, psi, phi })
     }
 
-    /// Builds a `(psi, phi)` frame directly from a [`ZogyResult`] using `res.diff.data` and `res.variance`.
+    /// Builds a `(psi, phi)` frame from a [`ZogyResult`], matched to the star image.
+    ///
+    /// `psi / sqrt(phi)` is ZOGY's score (noise of 1 per pixel) and `psi / phi` is the flux of a point source centered on the
+    /// pixel, in the units in which the two images were given with `flux_new` and `flux_ref`. `res.variance` belongs to the
+    /// matched filter, not to the difference image `res.diff`, which has noise of 1 by construction.
+    ///
+    /// The images are smoothed once more by the star image. So give [`crate::VetOptions::psf_sigma_px`] the width of a star in
+    /// the matched image: `sqrt(2)` times that of the difference image, if it is a Gaussian.
     ///
     /// Non-finite pixels or pixels with `variance <= 0` are masked to `psi = 0, phi = 0`.
     pub fn from_zogy(res: &ZogyResult, time_tdb: f64, observer_au: [f64; 3]) -> Self {
         let nx = res.diff.nx;
         let ny = res.diff.ny;
         let npix = nx * ny;
-        assert_eq!(res.diff.data.len(), npix, "ZogyResult diff length mismatch");
+        assert_eq!(res.score.data.len(), npix, "ZogyResult score length mismatch");
         assert_eq!(res.variance.len(), npix, "ZogyResult variance length mismatch");
         assert!(time_tdb.is_finite(), "time_tdb must be finite");
         assert!(observer_au.iter().all(|v| v.is_finite()), "observer_au must be finite");
 
+        // What the matched filter gives for a source of flux 1, at its center.
+        let response = res.flux_norm * res.flux_norm * res.psf_diff.data.iter().map(|&p| (p as f64).powi(2)).sum::<f64>();
+
         let mut psi = vec![0.0f32; npix];
         let mut phi = vec![0.0f32; npix];
         for i in 0..npix {
-            let d = res.diff.data[i] as f64;
+            let score = res.score.data[i] as f64;
             let var = res.variance[i] as f64;
-            if d.is_finite() && var.is_finite() && var > 0.0 {
-                let p = (d / var) as f32;
-                let w = (1.0 / var) as f32;
+            if score.is_finite() && var.is_finite() && var > 0.0 {
+                let root = response / var.sqrt();
+                let p = (score * root) as f32;
+                let w = (root * root) as f32;
                 if p.is_finite() && w.is_finite() && w > 0.0 {
                     psi[i] = p;
                     phi[i] = w;
@@ -578,8 +589,43 @@ mod tests {
         let frame = PsiPhiFrame::from_zogy(&res, 2461000.0, [1.0, 0.0, 0.0]);
         assert_eq!(frame.nx, 16);
         assert_eq!(frame.ny, 16);
-        assert!(frame.psi[8 * 16 + 8] > 5.0);
+        // Flux 10, noise 1 in both images: 7.07 sigma.
+        let (p, w) = (frame.psi[8 * 16 + 8] as f64, frame.phi[8 * 16 + 8] as f64);
+        assert!((p / w - 10.0).abs() < 1e-3 && (p / w.sqrt() - 50f64.sqrt()).abs() < 1e-3, "psi {p} phi {w}");
         assert!(frame.phi.iter().all(|&w| w > 0.0 && w.is_finite()));
+    }
+
+    #[test]
+    fn from_zogy_has_unit_noise_and_true_flux() {
+        let (n, m) = (128usize, 25usize);
+        let mut state = 5u64;
+        let mut uniform = || {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((state >> 11) as f64 + 0.5) / (1u64 << 53) as f64
+        };
+        let mut gauss = || (-2.0 * uniform().ln()).sqrt() * (std::f64::consts::TAU * uniform()).cos();
+        for sigma in [0.8f64, 1.5] {
+            let mut psf = Image::new(m, m, 0.0);
+            for (i, v) in psf.data.iter_mut().enumerate() {
+                let (x, y) = ((i % m) as f64 - 12.0, (i / m) as f64 - 12.0);
+                *v = ((-0.5 * (x * x + y * y) / (sigma * sigma)).exp() / (std::f64::consts::TAU * sigma * sigma)) as f32;
+            }
+            let (mut new_img, mut ref_img) = (Image::new(n, n, 0.0), Image::new(n, n, 0.0));
+            new_img.data.iter_mut().for_each(|v| *v = (3.0 * gauss()) as f32);
+            ref_img.data.iter_mut().for_each(|v| *v = gauss() as f32);
+            let opt = ZogyOptions { sigma_new: 3.0, sigma_ref: 1.0, flux_new: 1.0, flux_ref: 1.0, astrom_err_x: 0.0, astrom_err_y: 0.0 };
+            let noise = PsiPhiFrame::from_zogy(&subtract(&new_img, &ref_img, &psf, &psf, opt).unwrap(), 0.0, [0.0; 3]);
+            let scatter = (noise.psi.iter().zip(&noise.phi).map(|(&p, &w)| (p as f64).powi(2) / w as f64).sum::<f64>() / (n * n) as f64).sqrt();
+            assert!((scatter - 1.0).abs() < 0.05, "scatter {scatter} for a star of width {sigma}");
+
+            let flux = 5000.0;
+            for (i, &p) in psf.data.iter().enumerate() {
+                new_img.data[(64 - 12 + i / m) * n + 64 - 12 + i % m] += flux * p;
+            }
+            let star = PsiPhiFrame::from_zogy(&subtract(&new_img, &ref_img, &psf, &psf, opt).unwrap(), 0.0, [0.0; 3]);
+            let (p, w) = (star.psi[64 * n + 64] as f64, star.phi[64 * n + 64] as f64);
+            assert!((p / w - flux as f64).abs() < 5.0 / w.sqrt(), "flux {} +- {}", p / w, 1.0 / w.sqrt());
+        }
     }
 
     #[test]
