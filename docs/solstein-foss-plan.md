@@ -1,7 +1,15 @@
 # Solstein — FOSS Spin-Out Plan & Naming Rationale
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/solstein/solstein-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/solstein/solstein-light.svg" />
+    <img alt="solstein logo" src="assets/solstein/solstein-light.svg" width="520" />
+  </picture>
+</p>
+
 > **Status: Planned (documentation only, 2 January 2027).**  
-> This document records the chosen FOSS project name, naming rationale, target crate layout, licensing plan, and pre-release engineering checklist for spinning the reusable Rust tooling and Python bindings out of `astro-research` into a standalone repository. Implementation will happen during the repository spin-out; no code or crate renames are performed here while the Gaia DR4 Spot run and Roman bulge rehearsal are active.
+> This document records the chosen FOSS project name, naming rationale, visual identity, target crate layout, licensing plan, and pre-release engineering checklist for spinning the reusable Rust tooling and Python bindings out of `astro-research` into a standalone repository. Implementation will happen during the repository spin-out; no code or crate renames are performed here while the Gaia DR4 Spot run and Roman bulge rehearsal are active.
 
 ---
 
@@ -30,6 +38,41 @@
 Checked live against crates.io (`index.crates.io`), PyPI (`pypi.org`), and existing astronomy pipelines:
 - **`solstein`** is **available on both crates.io and PyPI** with no astronomy software collisions.
 - Adopting a single `solstein-*` namespace resolves all four current registry collisions (`diffphot` is taken on PyPI; `correlate`, `survey`, and `changes` are taken on both crates.io and PyPI) and separates survey-agnostic time-series kernels from the Gaia-specific name (as anticipated in [architecture.md](architecture.md#code-layout)).
+
+### Visual assets & CLI banners
+The vector brand assets under `docs/assets/solstein/` use an exact 3D projection of optical calcite's `74.9°` cleavage rhombohedron (water-clear silver-ice facets cradling a warm golden four-point star) paired with pure `<path>` geometric lowercase `solstein` lettering (no external font dependencies):
+
+| Asset | Purpose | Dimensions |
+| --- | --- | --- |
+| [solstein-dark.svg](assets/solstein/solstein-dark.svg) | Horizontal README/docs banner on pure `#000000` black | `790×260` |
+| [solstein-light.svg](assets/solstein/solstein-light.svg) | Horizontal README/paper banner on pure `#FFFFFF` white | `790×260` |
+| [solstein-icon-dark.svg](assets/solstein/solstein-icon-dark.svg) | Square avatar / dark app icon on `#000000` black | `256×256` |
+| [solstein-icon-light.svg](assets/solstein/solstein-icon-light.svg) | Square avatar / light app icon on `#FFFFFF` white | `256×256` |
+| [solstein-icon.svg](assets/solstein/solstein-icon.svg) | Transparent dual-rim favicon / universal icon (dark & light) | `256×256` |
+
+Optional terminal CLI banners for `solstein` commands (UTF-8 and 7-bit ASCII):
+
+```text
+      ╱╲
+    ╱╱  ╲╲     █▀▀ █▀█ █   █▀▀ ▀█▀ █▀▀ ▀ █▄░█
+   ╱╱ ✦  ╲╲    ▀▀█ █▄█ █▄▄ ▀▀█ ░█░ ██▄ █ █░▀█
+   │╲    ╱│    wide-field survey photometry in Rust
+    ╲╲  ╱╱
+      ╲╱
+```
+
+```text
+     .---.               _     _       _
+   .'  *  '.   ___  ___ | |___| |_ ___(_)_ __
+  /'.     .'\ / __|/ _ \| / __| __/ _ \ | '_ \
+  \  '---'  / \__ \ (_) | \__ \ ||  __/ | | | |
+   '._____.'  |___/\___/|_|___/\__\___|_|_| |_|
+```
+
+```text
+   ╱✦╲  solstein v0.1.0
+   ╲─╱  wide-field survey photometry & time-domain tools
+```
 
 ---
 
