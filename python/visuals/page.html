@@ -63,8 +63,9 @@ nav.jump a:hover{color:var(--ink);background:var(--panel);border-color:var(--lin
 #stage-step{display:inline-flex;align-items:center;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:2px}
 #stage-step button{border:0;background:transparent;min-width:38px;min-height:40px;padding:0;border-radius:6px;font-size:17px}
 #stage-step button:hover{background:#1b1e28}
-#stage-cur{font-size:12.5px;font-weight:500;padding:0 5px;max-width:146px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
-#stage-cur small{color:var(--soft);font-weight:400;margin-left:3px}
+#stage-cur{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:500;padding:0 5px;color:var(--ink)}
+#stage-name{max-width:136px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stage-idx{color:var(--soft);font-weight:400;flex:none;font-variant-numeric:tabular-nums}
 
 /* Orbit time scrubber bar */
 #time{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 10px;background:#13161e;border-bottom:1px solid var(--line);font-size:13.5px}
@@ -81,7 +82,7 @@ nav.jump a:hover{color:var(--ink);background:var(--panel);border-color:var(--lin
 #view.hovering{cursor:pointer}
 #hud{position:absolute;left:12px;bottom:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;pointer-events:none}
 .hud-pill{background:rgba(12,13,16,.84);border:1px solid rgba(62,67,82,.85);border-radius:7px;padding:4px 9px;font-size:12px;color:var(--ink);display:inline-flex;align-items:center;gap:7px;backdrop-filter:blur(4px)}
-#scale-bar{display:inline-block;height:6px;border:1.5px solid var(--ink);border-top:0;min-width:40px}
+#scale-bar{display:inline-block;height:6px;border:1.5px solid var(--ink);border-top:0}
 #focus-tag{color:var(--soft)}
 #focus-tag b{color:var(--ink);font-weight:500}
 #hint{position:absolute;right:12px;bottom:10px;background:rgba(12,13,16,.78);border:1px solid rgba(62,67,82,.65);border-radius:7px;padding:4px 9px;font-size:12px;color:var(--soft);pointer-events:none;transition:opacity .2s}
@@ -193,7 +194,7 @@ code{font-size:13px;color:var(--soft);overflow-wrap:anywhere}
   #bar{padding:6px 8px;gap:5px}
   #bar .act{padding:0 9px;font-size:12.5px}
   .seg button{padding:0 9px;font-size:12.5px}
-  #stage-cur{max-width:116px}
+  #stage-name{max-width:104px}
   #hint{display:none}
   #names{gap:6px}
   #names button{padding:0 10px;font-size:13px}
@@ -240,7 +241,7 @@ code{font-size:13px;color:var(--soft);overflow-wrap:anywhere}
       <div class="bar-group">
         <div id="stage-step" aria-label="Step through objects">
           <button id="stage-prev" aria-label="Previous object" title="Previous object ([)">‹</button>
-          <span id="stage-cur"></span>
+          <span id="stage-cur"><span id="stage-name"></span><small id="stage-idx"></small></span>
           <button id="stage-next" aria-label="Next object" title="Next object (])">›</button>
         </div>
         <div class="bar-tools">

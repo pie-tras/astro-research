@@ -328,27 +328,34 @@ function drawBackdrop() {
 function drawOrbit3D(pts3d, to, midD, opts) {
   const proj = pts3d.map(to);
   const segs = [[], []]; // 0 = back, 1 = front
+  let prevSide = -1;
   for (let i = 0; i < proj.length - 1; i++) {
     const p = proj[i], q = proj[i + 1];
-    if (!p || !q) continue;
-    const front = (p[2] + q[2]) * 0.5 >= midD ? 1 : 0;
-    segs[front].push(p, q, null);
+    if (!p || !q) { prevSide = -1; continue; }
+    const side = (p[2] + q[2]) * 0.5 >= midD ? 1 : 0;
+    if (side !== prevSide) {
+      if (segs[side].length) segs[side].push(null);
+      segs[side].push(p);
+    }
+    segs[side].push(q);
+    prevSide = side;
   }
-  if (opts.glow && segs[1].length) strokePath(segs[1], opts.glow, opts.width + 4.5);
+  if (opts.glow && segs[1].length) strokePath(segs[1], opts.glow, opts.width + 4.5, opts.dash);
   if (segs[0].length) strokePath(segs[0], opts.back, Math.max(1, opts.width * 0.8), opts.dash);
   if (segs[1].length) strokePath(segs[1], opts.front, opts.width, opts.dash);
 }
 
-function updateHudScale(pxPerUnit, units, focusHtml) {
-  let chosenU = units[0], px = 60;
+function updateHudScale(pxPerUnit, units, focusNodes) {
+  let chosenU = units[0], px = units[0].v * pxPerUnit, bestDiff = Infinity;
   for (const u of units) {
     const w = u.v * pxPerUnit;
     if (w >= 54 && w <= 145) { chosenU = u; px = w; break; }
-    if (Math.abs(w - 90) < Math.abs(px - 90)) { chosenU = u; px = w; }
+    const diff = Math.abs(w - 90);
+    if (diff < bestDiff) { bestDiff = diff; chosenU = u; px = w; }
   }
-  $('scale-bar').style.width = `${Math.round(clamp(px, 36, 150))}px`;
+  $('scale-bar').style.width = `${Math.max(4, Math.round(px))}px`;
   $('scale-label').textContent = chosenU.label;
-  $('focus-tag').innerHTML = focusHtml;
+  $('focus-tag').replaceChildren(...focusNodes);
 }
 
 function setLegend(key, items, says) {
@@ -594,11 +601,11 @@ function drawSolar() {
   }
 
   // HUD scale bar and focus badge.
-  const auUnits = [1, 2, 5, 10, 20, 25, 50, 100, 200].map(v => ({ v, label: `${v} au` }));
-  const focusHtml = mode === 'orbits'
-    ? `Orbit of <b>${chosen}</b>`
-    : (solarTarget === 'selected' ? `Centered on <b>${chosen}</b>` : 'Centered on <b>Sun</b>');
-  updateHudScale(k, auUnits, focusHtml);
+  const auUnits = [0.2, 0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 500].map(v => ({ v, label: `${v} au` }));
+  const focusNodes = mode === 'orbits'
+    ? ['Orbit of ', el('b', chosen)]
+    : (solarTarget === 'selected' ? ['Centered on ', el('b', chosen)] : ['Centered on ', el('b', 'Sun')]);
+  updateHudScale(k, auUnits, focusNodes);
 
   // HTML Legend + plain caption below canvas.
   const items = [{ cls: 'sw-dot', color: FIND, label: 'This finding' }];
@@ -606,7 +613,7 @@ function drawSolar() {
   if (withOrbit.some(o => o.rough)) items.push({ cls: 'sw-dash', color: KNOWN, label: 'Rough orbit' });
   if (!later && S.objects.some(o => o.err)) items.push({ cls: 'sw-bar', label: 'Distance error (3×)' });
   if (!later) items.push({ cls: 'sw-dot', color: '#9ea8bd', label: 'Known distant bodies' });
-  items.push({ cls: 'sw-dot', color: '#5ca9ff', label: 'Earth / Roman' });
+  if (!later) items.push({ cls: 'sw-dot', color: '#5ca9ff', label: 'Earth / Roman' });
   const says = later
     ? 'Only the Sun pulls on them here, so centuries ahead shows the shape of the motion, not a precise prediction.' + (withOrbit.length < S.objects.length ? ' Bodies without an orbit are left out.' : '') + ' Planets inside Uranus move too fast to follow.'
     : (withOrbit.length
@@ -656,8 +663,8 @@ function drawSky() {
   // Subtle adaptive RA/Dec coordinate graticule.
   const fovDeg = Math.max(W, H) / Math.max(pxPerDeg, 1e-4);
   const stepDeg = [30, 15, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02].find(s => s * pxPerDeg <= 140) || 0.02;
-  const decMin = clamp(Math.floor((v.h - fovDeg * 0.75) / stepDeg) * stepDeg, -85, 85);
-  const decMax = clamp(Math.ceil((v.h + fovDeg * 0.75) / stepDeg) * stepDeg, -85, 85);
+  const decMin = Math.ceil(clamp(v.h - fovDeg * 0.75, -85, 85) / stepDeg) * stepDeg;
+  const decMax = Math.floor(clamp(v.h + fovDeg * 0.75, -85, 85) / stepDeg) * stepDeg;
   const raStep = clamp(stepDeg / Math.max(0.25, Math.cos(v.h * rad)), stepDeg, 45);
   const niceRaStep = [45, 30, 15, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05].find(s => s <= raStep * 1.25) || 0.05;
   const raHalf = Math.min(180, (fovDeg * 0.75) / Math.max(0.18, Math.cos(v.h * rad)));
@@ -676,7 +683,7 @@ function drawSky() {
     }
     strokePath(pts, gridCol, 1);
     if (v.z >= 6) {
-      const p = to([v.a - (W * 0.45) / Math.max(pxPerDeg * Math.max(0.2, Math.cos(v.h * rad)), 1), dec]);
+      const p = to([v.a + (W * 0.45) / Math.max(pxPerDeg * Math.max(0.2, Math.cos(v.h * rad)), 1), dec]);
       if (p && p[1] > 30 && p[1] < H - 48) {
         word(`${dec >= 0 ? '+' : ''}${dec.toFixed(decPrec)}°`, 10, p[1] - 3, 'rgba(155,164,184,0.45)', 10, 400);
       }
@@ -825,14 +832,20 @@ function drawSky() {
 
   // Dynamic angular scale bar (degrees, arcminutes, or arcseconds).
   const angUnits = [
-    { v: 30, label: '30°' }, { v: 20, label: '20°' }, { v: 10, label: '10°' }, { v: 5, label: '5°' },
-    { v: 2, label: '2°' }, { v: 1, label: '1°' },
+    { v: 60, label: '60°' }, { v: 45, label: '45°' }, { v: 30, label: '30°' }, { v: 20, label: '20°' },
+    { v: 10, label: '10°' }, { v: 5, label: '5°' }, { v: 2, label: '2°' }, { v: 1, label: '1°' },
     { v: 0.5, label: '30′' }, { v: 1 / 3, label: '20′' }, { v: 1 / 6, label: '10′' }, { v: 1 / 12, label: '5′' },
     { v: 1 / 30, label: '2′' }, { v: 1 / 60, label: '1′' },
-    { v: 1 / 120, label: '30″' }, { v: 1 / 240, label: '15″' }, { v: 1 / 360, label: '10″' }, { v: 1 / 720, label: '5″' },
+    { v: 1 / 120, label: '30″' }, { v: 1 / 240, label: '15″' }, { v: 1 / 360, label: '10″' },
+    { v: 1 / 720, label: '5″' }, { v: 1 / 1800, label: '2″' }, { v: 1 / 3600, label: '1″' },
   ];
-  const viewTag = skyPreset === 'whole' ? 'Whole sky' : (skyPreset === 'focus' ? `Focused on <b>${chosen}</b>` : `${F.field} · <b>${S.place}</b>`);
-  updateHudScale(pxPerDeg, angUnits, viewTag);
+  const offFieldDeg = Math.acos(clamp(dot(f, centerU), -1, 1)) / rad;
+  const viewNodes = skyPreset === 'whole'
+    ? ['Whole sky']
+    : (skyPreset === 'focus'
+      ? ['Focused on ', el('b', chosen)]
+      : (offFieldDeg > Math.max(skySpanDeg * 2.5, 14) ? ['Night sky'] : [`${F.field} · `, el('b', S.place)]));
+  updateHudScale(pxPerDeg, angUnits, viewNodes);
 
   const items = [{ cls: 'sw-dot', color: FIND, label: 'This finding' }];
   if (hasPaths) items.push({ cls: 'sw-line', color: FIND, label: 'Motion track & direction' });
@@ -851,6 +864,8 @@ function certain(o) {
   const hide = !g || mode === 'sky';
   box.hidden = hide;
   both.classList.toggle('has-certain', !hide);
+  // Refresh canvas dimensions immediately after toggling the side panel so auto-fit uses the updated width.
+  W = canvas.clientWidth || W; H = canvas.clientHeight || H;
   if (hide) return;
   const svg = box.querySelector('svg'), L = 46, R = 304, T = 8, B = 128, most = Math.max(...g.au), last = g.from + g.au.length - 1;
   const step = [1, 2, 5].flatMap(n => [-4, -3, -2, -1, 0].map(p => n * 10 ** p)).sort((a, b) => a - b).find(s => s * 2 >= most) || most;
@@ -866,6 +881,7 @@ function certain(o) {
   };
   const today = 2000 + (S.mjd - 51544.5) / 365.25;
   const value = t => { const i = clamp(Math.floor(t - g.from), 0, g.au.length - 2), f = t - g.from - i; return g.au[i] * (1 - f) + g.au[i + 1] * f; };
+  const fmtMkm = au => { const m = au * 149.6; return m < 1 ? m.toFixed(1) : Math.round(m).toLocaleString('en-US'); };
   svg.replaceChildren();
   box.querySelector('h3').textContent = `Distance uncertainty: ${o.name}`;
   for (let v = -Math.floor(top / step) * step; v <= top + step * 0.01; v += step) {
@@ -884,10 +900,9 @@ function certain(o) {
   add('circle', { cx: x(today), cy: y(0), r: 4.5, fill: FIND, stroke: '#0c0d10', 'stroke-width': 2 });
   const hair = add('line', { y1: T, y2: 132, stroke: SOFT, visibility: 'hidden' }), say = box.querySelector('.cert-read');
   const tell = t => {
-    const mkm = g.today * 149.6;
     say.textContent = t
-      ? `${t}: ± ${value(t).toFixed(3)} au (${Math.round(value(t) * 149.6).toLocaleString('en-US')} million km)`
-      : `In au. December 2026: ± ${g.today.toFixed(3)} au (${mkm < 1 ? mkm.toFixed(1) : Math.round(mkm).toLocaleString('en-US')} million km). Orange dot: image date. Move pointer or arrows to inspect years.`;
+      ? `${t}: ± ${value(t).toFixed(3)} au (${fmtMkm(value(t))} million km)`
+      : `In au. December 2026: ± ${g.today.toFixed(3)} au (${fmtMkm(g.today)} million km). Orange dot: image date. Move pointer or arrows to inspect years.`;
     hair.setAttribute('visibility', t ? 'visible' : 'hidden');
     if (t) { hair.setAttribute('x1', x(t)); hair.setAttribute('x2', x(t)); }
   };
@@ -948,7 +963,7 @@ function focusSelected(instant = false) {
     updateToolbarState();
     go3D(focusSolarTarget(o, false), instant);
   } else if (mode === 'orbits') {
-    if (!o.orbit) { mode = 'solar'; solarTarget = 'selected'; updateToolbarState(); go3D(focusSolarTarget(o, false), instant); return; }
+    if (!o.orbit) { playing = false; years = 0; mode = 'solar'; solarTarget = 'selected'; updateToolbarState(); clock(); go3D(focusSolarTarget(o, false), instant); return; }
     updateToolbarState();
     go3D(orbitFrameTarget(o), instant);
   } else {
@@ -968,7 +983,7 @@ function centerOnSun(instant = false) {
 }
 
 function zoomToField(instant = false) {
-  if (mode !== 'sky') mode = 'sky';
+  if (mode !== 'sky') { mode = 'sky'; playing = false; years = 0; }
   skyPreset = 'field';
   updateToolbarState();
   const o = S.objects.find(x => x.name === chosen);
@@ -977,7 +992,7 @@ function zoomToField(instant = false) {
 }
 
 function showWholeSky(instant = false) {
-  if (mode !== 'sky') mode = 'sky';
+  if (mode !== 'sky') { mode = 'sky'; playing = false; years = 0; }
   skyPreset = 'whole';
   updateToolbarState();
   goSky({ a: S.center[0], h: S.center[1], z: 1.15 }, instant);
@@ -1012,12 +1027,23 @@ function show(m, instant = false) {
   }
 }
 
+function syncSkyPreset() {
+  const o = S.objects.find(x => x.name === chosen);
+  const fz = skyFieldZoom();
+  const offDeg = o ? Math.acos(clamp(dot(unit(camSky.a, camSky.h), unit(o.ra, o.dec)), -1, 1)) / rad : 99;
+  const pxPerDeg = (skyBaseK() * camSky.z / 2) * rad;
+  const focusTolDeg = (Math.min(W, H) * 0.18) / Math.max(pxPerDeg, 1e-4);
+  if (camSky.z < 2.2) skyPreset = 'whole';
+  else if (camSky.z >= fz * 1.4 && offDeg <= focusTolDeg) skyPreset = 'focus';
+  else skyPreset = 'field';
+  updateToolbarState();
+}
+
 function zoom(f) {
   anim = null; turning = false;
   if (mode === 'sky') {
     camSky.z = clamp(camSky.z * f, 0.65, skyMaxZoom());
-    skyPreset = camSky.z < 2.2 ? 'whole' : (camSky.z >= skyFieldZoom() * 1.5 ? 'focus' : 'field');
-    updateToolbarState();
+    syncSkyPreset();
   } else {
     cam3d.s = clamp(cam3d.s * f, 0.0008, 0.25);
   }
@@ -1027,9 +1053,11 @@ function zoom(f) {
 function turn(dx, dy) {
   anim = null; turning = false;
   if (mode === 'sky') {
-    const s = 72 / Math.min(W, H * 1.6) / camSky.z;
+    const pxPerDeg = (skyBaseK() * camSky.z / 2) * rad;
+    const s = 1 / Math.max(pxPerDeg, 1e-4);
     camSky.a = ((camSky.a + dx * s / Math.max(0.18, Math.cos(camSky.h * rad))) % 360 + 360) % 360;
     camSky.h = clamp(camSky.h + dy * s, -89.5, 89.5);
+    syncSkyPreset();
   } else {
     cam3d.a -= dx * 0.36;
     cam3d.h = clamp(cam3d.h + dy * 0.36, -86, 86);
@@ -1044,7 +1072,7 @@ function tick(t) {
   const dt = lastT ? Math.min(t - lastT, 50) : 16;
   let moved = false;
   if (anim) {
-    const u = anim.dur ? Math.min(1, (t - anim.t0) / anim.dur) : 1;
+    const u = anim.dur ? clamp((t - anim.t0) / anim.dur, 0, 1) : 1;
     const e = 1 - (1 - u) ** 3;
     if (anim.kind === '3d') {
       cam3d.a = lerpAngle(anim.from.a, anim.to.a, e);
@@ -1265,9 +1293,9 @@ function updateCounts() {
   $('obj-count').textContent = q
     ? `Showing ${filtered.length} of ${total} · selected #${idx + 1}`
     : `${idx + 1} of ${total}`;
-  const cur = $('stage-cur');
-  cur.replaceChildren(chosen, el('small', `(${idx + 1}/${total})`));
-  cur.title = `${chosen} (${idx + 1} of ${total})`;
+  $('stage-name').textContent = chosen;
+  $('stage-idx').textContent = `(${idx + 1}/${total})`;
+  $('stage-cur').title = `${chosen} (${idx + 1} of ${total})`;
 }
 function stepObject(delta) {
   const pool = filtered.length ? filtered : S.objects;
@@ -1289,10 +1317,16 @@ function choose(name, opts = {}) {
   const o = S.objects.find(x => x.name === name);
   if (!o) return;
   chosen = name; years = 0;
-  for (const b of $('names').children) {
+  const list = $('names');
+  for (const b of list.children) {
     const on = b.dataset.name === name;
     b.setAttribute('aria-pressed', String(on));
-    if (on && manyObjects && opts.scrollPicker !== false) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (on && manyObjects && opts.scrollPicker !== false) {
+      // Scroll only the picker container itself so stepping objects never hijacks page scroll.
+      const lr = list.getBoundingClientRect(), br = b.getBoundingClientRect();
+      if (br.top < lr.top + 6) list.scrollTop -= (lr.top + 6 - br.top);
+      else if (br.bottom > lr.bottom - 6) list.scrollTop += (br.bottom - (lr.bottom - 6));
+    }
   }
   updateCounts();
 
@@ -1327,7 +1361,7 @@ function choose(name, opts = {}) {
   window.dispatchEvent(new CustomEvent('finding:select', { detail: { name, object: o } }));
 
   if (mode === 'orbits' && !o.orbit) {
-    mode = 'solar'; solarTarget = 'selected';
+    playing = false; years = 0; mode = 'solar'; solarTarget = 'selected';
   }
   certain(o); updateToolbarState(); clock();
 
