@@ -4,6 +4,7 @@
 Two ratings, never combined: `real` (is it a real source doing what we say?) and
 `status` (has anyone else listed it?). The rules are in README.md. Needs pandas.
 """
+import math
 from pathlib import Path
 import pandas as pd
 
@@ -85,6 +86,8 @@ def movers():
             r.update(status="published", published_as=LATER[r["id"]])
         if r["id"] in ORBITS:
             r.update(real="confirmed", evidence=f"{ORBITS[r['id']]}; {r['evidence']}")
+        elif r["status"] in ("posted by us", "unlisted") and r["distance_err_au"] == r["distance_err_au"]:
+            r["evidence"] += "; distance_err_au is 1x formal (use 3x for short arcs)"
     return rows
 
 
@@ -148,13 +151,25 @@ def variables():
     return rows
 
 
-def repeated_variables():
-    """Stars of the search of all 350,491 stars, which repeat on another night. The 25 that variables() has too are left out."""
+def repeated_variables(var_rows):
+    """Stars of the search of all 350,491 stars, which repeat on another night. The 25 that variables() has too keep their multi-visit notes."""
     old = pd.read_csv(HERE / "input/lmc_variables.csv")
+    by_id = {r["id"]: r for r in var_rows}
     rows = []
     for x in pd.read_csv(HERE / "roman_lmc_wfi01_two_visit.csv", keep_default_na=False).itertuples():
-        # 0.35 is the cosine of the declination
-        if ((((old.ra - x.ra) * 0.35 * 3600) ** 2 + ((old.dec - x.dec) * 3600) ** 2) ** 0.5).min() < 0.3:
+        cos_dec = math.cos(math.radians(float(x.dec)))
+        sep = (((old.ra - x.ra) * cos_dec * 3600) ** 2 + ((old.dec - x.dec) * 3600) ** 2) ** 0.5
+        why = f"repeats 12 days earlier (correlation {float(x.r17):.2f})"
+        third_ok = str(x.three_visit_gold) == "True" or (
+            x.r09_f146 != "" and x.dchi2_09_f146 != "" and float(x.r09_f146) >= 0.70 and float(x.dchi2_09_f146) >= 17.0
+        )
+        if third_ok:
+            why += f" and 20 days earlier on other detectors ({float(x.r09_f146):.2f})"
+        why += f"; {x.visually_vetted_note}" if x.visually_vetted_note else ""
+        nearest = sep.idxmin()
+        if sep.loc[nearest] < 0.3:
+            target = by_id[f"RLMC-{old.loc[nearest, 'event_id']}"]
+            target["evidence"] += f"; all-star search: {why}"
             continue
         lists = [m.strip() for m in x.matched_prior_lists.split(";") if m.strip()]
         catalogues = [m for m in lists if m.startswith(("JWST", "Hubble"))]
@@ -162,10 +177,6 @@ def repeated_variables():
         ours = [m for m in lists if m == "roman-lmc-wfi01-faint-eclipsing-binaries"]
         published = [m for m in lists if m not in catalogues + unvetted + ours]
         s = "posted by us" if ours else status("; ".join(catalogues), "; ".join(published), "; ".join(unvetted))
-        why = f"repeats 12 days earlier (correlation {float(x.r17):.2f})"
-        if str(x.three_visit_gold) == "True":
-            why += f" and 20 days earlier on other detectors ({float(x.r09_f146):.2f})"
-        why += f"; {x.visually_vetted_note}" if x.visually_vetted_note else ""
         rows.append(dict(id=x.designation, kind="variable", field="Roman 1018 LMC, all stars", ra=x.ra, dec=x.dec, mag_f146=x.F146_ab_p1006,
                          real="strong" if str(x.three_visit_gold) == "True" or catalogues or published else "good", status=s,
                          known_as="; ".join(catalogues), published_as="; ".join(published) or "; ".join(unvetted) or "".join(f"{m} (ours)" for m in ours),
@@ -179,14 +190,16 @@ def two_more_detectors():
     for x in pd.read_csv(HERE / "roman_lmc_wfi13_wfi04_three_visit.csv", keep_default_na=False).itertuples():
         posted = x.tier == "gold_42"
         third = float(x.r_p1006_f146)
+        dchi09 = float(x.dchi2_p1006_f146)
         why = (f"repeats 12 days earlier (correlation {float(x.r_nov17):.2f}) {'and' if third >= 0.4 else 'but not'} 20 days earlier ({third:.2f}); "
                f"period {float(x.period_d) * 24:.2f} hours, {float(x.depth_pct):.0f}% deep")
         if not posted:
-            for code, words in HELD_BACK.items():
-                if code in x.hold_reason:
-                    why += f"; held back: {words}"
+            reasons = [words for code, words in HELD_BACK.items() if code in x.hold_reason]
+            if reasons:
+                why += "; held back: " + ", ".join(reasons)
+        real = "strong" if posted else "weak" if (third < 0.3 or dchi09 < 0) else "good"
         rows.append(dict(id=x.designation, kind="variable", field="Roman 1018 LMC, WFI13 and WFI04", ra=x.ra_deg, dec=x.dec_deg, mag_f146=x.F146_ab,
-                         real="strong" if posted else "good", status="posted by us" if posted else "unlisted",
+                         real=real, status="posted by us" if posted else "unlisted",
                          published_as="roman-lmc-wfi13-wfi04-faint-eclipsing-binaries (ours)" if posted else "", evidence=why))
     return rows
 
@@ -207,6 +220,25 @@ def pairs_wfi06_wfi08():
     return rows
 
 
+def brightenings_wfi06_wfi08():
+    """Localized slow brightening candidates (not shown to be one-time) and three Skydex slow-events.csv controls on WFI06 and WFI08."""
+    rows = []
+    for x in pd.read_csv(HERE / "roman_lmc_wfi06_wfi08_brightenings.csv", keep_default_na=False).itertuples():
+        ctrl = x.tier == "control_skydex_slow_event"
+        cap = " (hits 50-point cap)" if str(x.hit_max_width_cap) == "True" else ""
+        other = f"other visit: {x.other_visit_state}" + (f" (chi2/n {float(x.other_visit_chi2):.2f})" if x.other_visit_chi2 != "" else "")
+        why = (f"{x.discovery_visit}, {float(x.dur_h):.2f} h{cap}, +{float(x.direct_rel_amp_pct):.2f}% direct amp, "
+               f"SNR15 {float(x.direct_snr15):.1f}, conc {float(x.ev_conc_15_20):.2f}, offset {float(x.diff_rad_px):.2f} px; "
+               f"chi2_wave-chi2_bump {float(x.dchi2_wave_minus_bump):+.1f} at P {float(x.wave_best_p_h):.1f} h; {other}; "
+               "not shown to be one-time")
+        rows.append(dict(id=f"{x.sca}-{x.source_id}", kind="slow brightening", field="Roman 1018 LMC, WFI06 and WFI08 brightenings",
+                         ra=float(x.ra), dec=float(x.dec), mjd_utc=float(x.mjd_start), mag_f146=float(x.f146_ab),
+                         snr=float(x.direct_snr15), real="fair", status="published" if ctrl else "unlisted",
+                         published_as="roman-lmc-short-brightening-event-search (slow-events.csv)" if ctrl else "",
+                         evidence=why))
+    return rows
+
+
 def others():
     rows = []
     for x in pd.read_csv(HERE / "input/other.csv", keep_default_na=False, na_values={"mjd_utc": [""]}).to_dict("records"):
@@ -218,7 +250,9 @@ def others():
 
 
 def main():
-    t = pd.DataFrame(movers() + fast_movers() + variables() + repeated_variables() + two_more_detectors() + pairs_wfi06_wfi08() + others())
+    var_rows = variables()
+    rep_rows = repeated_variables(var_rows)
+    t = pd.DataFrame(movers() + fast_movers() + var_rows + rep_rows + two_more_detectors() + pairs_wfi06_wfi08() + brightenings_wfi06_wfi08() + others())
     t["detections"] = t.detections.astype("Int64")
     t["_r"] = t.real.map(REAL.index)
     # S/N means different things for movers and variables: inside one rating, movers come first
