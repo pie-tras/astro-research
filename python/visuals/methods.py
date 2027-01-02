@@ -7,6 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
+import page
+
 HERE = Path(__file__).parent
 DOCS = "https://github.com/pie-tras/astro-research/blob/main/docs"
 FIND, KNOWN, INK, SOFT, FAINT, PANEL = "#ff7a52", "#5fa8e8", "#f2f1ec", "#a5a8b0", "#3a3e48", "#171920"
@@ -90,5 +92,5 @@ def write(repo):
         if line == "USED":
             line = f'<p class="more">Used for: {"".join(f"<span>{x}</span>" for x in used[here])}</p>' if here in used else '<p class="more">No finding on this site uses this yet.</p>'
         lines.append(line)
-    text = "\n".join(lines).replace("DOCS/", DOCS + "/").replace("MENU", menu).replace("LENS<", lens() + "<").replace("CURVES<", curves() + "<")
+    text = "\n".join(lines).replace("DOCS/", DOCS + "/").replace("MENU", menu).replace("<!--NAV-->", page.nav("", "methods.html")).replace("LENS<", lens() + "<").replace("CURVES<", curves() + "<")
     (repo / "methods.html").write_text(text.replace("SCATTER", scatter(repo.parent / "input")) + "\n")

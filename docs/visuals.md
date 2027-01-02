@@ -45,6 +45,18 @@ The list of findings can be filtered, searched by object name, and sorted by lat
 
 Everything on the site is in US spelling, which the tests check.
 
+### Changing the look of every page
+
+The pages are made from templates here: `page.html` and `page.js` for a finding, `index.html` for the list, `methods.html`, and the files that
+every page shares (`site.css`, `glossary.js`, `observatory.js`). After changing one of them, or the text of a description, make every page again:
+
+```sh
+python python/visuals/rebuild.py      # no data and no download needed
+```
+
+It keeps each finding's pictures and map as they are in its `finding.js`, and makes the rest again. The tests fail if a page was made from an
+older template, because a page left behind breaks when the shared `page.js` changes.
+
 ## The methods page
 
 [How we search](https://pie-tras.github.io/astro-research/findings/visuals/methods.html) explains each method to people who know no astronomy. Its text is
@@ -61,6 +73,7 @@ A JSON file. Paths are looked up beside it first, then under `--data`, then in t
 | Field | Meaning |
 | --- | --- |
 | `id`, `title`, `summary`, `field` | Name of the output folder, heading, opening lines, and the label on the sky map |
+| `topic` | What kind of thing was found, for the list of findings: `distant-bodies` or `variable-stars` so far. A new kind gets a new word |
 | `links` | Optional list of `text` and `url`, such as the Skydex entry |
 | `objects`, `lead` | `id`, `name` and an optional `note` of each object, and which one the page opens with |
 | `source.kind` | `movers`, from `roman_movers.py`: give `exposures`, `places`, `movers`, `sightings` and `skip_bands`. `diffphot`, for a star that changed: give `run`, a [run directory](diffphot-format.md), and `frames`, the most images in each animation (60 by default). `periodic`, for stars that repeat over several nights: give `stars` (with `source_id, ra_deg, dec_deg, period_d`), `photometry` (with `source_id, visit, t_bary, rel_flux_pct`), `exposures` of one night, `frames`, and `visits` with the label of each night. If the stars lie on several detectors, `detector` names the column of `stars` that says which (`wfi13`). `columns` maps other column names to these, such as `{"day": "t_bary"}`. If each visit is measured against its own average, `level` names two columns, the period and the number of waves to fit, and the visits are then moved to one level. It fetches 82 MB for each frame and detector |

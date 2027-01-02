@@ -98,7 +98,7 @@ def landing(repo):
 <p class="new"><b>Updated {day(log[0]["when"])}.</b> {text(log[0]["text"])}</p>
 <div class="links"><span>{n} object{"s" if n > 1 else ""}</span>{more}</div><div class="hits"></div></div></article>'''))
     # The latest update first, as the page's own menu does.
-    (repo / "index.html").write_text((HERE / "index.html").read_text().replace("CARDS", "\n".join(c[-1] for c in sorted(cards, reverse=True))))
+    (repo / "index.html").write_text((HERE / "index.html").read_text().replace("<!--NAV-->", page.nav("", "index.html")).replace("CARDS", "\n".join(c[-1] for c in sorted(cards, reverse=True))))
     methods.write(repo)
 
 
