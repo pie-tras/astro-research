@@ -173,9 +173,12 @@ assert 'href="glossary.html"' not in landing_html or (site_dir / "glossary.html"
 data_m = re.search(r'<script id="findings-data" type="application/json">(.*?)</script>', landing_html, re.S)
 assert data_m, "index.html must embed findings-data JSON"
 idx = json.loads(data_m[1].replace("<\\/", "</"))
-assert len(idx) == 7 and sum(x["count"] for x in idx) == 135
-assert sum(x["skydex_count"] for x in idx) == 128 and sum(x["orbits"] for x in idx) == 7
-assert sum(1 for x in idx if x["known"]) == 2 and sum(1 for x in idx if x["skydex"]) == 5
+found = [json.loads(f.read_text().removeprefix("window.FINDING=").replace("<\\/", "</")) for f in site_dir.glob("*/finding.js")]
+assert {x["id"]: x["count"] for x in idx} == {f.parent.name: len(d["scene"]["objects"]) for f, d in zip(site_dir.glob("*/finding.js"), found)}
+assert sum(x["orbits"] for x in idx) == sum("orbit" in q for d in found for q in d["scene"]["objects"])
+by_page = {x["id"]: x for x in idx}
+assert by_page["roman-xmm-lss-known"]["known"] and not by_page["roman-xmm-lss-known"]["skydex"]
+assert by_page["roman-xmm-lss-unlisted"]["skydex_count"] == 9, "only nine of the 11 bodies are posted"
 
 assert repo.topic_label("distant-bodies") == "Distant bodies"
 assert repo.topic_label("exoplanet-transits") == "Exoplanet Transits"
@@ -217,7 +220,8 @@ with tempfile.TemporaryDirectory() as td:
     }))
     repo.landing(tmp, other_pages=False)
     out_plain = (tmp / "index.html").read_text()
-    assert 'href="sources/index.html"' not in out_plain and 'href="glossary.html"' not in out_plain
+    start = lambda text, to: f'class="start-link" href="{to}"' in text  # the menu always names every page
+    assert not start(out_plain, "sources/index.html") and not start(out_plain, "glossary.html")
     assert "Telescopes &amp; sources" in out_plain and "Roman, DECam, Gaia" in out_plain
     assert "Exoplanet Transits" in out_plain and "Radio sources" in out_plain
     sub_idx = json.loads(re.search(r'<script id="findings-data" type="application/json">(.*?)</script>', out_plain, re.S)[1].replace("<\\/", "</"))
@@ -231,7 +235,7 @@ with tempfile.TemporaryDirectory() as td:
     (tmp / "glossary.html").write_text("<!doctype html>")
     repo.landing(tmp, other_pages=False)
     out_full = (tmp / "index.html").read_text()
-    assert 'href="sources/index.html"' in out_full and 'href="glossary.html"' in out_full
+    assert start(out_full, "sources/index.html") and start(out_full, "glossary.html")
 
 
 # Science communication: methods anchors, glossary data, generated files, offline safety, and US spelling.

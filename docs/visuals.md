@@ -41,13 +41,13 @@ It then rewrites `findings/visuals/index.html`, which lists every finding that h
 The animations there are WebP, about a tenth the size of the GIFs: 8 MB for 11 objects, 3 MB for four. Git keeps every version, so commit them when a finding changes and not after every run.
 The folder of the finding is replaced each time. Do not edit it by hand.
 
-The list of findings can be filtered, searched by object name, and sorted by latest update, age or number of objects. A link such as `roman-xmm-lss-unlisted/index.html#RXL0182` opens a page at that object.
+The list of findings has a map of the whole sky, and can be filtered by topic, telescope and status, searched by object name, and sorted. The choices come from the findings' own data, so a new topic or telescope needs no change there. A link such as `roman-xmm-lss-unlisted/index.html#RXL0182` opens a page at that object.
 
 Everything on the site is in US spelling, which the tests check.
 
 ### Changing the look of every page
 
-The pages are made from templates in `python/visuals/`: `page.html`, `page.js` and `observatory.js` for a finding, `index.html` for the list, `methods.html`, and the files that every page shares (`site.css`, `glossary.js`). After changing one of them, or a finding's top-level text, make every page again:
+The pages are made from templates in `python/visuals/`: `page.html`, `page.js` and `observatory.js` for a finding, `index.html` for the list, `methods.html`, and the files that every page shares (`site.css`, `favicon.svg`, `glossary.js`). `glossary.js` itself is made from `glossary.json` and `glossary_src.js`, so edit those. After changing one of them, or a finding's top-level text, make every page again:
 
 ```sh
 python python/visuals/rebuild.py      # no data and no download needed
@@ -63,6 +63,13 @@ each section, the findings that used it.
 
 A step of a finding names the sections it used in `methods`, by their anchors, such as `["linking", "chance"]`. The page of the finding and its README then link there. A
 name without a section stops the run and fails the tests. For a new method, add a section first. The numbers in the text are typed by hand, so check them when a search is repeated.
+
+The simulations on that page are in `methods_demos.js`. Each is labeled as a simulation, as real data, or as a scale for reference.
+
+## The glossary
+
+`python/visuals/glossary.json` holds every term: `id`, `term`, `category`, `short`, `detail`, and optional `aliases`, `acronyms` and `method` (a section of the methods page). `methods.py` makes `glossary.html` and `glossary.js` from it.
+On every page, the first use of a term in running text opens its explanation. So leave out aliases that also have an everyday meaning, such as "filter".
 
 ## Telescopes & data pages
 
@@ -81,7 +88,7 @@ A JSON file. Paths are looked up beside it first, then under `--data`, then in t
 | `id`, `title`, `summary`, `field` | Name of the output folder, heading, opening lines, and the label on the sky map |
 | `topic` | What kind of thing was found, for the list of findings: `distant-bodies` or `variable-stars` so far. A new kind gets a new word |
 | `links` | Optional list of `text` and `url`, such as the Skydex entry |
-| `observations` | List of telescope observations and catalog checks behind the finding: `telescope` (matching `python/visuals/sources/<id>.json`), `role` (`search`, `check`, `older-images`, or `comparison`), `what`, and optional `program`, `start`, `end` (UTC ISO), `filters`, `detectors`, `exposures`, `pointing` (`[ra, dec]`), `note`, and `source` (repo file path). Omit unknown fields |
+| `observations` | Required by the tests. List of telescope observations and catalog checks behind the finding: `telescope` (matching `python/visuals/sources/<id>.json`), `role` (`search`, `check`, `older-images`, or `comparison`), `what`, and optional `program`, `start`, `end` (UTC ISO), `filters`, `detectors`, `exposures`, `pointing` (`[ra, dec]`), `note`, and `source` (repo file path). Omit unknown fields |
 | `objects`, `lead` | `id`, `name` and an optional `note` of each object, and which one the page opens with |
 | `source.kind` | `movers`, from `roman_movers.py`: give `exposures`, `places`, `movers`, `sightings` and `skip_bands`. `diffphot`, for a star that changed: give `run`, a [run directory](diffphot-format.md), and `frames`, the most images in each animation (60 by default). `periodic`, for stars that repeat over several nights: give `stars` (with `source_id, ra_deg, dec_deg, period_d`), `photometry` (with `source_id, visit, t_bary, rel_flux_pct`), `exposures` of one night, `frames`, and `visits` with the label of each night. If the stars lie on several detectors, `detector` names the column of `stars` that says which (`wfi13`). `columns` maps other column names to these, such as `{"day": "t_bary"}`. If each visit is measured against its own average, `level` names two columns, the period and the number of waves to fit, and the visits are then moved to one level. It fetches 82 MB for each frame and detector |
 | `orbits` | A CSV with `name, a, e, i, om, w, ma, epoch, a_error`, or null. Leave `a_error` empty for a rough orbit. `closest_au`, `farthest_au` and `years` are optional: what the page says of the orbit, if a better value than the one from `a` and `e` is known, such as one about the barycenter |

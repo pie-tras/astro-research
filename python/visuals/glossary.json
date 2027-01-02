@@ -70,7 +70,7 @@
     "aliases": ["light-year", "light-years", "light year", "light years"],
     "category": "Coordinates & Sky",
     "short": "The distance light travels in one year: about 9.46 trillion kilometers, or roughly 63,240 au.",
-    "detail": "Light from our distant Kuiper Belt bodies takes 5 to 10 hours to reach Earth; light from stars in the Large Magellanic Cloud left about 160,000 years ago."
+    "detail": "Light from our distant Kuiper Belt bodies takes 4 to 10 hours to reach Earth; light from stars in the Large Magellanic Cloud left about 160,000 years ago."
   },
   {
     "id": "au",
@@ -289,7 +289,7 @@
   {
     "id": "infrared-filter",
     "term": "Infrared filter",
-    "aliases": ["infrared filter", "infrared light", "infrared", "filters", "filter"],
+    "aliases": ["infrared filter", "infrared light", "infrared"],
     "acronyms": ["F146", "F213", "F106", "F087", "F129"],
     "category": "Images & Data",
     "short": "A piece of glass that lets only a specific slice of wavelengths reach the detector. Roman observes in near-infrared light, just redder than human eyes can see.",

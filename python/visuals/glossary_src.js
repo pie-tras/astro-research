@@ -136,7 +136,7 @@
     'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'a', 'button', 'code', 'pre',
     'svg', 'canvas', 'script', 'style', 'nav', 'input', 'select', 'textarea',
     'option', 'label', '.gloss-term', '#gloss-popover', '#links', '#updated',
-    '#names', '#certain', '.demo-title', '.more', '.methods', '.from-where', '[data-no-gloss]'
+    '#names', '#certain', '.demo-title', '.more', '.methods', '.from-where', '.kicker', '.eyebrow', '[data-no-gloss]'
   ].join(',');
 
   const CONTAINER_SELECTOR = 'p, dd, figcaption, .step p, #summary, #facts';

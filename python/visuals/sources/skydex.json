@@ -3,7 +3,7 @@
  "name": "Skydex",
  "short_name": "Skydex",
  "kind": "catalog",
- "operator": "Open community ledger (macrogrants/skydex on GitHub)",
+ "operator": "Open community ledger (dexes-org/skydex on GitHub)",
  "location": "Public web index and Git repository (skydex.org)",
  "mirror_m": null,
  "instrument": "Open, Git-timestamped index of astronomical candidates and follow-ups",
@@ -27,12 +27,12 @@
    "url": "https://skydex.org/about"
   },
   {
-   "text": "macrogrants/skydex Repository on GitHub",
-   "url": "https://github.com/macrogrants/skydex"
+   "text": "dexes-org/skydex Repository on GitHub",
+   "url": "https://github.com/dexes-org/skydex"
   }
  ],
  "summary": "An open, Git-timestamped public ledger for astronomical candidates found in public telescope archives. Anyone can post reproducible findings, cross-check earlier entries, and attach follow-up measurements or orbits.",
- "how_we_use_it": "Before calling any candidate unlisted, we compare our lists against all live Skydex entries for the same Roman field — in XMM-LSS, 214 of our 232 movers were already listed there by others, leaving only our 11 unlisted bodies. We also publish our vetted candidates and orbit follow-ups on Skydex (five candidate entries and two DECam orbit follow-ups so far), and another contributor (Devanshi Singh) attached a 12-year orbit follow-up for our body RXL0204 directly to our entry.",
+ "how_we_use_it": "Before calling any candidate unlisted, we compare our lists against all live Skydex entries for the same Roman field — in XMM-LSS, 214 of our 232 movers were already listed there by others, and 11 were left once known objects and other public lists were removed too. We also publish our vetted candidates and orbit follow-ups on Skydex (five candidate entries and two DECam orbit follow-ups so far), and another contributor (Devanshi Singh) attached a 12-year orbit follow-up for our body RXL0204 directly to our entry.",
  "facts": [
   {
    "text": "Every merged Skydex entry receives a permanent URL (skydex.org/<id>), Git timestamp, data provenance, and reproducible verification code.",

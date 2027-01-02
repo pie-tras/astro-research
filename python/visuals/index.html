@@ -40,6 +40,7 @@ body {
   padding-bottom: 24px;
 }
 
+.wrap.site-footer { margin-top: 56px; padding-top: 32px; padding-bottom: 56px; }
 .eyebrow {
   margin: 0 0 8px;
   font-family: var(--mono);
@@ -1096,6 +1097,7 @@ const SOURCE_LABELS = {
   hubble: 'Hubble',
   hst: 'Hubble',
   ogle: 'OGLE',
+  'mpc-jpl': 'MPC & JPL',
   tess: 'TESS',
   wise: 'WISE',
   neowise: 'NEOWISE',
@@ -1374,7 +1376,7 @@ function renderCard(f, hits) {
   if (f.skydex) meta.append(makeBadge('On Skydex', 'ok'));
   if (f.orbits > 0) meta.append(makeBadge(`${fmtNum(f.orbits)} orbit${f.orbits === 1 ? '' : 's'}`, 'find'));
   if (f.known) meta.append(makeBadge('Known benchmark', 'known'));
-  for (const s of f._sourceLabels) meta.append(makeBadge(s, 'neutral'));
+  for (const s of f.used.map(sourceLabel)) meta.append(makeBadge(s, 'neutral'));
   body.append(meta);
 
   const h2 = document.createElement('h2');
@@ -1435,7 +1437,7 @@ function renderTable(slice, hitMap) {
     if (f.skydex) mobMeta.append(makeBadge('Skydex', 'ok'));
     if (f.orbits > 0) mobMeta.append(makeBadge('Orbits', 'find'));
     if (f.known) mobMeta.append(makeBadge('Known', 'known'));
-    for (const s of f._sourceLabels) mobMeta.append(makeBadge(s, 'neutral'));
+    for (const s of f.used.map(sourceLabel)) mobMeta.append(makeBadge(s, 'neutral'));
     tdTitle.append(mobMeta);
     const hits = hitMap.get(f.id) || [];
     if (hits.length) tdTitle.append(renderHitLinks(hits, href));

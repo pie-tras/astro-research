@@ -417,7 +417,7 @@
         'font-size': 12,
         'font-weight': 700,
         'text-anchor': labelDir > 0 ? 'start' : 'end',
-      }, inCvz ? `${fieldLabel} (${targetLatDeg.toFixed(0)}° south)` : fieldLabel));
+      }, inCvz ? `${fieldLabel} (${Math.abs(targetLatDeg).toFixed(0)}° ${targetLatDeg < 0 ? 'south' : 'north'})` : fieldLabel));
 
       // Sun
       leftPane.append(svgEl('circle', { cx: CX, cy: CY, r: 14, fill: '#fff1bf', 'fill-opacity': 0.16 }));
@@ -510,7 +510,8 @@
       const elongStr = Math.abs(elongS - elongE) >= 0.3
         ? `${elongS.toFixed(1)}° → ${elongE.toFixed(1)}° from Sun`
         : `${elongMid.toFixed(1)}° from Sun`;
-      addPill('ok', `Sun angle: ${elongStr} (inside 54°–126° limit)`);
+      const allowed = Math.min(elongS, elongE) >= 54 && Math.max(elongS, elongE) <= 126;
+      addPill(allowed ? 'ok' : 'info', `Sun angle: ${elongStr}${allowed ? ' (inside 54°–126° limit)' : ''}`);
       const dur = formatDuration(sMs, eMs);
       if (dur) addPill('info', `Window: ${formatDateSpan(obs.start, obs.end)} (${dur})`);
       if (travelKm >= 100000) addPill('info', `Orbit travel: ${(travelKm / 1e6).toFixed(1)} million km`);
@@ -520,15 +521,15 @@
       const durAdj = dur ? dur.replace(/ hours$/, '-hour').replace(/ days$/, '-day') : 'multi-day';
       const why = document.createElement('p');
       if (inCvz) {
-        why.textContent = `This field sits at ecliptic latitude ${targetLatDeg.toFixed(1)}° — just ${(90 - Math.abs(targetLatDeg)).toFixed(1)}° from the south ecliptic pole. Because it lies inside Roman's Continuous Viewing Zone (within 36° of either pole), its angle from the Sun stays near 90° all year and Roman can revisit it in any month.`;
+        why.textContent = `This field sits at ecliptic latitude ${targetLatDeg.toFixed(1)}° — just ${(90 - Math.abs(targetLatDeg)).toFixed(1)}° from the ${targetLatDeg < 0 ? 'south' : 'north'} ecliptic pole. Because it lies inside Roman's Continuous Viewing Zone (within 36° of either pole), its angle from the Sun stays near 90° all year and Roman can revisit it in any month.`;
       } else {
-        why.textContent = `This field lies at ecliptic latitude ${targetLatDeg.toFixed(1)}°, close to Earth's orbital plane. Roman can only point there during two seasonal windows each year when the field sits between 54° and 126° from the Sun. During this ${durAdj} window, Earth and Roman moved ${(travelKm / 1e6).toFixed(1)} million km along orbit — creating the parallax shift that measures how far away the icy bodies are.`;
+        why.textContent = `This field lies at ecliptic latitude ${targetLatDeg.toFixed(1)}°, close to Earth's orbital plane. Roman can only point there during two seasonal windows each year when the field sits between 54° and 126° from the Sun. During this ${durAdj} window, Earth and Roman moved ${(travelKm / 1e6).toFixed(1)} million km along their orbit${F.kind === 'movers' ? ', which creates the parallax shift that measures how far away the icy bodies are' : ''}.`;
       }
       readout.append(why);
 
       if (midMs < l2InsertMs) {
         const transit = document.createElement('p');
-        transit.textContent = 'Orbit note: In November 2026 commissioning, Roman was still cruising outward toward Sun-Earth L2; it entered its L2 halo orbit on December 8, 2026.';
+        transit.textContent = 'Orbit note: when these images were taken, Roman was still cruising outward toward Sun-Earth L2; it entered its L2 halo orbit on December 8, 2026.';
         readout.append(transit);
       }
 

@@ -101,6 +101,7 @@ SOURCE_LABELS = {
     "hubble": "Hubble",
     "hst": "Hubble",
     "ogle": "OGLE",
+    "mpc-jpl": "MPC & JPL",
     "tess": "TESS",
     "wise": "WISE",
     "neowise": "NEOWISE",
@@ -198,6 +199,8 @@ def _finding_record(folder, d):
         "skydex_count": skydex_count,
         "known": known,
         "sources": _finding_sources(d),
+        # The telescopes whose images or measurements were used, without the catalogs it was only compared with.
+        "used": _finding_sources({"observations": [o for o in d.get("observations") or [] if o.get("role") != "comparison"]}),
         "updated": latest["when"],
         "updated_label": day(latest["when"]),
         "updated_short": short_day(latest["when"]),
@@ -222,7 +225,7 @@ def _static_card(item):
         badges.append(f'<span class="badge badge-find">{n_orb} orbit{"s" if n_orb != 1 else ""}</span>')
     if item["known"]:
         badges.append('<span class="badge badge-known">Known benchmark</span>')
-    for src in item["sources"]:
+    for src in item["used"]:
         badges.append(f'<span class="badge badge-neutral">{esc(source_label(src))}</span>')
     ext = ""
     if item["links"]:

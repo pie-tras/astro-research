@@ -4,6 +4,7 @@
 <meta name="description" content="How we find moving bodies and changing stars in public telescope data, and how we check them, explained with interactive visual demos and real data.">
 <meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="site.css">
 <style>
 :root{color-scheme:dark;--bg:#0c0d10;--panel:#171920;--inset:#111319;--ink:#f2f1ec;--soft:#a5a8b0;--line:#3a3e48;--find:#ff7a52;--known:#5fa8e8;--green:#6fd19e}
@@ -125,7 +126,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;f
 <h2>What we start from</h2>
 
 <section id="data"><h3>Telescope data that anyone can download</h3>
-<p>We do not own a telescope. We use public archives open to everyone. <b>Roman</b>, NASA's wide-field infrared telescope orbiting near Sun-Earth L2 (about 1.5 million kilometers beyond Earth), takes sharp, wide pictures of the same sky fields repeatedly across 18 detectors. <b>Gaia</b> measured the brightness of over two billion stars until early 2020, and ground cameras like the Dark Energy Camera (DECam) have archived deep southern-sky images going back more than a decade.</p>
+<p>We do not own a telescope. We use public archives open to everyone. <b>Roman</b>, NASA's wide-field infrared telescope orbiting near Sun-Earth L2 (about 1.5 million kilometers beyond Earth), takes sharp, wide pictures of the same sky fields repeatedly across 18 detectors. <b>Gaia</b> measured the brightness of over two billion stars again and again (the public data so far run to early 2020), and ground cameras like the Dark Energy Camera (DECam) have archived deep southern-sky images going back more than a decade.</p>
 <p>Each survey was designed around a primary mission, which leaves vast room to revisit the same calibrated data and ask new questions across multiple telescopes and wavelengths.</p>
 USED
 <p class="more"><a href="DOCS/dataset-opportunities.md">Technical notes on the data</a></p></section>
@@ -240,7 +241,7 @@ USED
 
 <section id="light-curves"><h3>Following the brightness</h3>
 <p>Measuring a star's brightness in every exposure gives its <b>light curve</b>. When a star repeats its changes — like two stars orbiting and eclipsing each other every few hours — we test thousands of trial periods and <b>fold</b> all measurements onto a single repeating cycle (phase 0 to 1).</p>
-<p>Why do our Large Magellanic Cloud searches demand three separate visits spread over 20 days (November 9–10, November 17, and November 29–30)? One continuous 21-hour night spans only a few cycles, so slightly wrong periods still look smooth. Across 20 days, sixty or more orbits pass: even a two-minute error in the trial period throws the three visits completely out of step — locking down the true period roughly 20 times more tightly and ruling out one-night glitches.</p>
+<p>Why do our Large Magellanic Cloud searches demand three separate visits spread over 20 days (November 9–10, November 17, and November 29–30)? One continuous 21-hour night spans only a few cycles, so slightly wrong periods still look smooth. Across 20 days, sixty or more orbits pass: even a two-minute error in the trial period throws the three visits clearly out of step — locking down the true period roughly 20 times more tightly and ruling out one-night glitches.</p>
 
 <figure id="demo-fold" class="demo">
   <div class="demo-head"><p class="demo-title">Period folding &amp; multi-visit baseline lab</p><span class="badge sim">Simulation</span></div>

@@ -45,7 +45,8 @@ def render(title, shared):
     if shared:
         for name in SHARED_SCRIPTS:
             html = html.replace(f'src="{name}"', f'src="../{name}"')
-        html = html.replace('href="site.css"', 'href="../site.css"')
+        for name in ("site.css", "favicon.svg"):
+            html = html.replace(f'href="{name}"', f'href="../{name}"')
     return html.replace("<!--NAV-->", nav("../") if shared else "")
 
 
