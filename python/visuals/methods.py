@@ -90,8 +90,9 @@ def glossary_js_text():
 
 
 def glossary_html_text():
-    import page
     """Render the searchable, category-filterable A-Z glossary.html page from glossary.json."""
+    import page
+
     entries = glossary_entries()
     method_titles = titles()
     esc = html.escape
@@ -152,8 +153,9 @@ def glossary_html_text():
 
 
 def methods_html_text(repo):
-    import page
     """Render methods.html beside the findings, with the findings that used each section."""
+    import page
+
     text, used = (HERE / "methods.html").read_text(), {}
     for f in sorted(repo.glob("*/finding.js")):
         d = json.loads(f.read_text().removeprefix("window.FINDING=").replace("<\\/", "</"))
@@ -169,6 +171,9 @@ def methods_html_text(repo):
             line = f'<p class="more">Used for: {"".join(f"<span>{x}</span>" for x in used[here])}</p>' if here in used else '<p class="more">No finding on this site uses this yet.</p>'
         lines.append(line)
     err_script = "<script>window.ORBIT_ERRORS_DEMO=" + json.dumps(orbit_error_data(), separators=(",", ":")).replace("</", "<\\/") + ";</script>"
+    inp = repo.parent / "input"
+    if not (inp / "mover_detections.csv").exists():
+        inp = HERE.parents[1] / "findings/input"
     return (
         "\n".join(lines)
         .replace("DOCS/", DOCS + "/")
@@ -176,15 +181,13 @@ def methods_html_text(repo):
         .replace("<!--NAV-->", page.nav("", "methods.html"))
         .replace("<!--LENS-->", lens())
         .replace("<!--ORBIT_ERROR_DATA-->", err_script)
-        .replace("SCATTER", scatter(repo.parent / "input"))
+        .replace("SCATTER", scatter(inp))
         + "\n"
     )
 
 
 def write(repo):
     """Write methods.html, methods_demos.js, glossary.js, and glossary.html beside the findings."""
-    import page
-
     (repo / "methods.html").write_text(methods_html_text(repo))
     shutil.copy(HERE / "methods_demos.js", repo / "methods_demos.js")
 

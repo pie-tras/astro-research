@@ -2274,6 +2274,8 @@ $('reset-bar').onclick = resetAll;
 $('clear-region').onclick = () => { state.regionIds = null; state.regionLabel = ''; state.page = 1; update(); };
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && sky.selectedIdx >= 0) {
+    const gp = $('gloss-popover');
+    if (gp && !gp.hidden) return;
     const prevBtn = sky.hitNodes[sky.selectedIdx];
     sky.selectedIdx = -1;
     renderSkyDrawer();

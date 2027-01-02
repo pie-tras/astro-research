@@ -1,5 +1,5 @@
-import html
 """Checks that need no download: python python/visuals/test_visuals.py"""
+import html
 import json
 import re
 from datetime import datetime

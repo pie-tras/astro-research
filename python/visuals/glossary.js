@@ -136,11 +136,11 @@
     'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'a', 'button', 'code', 'pre',
     'svg', 'canvas', 'script', 'style', 'nav', 'input', 'select', 'textarea',
     'option', 'label', '.gloss-term', '#gloss-popover', '#links', '#updated',
-    '#names', '#says', '#stage', '#map-hud', '#certain', '#meta-card', '#map-legend',
+    '#names', '#says', '#stage', '#hud', '#certain', '.hero-meta', '#legend-bar',
     '.demo-title', '.demo-stats', '.eyebrow', '.stat-strip', '.card-meta', '.card-loc',
     '.card-date', '.start-here', '#sky-drawer', '#sky-tip', '#sky-stage',
     '.facet-group', '.site-footer', '.spot-stats', '.spec-card', '.vis-head',
-    '.vis-controls', '.obs-pills', '#obs-vis', '[aria-live]', '.more', '.methods',
+    '.vis-controls', '.obs-card', '.obs-stats', '[aria-live]', '.more', '.methods',
     '.from-where', '[data-no-gloss]'
   ].join(',');
 

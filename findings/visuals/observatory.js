@@ -438,10 +438,10 @@
       leftPane.append(svgEl('circle', { cx: CX, cy: CY, r: 8, fill: '#ffd97d' }));
       leftPane.append(svgEl('text', { x: CX, y: CY + 22, fill: '#ffd97d', 'font-size': 12, 'font-weight': 700, 'text-anchor': 'middle', style: halo }, 'Sun'));
 
-      // Earth & Roman (kept clear of each other even in True-scale mode)
+      // Earth & Roman (kept clear of each other and the orbit-ring month markers)
       leftPane.append(svgEl('circle', { cx: ex, cy: ey, r: 4.8, fill: KNOWN, stroke: '#0c0d10', 'stroke-width': 1.4 }));
-      const eLabA = trueScale ? (eAng + Math.PI) : (eAng + Math.PI * 0.78);
-      const eLabDist = trueScale ? 18 : 16;
+      const eLabA = eAng + Math.PI;
+      const eLabDist = trueScale ? 18 : 17;
       leftPane.append(svgEl('text', {
         x: ex + Math.cos(eLabA) * eLabDist,
         y: ey - Math.sin(eLabA) * eLabDist + 4,
