@@ -108,6 +108,35 @@
   }
  ],
  "summary": "The event with the highest signal to noise in 130 Roman images of one crowded field. It is a known star, not a discovery: OGLE lists it as OGLE-LMC-ECL-13722, two stars that eclipse each other every 3.8 days. The images span 21 hours, so they show part of one orbit.",
+ "observations": [
+  {
+   "telescope": "roman",
+   "program": "1018",
+   "what": "21.2-hour high-cadence monitoring of one crowded field in the Large Magellanic Cloud bar using the extra-wide F146 filter",
+   "role": "search",
+   "start": "2026-11-29T23:23Z",
+   "end": "2026-11-30T20:36Z",
+   "filters": [
+    "F146"
+   ],
+   "detectors": [
+    "WFI01"
+   ],
+   "exposures": 130,
+   "pointing": [
+    80.47,
+    -69.46
+   ],
+   "note": "130 calibrated Level-2 exposures on detector WFI01 (CAR-166.1); this known eclipsing pair was the strongest event found by difference imaging.",
+   "source": "findings/README.md"
+  },
+  {
+   "telescope": "ogle",
+   "what": "OGLE-III and OGLE-IV Collection of Variable Stars identifies this star as known 3.8-day eclipsing binary OGLE-LMC-ECL-13722",
+   "role": "comparison",
+   "source": "findings/README.md"
+  }
+ ],
  "log": [
   {
    "when": "2026-12-29T10:44",
@@ -120,6 +149,10 @@
   {
    "when": "2026-12-30T01:57",
    "text": "Added what it is, the other explanations, and what would settle it."
+  },
+  {
+   "when": "2027-01-02T03:00",
+   "text": "Added telescope and observation details, showing where Roman was during program 1018 and linking to the Roman and OGLE pages."
   }
  ]
 }

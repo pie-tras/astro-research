@@ -1,202 +1,541 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>How we search</title>
-<meta name="description" content="How we find moving bodies and changing stars in public telescope data, and how we check them, explained without astronomy jargon.">
+<meta name="description" content="How we find moving bodies and changing stars in public telescope data, and how we check them, explained with interactive visual demos and real data.">
 <meta name="viewport" content="width=device-width">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="site.css">
 <style>
-:root{color-scheme:dark;--bg:#0c0d10;--panel:#171920;--ink:#f2f1ec;--soft:#a5a8b0;--line:#3a3e48;--find:#ff7a52;--known:#5fa8e8}
+:root{color-scheme:dark;--bg:#0c0d10;--panel:#171920;--inset:#111319;--ink:#f2f1ec;--soft:#a5a8b0;--line:#3a3e48;--find:#ff7a52;--known:#5fa8e8;--green:#6fd19e}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:24px}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
 header,.page{max-width:1240px;margin:auto;padding:0 20px}
-header{padding-top:32px;padding-bottom:40px}
-.page{display:grid;grid-template-columns:260px minmax(0,680px);gap:72px;padding-bottom:72px}
-h1{font-size:clamp(36px,5vw,52px);line-height:1.05;margin:0 0 16px}
-h2{font-size:32px;line-height:1.15;margin:0 0 12px;padding-top:40px;border-top:1px solid var(--line);text-wrap:balance}
-main>h2:first-child{padding-top:0;border:0}main>h2:not(:first-child){margin-top:72px}
+header{padding-top:32px;padding-bottom:32px}
+.page{display:grid;grid-template-columns:250px minmax(0,740px);gap:64px;padding-bottom:72px}
+h1{font-size:clamp(36px,5vw,52px);line-height:1.05;margin:0 0 14px}
+h2{font-size:30px;line-height:1.15;margin:64px 0 12px;padding-top:38px;border-top:1px solid var(--line);text-wrap:balance}
 h3{font-size:22px;line-height:1.25;margin:0 0 10px;text-wrap:balance}
-p{max-width:64ch;margin:0 0 14px;color:#d3d4d6}header p,.lead{color:var(--soft)}
-a{color:var(--known)}a:focus-visible,button:focus-visible{outline:3px solid var(--known);outline-offset:3px}
+p{max-width:66ch;margin:0 0 14px;color:#d3d4d6}header p,.lead{color:var(--soft)}
+a{color:var(--known)}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--known);outline-offset:2px}
 section{padding-top:36px}section:target h3{color:var(--find)}
-.page nav{position:sticky;top:24px;align-self:start;max-height:calc(100vh - 48px);overflow:auto;font-size:15px;line-height:1.35}
-.page nav b{display:block;margin:18px 0 4px}.page nav b:first-child{margin-top:0}
-.page nav a{display:block;padding:5px 0;color:var(--soft);text-decoration:none}.page nav a:hover{color:var(--ink);text-decoration:underline}
-figure{margin:22px 0;max-width:600px}figure img,figure svg{display:block;width:100%;height:auto;border-radius:6px}
+nav.toc{position:sticky;top:24px;align-self:start;max-height:calc(100vh - 48px);overflow:auto;font-size:15px;line-height:1.35;padding-right:8px}
+nav.toc b{display:block;margin:18px 0 4px;color:var(--ink)}nav.toc b:first-child{margin-top:0}
+nav.toc a{display:block;padding:5px 0;color:var(--soft);text-decoration:none}nav.toc a:hover{color:var(--ink);text-decoration:underline}
+
+/* Start-here overview map */
+.overview{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin:0 0 12px}
+.overview-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin-bottom:14px}
+.overview-head h2.ov-title{margin:0;padding:0;border:0;font-size:21px;color:var(--ink)}
+.overview-head span{font-size:14px;color:var(--soft)}
+.ov-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ov-card{background:var(--inset);border:1px solid var(--line);border-radius:9px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.ov-card.span2{grid-column:1 / -1}
+.ov-tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--find)}
+.ov-tag.blue{color:var(--known)}
+.ov-tag.green{color:var(--green)}
+.ov-card p{font-size:14px;line-height:1.45;color:var(--soft);margin:0;max-width:none}
+.ov-links{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:2px;font-size:14px}
+.ov-links a{color:#78baf4;text-decoration:none;font-weight:500;padding:4px 0}
+.ov-links a:hover{text-decoration:underline}
+
+/* Figures & interactive demo cards */
+figure{margin:22px 0;max-width:680px}figure img,figure svg{display:block;width:100%;height:auto;border-radius:6px}
 figure svg text{font:13px "Schibsted Grotesk",system-ui,sans-serif;fill:var(--soft)}figure svg .ink{fill:var(--ink)}
-figcaption{font-size:14px;line-height:1.45;color:var(--soft);margin-top:10px}
+figcaption{font-size:14px;line-height:1.48;color:var(--soft);margin-top:10px}
+.demo{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px 18px;margin:22px 0;max-width:740px}
+.demo-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:12px}
+.demo-title{font-size:16px;font-weight:700;color:var(--ink);margin:0}
+.badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:99px;border:1px solid var(--line)}
+.badge.sim{color:#9cc7ea;border-color:#3b5570;background:rgba(95,168,232,.1)}
+.badge.real{color:#ff9e7d;border-color:#784534;background:rgba(255,122,82,.14)}
+.badge.ref{color:#e9cf8d;border-color:#685b38;background:rgba(233,207,141,.1)}
+.demo canvas{display:block;width:100%;border-radius:6px;background:var(--inset)}
+.demo svg{display:block;width:100%;height:auto;border-radius:6px}
+.demo-controls{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.slider-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px 20px;align-items:end}
+.slider-field{display:flex;flex-direction:column;gap:4px}
+.slider-field label{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--soft)}
+.slider-field output{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.slider-field input[type="range"]{width:100%;min-height:44px;margin:0;accent-color:var(--find);cursor:pointer}
+.demo-stats{display:flex;flex-wrap:wrap;gap:10px 24px;padding:10px 12px;margin-top:10px;background:var(--inset);border:1px solid #262932;border-radius:8px}
+.demo-stats div{font-size:13px;color:var(--soft)}
+.demo-stats span{display:block}
+.demo-stats b{display:block;font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+.demo-sub{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.demo-sub h4{margin:0 0 8px;font-size:15px;color:var(--ink)}
+.dip-compare{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px;padding:12px 14px;margin-top:10px;background:var(--inset);border:1px solid #262932;border-radius:8px}
+.dip-star-box{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--soft)}
+.dip-orb{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffffff,#ffe29f 55%,#ff9e58 88%,transparent);box-shadow:0 0 18px rgba(255,214,125,.55);flex:0 0 auto;transition:opacity .12s ease}
+
 .more{font-size:15px;color:var(--soft)}.more span{display:block}
-button{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 16px;margin:10px 8px 0 0;cursor:pointer}
-button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button{font:inherit;font-size:15px;color:var(--ink);background:var(--inset);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{border-color:#687082}
+button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:500}
 .numbers{display:flex;flex-wrap:wrap;gap:8px 44px;margin:20px 0}.numbers div{font-size:15px;line-height:1.35;color:var(--soft);max-width:19ch}.numbers b{display:block;font-size:34px;line-height:1.2;color:var(--ink)}
 table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;font-weight:400;padding:5px 0;color:var(--soft)}th{width:44%}td:last-child{width:3.2em;text-align:right;color:var(--ink)}
 .bar{height:12px;border-radius:0 4px 4px 0;background:var(--known)}
-@media(max-width:960px){.page{grid-template-columns:minmax(0,1fr);gap:40px}.page nav{position:static;max-height:none;border-block:1px solid var(--line);padding:18px 0}.page nav a{padding:10px 0}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media(max-width:960px){.page{grid-template-columns:minmax(0,1fr);gap:36px}nav.toc{position:static;max-height:none;border-block:1px solid var(--line);padding:16px 0}nav.toc a{padding:9px 0}}
+@media(max-width:600px){.ov-grid{grid-template-columns:1fr}.demo{padding:14px}.overview{padding:16px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.dip-orb{transition:none}}
 </style></head><body>
 <header><!--NAV-->
 <h1>How we search</h1>
-<p>Space telescopes put their measurements online for everyone. We write software that goes through them for things that are rare or seldom looked for: icy bodies far beyond Neptune, stars that change, and planets that drift through space without a sun.</p>
-<p>This page explains each step without assuming that you know any astronomy. Every finding links to the steps it used.</p></header>
+<p>Space telescopes and ground surveys put their measurements online for everyone. We write software that searches public archives for things that are rare or seldom looked for: icy bodies far beyond Neptune, eclipsing star pairs, and planets that drift through space without a sun.</p>
+<p>This page explains each method from first principles using real measurements and interactive simulations, without hiding the real science. Every finding links directly to the steps it used, and you can look up any term in the <a href="glossary.html">Glossary</a>.</p></header>
 <div class="page">
-<nav aria-label="On this page">MENU</nav>
+<nav class="toc" aria-label="On this page">MENU</nav>
 <main>
+
+<div class="overview" aria-label="Pipeline overview">
+  <div class="overview-head">
+    <h2 class="ov-title">Start here: from raw pixels to candidate</h2>
+    <span>Jump to any stage</span>
+  </div>
+  <div class="ov-grid">
+    <div class="ov-card span2">
+      <span class="ov-tag blue">1 · Public archives</span>
+      <p>Start with open data from space telescopes (Roman, Gaia, JWST, Hubble) and ground cameras (DECam, ZTF, Rubin) — either compact source lists or full calibrated images.</p>
+      <div class="ov-links"><a href="#data">Public data</a><a href="#source-lists">Source lists</a></div>
+    </div>
+    <div class="ov-card">
+      <span class="ov-tag">2A · Moving bodies</span>
+      <p>Drop fixed stars, join moving trails across nights, measure distance from 5-day parallax, and stack decade-old archive images to lock down orbits.</p>
+      <div class="ov-links"><a href="#moving">Filter</a><a href="#linking">Link dots</a><a href="#distance">Parallax</a><a href="#older-images">Precovery</a></div>
+    </div>
+    <div class="ov-card">
+      <span class="ov-tag">2B · Changing stars</span>
+      <p>Subtract a clean reference image, fold multi-visit light curves onto one cycle, diagnose eclipsing binary shapes, and separate microlensing from flares.</p>
+      <div class="ov-links"><a href="#difference">Difference</a><a href="#light-curves">Period fold</a><a href="#eclipsing-binaries">Binaries</a><a href="#lensing">Lensing</a></div>
+    </div>
+    <div class="ov-card">
+      <span class="ov-tag blue">3 · Reading the numbers</span>
+      <p>Translate backward logarithmic magnitudes into brightness ratios and percentage dips, and see why short-arc uncertainties use three times the formal error.</p>
+      <div class="ov-links"><a href="#magnitudes">Magnitudes &amp; dips</a><a href="#uncertainty">Errors &amp; SNR</a></div>
+    </div>
+    <div class="ov-card">
+      <span class="ov-tag green">4 · Verification checks</span>
+      <p>Shuffle timestamps to measure luck, plant fakes to test sensitivity, recover known objects blind, check unused nights, and publish honest candidates.</p>
+      <div class="ov-links"><a href="#chance">Null tests</a><a href="#planted">Planted fakes</a><a href="#unused">Unused images</a><a href="#candidates">Candidates</a></div>
+    </div>
+  </div>
+</div>
 
 <h2>What we start from</h2>
 
 <section id="data"><h3>Telescope data that anyone can download</h3>
-<p>We don't own a telescope. We use the public archives of two in space. <b>Roman</b>, NASA's new infrared telescope, takes sharp, very wide pictures of the same patches of sky over and over. <b>Gaia</b>, from the European Space Agency, measured the brightness of more than two billion stars again and again until early 2020.</p>
-<p>Both were built with other questions in mind. That leaves room to go back to the same data and ask new ones.</p>
+<p>We do not own a telescope. We use public archives open to everyone. <b>Roman</b>, NASA's wide-field infrared telescope orbiting near Sun-Earth L2 (about 1.5 million kilometers beyond Earth), takes sharp, wide pictures of the same sky fields repeatedly across 18 detectors. <b>Gaia</b> measured the brightness of over two billion stars again and again (the public data so far run to early 2020), and ground cameras like the Dark Energy Camera (DECam) have archived deep southern-sky images going back more than a decade.</p>
+<p>Each survey was designed around a primary mission, which leaves vast room to revisit the same calibrated data and ask new questions across multiple telescopes and wavelengths.</p>
 USED
 <p class="more"><a href="DOCS/dataset-opportunities.md">Technical notes on the data</a></p></section>
 
 <section id="source-lists"><h3>Lists instead of pictures</h3>
-<p>For every Roman picture, the archive also publishes a list of each point of light in it, with its place and brightness. A list is about 70 times smaller than its picture.</p>
-<p>So we search the lists first, and download pictures only for the few places that turn out to be interesting. The 20,778 pictures of our first field came down to 138 million lines, which one computer can handle in minutes.</p>
+<p>For every Roman picture, the archive also publishes a source list of every detected point of light, recording its sky coordinates (right ascension and declination), brightness, and quality flags. A source list is roughly 70 to 100 times smaller than its pixel image.</p>
+<p>So we search the lists first, and download full pictures only for the handful of places that pass our tests. The 20,778 images of our first deep field came down to 138 million catalog lines (65 GB instead of 6.6 TB), which one computer can screen in minutes.</p>
 USED
 <p class="more"><a href="DOCS/slow-movers.md">Technical notes on this search</a></p></section>
 
 <h2>Finding things that move</h2>
-<p class="lead">Used for the slow movers, most of them beyond Neptune.</p>
+<p class="lead">Used for slow movers in the outer solar system — mostly icy Kuiper Belt and scattered disk bodies beyond Neptune.</p>
 
 <section id="moving"><h3>Whatever stays put goes</h3>
-<p>Stars and galaxies are so far away that they look fixed from one day to the next. Bodies of our own solar system are close enough to creep across them. So we remove every point of light that shows up again at the same place more than about an hour later.</p>
-<p>Of 138 million, 868,000 are left. Most of those are not moving bodies either. They are flaws, faint stars that were caught only once, and hits by particles from space.</p>
+<p>Stars and distant galaxies are so far away that they appear fixed from one day to the next. Bodies in our own solar system are close enough to creep steadily across them. So we remove every point of light that shows up again at the same coordinates more than about an hour later.</p>
+<p>Of 138 million measured points, 868,000 are left. Most of those are not moving bodies either — they are detector flaws, faint stars caught just once, and cosmic-ray hits.</p>
 <figure><img src="roman-xmm-lss-unlisted/blink-RXL0217.webp" width="720" height="403" loading="lazy" alt="Three Roman pictures of the same stars and galaxies, shown in turn. One faint dot, circled, is at a different place in each.">
-<figcaption>Real pictures of one of our candidates, RXL0217. Everything stays where it is, except the faint dot in the circle.</figcaption></figure>
+<figcaption>Real pictures of one of our candidates, RXL0217. Every star and galaxy stays put, except the faint moving body inside the circle.</figcaption></figure>
 USED
 <p class="more"><a href="DOCS/slow-movers.md">Technical notes on this search</a></p></section>
 
 <section id="linking"><h3>Joining the dots</h3>
-<p>One dot alone says nothing. But a real body leaves a trail of them, and it has to move the way the Sun's gravity allows. The software takes two dots, works out which path would connect them, and checks whether other dots lie on that path at the right times. We ask for at least six.</p>
-<p>In our first field, that turned 868,000 leftover dots into 232 slow movers.</p>
-<figure id="toy" hidden><svg viewBox="0 0 420 230" role="img" aria-label="Scattered dots in six shades, one shade for each night"></svg>
-<button id="show" aria-pressed="false">Show the body</button><button id="mix" aria-pressed="false">Shuffle the nights</button>
-<figcaption id="toysays" aria-live="polite"></figcaption></figure>
+<p>One stray dot says nothing. A real solar system body leaves a trail of sightings across nights, moving smoothly as the Sun's gravity dictates. Our software pairs two sightings, computes the family of orbits connecting them, and checks whether at least four more sightings lie along that path at the exact expected times.</p>
+<p>In our first XMM-LSS field, that turned 868,000 leftover dots into 232 slow movers.</p>
+<figure id="toy" class="demo" hidden>
+  <div class="demo-head"><p class="demo-title">Joining the dots: finding one trail among random noise</p><span class="badge sim">Simulation</span></div>
+  <svg viewBox="0 0 420 230" role="img" aria-label="Scattered dots in six shades, one shade for each night"></svg>
+  <div class="demo-controls">
+    <div class="btn-row">
+      <button type="button" id="show" aria-pressed="false">Show the body</button>
+      <button type="button" id="mix" aria-pressed="false">Shuffle the nights</button>
+    </div>
+  </div>
+  <figcaption id="toysays" aria-live="polite"></figcaption>
+</figure>
 USED
 <p class="more"><a href="DOCS/correlation.md">Technical notes on linking</a></p></section>
 
 <section id="distance"><h3>Near things seem to move faster</h3>
-<p>Hold up a finger and look at it with one eye, then with the other. It jumps against the wall behind it, and it jumps less when you stretch out your arm.</p>
-<p>Roman does the same with its whole path. It travels around the Sun together with the Earth, about 13 million kilometers in five days, and sees nearby bodies shift against the stars. The size of the shift gives the distance.</p>
-<figure>SCATTER
-<figcaption>Real measurements: each dot is one of our 232 slow movers. One au is the distance from the Earth to the Sun, and Neptune is at 30. For scale, the full Moon is about 1,900 arcseconds wide.</figcaption></figure>
-<p>A few days are enough for the distance, but not for the orbit. Whether a body goes around in a circle or on a long, stretched path shows only after months or years. That is why we draw no orbits for new candidates.</p>
+<p>Hold up a finger and look at it with one eye, then the other. It jumps against the wall behind it — and it jumps less when you stretch out your arm. That geometric shift is called <b>parallax</b>.</p>
+<p>Roman does the same thing on a planetary scale. Traveling around the Sun near Earth at Sun-Earth L2, it sweeps roughly 13 million kilometers sideways in five days. Against distant fixed stars, a nearby asteroid streaks rapidly across the camera while an icy body far beyond Neptune barely creeps. Measuring that shift pins down the distance to about 1% in just a few days.</p>
+
+<figure id="demo-parallax" class="demo">
+  <div class="demo-head"><p class="demo-title">Parallax &amp; distance simulator</p><span class="badge sim">Simulation</span></div>
+  <canvas id="par-canvas" role="img" aria-label="Interactive diagram showing Earth and Roman moving over five days and the resulting apparent shift of a foreground solar system body against fixed background stars"></canvas>
+  <div class="demo-controls">
+    <div class="btn-row">
+      <button type="button" data-par-au="3" aria-pressed="false">Main belt (3 au)</button>
+      <button type="button" data-par-au="30" aria-pressed="false">Neptune (30 au)</button>
+      <button type="button" data-par-au="40" aria-pressed="true">Kuiper Belt (40 au)</button>
+      <button type="button" data-par-au="90" aria-pressed="false">Outer disk (90 au)</button>
+      <button type="button" id="par-play" aria-pressed="false">Play 5 days</button>
+    </div>
+    <div class="slider-grid">
+      <div class="slider-field">
+        <label for="par-dist">Distance from the Sun <output id="par-dist-out">40 au</output></label>
+        <input id="par-dist" type="range" min="3" max="90" step="0.5" value="40">
+      </div>
+      <div class="slider-field">
+        <label for="par-day">Elapsed observation time <output id="par-day-out">Day 5.0 of 5</output></label>
+        <input id="par-day" type="range" min="0" max="5" step="0.05" value="5">
+      </div>
+    </div>
+  </div>
+  <div id="par-stats" class="demo-stats" aria-live="polite"></div>
+  <figcaption>Simulation (head-on opposition geometry). Viewing at an oblique angle — as Roman did in December 2026 — reduces the apparent shift by roughly half, which is why our real 40 au bodies below move ~38 arcsec/day instead of ~77 arcsec/day.</figcaption>
+</figure>
+
+<figure class="demo">
+  <div class="demo-head"><p class="demo-title">Measured distance vs. daily sky motion for 232 slow movers</p><span class="badge real">Real data</span></div>
+  SCATTER
+  <figcaption>Real measurements from Roman program 1400: each dot is one of our 232 slow movers. One au is the Earth–Sun distance (150 million km), and Neptune sits at 30 au. For scale, the full Moon is about 1,900 arcseconds wide.</figcaption>
+</figure>
+<p>Four or five days are enough to measure the current distance, yet not enough to tell whether the body travels on a near-circular ring or a long, stretched ellipse. <a href="#older-images">Looking back in older archive images</a> shows how a single detection from a decade earlier collapses that uncertainty fan into one sharp orbit.</p>
 USED
 <p class="more"><a href="DOCS/slow-movers.md">Technical notes on this search</a></p></section>
 
 <h2>Finding things that change</h2>
-<p class="lead">Used for variable stars, and for the hunt for planets without a sun.</p>
+<p class="lead">Used for eclipsing binaries and variable stars in crowded galaxies, and for hunting free-floating planets via microlensing.</p>
 
 <section id="difference"><h3>Subtracting one picture from another</h3>
-<p>Some patches of sky hold so many stars that nobody could spot one of them changing. So we combine many pictures into one reference, and subtract it from each single picture. Everything that stayed the same cancels out. What is left has changed.</p>
+<p>In a dense galaxy like the Large Magellanic Cloud, a single Roman detector holds more than 350,000 crowded stars — far too packed to spot one star changing by eye. So we combine many exposures into a clean reference image and subtract it from each individual frame. Every steady star cancels out to neutral gray; whatever got brighter turns white, and whatever dimmed turns black.</p>
 <figure><img src="roman-lmc-variable/blink-LMC-160930382053599.webp" width="720" height="592" loading="lazy" alt="On the left a crowded field of stars, on the right the same field after subtraction, almost empty except for one star. Below, the brightness of that star over 21 hours.">
-<figcaption>Real pictures. Left: the stars as Roman saw them. Right: what is left after subtracting. White means brighter than usual, black means fainter. Leftovers beside other bright stars are flaws of the method.</figcaption></figure>
+<figcaption>Real Roman pictures of a known eclipsing star in the Large Magellanic Cloud. Left: raw crowded field. Right: difference image (white = brighter, black = fainter). Leftovers beside bright neighbors are subtraction flaws, not real variable stars.</figcaption></figure>
+
+<figure id="demo-diff" class="demo">
+  <div class="demo-head"><p class="demo-title">Difference imaging &amp; artifact lab</p><span class="badge sim">Simulation</span></div>
+  <canvas id="diff-canvas" role="img" aria-label="Interactive synthetic crowded star field switching between single exposure, combined reference image, and subtracted difference image, with optional alignment dipole flaw"></canvas>
+  <div class="demo-controls">
+    <div class="btn-row">
+      <button type="button" data-diff-mode="single" aria-pressed="false">Single image</button>
+      <button type="button" data-diff-mode="ref" aria-pressed="false">Reference image</button>
+      <button type="button" data-diff-mode="diff" aria-pressed="true">Difference image</button>
+    </div>
+    <div class="slider-grid">
+      <div class="slider-field">
+        <label for="diff-blend">Reference subtraction <output id="diff-blend-out">100% subtracted</output></label>
+        <input id="diff-blend" type="range" min="0" max="100" step="1" value="100">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button type="button" data-diff-event="-1" aria-pressed="true">Star dims (&minus;45%)</button>
+      <button type="button" data-diff-event="1" aria-pressed="false">Star brightens (+45%)</button>
+      <button type="button" id="diff-flaw" aria-pressed="false">Add alignment / glare flaw</button>
+      <button type="button" id="diff-labels" aria-pressed="true">Show callouts</button>
+    </div>
+  </div>
+  <figcaption id="diff-says" aria-live="polite"></figcaption>
+</figure>
 USED
 <p class="more"><a href="DOCS/science.md">Technical notes on difference images</a></p></section>
 
 <section id="light-curves"><h3>Following the brightness</h3>
-<p>Plot how bright a star is in every picture and you get its <b>light curve</b>. Its shape tells you what may be going on. Two stars that circle each other dim every time one passes in front of the other. Other stars swell and shrink, and brighten in a steady rhythm.</p>
-<p>A pattern that repeats is easier to trust than something that happened once, because it can be checked again.</p>
+<p>Measuring a star's brightness in every exposure gives its <b>light curve</b>. When a star repeats its changes — like two stars orbiting and eclipsing each other every few hours — we test thousands of trial periods and <b>fold</b> all measurements onto a single repeating cycle (phase 0 to 1).</p>
+<p>Why do our Large Magellanic Cloud searches demand three separate visits spread over 20 days (November 9–10, November 17, and November 29–30)? One continuous 21-hour night spans only a few cycles, so slightly wrong periods still look smooth. Across 20 days, sixty or more orbits pass: even a two-minute error in the trial period throws the three visits clearly out of step — locking down the true period roughly 20 times more tightly and ruling out one-night glitches.</p>
+
+<figure id="demo-fold" class="demo">
+  <div class="demo-head"><p class="demo-title">Period folding &amp; multi-visit baseline lab</p><span class="badge sim">Simulation</span></div>
+  <canvas id="fold-canvas" role="img" aria-label="Interactive period folding plot with 20-day three-visit timeline above and phase-folded brightness points below"></canvas>
+  <div class="demo-controls">
+    <div class="btn-row">
+      <button type="button" data-fold-visits="three" aria-pressed="true">All 3 visits (20 days)</button>
+      <button type="button" data-fold-visits="one" aria-pressed="false">1 night only (21 hours)</button>
+    </div>
+    <div class="btn-row">
+      <button type="button" data-fold-p="7.400" aria-pressed="true">True period (7.400 h)</button>
+      <button type="button" data-fold-p="7.360" aria-pressed="false">Slight mismatch (7.360 h)</button>
+      <button type="button" data-fold-p="3.700" aria-pressed="false">Half period (3.700 h)</button>
+      <button type="button" data-fold-p="6.950" aria-pressed="false">Wrong period (6.950 h)</button>
+    </div>
+    <div class="slider-grid">
+      <div class="slider-field">
+        <label for="fold-period">Trial period <output id="fold-period-out">7.400 hours</output></label>
+        <input id="fold-period" type="range" min="3.500" max="8.200" step="0.005" value="7.400">
+      </div>
+    </div>
+  </div>
+  <div id="fold-stats" class="demo-stats" aria-live="polite"></div>
+  <figcaption id="fold-says" aria-live="polite"></figcaption>
+</figure>
 USED
 <p class="more"><a href="DOCS/science.md">Technical notes on searching for periods</a></p></section>
 
+<section id="eclipsing-binaries"><h3>How two orbiting stars shape a light curve</h3>
+<p>Over a hundred of our faint Large Magellanic Cloud candidates fall into three unmistakable light-curve families — all explained by two stars circling each other almost edge-on to our line of sight:</p>
+<p><b>Very close (contact) pairs</b> orbit so tightly (in 5 to 9 hours) that gravity pulls both stars into teardrop shapes; their brightness rises and falls smoothly with no flat plateau. <b>Unequal-dip pairs</b> have one hotter star and one cooler companion, creating a deep primary dip when the cooler star blocks the hotter one and a shallower secondary dip half an orbit later. <b>Separated pairs</b> have plenty of room between the stars, staying flat and steady except during brief, sharp eclipses.</p>
+
+<figure id="demo-binary" class="demo">
+  <div class="demo-head"><p class="demo-title">Eclipsing binary star simulator</p><span class="badge sim">Simulation</span></div>
+  <canvas id="bin-canvas" role="img" aria-label="Animated view of two orbiting stars alongside their synchronized brightness light curve"></canvas>
+  <div class="demo-controls">
+    <div class="btn-row">
+      <button type="button" data-bin-preset="contact" aria-pressed="true">Contact pair</button>
+      <button type="button" data-bin-preset="unequal" aria-pressed="false">Unequal dips</button>
+      <button type="button" data-bin-preset="separated" aria-pressed="false">Separated pair</button>
+      <button type="button" id="bin-play" aria-pressed="true">Pause orbit</button>
+    </div>
+    <div class="slider-grid">
+      <div class="slider-field">
+        <label for="bin-sep">Separation <output id="bin-sep-out">Touching (1.08)</output></label>
+        <input id="bin-sep" type="range" min="1.05" max="3.00" step="0.02" value="1.08">
+      </div>
+      <div class="slider-field">
+        <label for="bin-temp">Companion temperature <output id="bin-temp-out">96% of primary</output></label>
+        <input id="bin-temp" type="range" min="0.55" max="1.00" step="0.01" value="0.96">
+      </div>
+      <div class="slider-field">
+        <label for="bin-inc">Orbital tilt (inclination) <output id="bin-inc-out">77°</output></label>
+        <input id="bin-inc" type="range" min="55" max="90" step="1" value="77">
+      </div>
+      <div class="slider-field">
+        <label for="bin-phase">Manual orbit phase <output>Scrub</output></label>
+        <input id="bin-phase" type="range" min="0" max="1" step="0.005" value="0.12">
+      </div>
+    </div>
+  </div>
+  <figcaption id="bin-says" aria-live="polite"></figcaption>
+</figure>
+<p class="more">See these three groups in real Roman data: <a href="roman-lmc-eighteen/index.html">Eighteen faint stars</a>, <a href="roman-lmc-fortytwo/index.html">Forty-two more faint stars</a>, and <a href="roman-lmc-forty/index.html">Forty faint pairs of stars</a>.</p></section>
+
 <section id="one-time"><h3>Things that happen only once</h3>
-<p>Some of the rarest events happen once and are over: something passes in front of a star, or a star flares up. They are hard to find because faults in the measurement look just the same. In a trial with Gaia, we checked 732 deep dips against the raw data. For 723 of them, the star had not lost the light.</p>
-<p>So a filter questions every alarm. Did Gaia's separate color detectors see the change too? Did many stars change at the same moment, which points to the telescope? In our tests, fewer than 1 in 100 alarms passed, and at least one in six of those was still a coincidence.</p>
+<p>Some of the rarest events happen once and never repeat: a free-floating planet passing in front of a background star, or a star erupting in a sudden flare. They are hard to trust because measurement glitches look almost identical. In a Gaia pilot test, we checked 732 deep one-time dips against raw spacecraft records — in 723 of them, the star had not actually dimmed.</p>
+<p>So a strict filter interrogates every alarm: did separate color detectors see the same change? Did neighboring stars jump at the exact same moment, pointing to a telescope glitch? In our tests, fewer than 1 in 100 alarms passed, and at least one in six of those survivors was still a coincidence.</p>
 USED
 <p class="more"><a href="DOCS/event-filter.md">Technical notes on the filter</a></p></section>
 
 <section id="lensing"><h3>Planets without a sun</h3>
-<p>Some planets drift through space alone. They give off almost no light, so we can't see them directly. But their gravity bends light. When such a planet passes exactly in front of a distant star, it works like a magnifying glass: the star gets brighter for some hours up to a day or two, and then goes back to normal.</p>
-<figure>LENS<figcaption>A drawing, not to scale. The light is bent far less than this.</figcaption></figure>
-<p>This is called microlensing. Stars also flare up by themselves, so we compare the shapes. A passing planet gives an even rise and fall. A flare shoots up and fades slowly.</p>
-<figure>CURVES<figcaption>Drawings of the typical shapes, not measurements.</figcaption></figure>
-<p>If two telescopes far apart watch the same event, they see it peak at slightly different times, and that reveals how heavy the planet is. We compared Gaia with telescopes on the ground for this and have found no planet so far.</p>
+<p>Some planets drift freely through space without orbiting any star. They emit almost no visible or infrared light, so telescopes cannot photograph them directly. Instead, their gravity bends passing starlight like a magnifying glass: when a lone planet crosses almost directly in front of a distant background star, the star splits into distorted arcs around the planet's <b>Einstein ring</b> and brightens smoothly for hours to a couple of days before returning to normal.</p>
+<figure class="demo">
+  <div class="demo-head"><p class="demo-title">Light-bending geometry of gravitational microlensing</p><span class="badge sim">Diagram</span></div>
+  <!--LENS-->
+  <figcaption>Schematic diagram, not to scale. Gravity bends light by tiny fractions of an arcsecond — far smaller than drawn here — but enough to boost a distant star's total brightness dramatically.</figcaption>
+</figure>
+<p>This effect is called <b>gravitational microlensing</b>. Because ordinary stars also brighten suddenly during magnetic <b>stellar flares</b>, we fit both shapes to the light curve: a point-mass lens follows the exact symmetric Paczyński magnification curve <i>A</i>(<i>u</i>) = (<i>u</i><sup>2</sup> + 2) / (<i>u</i>&radic;(<i>u</i><sup>2</sup> + 4)), rising and falling evenly, whereas a flare shoots up sharply and decays slowly. Watching the same event from two separated telescopes (such as a space telescope and a ground observatory) adds a slight shift in peak time and height — microlensing parallax — which helps weigh the invisible planet.</p>
+
+<figure id="demo-lensing" class="demo">
+  <div class="demo-head"><p class="demo-title">Microlensing vs. stellar flare &amp; two-telescope parallax</p><span class="badge sim">Simulation</span></div>
+  <canvas id="lens-canvas" role="img" aria-label="Interactive gravitational microlensing sky view showing lensed star arcs around an Einstein ring next to the exact Paczynski curve compared against an asymmetric stellar flare"></canvas>
+  <div class="demo-controls">
+    <div class="btn-row">
+      <button type="button" id="lens-play" aria-pressed="false">Play pass</button>
+      <button type="button" id="lens-flare" aria-pressed="true">Compare stellar flare</button>
+      <button type="button" id="lens-para" aria-pressed="false">Show 2nd telescope (parallax)</button>
+    </div>
+    <div class="slider-grid">
+      <div class="slider-field">
+        <label for="lens-u0">Closest alignment (u₀) <output id="lens-u0-out">u₀ = 0.35 θₑ</output></label>
+        <input id="lens-u0" type="range" min="0.15" max="1.50" step="0.01" value="0.35">
+      </div>
+      <div class="slider-field">
+        <label for="lens-t">Time around peak <output id="lens-t-out">+0.00 tₑ</output></label>
+        <input id="lens-t" type="range" min="-2.5" max="2.5" step="0.05" value="0">
+      </div>
+    </div>
+  </div>
+  <div id="lens-stats" class="demo-stats" aria-live="polite"></div>
+  <figcaption>Simulation using the exact point-lens Paczyński formula and a fast-rise, slow-decay flare template. Tighter alignment (smaller u₀) stretches the two lensed arcs nearly into a closed Einstein ring and drives a higher symmetric peak.</figcaption>
+</figure>
+<p>We have compared Gaia with ground telescopes for two-telescope microlensing events and have found no free-floating planet so far.</p>
 USED
 <p class="more"><a href="DOCS/microlensing.md">Technical notes on microlensing</a> and on <a href="DOCS/two-telescopes.md">two telescopes</a></p></section>
 
+<h2>Reading the numbers</h2>
+<p class="lead">Two conventions appear on almost every page of this site: how astronomers measure brightness, and what error bars really mean.</p>
+
+<section id="magnitudes"><h3>Brightness, magnitudes, and percentage dips</h3>
+<p>Astronomers measure brightness in <b>magnitudes</b>, a scale that runs backward and logarithmically: larger numbers mean fainter objects, every step of <b>5 magnitudes equals exactly 100× fainter</b>, and every <b>1 magnitude equals about 2.512×</b>. That lets one compact scale span everything from the Sun (−26.7) to our faintest Roman Kuiper Belt candidates near magnitude 26.5 — more than a hundred million times fainter than the faintest star visible to human eyes (magnitude 6).</p>
+<p>For eclipsing binary stars, our pages usually report <b>percentage dips</b> (such as 16% to 63% loss of light) because percentages are immediately intuitive. The two scales convert directly: a 50% dip equals a magnitude shift of Δm = +0.75 mag, while a Jupiter-size planet blocking 1% of a Sun-like star changes magnitude by just +0.011 mag.</p>
+
+<figure id="demo-mag" class="demo">
+  <div class="demo-head"><p class="demo-title">Magnitude &amp; brightness ratio explorer</p><span class="badge ref">Reference scale</span></div>
+  <canvas id="mag-canvas" role="img" aria-label="Logarithmic apparent magnitude ladder from the Sun at minus 26.7 to Roman space telescope limits at plus 27"></canvas>
+  <div class="demo-controls">
+    <div class="btn-row">
+      <button type="button" data-mag="-26.7" aria-pressed="false">Sun (&minus;26.7)</button>
+      <button type="button" data-mag="-12.7" aria-pressed="false">Full Moon (&minus;12.7)</button>
+      <button type="button" data-mag="6.0" aria-pressed="false">Naked eye (+6.0)</button>
+      <button type="button" data-mag="25.0" aria-pressed="false">DECam (+25.0)</button>
+      <button type="button" data-mag="26.5" aria-pressed="false">Roman movers (+26.5)</button>
+    </div>
+    <div class="slider-grid">
+      <div class="slider-field">
+        <label for="mag-val">Apparent magnitude <output id="mag-val-out">+26.0 mag</output></label>
+        <input id="mag-val" type="range" min="-26.7" max="27.0" step="0.1" value="26.0">
+      </div>
+    </div>
+  </div>
+  <div id="mag-stats" class="demo-stats" aria-live="polite"></div>
+
+  <div class="demo-sub">
+    <h4>Convert a light-curve dip (%) to magnitude change (&Delta;m)</h4>
+    <div class="btn-row">
+      <button type="button" data-dip="1" aria-pressed="false">Jupiter transit (1%)</button>
+      <button type="button" data-dip="16" aria-pressed="false">Shallow LMC pair (16%)</button>
+      <button type="button" data-dip="35" aria-pressed="true">Typical LMC pair (35%)</button>
+      <button type="button" data-dip="63" aria-pressed="false">Deepest LMC pair (63%)</button>
+    </div>
+    <div class="slider-grid" style="margin-top:10px">
+      <div class="slider-field">
+        <label for="dip-val">Eclipse depth <output id="dip-val-out">35% dip</output></label>
+        <input id="dip-val" type="range" min="1" max="75" step="1" value="35">
+      </div>
+    </div>
+    <div class="dip-compare">
+      <div class="dip-star-box"><div id="dip-star-normal" class="dip-orb" aria-hidden="true"></div><span>Normal brightness (100%)</span></div>
+      <div class="dip-star-box"><div id="dip-star-dim" class="dip-orb" aria-hidden="true"></div><span>At bottom of dip</span></div>
+    </div>
+    <div id="dip-stats" class="demo-stats" aria-live="polite"></div>
+  </div>
+  <figcaption>Exact Pogson magnitude scale (&Delta;m = &minus;2.5 log₁₀(flux ratio)). See how Roman's sensitivity drops steeply past magnitude 26.5 in <a href="#planted">Planted fakes</a> below.</figcaption>
+</figure>
+</section>
+
+<section id="uncertainty"><h3>Error bars, "three times the formal error", and orbit fans</h3>
+<p>Every measurement has uncertainty. A <b>formal error</b> (1σ) estimates random measurement noise alone — assuming the telescope, star positions, and simplified two-body math have zero subtle systematic biases. In real astronomy, formal errors almost always underestimate true scatter.</p>
+<p>We checked this directly on <b>seven real bodies</b> whose short-arc Roman distances can be compared against true multi-year orbits (four known bodies plus RXL0158, RXL0182, and RXL0204). Their real offsets averaged 1.8 times the formal error (RMS), and 1× formal error missed four of the seven! Multiplying by three covered all seven — which is why our finding pages quote <b>three times the formal error</b> on short-arc distances.</p>
+
+<figure id="demo-uncertainty" class="demo">
+  <div class="demo-head"><p class="demo-title">Why we quote 3&times; the formal error (7 real bodies)</p><span class="badge real">Real data</span></div>
+  <canvas id="unc-cal-canvas" role="img" aria-label="Horizontal comparison of seven real distant bodies showing how many fall inside 1x, 2x, and 3x formal error bands"></canvas>
+  <div class="demo-controls">
+    <div class="btn-row">
+      <button type="button" data-unc-mult="1" aria-pressed="true">1&times; formal error</button>
+      <button type="button" data-unc-mult="2" aria-pressed="false">2&times; formal error</button>
+      <button type="button" data-unc-mult="3" aria-pressed="false">3&times; formal error</button>
+    </div>
+  </div>
+  <figcaption id="unc-cal-says" aria-live="polite"></figcaption>
+
+  <div class="demo-sub">
+    <div class="demo-head"><p class="demo-title">Why orbit uncertainty forms a "bowtie" (1980–2060)</p><span class="badge real">Real data</span></div>
+    <canvas id="unc-fan-canvas" role="img" aria-label="Real orbit distance uncertainty from 1980 to 2060 showing the error pinching tight during observed years and expanding into the past and future"></canvas>
+    <div class="demo-controls">
+      <div class="btn-row">
+        <button type="button" data-unc-body="RXL0182" aria-pressed="true">RXL0182</button>
+        <button type="button" data-unc-body="RXL0158" aria-pressed="false">RXL0158</button>
+        <button type="button" data-unc-body="RXL0204" aria-pressed="false">RXL0204</button>
+      </div>
+      <div class="slider-grid">
+        <div class="slider-field">
+          <label for="unc-year">Inspect year <output id="unc-year-out">2026</output></label>
+          <input id="unc-year" type="range" min="1980" max="2060" step="1" value="2026">
+        </div>
+      </div>
+    </div>
+    <figcaption id="unc-fan-says" aria-live="polite"></figcaption>
+  </div>
+
+  <div class="demo-sub">
+    <div class="demo-head"><p class="demo-title">What signal-to-noise ratio (SNR) looks like on pixels</p><span class="badge sim">Simulation</span></div>
+    <canvas id="unc-snr-canvas" role="img" aria-label="Four synthetic pixel cutouts comparing a faint point source at signal-to-noise ratios of 1.5, 3, 5, and 10"></canvas>
+    <figcaption>Simulation. SNR measures how many times brighter a dot stands above random pixel noise. At SNR 1.5 a real body vanishes; by SNR 5 (our stacked threshold) it emerges clearly, and by SNR 10 it is unmistakable.</figcaption>
+  </div>
+</figure>
+<p class="more">Real orbit uncertainty graphs appear live beside the 3D map on <a href="roman-xmm-lss-unlisted/index.html#RXL0182">our unlisted movers page</a> and <a href="roman-xmm-lss-known/index.html">our known objects page</a>. Full calibration numbers are in <a href="DOCS/visuals.md">visuals.md</a>.</p></section>
+
 <h2>Trying to prove ourselves wrong</h2>
-<p class="lead">Search enough data and something will always look interesting. These checks sort out luck and mistakes.</p>
+<p class="lead">Search enough data and something will always look interesting. These checks separate real astrophysics from luck and instrument flaws.</p>
 
 <section id="chance"><h3>Shuffled data, to see what luck can do</h3>
-<p>With hundreds of thousands of dots, some could line up by accident. To find out how often, we shuffle the times of the dots and run the same search again. No real body survives that, so whatever the search still finds is luck.</p>
+<p>With hundreds of thousands of leftover dots, some could line up by pure accident. To measure how often, we shuffle the timestamps of the dots and run the exact same linker again. No real body survives scrambled times, so anything the search still finds is luck.</p>
 <div class="numbers"><div><b>232</b>slow movers in the real data</div><div><b>0</b>in five searches of shuffled data</div></div>
 USED
 <p class="more"><a href="DOCS/slow-movers.md">Technical notes on this search</a></p></section>
 
 <section id="planted"><h3>Planted fakes, to see what we miss</h3>
-<p>A search that finds nothing may just be a bad search. So we put artificial stars into real pictures, run everything as usual, and count how many come back.</p>
-<figure><table><caption hidden>Share of artificial bodies found, by brightness</caption>
-<tr><th>Brightest, up to 26</th><td><div class="bar" style="width:99%"></div></td><td>99%</td></tr>
-<tr><th>26 to 26.25</th><td><div class="bar" style="width:98%"></div></td><td>98%</td></tr>
-<tr><th>26.25 to 26.5</th><td><div class="bar" style="width:97%"></div></td><td>97%</td></tr>
-<tr><th>26.5 to 26.75</th><td><div class="bar" style="width:48%"></div></td><td>48%</td></tr>
-<tr><th>Faintest, 26.75 to 27</th><td><div class="bar" style="width:9%"></div></td><td>9%</td></tr></table>
-<figcaption>Share of artificial bodies that our search for slow movers found, for bodies 30 to 60 au away. The numbers on the left are magnitudes, where larger means fainter. Magnitude 26 is about a hundred million times fainter than the faintest star you can see by eye.</figcaption></figure>
+<p>A search that finds nothing might simply be broken. So we inject artificial bodies of known brightness directly into real telescope images, run the exact same pipeline, and count what fraction come back.</p>
+<figure class="demo">
+  <div class="demo-head"><p class="demo-title">Recovery rate of planted fake bodies by magnitude</p><span class="badge real">Real data</span></div>
+  <table><caption hidden>Share of artificial bodies found, by brightness</caption>
+  <tr><th>Brightest, up to 26</th><td><div class="bar" style="width:99%"></div></td><td>99%</td></tr>
+  <tr><th>26 to 26.25</th><td><div class="bar" style="width:98%"></div></td><td>98%</td></tr>
+  <tr><th>26.25 to 26.5</th><td><div class="bar" style="width:97%"></div></td><td>97%</td></tr>
+  <tr><th>26.5 to 26.75</th><td><div class="bar" style="width:48%"></div></td><td>48%</td></tr>
+  <tr><th>Faintest, 26.75 to 27</th><td><div class="bar" style="width:9%"></div></td><td>9%</td></tr></table>
+  <figcaption>Real injection-recovery test for our slow-mover search at 30 to 60 au. Larger magnitudes mean fainter bodies (see <a href="#magnitudes">Magnitudes &amp; dips</a>). Magnitude 26 is 100 million times fainter than the faintest star visible by eye.</figcaption>
+</figure>
 <p class="more"><a href="DOCS/slow-movers.md">Technical notes on this test</a></p></section>
 
 <section id="known"><h3>Finding known objects without being told</h3>
-<p>We don't tell the search what is already known. Afterwards we compare its results with the catalogs of known objects. If a known body turns up, at the right place and with the right motion, the search works. If one we should have seen is missing, something is wrong.</p>
-<p>That has already helped us once: our first full search lost every known object, because it threw out bright ones by mistake.</p>
+<p>We never tell the search what is already known. Afterwards we compare its detections with JPL and Minor Planet Center orbit catalogs. If known bodies turn up blind at the right position and motion, the pipeline works; if one we should have seen goes missing, something is broken.</p>
+<p>That blind check caught a major bug early on: our very first full run threw away every known object because it accidentally rejected bright detections.</p>
 USED
 <p class="more"><a href="DOCS/slow-movers.md">Technical notes on this test</a></p></section>
 
 <section id="unused"><h3>Pictures the search never saw</h3>
-<p>If something is real, we can predict what it did in pictures that played no part in finding it. Then we look. For a moving body, there should be light at the predicted place, and none at empty places beside it.</p>
-<p>The best test is another night. The dips of a real pair of stars come back on time weeks later, and a fault of one night does not.</p>
-<p>Sometimes the test can't decide, for example when a bright star is in the way. Then we say so and hold the candidate back.</p>
+<p>If a candidate is real, it lets us predict what should appear in images that played zero role in finding it. Then we look. For a moving body, light must appear at the predicted spot — and not at empty control spots beside it. For an eclipsing pair of stars, the dips must return on schedule weeks earlier or later, often on different detectors and rotated camera angles.</p>
+<p>When a bright neighbor's glare makes that blind test inconclusive (as with RXL0214), we say so openly and hold the candidate back.</p>
 USED
 <p class="more"><a href="https://github.com/pie-tras/astro-research/blob/main/findings/README.md">How this changes our ratings</a></p></section>
 
 <section id="older-images"><h3>Looking back in time</h3>
-<p>A few days of pictures tell us how far away a body is, but not where it goes. For that we need to see it years apart. So we look for it in old pictures that another telescope took for other reasons.</p>
-<p>It is too faint to see in any one of them. But if we knew its path, we could lay many old pictures on top of each other, each shifted so that the body stays in the middle. Its light adds up, and everything else blurs away. We don't know the path, so a computer tries every path that is still possible, about two million for one year.</p>
-<p>With that many tries, luck can look convincing. So we run the same search on patches of sky next to the path, where the body cannot be. Then we fix the best orbit, and only after that look at pictures from other years. If the body is there too, the orbit is right.</p>
-<div class="numbers"><div><b>4 days</b>of pictures of RXL0182 before</div><div><b>12 years</b>after</div><div><b>0</b>of 1,000 patches of empty sky did as well</div></div>
-<p>It worked a second time with RXL0158, which is fainter still and had only two days of pictures. It now has 13 years.</p>
-<p>Others did this first with bodies from the same field. RXL0204, one of ours, was traced back by Devanshi Singh.</p>
+<p>A 4-day arc from Roman pins down a distant body's current distance well, yet dozens of wildly different orbits — from nearly circular rings to giant stretched ellipses — all pass through those same four days. To collapse that orbit fan without waiting years for new telescope time, we hunt for the body in historical public archive images (<b>precovery</b>), such as Dark Energy Camera (DECam) frames taken back to 2013–2014.</p>
+<p>A magnitude-25 body is too faint to spot in any single archive exposure. So we use <b>shift-and-stack</b>: a computer shifts dozens of older exposures along a trial orbit so the moving body stays pinned to the exact center pixel while random noise averages down as 1/&radic;N and fixed stars smear away. Because a short arc allows roughly two million trial paths per year, we run the identical search on shifted empty skies and freeze the best fit before testing it on even older untouched years.</p>
+
+<figure id="demo-precovery" class="demo">
+  <div class="demo-head"><p class="demo-title">Short-arc orbit fan collapse: 4 days vs. 12-year precovery</p><span class="badge sim">Simulation</span></div>
+  <canvas id="prec-orbit-canvas" role="img" aria-label="Top-down outer solar system diagram showing 21 candidate orbits fanning out from a 4-day 2026 sighting and collapsing to one tight orbit when a 2014 DECam precovery is added"></canvas>
+  <div class="demo-controls">
+    <div class="btn-row">
+      <button type="button" data-prec-mode="short" aria-pressed="true">4 days of Roman only</button>
+      <button type="button" data-prec-mode="precovered" aria-pressed="false">+ 2014 DECam precovery</button>
+    </div>
+    <div class="slider-grid">
+      <div class="slider-field">
+        <label for="prec-year">Position in year <output id="prec-year-out">2014</output></label>
+        <input id="prec-year" type="range" min="2014" max="2040" step="1" value="2014">
+      </div>
+    </div>
+  </div>
+  <figcaption id="prec-orbit-says" aria-live="polite"></figcaption>
+
+  <div class="demo-sub">
+    <div class="demo-head"><p class="demo-title">How shift-and-stack pulls a faint body out of noise</p><span class="badge sim">Simulation</span></div>
+    <canvas id="prec-stack-canvas" role="img" aria-label="Side-by-side comparison of one noisy single frame where the body is invisible versus N frames shifted and stacked along the moving orbit where the body shines clearly"></canvas>
+    <div class="demo-controls">
+      <div class="btn-row">
+        <button type="button" data-prec-align="orbit" aria-pressed="true">Align on moving orbit</button>
+        <button type="button" data-prec-align="stars" aria-pressed="false">Align on fixed stars</button>
+      </div>
+      <div class="slider-grid">
+        <div class="slider-field">
+          <label for="prec-frames">Archive frames stacked <output id="prec-frames-out">25 frames</output></label>
+          <input id="prec-frames" type="range" min="1" max="36" step="1" value="25">
+        </div>
+      </div>
+    </div>
+    <figcaption id="prec-stack-says" aria-live="polite"></figcaption>
+  </div>
+</figure>
+
+<div class="numbers"><div><b>4 days</b>of pictures of RXL0182 before</div><div><b>12 years</b>after (back to 2014)</div><div><b>0</b>of 1,000 shifted skies scored as high</div></div>
+<p>The same pipeline worked a second time on RXL0158 — fainter still and with only two days of Roman sightings — extending its arc to 13 years back to 2013. Others pioneered this workflow on bodies from the same Roman field, and Devanshi Singh traced back RXL0204 to 2014 using Rubin alerts and DECam images.</p>
 USED
-<p class="more"><a href="DOCS/precovery.md">Technical notes on this search</a></p></section>
+<p class="more"><a href="DOCS/precovery.md">Technical notes on precovery</a></p></section>
 
 <section id="published"><h3>Did somebody else find it first?</h3>
-<p>The data is public, so others search it too. Before we call anything unlisted, we compare it with the catalogs and with the lists that other people have put online, for example on <a href="https://skydex.org">Skydex</a>, an open site for sky discoveries.</p>
-<p>Usually somebody was faster. Of our 232 slow movers, 4 were known objects and others had listed 217. That left 11.</p>
+<p>Because the telescope archives are public, other researchers search them too. Before calling anything unlisted, we cross-match against professional catalogs (JPL, the Minor Planet Center, OGLE, Gaia, Hubble, JWST, VMC, DECam) and open community listings on <a href="https://skydex.org">Skydex</a>, Zenodo, and Hugging Face.</p>
+<p>Usually someone beat us to it. Of our 232 slow movers in XMM-LSS, 4 were cataloged known objects and other teams had already listed 217 — leaving 11 unlisted candidates.</p>
 USED
 <p class="more"><a href="https://github.com/pie-tras/astro-research/blob/main/findings/README.md">All candidates, and which lists we compared</a></p></section>
 
 <section id="candidates"><h3>A candidate is not a discovery</h3>
-<p>What passes all of this is a <b>candidate</b>: something is very likely there, and we know of nobody who listed it before. It becomes a discovery when others confirm it with new observations, and for a body in the solar system, when its orbit is known.</p>
-<p>So we publish candidates together with the data and the code, so that anyone can check them and tell us where we are wrong.</p>
+<p>Everything that survives these checks is still called a <b>candidate</b>: strong evidence says something real is there and nobody had listed it when we checked, yet confirmation requires independent observations (and for solar system bodies, a verified multi-year orbit submitted to official catalogs).</p>
+<p>We publish every candidate alongside the data, software, and failure tests so anyone can audit our work, reproduce the result, or catch a mistake.</p>
 USED
 <p class="more"><a href="DOCS/science.md">How we decide that something is correct</a></p></section>
 </main></div>
-<script>
-// The drawing for "Joining the dots": a body among accidents.
-{
-const NIGHTS = ['#34587c', '#42719f', '#5089bf', '#6ea7d8', '#9cc7ea', '#d6ebfb'], NS = 'http://www.w3.org/2000/svg';
-const box = document.getElementById('toy'), svg = box.querySelector('svg'), show = document.getElementById('show'), mix = document.getElementById('mix');
-let seed = 11, on = false, mixed = false;
-const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-const add = (tag, at, text) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (text) e.textContent = text; svg.append(e); return e; };
-const body = NIGHTS.map((_, i) => [92 + i * 46, 168 - i * 21 - i * i * 0.6, i]), dots = [];
-while (dots.length < 84) { const x = 10 + random() * 400, y = 32 + random() * 188; if ([...dots, ...body].every(d => Math.hypot(d[0] - x, d[1] - y) > 13)) dots.push([x, y, Math.floor(random() * 6)]); }
-const order = [3, 0, 5, 1, 4, 2];
-function draw() {
-  svg.replaceChildren();
-  add('rect', { width: 420, height: 230, fill: '#171920' });
-  add('text', { x: 10, y: 19 }, 'First night'); NIGHTS.forEach((c, i) => add('circle', { cx: 88 + i * 15, cy: 15, r: 4.5, fill: c })); add('text', { x: 176, y: 19 }, 'Last night');
-  const now = body.map(([x, y, n]) => [x, y, mixed ? order[n] : n]), path = [...now].sort((a, b) => a[2] - b[2]);
-  if (on) add('polyline', { points: path.map(p => p[0] + ',' + p[1]).join(' '), fill: 'none', stroke: '#ff7a52', 'stroke-width': 2 });
-  for (const [x, y, n] of dots) add('circle', { cx: x, cy: y, r: 4.5, fill: NIGHTS[mixed ? (n * 5 + 2) % 6 : n], opacity: on ? .45 : 1 });
-  for (const [x, y, n] of now) { add('circle', { cx: x, cy: y, r: on ? 9 : 4.5, fill: NIGHTS[n], stroke: on ? '#ff7a52' : 'none', 'stroke-width': 2 }); if (on) add('text', { x, y: y + 4.5, 'text-anchor': 'middle', style: `font-weight:700;fill:${n < 2 ? '#fff' : '#0c0d10'}` }, n + 1); }
-  show.setAttribute('aria-pressed', on); mix.setAttribute('aria-pressed', mixed);
-  document.getElementById('toysays').textContent = 'A drawing, not real data. ' + (on ? mixed ? 'With the nights shuffled, the same six dots would jump back and forth. Nothing moves like that, so the search finds no body.' : 'Six dots lie on one path, one step further each night. All others are accidents.' : 'Each dot was seen on one night only. Six of them are the same body. Can you find it?');
-}
-show.onclick = () => { on = !on; draw(); }; mix.onclick = () => { mixed = !mixed; on = true; draw(); };
-box.hidden = false; draw();
-}
-</script>
+<!--ORBIT_ERROR_DATA-->
+<script src="methods_demos.js"></script>
 <script src="glossary.js"></script>
 </body></html>

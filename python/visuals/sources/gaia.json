@@ -1,0 +1,75 @@
+{
+ "id": "gaia",
+ "name": "ESA Gaia",
+ "short_name": "Gaia",
+ "kind": "space-telescope",
+ "operator": "European Space Agency (ESA)",
+ "location": "Sun-Earth L2 Lissajous orbit (~1.5 million km from Earth)",
+ "mirror_m": null,
+ "mirror_note": "Two rectangular 1.45 × 0.50 m primary mirrors pointing 106.5° apart",
+ "instrument": "Astrometric Field, BP/RP Photometers, and Radial Velocity Spectrometer",
+ "detectors": "106 CCDs totaling roughly 1 gigapixel (62 astrometric CCDs, 14 photometric CCDs, 12 spectroscopic CCDs, plus sky mappers and monitors)",
+ "pixel_scale_arcsec": 0.059,
+ "pixel_scale_note": "Rectangular astrometric pixels: 0.059\" along-scan × 0.177\" across-scan",
+ "fov_deg2": 0.98,
+ "fov_note": "Two 0.7° × 0.7° fields of view (~0.49 deg² each, ~0.98 deg² combined) projected onto one shared focal plane as the spacecraft spins every 6 hours",
+ "filters": [
+  {
+   "name": "G",
+   "min_um": 0.33,
+   "max_um": 1.05,
+   "center_um": 0.62,
+   "note": "Broad white-light astrometric and photometric band"
+  },
+  {
+   "name": "BP",
+   "min_um": 0.33,
+   "max_um": 0.68,
+   "center_um": 0.51,
+   "note": "Blue photometer low-resolution prism spectrum"
+  },
+  {
+   "name": "RP",
+   "min_um": 0.64,
+   "max_um": 1.05,
+   "center_um": 0.77,
+   "note": "Red photometer low-resolution prism spectrum"
+  }
+ ],
+ "orbit_note": "Operated in a Lissajous orbit around Sun-Earth L2 (~1.5 million km from Earth), continuously scanning the entire sky. Gaia Data Release 4 (released December 2, 2026) covers 66 months of observations from July 2014 to January 2020.",
+ "pointing_limits": "Spin axis kept at a 45° solar aspect angle from the Sun, sweeping the full sky repeatedly on a 6-hour spin and 63-day precession cycle.",
+ "archive": {
+  "name": "ESA Gaia Archive",
+  "url": "https://gea.esac.esa.int/archive/"
+ },
+ "official_links": [
+  {
+   "text": "Gaia Astrometric Instrument (ESA Cosmos)",
+   "url": "https://www.cosmos.esa.int/web/gaia/astrometric-instrument"
+  },
+  {
+   "text": "Gaia Photometric Instrument (ESA Cosmos)",
+   "url": "https://www.cosmos.esa.int/web/gaia/photometric-instrument"
+  },
+  {
+   "text": "Gaia Data Release 4 (ESA Cosmos)",
+   "url": "https://www.cosmos.esa.int/web/gaia/dr4"
+  }
+ ],
+ "summary": "ESA's all-sky space astrometry mission at Sun-Earth L2. It measured positions, distances, motions, and repeated brightnesses for more than two billion stars.",
+ "how_we_use_it": "We use Gaia in three ways: its DR3 star positions calibrate the coordinates and brightness scale of older DECam images in precovery.py; its DR3 and DR4 variability catalogs check whether faint Roman LMC variables were already flagged; and our Rust pipeline gaiaphot is built to search all of Gaia DR4's 5.5-year epoch photometry for eclipses, vanished stars, and gravitational lensing.",
+ "facts": [
+  {
+   "text": "Gaia DR4 was published on December 2, 2026, covering 66 months (5.5 years) of observations collected between July 25, 2014 and January 20, 2020.",
+   "url": "https://www.cosmos.esa.int/web/gaia/dr4"
+  },
+  {
+   "text": "Two rectangular 1.45 × 0.50 m mirrors feed a 106-CCD focal plane with broadband G (0.33–1.05 μm) plus BP (0.33–0.68 μm) and RP (0.64–1.05 μm) photometers.",
+   "url": "https://www.cosmos.esa.int/web/gaia/astrometric-instrument"
+  },
+  {
+   "text": "In our crowded LMC Roman fields, faint binaries below F146 ≈ 22 mag mostly sit below Gaia's G ≈ 20.8–21.0 limit, though Gaia DR4 still helps screen brighter neighbors.",
+   "url": "https://github.com/pie-tras/astro-research/blob/main/docs/roman-lmc-search.md"
+  }
+ ]
+}

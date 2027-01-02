@@ -1,0 +1,95 @@
+{
+ "id": "decam",
+ "name": "Dark Energy Camera (DECam)",
+ "short_name": "DECam",
+ "kind": "ground-survey",
+ "operator": "NSF NOIRLab (Cerro Tololo Inter-American Observatory)",
+ "location": "Cerro Tololo, Chile (30.17° S, 70.81° W, elevation 2,207 m)",
+ "mirror_m": 4.0,
+ "mirror_note": "Víctor M. Blanco 4-meter Telescope (prime focus)",
+ "instrument": "Dark Energy Camera (DECam)",
+ "detectors": "62 science CCDs (2048 × 4096 pixels each; 520 megapixels) plus 12 focus, alignment, and guide CCDs",
+ "pixel_scale_arcsec": 0.263,
+ "fov_deg2": 3.0,
+ "fov_note": "3.0 deg² hexagonal field (2.2° diameter) — about 15 full moons fit in one image",
+ "filters": [
+  {
+   "name": "u",
+   "min_um": 0.312,
+   "max_um": 0.4,
+   "center_um": 0.355,
+   "note": "Near-ultraviolet"
+  },
+  {
+   "name": "g",
+   "min_um": 0.398,
+   "max_um": 0.548,
+   "center_um": 0.473,
+   "note": "Blue-green visible; used in our RXL0158 and RXL0182 orbit precovery stacks"
+  },
+  {
+   "name": "r",
+   "min_um": 0.568,
+   "max_um": 0.716,
+   "center_um": 0.642,
+   "note": "Orange-red visible; primary depth band for our Kuiper Belt precovery stacks"
+  },
+  {
+   "name": "i",
+   "min_um": 0.71,
+   "max_um": 0.857,
+   "center_um": 0.784,
+   "note": "Far-red; used in our RXL0158 and RXL0182 precovery stacks"
+  },
+  {
+   "name": "z",
+   "min_um": 0.85,
+   "max_um": 1.002,
+   "center_um": 0.926,
+   "note": "Near-infrared; used in our RXL0158 and RXL0182 precovery stacks"
+  },
+  {
+   "name": "Y",
+   "min_um": 0.953,
+   "max_um": 1.065,
+   "center_um": 1.009,
+   "note": "Near-infrared band overlapping DES z"
+  }
+ ],
+ "orbit_note": "Ground-based 4 m telescope in northern Chile, observing the southern and equatorial sky since first light on September 12, 2012. Built for the Dark Energy Survey (2013–2019) and operated as a public facility instrument.",
+ "pointing_limits": "Southern and equatorial sky visible from latitude 30.2° S (typically Declination −90° to +30°), weather and moon phase permitting.",
+ "archive": {
+  "name": "NOIRLab Astro Data Archive",
+  "url": "https://astroarchive.noirlab.edu/"
+ },
+ "official_links": [
+  {
+   "text": "Dark Energy Camera Overview (NOIRLab)",
+   "url": "https://noirlab.edu/public/programs/ctio/victor-blanco-4m-telescope/decam/"
+  },
+  {
+   "text": "DECam Science Technical Documentation (NOIRLab)",
+   "url": "https://noirlab.edu/science/programs/ctio/instruments/Dark-Energy-Camera"
+  },
+  {
+   "text": "DECam Filter Bandpasses (NOIRLab)",
+   "url": "https://noirlab.edu/science/programs/ctio/filters/Dark-Energy-Camera"
+  }
+ ],
+ "summary": "A 520-megapixel wide-field optical camera on the 4-meter Blanco telescope in Chile. Its decade-long public archive of deep southern images lets us trace faint moving bodies back more than ten years before Roman saw them.",
+ "how_we_use_it": "A few days of Roman images fix how far away a distant icy body is, but not its full orbit. Our tools precovery.py and decam_relay.py pull public g, r, i, and z DECam exposures from 2013 to 2025 via the NOIRLab archive and stack them along every possible orbit. That turned four-day Roman arcs into a 12.4-year orbit for RXL0182 and a 13.3-year orbit for RXL0158. We also cross-check our LMC variable stars against the DECam LMC variable star catalog (Franco et al. 2023).",
+ "facts": [
+  {
+   "text": "Mounted at the prime focus of the 4.0 m Víctor M. Blanco Telescope on Cerro Tololo, Chile, with 62 science CCDs (0.263 arcsec/pixel) covering 3.0 deg².",
+   "url": "https://noirlab.edu/science/programs/ctio/instruments/Dark-Energy-Camera"
+  },
+  {
+   "text": "Broadband optical filters u, g, r, i, z, Y, and VR span 0.31 to 1.07 μm.",
+   "url": "https://noirlab.edu/science/programs/ctio/filters/Dark-Energy-Camera"
+  },
+  {
+   "text": "Our precovery searches stacked 168 public DECam exposures (2014–2025) to solve RXL0182's orbit and 183 exposures (2013–2025) to solve RXL0158's orbit.",
+   "url": "https://github.com/pie-tras/astro-research/blob/main/docs/precovery.md"
+  }
+ ]
+}

@@ -230,6 +230,7 @@ Sources: [Periods of contact binaries (Rucinski 2007)](https://arxiv.org/abs/070
 
 ## Updates to this page
 
+* January 2, 2027: Added telescope and observation details, showing where Roman was during both program 1018 visits and linking to the Roman, JWST, OGLE, and Gaia pages.
 * December 30, 2026: Added that eight of the stars kept their rhythm on another night, November 17.
 * December 30, 2026: First version, on the day the 19 were posted on Skydex. It already says that three of them were known from the James Webb Space Telescope, which our Skydex entry had missed at first.
 

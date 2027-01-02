@@ -1,0 +1,78 @@
+{
+ "id": "ztf",
+ "name": "Zwicky Transient Facility (ZTF)",
+ "short_name": "ZTF",
+ "kind": "ground-survey",
+ "operator": "Caltech Optical Observatories, IPAC, and international partners",
+ "location": "Palomar Observatory, California, USA (33.36° N, 116.86° W, elevation 1,700 m)",
+ "mirror_m": 1.22,
+ "mirror_note": "48-inch (1.22 m) Samuel Oschin Schmidt Telescope",
+ "instrument": "ZTF Wide-Field Camera",
+ "detectors": "16 CCDs (6144 × 6160 pixels each; ~600 megapixels, read out as 64 quadrants)",
+ "pixel_scale_arcsec": 1.01,
+ "fov_deg2": 47.0,
+ "fov_note": "47 deg² field of view (86.7% fill factor) — scans the entire visible northern sky every 2 to 3 nights",
+ "filters": [
+  {
+   "name": "ZTF-g",
+   "min_um": 0.368,
+   "max_um": 0.561,
+   "center_um": 0.475,
+   "note": "Blue-green visible (median 5σ depth ~20.8 mag in 30 s)"
+  },
+  {
+   "name": "ZTF-r",
+   "min_um": 0.55,
+   "max_um": 0.739,
+   "center_um": 0.637,
+   "note": "Orange-red visible (median 5σ depth ~20.6 mag in 30 s)"
+  },
+  {
+   "name": "ZTF-i",
+   "min_um": 0.687,
+   "max_um": 0.896,
+   "center_um": 0.783,
+   "note": "Far-red (median 5σ depth ~19.9 mag in 30 s)"
+  }
+ ],
+ "orbit_note": "Ground-based robotic survey at Palomar Observatory in southern California, operating since March 2018. Data Release 24 provides 8.3 TB of public light curves across 187,936 Parquet files through October 2025.",
+ "pointing_limits": "Northern and equatorial sky visible from latitude 33.4° N (roughly Declination −30° to +90°), weather permitting.",
+ "archive": {
+  "name": "NASA/IPAC Infrared Science Archive (IRSA) ZTF Archive",
+  "url": "https://irsa.ipac.caltech.edu/data/ZTF/lc/lc_dr24/"
+ },
+ "official_links": [
+  {
+   "text": "ZTF Filter Curves (SVO Filter Profile Service)",
+   "url": "https://svo2.cab.inta-csic.es/theory/fps/index.php?mode=browse&gname=Palomar&gname2=ZTF"
+  },
+  {
+   "text": "ZTF Public Light Curves at IRSA (DR24)",
+   "url": "https://irsa.ipac.caltech.edu/data/ZTF/lc/lc_dr24/"
+  },
+  {
+   "text": "ZTF System Overview (Bellm et al. 2019)",
+   "url": "https://arxiv.org/pdf/1902.01932"
+  },
+  {
+   "text": "ZTF Forced Photometry Guide (IRSA)",
+   "url": "https://irsa.ipac.caltech.edu/data/ZTF/docs/ztf_zfps_userguide.pdf"
+  }
+ ],
+ "summary": "A fast northern-sky optical survey at Palomar Observatory with an enormous 47-square-degree camera. It photographs more than a billion stars hundreds of times over seven-plus years.",
+ "how_we_use_it": "Gaia sees a typical star a few dozen times over 5.5 years, while ZTF sees northern stars hundreds of times over 7.5 years. Our Rust tools photdata and gaiaphot import IRSA ZTF DR24 Parquet files into the same format as Gaia so we can test whether one-time Gaia dips repeat, check period stability, and screen for vanishing stars or multi-band lensing.",
+ "facts": [
+  {
+   "text": "Uses the 48-inch (1.22 m) Samuel Oschin Telescope at Palomar Observatory with a 47 deg² camera (16 CCDs, 1.01 arcsec/pixel).",
+   "url": "https://arxiv.org/pdf/1902.01932"
+  },
+  {
+   "text": "ZTF DR24 publishes 187,936 Parquet files (8.3 TB) of g, r, and i light curves from March 2018 through October 2025.",
+   "url": "https://github.com/pie-tras/astro-research/blob/main/docs/ztf.md"
+  },
+  {
+   "text": "Our 10,000-star ZTF pilot tested 18,755 light curves matched to Gaia candidates, recovering 997 of 1,708 Gaia eclipsing binaries in the r band.",
+   "url": "https://github.com/pie-tras/astro-research/blob/main/docs/ztf.md"
+  }
+ ]
+}
