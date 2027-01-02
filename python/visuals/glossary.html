@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Glossary</title>
+<meta name="description" content="Plain-language explanations of the astronomy, telescope, and statistics terms used across our findings, with technical details kept intact.">
+<meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="site.css">
+<style>
+:root{color-scheme:dark;--bg:#0c0d10;--panel:#171920;--ink:#f2f1ec;--soft:#a5a8b0;--line:#3a3e48;--find:#ff7a52;--known:#5fa8e8}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+header,main,footer{max-width:1120px;margin:auto;padding:0 20px}
+header{padding-top:32px;padding-bottom:24px}
+h1{font-size:clamp(36px,5vw,52px);line-height:1.05;margin:0 0 12px}
+header p{max-width:64ch;margin:0 0 12px;color:var(--soft)}
+a{color:var(--known)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--known);outline-offset:2px}
+.controls{display:flex;flex-direction:column;gap:14px;padding:18px 0 22px;border-block:1px solid var(--line);margin-bottom:24px}
+.search-row{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between}
+.search-row label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--soft);flex:1 1 280px;max-width:440px}
+input[type="search"]{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;width:100%}
+input::placeholder{color:var(--soft)}
+.count{font-size:15px;color:var(--soft);margin:0}
+.cats{display:flex;flex-wrap:wrap;gap:8px;border:0;padding:0;margin:0}
+.cats legend{font-size:14px;color:var(--soft);padding:0;margin-bottom:6px;width:100%}
+.cats button,.reset-btn{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+.cats button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:500}
+.az{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 28px}
+.az a{display:inline-grid;place-items:center;min-width:32px;min-height:40px;padding:0 6px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--soft);text-decoration:none;font-size:14px;font-weight:500}
+.az a:hover{color:var(--ink);border-color:var(--known)}
+.az a[aria-disabled="true"]{opacity:.35;pointer-events:none}
+.letter-group{margin:0 0 32px}
+.letter-group[hidden]{display:none}
+.letter-head{font-size:20px;color:var(--find);margin:0 0 12px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.term-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,480px),1fr));gap:16px}
+.term-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;display:flex;flex-direction:column;gap:8px}
+.term-card[hidden]{display:none}
+.term-card:target{border-color:var(--find);box-shadow:0 0 0 2px rgba(255,122,82,.35)}
+.term-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px}
+.term-card h3{margin:0;font-size:20px;line-height:1.25;color:var(--ink)}
+.term-cat{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--find)}
+.term-short{margin:0;color:var(--ink);font-size:16px;line-height:1.5}
+.term-detail{margin:0;color:#b9bdc6;font-size:15px;line-height:1.5}
+.term-foot{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:auto;padding-top:8px;font-size:14px;color:var(--soft)}
+.term-foot a{color:#78baf4;text-decoration:none;font-weight:500;padding:4px 0}
+.term-foot a:hover{text-decoration:underline}
+.term-aliases{font-size:13px;color:var(--soft);margin:0}
+#empty{padding:32px 0 56px;color:var(--soft)}
+#empty[hidden]{display:none}
+footer{padding:24px 0 56px;border-top:1px solid var(--line);color:var(--soft);font-size:15px}
+footer p{max-width:64ch;margin:0}
+@media(max-width:640px){.term-card{padding:16px}.az a{min-width:34px;min-height:44px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body data-glossary-page>
+<header><!--NAV-->
+<h1>Glossary</h1>
+<p>Plain-language explanations of the astronomy, telescope, and statistics terms used across our findings — without hiding the real science behind them.</p>
+<p>Anywhere else on the site, click or tap a dotted-underlined word to open its definition right where you are reading. For interactive demonstrations of the methods, see <a href="methods.html">How we search</a>.</p>
+</header>
+<main>
+<div class="controls">
+  <div class="search-row">
+    <label>Search terms or definitions
+      <input id="g-search" type="search" placeholder="Try parallax, au, dipole, magnitude..." autocomplete="off">
+    </label>
+    <p id="g-count" class="count" role="status" aria-live="polite">COUNT</p>
+  </div>
+  <fieldset class="cats"><legend>Category</legend>
+    <button type="button" data-cat="" aria-pressed="true">All</button><!--CATEGORIES-->
+  </fieldset>
+</div>
+<nav class="az" aria-label="Jump by letter"><!--AZ--></nav>
+<div id="g-entries"><!--ENTRIES--></div>
+<div id="empty" hidden>
+  <p>No glossary entries match that filter.</p>
+  <button type="button" id="g-reset" class="reset-btn">Show all terms</button>
+</div>
+</main>
+<footer><p>Every definition here is generated from the same glossary file that powers inline explanations across the site. See <a href="methods.html">How we search</a> for interactive simulations and real data checks.</p></footer>
+<script>
+(function () {
+  'use strict';
+  const search = document.getElementById('g-search');
+  const count = document.getElementById('g-count');
+  const empty = document.getElementById('empty');
+  const reset = document.getElementById('g-reset');
+  const catButtons = Array.from(document.querySelectorAll('.cats button'));
+  const cards = Array.from(document.querySelectorAll('.term-card'));
+  const groups = Array.from(document.querySelectorAll('.letter-group'));
+  const azLinks = Array.from(document.querySelectorAll('.az a'));
+  let activeCat = '';
+
+  function apply() {
+    const q = search.value.trim().toLowerCase();
+    let shown = 0;
+    for (const c of cards) {
+      const catOk = !activeCat || c.dataset.cat === activeCat;
+      const textOk = !q || c.dataset.search.includes(q);
+      const vis = catOk && textOk;
+      c.hidden = !vis;
+      if (vis) shown++;
+    }
+    const visibleLetters = new Set();
+    for (const g of groups) {
+      const any = Array.from(g.querySelectorAll('.term-card')).some(c => !c.hidden);
+      g.hidden = !any;
+      if (any) visibleLetters.add(g.dataset.letter);
+    }
+    for (const a of azLinks) {
+      const ok = visibleLetters.has(a.dataset.letter);
+      a.setAttribute('aria-disabled', ok ? 'false' : 'true');
+      a.tabIndex = ok ? 0 : -1;
+    }
+    for (const b of catButtons) {
+      b.setAttribute('aria-pressed', b.dataset.cat === activeCat ? 'true' : 'false');
+    }
+    count.textContent = shown === cards.length
+      ? 'Showing all ' + cards.length + ' terms'
+      : 'Showing ' + shown + ' of ' + cards.length + ' terms';
+    empty.hidden = shown > 0;
+  }
+
+  for (const b of catButtons) {
+    b.addEventListener('click', function () {
+      activeCat = b.dataset.cat;
+      apply();
+    });
+  }
+  search.addEventListener('input', apply);
+  reset.addEventListener('click', function () {
+    activeCat = '';
+    search.value = '';
+    apply();
+    search.focus();
+  });
+
+  // If the URL deep-links to a specific term (#id), ensure it is visible even if filters were cached by the browser.
+  function ensureTargetVisible() {
+    let id;
+    try {
+      id = decodeURIComponent(location.hash.slice(1));
+    } catch (_) {
+      return;
+    }
+    if (!id) return;
+    const target = document.getElementById(id);
+    if (target && target.classList.contains('term-card') && target.hidden) {
+      activeCat = '';
+      search.value = '';
+      apply();
+      target.scrollIntoView();
+    }
+  }
+  window.addEventListener('hashchange', ensureTargetVisible);
+  apply();
+  ensureTargetVisible();
+})();
+</script>
+</body></html>
