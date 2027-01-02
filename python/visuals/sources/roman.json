@@ -1,0 +1,162 @@
+{
+ "id": "roman",
+ "name": "Nancy Grace Roman Space Telescope",
+ "short_name": "Roman",
+ "kind": "space-telescope",
+ "operator": "NASA (science operations by STScI and IPAC)",
+ "location": "Sun-Earth L2 quasi-halo orbit (~1.5 million km from Earth)",
+ "mirror_m": 2.4,
+ "mirror_note": "2.4 m primary mirror (4.5 m² collecting area), the same diameter as Hubble",
+ "instrument": "Wide Field Instrument (WFI)",
+ "detectors": "18 Teledyne H4RG-10 HgCdTe detectors (4096 × 4096 total, 4088 × 4088 active pixels each; ~300 megapixels)",
+ "pixel_scale_arcsec": 0.11,
+ "fov_deg2": 0.281,
+ "fov_note": "0.281 deg² active sky area (0.320 deg² outer envelope including detector gaps; ~2800\" × 1400\") — about 100× JWST NIRCam and 200× Hubble WFC3/IR",
+ "filters": [
+  {
+   "name": "F062",
+   "min_um": 0.48,
+   "max_um": 0.76,
+   "center_um": 0.6291,
+   "depth_1h_ab": 27.97,
+   "psf_fwhm_mas": 58,
+   "note": "Visible red (similar to ground R); used in LMC Program 1006 color checks"
+  },
+  {
+   "name": "F087",
+   "min_um": 0.76,
+   "max_um": 0.977,
+   "center_um": 0.8696,
+   "depth_1h_ab": 27.63,
+   "psf_fwhm_mas": 73,
+   "note": "Far-red / near-infrared (similar to z); used in XMM-LSS movers and LMC color checks"
+  },
+  {
+   "name": "F106",
+   "min_um": 0.927,
+   "max_um": 1.192,
+   "center_um": 1.0567,
+   "depth_1h_ab": 27.6,
+   "psf_fwhm_mas": 87,
+   "note": "Near-infrared (similar to Y); used in XMM-LSS movers, Program 1083, and LMC color checks"
+  },
+  {
+   "name": "F129",
+   "min_um": 1.131,
+   "max_um": 1.454,
+   "center_um": 1.2901,
+   "depth_1h_ab": 27.6,
+   "psf_fwhm_mas": 106,
+   "note": "Near-infrared (similar to J); used in XMM-LSS movers and LMC color checks"
+  },
+  {
+   "name": "F146",
+   "min_um": 0.927,
+   "max_um": 2.0,
+   "center_um": 1.4378,
+   "depth_1h_ab": 28.01,
+   "psf_fwhm_mas": 105,
+   "wide": true,
+   "note": "Extra-wide near-infrared band (0.93–2.00 μm) that gathers maximum light; primary filter for our LMC variable searches and deepest XMM-LSS mover images"
+  },
+  {
+   "name": "F158",
+   "min_um": 1.38,
+   "max_um": 1.774,
+   "center_um": 1.5749,
+   "depth_1h_ab": 27.52,
+   "psf_fwhm_mas": 128,
+   "note": "Near-infrared (similar to H); used in LMC Program 1006 color checks and Program 1083"
+  },
+  {
+   "name": "F184",
+   "min_um": 1.683,
+   "max_um": 2.0,
+   "center_um": 1.8394,
+   "depth_1h_ab": 26.95,
+   "psf_fwhm_mas": 146,
+   "note": "Near-infrared (H/K boundary); used in LMC Program 1006 color checks"
+  },
+  {
+   "name": "F213",
+   "min_um": 1.95,
+   "max_um": 2.3,
+   "center_um": 2.123,
+   "depth_1h_ab": 25.64,
+   "psf_fwhm_mas": 169,
+   "note": "Longest-wavelength WFI band (similar to Ks); used in XMM-LSS mover detections and LMC color checks"
+  }
+ ],
+ "dispersers": [
+  {
+   "name": "Prism (P127)",
+   "min_um": 0.75,
+   "max_um": 1.8,
+   "center_um": 1.275,
+   "note": "Low-resolution slitless spectroscopy (R = 80–180)"
+  },
+  {
+   "name": "Grism (G150)",
+   "min_um": 1.0,
+   "max_um": 1.93,
+   "center_um": 1.465,
+   "note": "Higher-resolution slitless spectroscopy (R ≈ 461)"
+  }
+ ],
+ "orbit_note": "Launched August 30, 2026, and inserted into its Sun-Earth L2 quasi-halo orbit on December 8, 2026, about 1.5 million km beyond Earth on the side away from the Sun. Staying far from Earth keeps the telescope thermally stable and out of Earth's shadow.",
+ "pointing_limits": "Sun pitch angle 54° to 126° from the Sun line (59% of the sky available on any day), 360° yaw around the Sun line, and ±15° roll around the nominal maximum-power angle. Fields within 36° of either ecliptic pole (such as the Large Magellanic Cloud) stay inside the Continuous Viewing Zone year-round.",
+ "archive": {
+  "name": "MAST (Mikulski Archive for Space Telescopes)",
+  "url": "https://roman-docs.stsci.edu/data-handbook-home/accessing-wfi-data/the-roman-archive-in-mast"
+ },
+ "official_links": [
+  {
+   "text": "Roman WFI Quick Reference (STScI)",
+   "url": "https://roman-docs.stsci.edu/roman-instruments/the-wide-field-instrument/observing-with-the-wfi/wfi-quick-reference"
+  },
+  {
+   "text": "WFI Optical Elements and Bandpasses (STScI)",
+   "url": "https://roman-docs.stsci.edu/roman-instruments-home/wfi-imaging-mode-user-guide/wfi-design/wfi-optical-elements"
+  },
+  {
+   "text": "Description of the WFI Focal Plane (STScI)",
+   "url": "https://roman-docs.stsci.edu/roman-instruments/the-wide-field-instrument/description-of-the-wfi"
+  },
+  {
+   "text": "Roman Commissioning Datasets (STScI)",
+   "url": "https://roman-docs.stsci.edu/roman-news-hub/roman-commissioning-datasets"
+  },
+  {
+   "text": "High-Cadence Time Series Commissioning Datasets (STScI)",
+   "url": "https://roman-docs.stsci.edu/roman-news-hub/roman-commissioning-datasets/high-cadence-time-series-datasets"
+  },
+  {
+   "text": "Roman Archive in MAST (STScI)",
+   "url": "https://roman-docs.stsci.edu/data-handbook-home/accessing-wfi-data/the-roman-archive-in-mast"
+  }
+ ],
+ "summary": "NASA's wide-field near-infrared space telescope at Sun-Earth L2. It pairs Hubble-class sharpness with a camera roughly 200 times wider than Hubble's infrared channel, making it ideal for spotting faint moving solar-system bodies and crowded variable stars.",
+ "how_we_use_it": "Every finding currently on this site starts from public Roman WFI data in MAST. For distant Kuiper Belt objects in XMM-LSS (Program 1400), our tool roman_movers.py searches MAST's Level-4 source catalogs first and downloads calibrated Level-2 ASDF images only for the winning candidates. For faint variable stars in the Large Magellanic Cloud (Programs 1018 and 1006), our image-subtraction pipeline diffphot subtracts a reference frame from hundreds of repeated F146 images to measure brightness changes down to 24.9 magnitude.",
+ "facts": [
+  {
+   "text": "Launched August 30, 2026; closed-loop guiding began September 22, 2026; science commissioning began October 23, 2026.",
+   "url": "https://roman-docs.stsci.edu/roman-news-hub/roman-commissioning-datasets"
+  },
+  {
+   "text": "Primary mirror is 2.4 m across (4.5 m² collecting area), feeding 18 H4RG-10 detectors (4088 × 4088 active pixels each, 0.11 arcsec/pixel, 0.281 deg² active area).",
+   "url": "https://roman-docs.stsci.edu/roman-instruments/the-wide-field-instrument/observing-with-the-wfi/wfi-quick-reference"
+  },
+  {
+   "text": "Pointing is restricted to 54°–126° from the Sun line (±15° roll), giving access to 59% of the sky on any given day and continuous year-round access near the ecliptic poles.",
+   "url": "https://roman-docs.stsci.edu/roman-instruments/the-wide-field-instrument/observing-with-the-wfi/wfi-quick-reference"
+  },
+  {
+   "text": "Eight imaging filters (F062 through F213, including the extra-wide F146 band) cover 0.48 to 2.30 μm, alongside a prism (P127) and grism (G150) for slitless spectroscopy.",
+   "url": "https://roman-docs.stsci.edu/roman-instruments-home/wfi-imaging-mode-user-guide/wfi-design/wfi-optical-elements"
+  },
+  {
+   "text": "In our 2026 commissioning data, Program 1006 imaged the LMC bar across all eight filters (Nov 9–10), Program 1018 monitored the LMC bar at 2-minute cadence in F146 (Nov 17 and Nov 29–30), Program 1083 stared at an ecliptic field (Sep 30–Oct 1), and Program 1400 scanned 12 square degrees of XMM-LSS (Dec 23–28).",
+   "url": "https://roman-docs.stsci.edu/roman-news-hub/roman-commissioning-datasets/high-cadence-time-series-datasets"
+  }
+ ]
+}

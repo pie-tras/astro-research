@@ -11,6 +11,123 @@
    "url": "https://skydex.org/roman-lmc-wfi01-faint-eclipsing-binaries"
   }
  ],
+ "observations": [
+  {
+   "telescope": "roman",
+   "program": "1018",
+   "what": "21.1-hour high-cadence LMC bar monitoring in F146; 350,491 stars searched by image subtraction on WFI01",
+   "role": "search",
+   "start": "2026-11-29T23:24Z",
+   "end": "2026-11-30T20:31Z",
+   "filters": [
+    "F146"
+   ],
+   "detectors": [
+    "WFI01"
+   ],
+   "exposures": 162,
+   "pointing": [
+    80.5,
+    -69.49
+   ],
+   "note": "Primary discovery visit CAR-166.1 (162 calibrated exposures at ~2-minute cadence).",
+   "source": "docs/roman-lmc-search.md"
+  },
+  {
+   "telescope": "roman",
+   "program": "1018",
+   "what": "Second commissioning visit 12.1 days earlier at +13° roll used to confirm periodic dips independently",
+   "role": "check",
+   "start": "2026-11-17T16:15Z",
+   "end": "2026-11-17T23:06Z",
+   "filters": [
+    "F146"
+   ],
+   "detectors": [
+    "WFI01"
+   ],
+   "exposures": 108,
+   "pointing": [
+    80.39,
+    -69.57
+   ],
+   "note": "Visit CAR-166.0 (6.9-hour span); forced aperture photometry verified the period across 12.1 days.",
+   "source": "docs/roman-lmc-search.md"
+  },
+  {
+   "telescope": "roman",
+   "program": "1006",
+   "what": "Third visit 20.5 days earlier at −24.5° roll across all eight WFI imaging filters and 10 independent detectors",
+   "role": "check",
+   "start": "2026-11-09T12:00Z",
+   "end": "2026-11-10T12:14Z",
+   "filters": [
+    "F062",
+    "F087",
+    "F106",
+    "F129",
+    "F146",
+    "F158",
+    "F184",
+    "F213"
+   ],
+   "detectors": [
+    "WFI01",
+    "WFI02",
+    "WFI07",
+    "WFI08",
+    "WFI10",
+    "WFI11",
+    "WFI13",
+    "WFI14",
+    "WFI15",
+    "WFI17"
+   ],
+   "exposures": 52,
+   "pointing": [
+    80.5,
+    -69.5
+   ],
+   "note": "24 F146 exposures plus 4 exposures in each of the 7 other filters over 24.2 hours; stars landed on different detectors, ruling out detector artifacts.",
+   "source": "docs/roman-lmc-search.md"
+  },
+  {
+   "telescope": "ogle",
+   "what": "OGLE-III and OGLE-IV LMC variable star catalogs checked; known stars removed before posting",
+   "role": "comparison",
+   "source": "docs/roman-lmc-search.md"
+  },
+  {
+   "telescope": "gaia",
+   "what": "Gaia DR3 and DR4 variability catalogs checked against all candidates",
+   "role": "comparison",
+   "source": "docs/roman-lmc-search.md"
+  },
+  {
+   "telescope": "hubble",
+   "what": "Hubble Catalog of Variables (HCV) checked; caught 1 previously listed variable star that was removed before posting",
+   "role": "comparison",
+   "source": "docs/roman-lmc-search.md"
+  },
+  {
+   "telescope": "jwst",
+   "what": "JWST NIRCam LMC periodic variable catalog (Wang et al. 2025) checked for prior art and used to validate period accuracy to 0.013%",
+   "role": "comparison",
+   "source": "docs/roman-lmc-search.md"
+  },
+  {
+   "telescope": "decam",
+   "what": "DECam LMC variable star catalog (Franco et al. 2023) checked on December 30, 2026, with zero matches",
+   "role": "comparison",
+   "source": "docs/roman-lmc-search.md"
+  },
+  {
+   "telescope": "skydex",
+   "what": "Checked against live Skydex LMC lists on December 30, 2026; 18-star candidate entry posted on Skydex",
+   "role": "comparison",
+   "source": "docs/roman-lmc-search.md"
+  }
+ ],
  "objects": [
   {
    "id": 161224702051250,
@@ -295,6 +412,10 @@
   {
    "when": "2026-12-30T06:02",
    "text": "Compared with the DECam list, which could not be read before. None of the 18 is in it."
+  },
+  {
+   "when": "2027-01-02T03:00",
+   "text": "Added telescope and observation details, showing where Roman was across all three visits (programs 1006 and 1018) and linking to the comparison catalog pages."
   }
  ]
 }

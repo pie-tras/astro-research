@@ -136,8 +136,12 @@
     'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'a', 'button', 'code', 'pre',
     'svg', 'canvas', 'script', 'style', 'nav', 'input', 'select', 'textarea',
     'option', 'label', '.gloss-term', '#gloss-popover', '#links', '#updated',
-    '#names', '#says', '#stage', '#map-hud', '#certain', '.demo-title',
-    '.demo-stats', '[aria-live]', '.more', '.methods', '.from-where', '[data-no-gloss]'
+    '#names', '#says', '#stage', '#map-hud', '#certain', '#meta-card', '#map-legend',
+    '.demo-title', '.demo-stats', '.stat-strip', '.card-meta', '.card-loc',
+    '.card-date', '.start-here', '#sky-drawer', '#sky-tip', '#sky-stage',
+    '.facet-group', '.site-footer', '.spot-stats', '.spec-card', '.vis-head',
+    '.vis-controls', '.obs-pills', '#obs-vis', '[aria-live]', '.more', '.methods',
+    '.from-where', '[data-no-gloss]'
   ].join(',');
 
   const CONTAINER_SELECTOR = 'p, dd, figcaption, .step p, #summary, #facts';

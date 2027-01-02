@@ -90,6 +90,7 @@ def glossary_js_text():
 
 
 def glossary_html_text():
+    import page
     """Render the searchable, category-filterable A-Z glossary.html page from glossary.json."""
     entries = glossary_entries()
     method_titles = titles()

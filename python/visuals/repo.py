@@ -11,6 +11,7 @@ from PIL import Image, ImageSequence
 
 import methods
 import page
+import sources
 from page import SITE
 from spec import slug
 
@@ -109,6 +110,8 @@ SOURCE_LABELS = {
     "meerkat": "MeerKAT",
     "panstarrs": "Pan-STARRS",
     "pan-starrs": "Pan-STARRS",
+    "mpc-jpl": "MPC & JPL",
+    "skydex": "Skydex",
 }
 
 TOPIC_COLORS = {
@@ -315,6 +318,7 @@ def landing(repo, *, write_methods=True):
     items.sort(key=lambda x: (x["updated"], x["skydex"], x["count"], x["added"]), reverse=True)
     if write_methods:
         methods.write(repo)
+        sources.write(repo)
     og_rel = "roman-xmm-lss-unlisted/where.webp"
     if items:
         first = items[0]

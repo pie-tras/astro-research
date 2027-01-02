@@ -1,0 +1,50 @@
+{
+ "id": "skydex",
+ "name": "Skydex",
+ "short_name": "Skydex",
+ "kind": "catalog",
+ "operator": "Open community ledger (macrogrants/skydex on GitHub)",
+ "location": "Public web index and Git repository (skydex.org)",
+ "mirror_m": null,
+ "instrument": "Open, Git-timestamped index of astronomical candidates and follow-ups",
+ "detectors": "Collects reproducible candidate entries, cutouts, tables, and verification scripts across all surveys and wavelengths",
+ "pixel_scale_arcsec": null,
+ "fov_deg2": null,
+ "filters": [],
+ "orbit_note": "Public open index where independent researchers and citizen scientists post candidates found in public telescope archives, with permanent Git timestamps, verification code, and follow-up threads.",
+ "pointing_limits": "All-sky and multi-wavelength; entries carry explicit data provenance and reproducible verification scripts rather than replacing official IAU designations.",
+ "archive": {
+  "name": "Skydex Open Index",
+  "url": "https://skydex.org/"
+ },
+ "official_links": [
+  {
+   "text": "Skydex Home",
+   "url": "https://skydex.org/"
+  },
+  {
+   "text": "About Skydex",
+   "url": "https://skydex.org/about"
+  },
+  {
+   "text": "macrogrants/skydex Repository on GitHub",
+   "url": "https://github.com/macrogrants/skydex"
+  }
+ ],
+ "summary": "An open, Git-timestamped public ledger for astronomical candidates found in public telescope archives. Anyone can post reproducible findings, cross-check earlier entries, and attach follow-up measurements or orbits.",
+ "how_we_use_it": "Before calling any candidate unlisted, we compare our lists against all live Skydex entries for the same Roman field — in XMM-LSS, 214 of our 232 movers were already listed there by others, leaving only our 11 unlisted bodies. We also publish our vetted candidates and orbit follow-ups on Skydex (five candidate entries and two DECam orbit follow-ups so far), and another contributor (Devanshi Singh) attached a 12-year orbit follow-up for our body RXL0204 directly to our entry.",
+ "facts": [
+  {
+   "text": "Every merged Skydex entry receives a permanent URL (skydex.org/<id>), Git timestamp, data provenance, and reproducible verification code.",
+   "url": "https://skydex.org/about"
+  },
+  {
+   "text": "Skydex is separate from the IAU Minor Planet Center: it records public timestamps and reproducible checks for candidates, not official IAU minor-planet credit.",
+   "url": "https://github.com/pie-tras/astro-research/blob/main/findings/README.md"
+  },
+  {
+   "text": "Our live Skydex entries cover nine XMM-LSS movers, 19 LMC variable stars, 18 three-visit WFI01 binaries, 42 WFI13/WFI04 binaries, 40 WFI06/WFI08 binaries, and orbit follow-ups for RXL0182 and RXL0158.",
+   "url": "https://github.com/pie-tras/astro-research/blob/main/findings/README.md"
+  }
+ ]
+}

@@ -1,0 +1,99 @@
+{
+ "id": "rubin",
+ "name": "Vera C. Rubin Observatory",
+ "short_name": "Rubin",
+ "kind": "ground-survey",
+ "operator": "NSF NOIRLab and SLAC National Accelerator Laboratory (NSF / DOE)",
+ "location": "Cerro Pachón, Chile (30.24° S, 70.75° W, elevation 2,647 m)",
+ "mirror_m": 8.4,
+ "mirror_note": "Simonyi Survey Telescope: 8.4 m primary/tertiary mirror (6.5 m effective collecting diameter)",
+ "instrument": "LSST Camera (LSSTCam)",
+ "detectors": "3.2-gigapixel focal plane (189 science CCDs of 4k × 4k pixels arranged in 21 rafts)",
+ "pixel_scale_arcsec": 0.2,
+ "fov_deg2": 9.6,
+ "fov_note": "9.6 deg² circular field (3.5° diameter) — scans the visible southern sky every 3–4 nights",
+ "filters": [
+  {
+   "name": "u",
+   "min_um": 0.338,
+   "max_um": 0.395,
+   "center_um": 0.366,
+   "note": "Near-ultraviolet"
+  },
+  {
+   "name": "g",
+   "min_um": 0.405,
+   "max_um": 0.552,
+   "center_um": 0.482,
+   "note": "Blue-green visible"
+  },
+  {
+   "name": "r",
+   "min_um": 0.553,
+   "max_um": 0.69,
+   "center_um": 0.622,
+   "note": "Orange-red visible"
+  },
+  {
+   "name": "i",
+   "min_um": 0.69,
+   "max_um": 0.817,
+   "center_um": 0.754,
+   "note": "Far-red"
+  },
+  {
+   "name": "z",
+   "min_um": 0.818,
+   "max_um": 0.92,
+   "center_um": 0.869,
+   "note": "Near-infrared"
+  },
+  {
+   "name": "y",
+   "min_um": 0.92,
+   "max_um": 1.01,
+   "center_um": 0.971,
+   "note": "Near-infrared"
+  }
+ ],
+ "orbit_note": "Ground-based survey telescope on Cerro Pachón in northern Chile, running the 10-year Legacy Survey of Space and Time (LSST) across ~18,000 deg² of the southern sky.",
+ "pointing_limits": "Southern and equatorial sky visible from latitude 30.2° S; slews and settles in under 5 seconds between 30-second exposures.",
+ "archive": {
+  "name": "Rubin Observatory Data Products & Alert Brokers",
+  "url": "https://rubinobservatory.org/for-scientists/data-products/alerts-and-brokers"
+ },
+ "official_links": [
+  {
+   "text": "Rubin Observatory Key Numbers",
+   "url": "https://rubinobservatory.org/for-scientists/rubin-101/key-numbers"
+  },
+  {
+   "text": "Rubin Observatory Alerts and Brokers",
+   "url": "https://rubinobservatory.org/for-scientists/data-products/alerts-and-brokers"
+  },
+  {
+   "text": "LSST Camera Filters (Rubin Observatory)",
+   "url": "https://investigations.rubinobservatory.org/coloring-the-universe/rubin-observatory-lsst-camera-filters"
+  },
+  {
+   "text": "LSST Camera Technical Reference (lsst.io)",
+   "url": "https://lsstcam.lsst.io/"
+  }
+ ],
+ "summary": "An 8.4-meter wide-field survey telescope in Chile carrying a 3.2-gigapixel camera. Its public transient and moving-object alerts repeatedly map the entire southern sky down to ~24.0–24.5 magnitude per visit.",
+ "how_we_use_it": "For brighter distant bodies (up to ~24 mag) found in Roman images, public Rubin alerts bridge the gap to older archival images: Devanshi Singh (@devanshi-s04) used public Rubin alerts alongside DECam frames to narrow and solve the 12-year orbit of our XMM-LSS body RXL0204. Direct ingestion of Rubin Prompt Products and alert brokers is planned for future cross-survey searches.",
+ "facts": [
+  {
+   "text": "The 8.4 m Simonyi Survey Telescope on El Peñón, Cerro Pachón (elevation 2,647 m) and 3.2-gigapixel LSSTCam image 9.6 deg² at 0.2 arcsec/pixel across six filters (u, g, r, i, z, y).",
+   "url": "https://rubinobservatory.org/for-scientists/rubin-101/key-numbers"
+  },
+  {
+   "text": "Effective filter wavelengths span 0.366 μm (u) to 0.971 μm (y), with median single-visit depth r ≈ 24.0 (24.5 at dark-sky zenith) and 10-year coadded depth r ≈ 26.9 (up to 27.5 in Ivezić et al. 2019).",
+   "url": "https://rubinobservatory.org/for-scientists/rubin-101/key-numbers"
+  },
+  {
+   "text": "Public Rubin alerts helped narrow the orbit of RXL0204 (from our XMM-LSS Roman search) before archival DECam images extended its arc to 2014.",
+   "url": "https://github.com/pie-tras/astro-research/blob/main/docs/precovery.md"
+  }
+ ]
+}

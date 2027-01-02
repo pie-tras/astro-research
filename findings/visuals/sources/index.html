@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Telescopes &amp; data</title>
+<meta name="description" content="The space telescopes, ground surveys, and public catalogs behind our astronomy findings, starting with NASA's Nancy Grace Roman Space Telescope.">
+<meta name="viewport" content="width=device-width">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../site.css">
+<style>
+:root{color-scheme:dark;--bg:#0c0d10;--panel:#171920;--ink:#f2f1ec;--soft:#a5a8b0;--line:#3a3e48;--find:#ff7a52;--known:#5fa8e8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:auto;padding:0 20px}
+header{padding-top:32px;padding-bottom:20px}
+main{padding-bottom:72px}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 14px;text-wrap:balance}
+h2{font-size:24px;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+h3{font-size:20px;line-height:1.25;margin:0 0 8px;text-wrap:balance}
+p{max-width:68ch;margin:0 0 14px;color:var(--soft)}
+a{color:var(--known)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--known);outline-offset:2px}
+.spotlight{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;background:linear-gradient(135deg,#181d29 0%,#15171e 60%,#1c1614 100%);border:1px solid var(--line);border-left:4px solid var(--find);border-radius:12px;padding:24px 26px;margin:12px 0 36px}
+.spotlight .eyebrow{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--find);margin:0 0 6px}
+.spotlight h2{font-size:clamp(24px,3vw,32px);margin:0 0 10px}
+.spotlight h2 a{color:var(--ink);text-decoration:none}
+.spotlight h2 a:hover{text-decoration:underline;text-decoration-color:var(--find);text-underline-offset:4px}
+.spotlight p{color:#d3d4d6;margin:0 0 14px}
+.spotlight .cta{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:8px;background:var(--find);color:#0c0d10;font-weight:700;text-decoration:none;margin-top:4px}
+.spotlight .cta:hover{filter:brightness(1.08)}
+.spot-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:center}
+.spot-stat{background:#0c0d1099;border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.spot-stat b{display:block;font-size:22px;line-height:1.15;color:var(--ink)}
+.spot-stat span{display:block;font-size:13px;color:var(--soft);margin-top:3px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:0 0 14px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+button.pill{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 15px;cursor:pointer}
+button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:500}
+.search-wrap{margin-left:auto;min-width:min(100%,260px);flex:0 1 320px}
+input[type=search]{width:100%;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:15px}
+input[type=search]::placeholder{color:var(--soft)}
+#shown{font-size:14px;color:var(--soft);margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:18px}
+article.card{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px 22px;transition:border-color .15s ease}
+article.card:hover{border-color:#687082}
+article.card[hidden]{display:none}
+.card-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.kind{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--soft)}
+.kind.space-telescope{color:#9fd0ff;border-color:#3a5675;background:#132030}
+.kind.ground-survey{color:#ffb399;border-color:#6a3d2d;background:#261813}
+.kind.catalog{color:#c9d0dc;border-color:#4b5160;background:#1c202a}
+.usage{font-size:13px;color:var(--soft)}
+.usage.active{color:var(--find);font-weight:500}
+article.card h3 a{color:var(--ink);text-decoration:none}
+article.card h3 a:hover{text-decoration:underline;text-decoration-color:var(--find);text-underline-offset:4px}
+.op{font-size:14px;color:var(--soft);margin:0 0 10px}
+.card-sum{font-size:15px;color:#d3d4d6;margin:0 0 14px;flex:1}
+.specs{display:flex;flex-wrap:wrap;gap:6px 10px;margin:0 0 14px;padding:0;list-style:none}
+.specs li{font-size:13px;color:var(--soft);background:#0c0d10;border:1px solid #2b2f38;border-radius:6px;padding:3px 9px}
+.card-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-top:12px;border-top:1px solid #292d36;font-size:14px}
+.card-foot a.more{font-weight:500;text-decoration:none}
+.card-foot a.more:hover{text-decoration:underline}
+.empty{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px;color:var(--soft)}
+.empty[hidden]{display:none}
+@media(max-width:860px){.spotlight{grid-template-columns:1fr;padding:20px}.search-wrap{margin-left:0;flex:1 1 100%}}
+@media(max-width:520px){.spot-stats{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){article.card{transition:none}}
+</style></head><body>
+<header>
+<nav class="site" aria-label="Site"><a href="../index.html">Findings</a><a href="../sources/index.html" aria-current="page">Telescopes & data</a><a href="../methods.html">How we search</a><a href="../glossary.html">Glossary</a></nav>
+<h1>Telescopes &amp; data</h1>
+<p>Every finding on this site starts with public telescope data and is checked against other observatories and open catalogs. Browse the telescopes, cameras, orbits, and archives behind our work — and where each one fits in.</p>
+</header>
+<main>
+<section class="spotlight" aria-label="Featured telescope">
+<div>
+  <p class="eyebrow">Featured observatory · Primary dataset</p>
+  <h2><a href="roman.html">Nancy Grace Roman Space Telescope</a></h2>
+  <p>NASA&#x27;s wide-field near-infrared space telescope at Sun-Earth L2. It pairs Hubble-class sharpness with a camera roughly 200 times wider than Hubble&#x27;s infrared channel, making it ideal for spotting faint moving solar-system bodies and crowded variable stars.</p>
+  <p style="font-size:14px;color:var(--soft)">Explore four interactive diagrams: where Roman sits at Sun-Earth L2 and when each field is visible, its curved 18-detector camera to scale against the full Moon and Hubble, its near-infrared filters, and the 2026 observation timeline.</p>
+  <a class="cta" href="roman.html">Explore Roman's orbit, camera &amp; filters &rarr;</a>
+</div>
+<div class="spot-stats">
+  <div class="spot-stat"><b>2.4 m</b><span>Primary mirror (Hubble size)</span></div>
+  <div class="spot-stat"><b>18 detectors</b><span>0.281 deg² (~200× Hubble IR)</span></div>
+  <div class="spot-stat"><b>54°–126°</b><span>Allowed angle from the Sun</span></div>
+  <div class="spot-stat"><b>7 findings</b><span>Built from 2026 Roman data</span></div>
+</div>
+</section>
+<div class="controls">
+<div class="pills" role="group" aria-label="Filter by source type">
+<button type="button" class="pill" data-kind="all" aria-pressed="true">All (10)</button>
+<button type="button" class="pill" data-kind="space-telescope" aria-pressed="false">Space telescopes (4)</button>
+<button type="button" class="pill" data-kind="ground-survey" aria-pressed="false">Ground surveys (4)</button>
+<button type="button" class="pill" data-kind="catalog" aria-pressed="false">Archives &amp; catalogs (2)</button>
+</div>
+<div class="search-wrap">
+<input id="q" type="search" placeholder="Search telescope, filter, or archive…" aria-label="Search telescopes and data sources">
+</div>
+</div>
+<p id="shown" aria-live="polite"></p>
+<div class="grid" id="cards">
+<article class="card" data-kind="space-telescope" data-search="roman nancy grace roman space telescope roman nasa (science operations by stsci and ipac) sun-earth l2 quasi-halo orbit (~1.5 million km from earth) wide field instrument (wfi) nasa&#x27;s wide-field near-infrared space telescope at sun-earth l2. it pairs hubble-class sharpness with a camera roughly 200 times wider than hubble&#x27;s infrared channel, making it ideal for spotting faint moving solar-system bodies and crowded variable stars. f062 f087 f106 f129 f146 f158 f184 f213 mast (mikulski archive for space telescopes)"><div class="card-top"><span class="kind space-telescope">Space telescope</span><span class="usage active">Used in 7 findings</span></div><h3><a href="roman.html">Nancy Grace Roman Space Telescope</a></h3><p class="op">NASA (science operations by STScI and IPAC)</p><p class="card-sum">NASA&#x27;s wide-field near-infrared space telescope at Sun-Earth L2. It pairs Hubble-class sharpness with a camera roughly 200 times wider than Hubble&#x27;s infrared channel, making it ideal for spotting faint moving solar-system bodies and crowded variable stars.</p><ul class="specs"><li>2.4 m mirror</li><li>0.281 deg² field</li><li>8 filter bands</li><li>Sun-Earth L2 quasi-halo orbit</li></ul><div class="card-foot"><a class="more" href="roman.html">Interactive guide &amp; specs &rarr;</a></div></article>
+<article class="card" data-kind="space-telescope" data-search="gaia esa gaia gaia european space agency (esa) sun-earth l2 lissajous orbit (~1.5 million km from earth) astrometric field, bp/rp photometers, and radial velocity spectrometer esa&#x27;s all-sky space astrometry mission at sun-earth l2. it measured positions, distances, motions, and repeated brightnesses for more than two billion stars. g bp rp esa gaia archive"><div class="card-top"><span class="kind space-telescope">Space telescope</span><span class="usage active">Used in 5 findings</span></div><h3><a href="gaia.html">ESA Gaia</a></h3><p class="op">European Space Agency (ESA)</p><p class="card-sum">ESA&#x27;s all-sky space astrometry mission at Sun-Earth L2. It measured positions, distances, motions, and repeated brightnesses for more than two billion stars.</p><ul class="specs"><li>0.98 deg² field</li><li>3 filter bands</li><li>Sun-Earth L2 Lissajous orbit</li></ul><div class="card-foot"><a class="more" href="gaia.html">Specs &amp; findings &rarr;</a></div></article>
+<article class="card" data-kind="space-telescope" data-search="hubble hubble space telescope (hst) hubble nasa and esa (science operations by stsci) low earth orbit (~483–540 km altitude, ~95-minute period) wide field camera 3 (wfc3) and advanced camera for surveys (acs) nasa and esa&#x27;s 2.4-meter optical, ultraviolet, and near-infrared space telescope in low earth orbit. more than 35 years of sharp archival pointings make it an essential check on crowded star fields. wfc3 uvis acs wfc wfc3 ir mast (mikulski archive for space telescopes)"><div class="card-top"><span class="kind space-telescope">Space telescope</span><span class="usage active">Used in 3 findings</span></div><h3><a href="hubble.html">Hubble Space Telescope (HST)</a></h3><p class="op">NASA and ESA (science operations by STScI)</p><p class="card-sum">NASA and ESA&#x27;s 2.4-meter optical, ultraviolet, and near-infrared space telescope in low Earth orbit. More than 35 years of sharp archival pointings make it an essential check on crowded star fields.</p><ul class="specs"><li>2.4 m mirror</li><li>0.00129 deg² field</li><li>3 filter bands</li><li>Low Earth orbit</li></ul><div class="card-foot"><a class="more" href="hubble.html">Specs &amp; findings &rarr;</a></div></article>
+<article class="card" data-kind="space-telescope" data-search="jwst james webb space telescope (jwst) jwst nasa, esa, and csa (science operations by stsci) sun-earth l2 halo orbit (~1.5 million km from earth) nircam, nirspec, niriss, and miri a 6.5-meter cryogenic infrared space telescope at sun-earth l2. much deeper and sharper in the infrared than wide-field surveys, with a narrower camera that zooms in on smaller patches of sky. nircam sw nircam lw miri mast (mikulski archive for space telescopes)"><div class="card-top"><span class="kind space-telescope">Space telescope</span><span class="usage active">Used in 3 findings</span></div><h3><a href="jwst.html">James Webb Space Telescope (JWST)</a></h3><p class="op">NASA, ESA, and CSA (science operations by STScI)</p><p class="card-sum">A 6.5-meter cryogenic infrared space telescope at Sun-Earth L2. Much deeper and sharper in the infrared than wide-field surveys, with a narrower camera that zooms in on smaller patches of sky.</p><ul class="specs"><li>6.5 m mirror</li><li>0.0027 deg² field</li><li>3 filter bands</li><li>Sun-Earth L2 halo orbit</li></ul><div class="card-foot"><a class="more" href="jwst.html">Specs &amp; findings &rarr;</a></div></article>
+<article class="card" data-kind="ground-survey" data-search="ogle optical gravitational lensing experiment (ogle) ogle astronomical observatory of the university of warsaw las campanas observatory, chile (29.01° s, 70.69° w, elevation 2,380 m) ogle-iv 32-ccd mosaic camera warsaw university&#x27;s long-running 1.3-meter survey telescope in chile. over nearly three decades it has built the gold-standard reference catalogs of variable stars and gravitational microlensing in the milky way and magellanic clouds. v i ogle collection of variable stars (ocvs)"><div class="card-top"><span class="kind ground-survey">Ground survey</span><span class="usage active">Used in 5 findings</span></div><h3><a href="ogle.html">Optical Gravitational Lensing Experiment (OGLE)</a></h3><p class="op">Astronomical Observatory of the University of Warsaw</p><p class="card-sum">Warsaw University&#x27;s long-running 1.3-meter survey telescope in Chile. Over nearly three decades it has built the gold-standard reference catalogs of variable stars and gravitational microlensing in the Milky Way and Magellanic Clouds.</p><ul class="specs"><li>1.3 m mirror</li><li>1.4 deg² field</li><li>2 filter bands</li><li>Las Campanas Observatory, Chile</li></ul><div class="card-foot"><a class="more" href="ogle.html">Specs &amp; findings &rarr;</a></div></article>
+<article class="card" data-kind="ground-survey" data-search="decam dark energy camera (decam) decam nsf noirlab (cerro tololo inter-american observatory) cerro tololo, chile (30.17° s, 70.81° w, elevation 2,207 m) dark energy camera (decam) a 520-megapixel wide-field optical camera on the 4-meter blanco telescope in chile. its decade-long public archive of deep southern images lets us trace faint moving bodies back more than ten years before roman saw them. u g r i z y noirlab astro data archive"><div class="card-top"><span class="kind ground-survey">Ground survey</span><span class="usage active">Used in 4 findings</span></div><h3><a href="decam.html">Dark Energy Camera (DECam)</a></h3><p class="op">NSF NOIRLab (Cerro Tololo Inter-American Observatory)</p><p class="card-sum">A 520-megapixel wide-field optical camera on the 4-meter Blanco telescope in Chile. Its decade-long public archive of deep southern images lets us trace faint moving bodies back more than ten years before Roman saw them.</p><ul class="specs"><li>4.0 m mirror</li><li>3.0 deg² field</li><li>6 filter bands</li><li>Cerro Tololo, Chile</li></ul><div class="card-foot"><a class="more" href="decam.html">Specs &amp; findings &rarr;</a></div></article>
+<article class="card" data-kind="ground-survey" data-search="rubin vera c. rubin observatory rubin nsf noirlab and slac national accelerator laboratory (nsf / doe) cerro pachón, chile (30.24° s, 70.75° w, elevation 2,647 m) lsst camera (lsstcam) an 8.4-meter wide-field survey telescope in chile carrying a 3.2-gigapixel camera. its public transient and moving-object alerts repeatedly map the entire southern sky down to ~24.0–24.5 magnitude per visit. u g r i z y rubin observatory data products &amp; alert brokers"><div class="card-top"><span class="kind ground-survey">Ground survey</span><span class="usage active">Used in 1 finding</span></div><h3><a href="rubin.html">Vera C. Rubin Observatory</a></h3><p class="op">NSF NOIRLab and SLAC National Accelerator Laboratory (NSF / DOE)</p><p class="card-sum">An 8.4-meter wide-field survey telescope in Chile carrying a 3.2-gigapixel camera. Its public transient and moving-object alerts repeatedly map the entire southern sky down to ~24.0–24.5 magnitude per visit.</p><ul class="specs"><li>8.4 m mirror</li><li>9.6 deg² field</li><li>6 filter bands</li><li>Cerro Pachón, Chile</li></ul><div class="card-foot"><a class="more" href="rubin.html">Specs &amp; findings &rarr;</a></div></article>
+<article class="card" data-kind="ground-survey" data-search="ztf zwicky transient facility (ztf) ztf caltech optical observatories, ipac, and international partners palomar observatory, california, usa (33.36° n, 116.86° w, elevation 1,706 m) ztf wide-field camera a fast northern-sky optical survey at palomar observatory with an enormous 47-square-degree camera. it photographs more than a billion stars hundreds of times over seven-plus years. ztf-g ztf-r ztf-i nasa/ipac infrared science archive (irsa) ztf archive"><div class="card-top"><span class="kind ground-survey">Ground survey</span><span class="usage">Ready for future searches</span></div><h3><a href="ztf.html">Zwicky Transient Facility (ZTF)</a></h3><p class="op">Caltech Optical Observatories, IPAC, and international partners</p><p class="card-sum">A fast northern-sky optical survey at Palomar Observatory with an enormous 47-square-degree camera. It photographs more than a billion stars hundreds of times over seven-plus years.</p><ul class="specs"><li>1.22 m mirror</li><li>47.0 deg² field</li><li>3 filter bands</li><li>Palomar Observatory, California, USA</li></ul><div class="card-foot"><a class="more" href="ztf.html">Specs &amp; findings &rarr;</a></div></article>
+<article class="card" data-kind="catalog" data-search="skydex skydex skydex open community ledger (macrogrants/skydex on github) public web index and git repository (skydex.org) open, git-timestamped index of astronomical candidates and follow-ups an open, git-timestamped public ledger for astronomical candidates found in public telescope archives. anyone can post reproducible findings, cross-check earlier entries, and attach follow-up measurements or orbits.  skydex open index"><div class="card-top"><span class="kind catalog">Archive &amp; catalog</span><span class="usage active">Used in 5 findings</span></div><h3><a href="skydex.html">Skydex</a></h3><p class="op">Open community ledger (macrogrants/skydex on GitHub)</p><p class="card-sum">An open, Git-timestamped public ledger for astronomical candidates found in public telescope archives. Anyone can post reproducible findings, cross-check earlier entries, and attach follow-up measurements or orbits.</p><ul class="specs"><li>Public web index and Git repository</li></ul><div class="card-foot"><a class="more" href="skydex.html">Specs &amp; findings &rarr;</a></div></article>
+<article class="card" data-kind="catalog" data-search="mpc-jpl minor planet center &amp; jpl horizons / small-body database mpc &amp; jpl iau minor planet center (center for astrophysics | harvard &amp; smithsonian) and nasa jet propulsion laboratory public orbital archives and ephemeris services (cambridge, ma and pasadena, ca) global solar-system astrometry ledger, orbit catalogs, and numerical ephemerides the official international clearinghouses for solar-system small bodies. together they hold every cataloged asteroid and kuiper belt orbit, unlinked historical sightings, and high-precision orbit uncertainties.  iau minor planet center &amp; jpl small-body database"><div class="card-top"><span class="kind catalog">Archive &amp; catalog</span><span class="usage active">Used in 2 findings</span></div><h3><a href="mpc-jpl.html">Minor Planet Center &amp; JPL Horizons / Small-Body Database</a></h3><p class="op">IAU Minor Planet Center (Center for Astrophysics | Harvard &amp; Smithsonian) and NASA Jet Propulsion Laboratory</p><p class="card-sum">The official international clearinghouses for solar-system small bodies. Together they hold every cataloged asteroid and Kuiper Belt orbit, unlinked historical sightings, and high-precision orbit uncertainties.</p><ul class="specs"><li>Public orbital archives and ephemeris services</li></ul><div class="card-foot"><a class="more" href="mpc-jpl.html">Specs &amp; findings &rarr;</a></div></article>
+</div>
+<p class="empty" id="empty" hidden>No telescopes or data sources match that filter. Clear the search box or switch back to All.</p>
+</main>
+<script>
+{
+  const cards = [...document.querySelectorAll('#cards article.card')];
+  const pills = [...document.querySelectorAll('button.pill')];
+  const input = document.getElementById('q');
+  const shown = document.getElementById('shown');
+  const empty = document.getElementById('empty');
+  let activeKind = 'all';
+
+  function update() {
+    const q = input.value.trim().toLowerCase();
+    let n = 0;
+    for (const c of cards) {
+      const okKind = activeKind === 'all' || c.dataset.kind === activeKind;
+      const okQuery = !q || c.dataset.search.includes(q);
+      const show = okKind && okQuery;
+      c.hidden = !show;
+      if (show) n++;
+    }
+    shown.textContent = n === cards.length
+      ? `Showing all ${n} telescopes and data sources.`
+      : `Showing ${n} of ${cards.length} telescopes and data sources.`;
+    empty.hidden = n > 0;
+  }
+
+  for (const b of pills) {
+    b.addEventListener('click', () => {
+      activeKind = b.dataset.kind;
+      for (const p of pills) p.setAttribute('aria-pressed', String(p === b));
+      update();
+    });
+  }
+  input.addEventListener('input', update);
+  update();
+}
+</script>
+<script src="../glossary.js"></script>
+</body></html>

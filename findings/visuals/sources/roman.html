@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Nancy Grace Roman Space Telescope — Telescopes &amp; data</title>
+<meta name="description" content="NASA&#x27;s wide-field near-infrared space telescope at Sun-Earth L2. It pairs Hubble-class sharpness with a camera roughly 200 times wider than Hubble&#x27;s infrared channel, making it ideal for spotting faint moving solar-system bodies and crowded variable stars.">
+<meta name="viewport" content="width=device-width">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../site.css">
+<style>
+:root{color-scheme:dark;--bg:#0c0d10;--panel:#171920;--ink:#f2f1ec;--soft:#a5a8b0;--line:#3a3e48;--find:#ff7a52;--known:#5fa8e8}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:auto;padding:0 20px}
+header{padding-top:32px;padding-bottom:24px}
+main{padding-bottom:76px}
+h1{font-size:clamp(32px,4.8vw,50px);line-height:1.06;margin:8px 0 14px;text-wrap:balance}
+h2{font-size:28px;line-height:1.18;margin:52px 0 14px;padding-top:28px;border-top:1px solid var(--line);text-wrap:balance}
+h3{font-size:20px;line-height:1.25;margin:24px 0 10px;text-wrap:balance}
+p{max-width:68ch;margin:0 0 14px;color:#d3d4d6}
+header p.lead{color:var(--soft);font-size:17px}
+a{color:var(--known)}
+a:focus-visible,button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--known);outline-offset:2px}
+.crumb{font-size:15px;margin:0 0 14px}
+.crumb a{color:var(--soft);text-decoration:none}
+.crumb a:hover{color:var(--ink);text-decoration:underline}
+.head-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:6px}
+.kind{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--soft)}
+.kind.space-telescope{color:#9fd0ff;border-color:#3a5675;background:#132030}
+.kind.ground-survey{color:#ffb399;border-color:#6a3d2d;background:#261813}
+.kind.catalog{color:#c9d0dc;border-color:#4b5160;background:#1c202a}
+.operator{font-size:15px;color:var(--soft)}
+.jump{display:flex;flex-wrap:wrap;gap:8px 18px;margin:16px 0 0;padding:12px 0 0;border-top:1px solid #262932;font-size:15px}
+.jump a{color:var(--soft);text-decoration:none;padding:4px 0}
+.jump a:hover{color:var(--ink);text-decoration:underline;text-decoration-color:var(--find);text-underline-offset:4px}
+.spec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px;margin:20px 0 8px}
+.spec-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:15px 17px}
+.spec-card dt{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--soft);margin:0 0 5px}
+.spec-card dd{margin:0;font-size:15px;color:var(--ink);line-height:1.45}
+.spec-card dd small{display:block;font-size:13px;color:var(--soft);margin-top:4px}
+.vis-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin:18px 0 28px}
+.vis-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px;margin-bottom:10px}
+.vis-head h3{margin:0}
+.scale-badge{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:#f3d28c;background:#262013;border-color:#695424}
+.scale-badge.true{color:#9fd0ff;background:#132030;border-color:#3a5675}
+.vis-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 14px}
+.vis-controls button{font:inherit;font-size:14px;color:var(--ink);background:#0c0d10;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+.vis-controls button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:500}
+.vis-controls button:hover{border-color:#747c8f}
+.slider-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:12px 0 10px}
+.slider-row label{font-size:14px;color:var(--soft);font-weight:500}
+.slider-row input[type=range]{flex:1 1 240px;min-height:44px;accent-color:var(--find);cursor:pointer}
+.slider-row output{font-size:15px;font-weight:700;color:var(--ink);min-width:15ch}
+.vis-svg{display:block;width:100%;height:auto;border-radius:8px;background:#0c0d10;border:1px solid #262a34}
+.vis-svg text{font-family:"Schibsted Grotesk",system-ui,sans-serif}
+.vis-split{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:16px;align-items:start}
+.vis-readout{background:#0c0d10;border:1px solid #2b2f3a;border-radius:8px;padding:14px 16px;font-size:14px;line-height:1.5;color:#d3d4d6}
+.vis-readout p{margin:0 0 8px;font-size:14px;max-width:none}
+.vis-readout p:last-child{margin-bottom:0}
+.status-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 10px}
+.status-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:500;border:1px solid var(--line);background:#171920}
+.status-pill.ok{color:#a8efc4;border-color:#2d6143;background:#112319}
+.status-pill.blocked{color:#ffb399;border-color:#6a3d2d;background:#261813}
+.status-pill.info{color:#9fd0ff;border-color:#3a5675;background:#132030}
+.vis-note{font-size:14px;color:var(--soft);margin:10px 0 0;max-width:78ch}
+.two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin:16px 0}
+.info-box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.info-box h3{margin-top:0;font-size:18px}
+.info-box p{font-size:15px;margin-bottom:10px}
+.info-box p:last-child{margin-bottom:0}
+.tools-list{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0;padding:0;list-style:none}
+.tools-list li a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;background:var(--panel);border:1px solid var(--line);color:var(--known);text-decoration:none;font-size:14px}
+.tools-list li a:hover{border-color:var(--known);text-decoration:underline}
+.findings-list{display:grid;gap:14px;margin:16px 0 0;padding:0;list-style:none}
+.findings-list li{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 20px}
+.finding-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 14px;margin-bottom:6px}
+.finding-top a{font-size:18px;font-weight:700;color:var(--ink);text-decoration:none}
+.finding-top a:hover{text-decoration:underline;text-decoration-color:var(--find);text-underline-offset:4px}
+.role-chip{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--soft)}
+.role-chip.search{color:#0c0d10;background:var(--find);border-color:var(--find)}
+.role-chip.check{color:#9fd0ff;background:#132030;border-color:#3a5675}
+.role-chip.older-images{color:#f3d28c;background:#262013;border-color:#695424}
+.role-chip.comparison{color:#c9d0dc;background:#1c202a;border-color:#4b5160}
+.obs-meta{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--soft);margin-top:8px}
+.obs-meta span{background:#0c0d10;border:1px solid #2b2f38;border-radius:6px;padding:2px 8px}
+.facts-list{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:12px}
+.facts-list li{padding:12px 16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;font-size:15px;color:#d3d4d6}
+.facts-list li a{display:inline-block;margin-left:6px;font-size:14px}
+.links-list{display:flex;flex-wrap:wrap;gap:8px 18px;margin:16px 0 0;padding:0;list-style:none}
+.links-list li a{display:inline-flex;align-items:center;min-height:44px;font-size:15px}
+.timeline-list{display:grid;gap:12px;margin:16px 0 0;padding:0;list-style:none}
+.timeline-list li{background:#0c0d10;border:1px solid #2c303b;border-left:3px solid var(--known);border-radius:8px;padding:12px 16px}
+.timeline-list li.window{border-left-color:var(--find)}
+.timeline-list .t-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;margin-bottom:4px}
+.timeline-list .t-date{font-size:13px;font-weight:700;color:var(--find)}
+.timeline-list li:not(.window) .t-date{color:var(--known)}
+.timeline-list .t-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.timeline-list .t-links a{display:inline-flex;align-items:center;min-height:36px;padding:4px 11px;border-radius:6px;background:#171920;border:1px solid var(--line);font-size:13px;text-decoration:none}
+.timeline-list .t-links a:hover{border-color:var(--known);text-decoration:underline}
+.sca-cell{cursor:pointer}
+.sca-cell:hover rect,.sca-cell:focus-visible rect{stroke:#f2f1ec;stroke-width:14}
+.flt-bar{cursor:pointer}
+.flt-bar:hover rect,.flt-bar:focus-visible rect{stroke:#f2f1ec;stroke-width:2}
+@media(max-width:920px){.vis-split{grid-template-columns:1fr}}
+@media(max-width:600px){.vis-card{padding:16px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<header>
+<nav class="site" aria-label="Site"><a href="../index.html">Findings</a><a href="../sources/index.html">Telescopes & data</a><a href="../methods.html">How we search</a><a href="../glossary.html">Glossary</a></nav>
+<p class="crumb"><a href="index.html">&larr; All telescopes &amp; data</a></p>
+<div class="head-meta">
+<span class="kind space-telescope">Space telescope</span>
+<span class="operator">NASA (science operations by STScI and IPAC)</span>
+</div>
+<h1>Nancy Grace Roman Space Telescope</h1>
+<p class="lead">NASA&#x27;s wide-field near-infrared space telescope at Sun-Earth L2. It pairs Hubble-class sharpness with a camera roughly 200 times wider than Hubble&#x27;s infrared channel, making it ideal for spotting faint moving solar-system bodies and crowded variable stars.</p>
+<div class="jump" aria-label="Jump to section"><a href="#orbit">Where Roman is</a><a href="#camera">18-detector camera</a><a href="#filters">Infrared filters</a><a href="#timeline">2026 timeline</a><a href="#archive-tools">MAST &amp; tools</a><a href="#findings">Findings</a><a href="#sources">Official docs</a></div>
+</header>
+<main>
+<section aria-label="Key specifications">
+<h2 id="specs-heading" style="margin-top:12px;padding-top:0;border-top:0">Key specifications</h2>
+<dl class="spec-grid">
+<div class="spec-card"><dt>Location / orbit</dt><dd>Sun-Earth L2 quasi-halo orbit (~1.5 million km from Earth)</dd></div>
+<div class="spec-card"><dt>Primary mirror</dt><dd>2.4 m<small>2.4 m primary mirror (4.5 m² collecting area), the same diameter as Hubble</small></dd></div>
+<div class="spec-card"><dt>Main instrument</dt><dd>Wide Field Instrument (WFI)</dd></div>
+<div class="spec-card"><dt>Detectors</dt><dd>18 Teledyne H4RG-10 HgCdTe detectors (4096 × 4096 total, 4088 × 4088 active pixels each; ~300 megapixels)</dd></div>
+<div class="spec-card"><dt>Pixel scale</dt><dd>0.11 arcsec / pixel</dd></div>
+<div class="spec-card"><dt>Field of view</dt><dd>0.281 deg²<small>0.281 deg² active sky area (0.320 deg² outer envelope including detector gaps; ~2800&quot; × 1400&quot;) — about 100× JWST NIRCam and 200× Hubble WFC3/IR</small></dd></div>
+<div class="spec-card"><dt>Public archive</dt><dd><a href="https://roman-docs.stsci.edu/data-handbook-home/accessing-wfi-data/the-roman-archive-in-mast">MAST (Mikulski Archive for Space Telescopes)</a></dd></div>
+</dl>
+</section>
+
+<section id="orbit" aria-label="Where Roman is and where it can look">
+<h2 id="orbit-heading">Where Roman is &amp; where it can look</h2>
+<p>Roman orbits the Sun alongside Earth from the Sun-Earth L2 point, about 1.5 million km farther out. To keep sunlight off its mirror while keeping power on its solar panels, Roman can only point between <strong>54° and 126° from the Sun</strong>. Drag the date slider or jump to one of our 2026 observing windows to see how Earth's motion opens and closes the sky.</p>
+<div class="vis-card" id="roman-orbit-vis">
+  <div class="vis-head">
+    <h3>Sun–Earth–Roman orbital geometry &amp; Field of Regard</h3>
+    <span class="scale-badge" id="orbit-scale-badge">Schematic (L2 enlarged for clarity)</span>
+  </div>
+  <div class="slider-row">
+    <label for="orbit-day">Date in 2026:</label>
+    <input id="orbit-day" type="range" min="1" max="365" value="359" aria-label="Day of year in 2026">
+    <output id="orbit-date-out" for="orbit-day">Dec 25, 2026</output>
+  </div>
+  <div class="vis-controls" role="group" aria-label="Jump to observing windows and toggle scale">
+    <button type="button" data-doy="313" aria-pressed="false">Nov 9–10 · P1006 (LMC)</button>
+    <button type="button" data-doy="321" aria-pressed="false">Nov 17 · P1018 (LMC)</button>
+    <button type="button" data-doy="334" aria-pressed="false">Nov 29–30 · P1018 (LMC)</button>
+    <button type="button" data-doy="359" aria-pressed="true">Dec 23–28 · P1400 (XMM-LSS)</button>
+    <button type="button" id="orbit-scale-btn" aria-pressed="false">Switch to true scale (L2 = 0.01 au)</button>
+  </div>
+  <svg class="vis-svg" viewBox="0 0 760 430" role="img" aria-label="Top-down orbital diagram of the Sun, Earth, and Roman at L2 with its 54 to 126 degree viewing zone, plus a side view showing why the Large Magellanic Cloud near the south ecliptic pole is visible all year while XMM-LSS is seasonal."></svg>
+  <div class="vis-readout" id="orbit-readout" aria-live="polite" style="margin-top:14px"></div>
+</div>
+</section>
+
+<section id="camera" aria-label="Wide Field Instrument 18-detector camera">
+<h2 id="camera-heading">Wide Field Instrument (WFI): 18 detectors at once</h2>
+<p>Roman's camera tiles 18 infrared detectors into a curved 3×6 "smiling face" covering <strong>0.281 square degrees</strong> in a single snap — roughly 100 times the sky area of JWST's NIRCam and over 200 times Hubble's infrared camera, while keeping Hubble-class sharpness (0.11 arcseconds per pixel). Highlight any finding below or overlay the full Moon, Hubble, and JWST to scale.</p>
+<div class="vis-card" id="roman-wfi-vis">
+  <div class="vis-head">
+    <h3>WFI focal plane mosaic (WFI01–WFI18)</h3>
+    <span class="scale-badge true">To scale in arcseconds</span>
+  </div>
+  <div class="vis-controls" role="group" aria-label="Highlight detectors by finding">
+    <button type="button" data-finding="all" aria-pressed="true">All findings</button><button type="button" data-finding="roman-lmc-eighteen" aria-pressed="false">LMC 18 stars (WFI01 + P1006)</button><button type="button" data-finding="roman-lmc-forty" aria-pressed="false">LMC 40 stars (WFI06, WFI08)</button><button type="button" data-finding="roman-lmc-fortytwo" aria-pressed="false">LMC 42 stars (WFI04, WFI13)</button><button type="button" data-finding="roman-lmc-nineteen" aria-pressed="false">LMC 19 stars (WFI01)</button><button type="button" data-finding="roman-lmc-variable" aria-pressed="false">LMC known binary (WFI01)</button><button type="button" data-finding="roman-xmm-lss-known" aria-pressed="false">XMM-LSS 4 known (all 18)</button><button type="button" data-finding="roman-xmm-lss-unlisted" aria-pressed="false">XMM-LSS 11 movers (all 18)</button>
+  </div>
+  <div class="vis-controls" role="group" aria-label="Toggle sky-size comparisons">
+    <button type="button" data-overlay="moon" aria-pressed="false">Overlay full Moon (0.5°)</button>
+    <button type="button" data-overlay="hubble" aria-pressed="false">Overlay Hubble WFC3/IR</button>
+    <button type="button" data-overlay="jwst" aria-pressed="false">Overlay JWST NIRCam</button>
+  </div>
+  <svg class="vis-svg" viewBox="-1720 -1260 3440 2640" role="img" aria-label="To-scale diagram of Roman's 18 Wide Field Instrument detectors arranged in three curved rows of six, with buttons to highlight detectors used by each finding and overlay the full Moon, Hubble, and JWST."></svg>
+  <div class="vis-readout" id="wfi-detail" aria-live="polite" style="margin-top:14px"></div>
+  <p class="vis-note">Detector geometry follows STScI WFI focal-plane specifications (4,088 × 4,088 active pixels = 450" × 450" each; ~39" column gaps, ~76" gap between rows 1 and 2, and ~19" gap between rows 2 and 3). Click or tab to any detector to inspect it.</p>
+</div>
+</section>
+
+<section id="filters" aria-label="Infrared filter bands">
+<h2 id="filters-heading">Infrared vision: Roman's filter bands</h2>
+<p>Human eyes see light from 0.38 to 0.75 micrometers (violet to red). Roman reaches far into the near-infrared, out to 2.30 micrometers. Near-infrared light passes through cosmic dust far more easily than visible light, making crowded regions like the Large Magellanic Cloud clearer while catching faint, cool outer solar-system bodies and small red stars.</p>
+<div class="vis-card" id="roman-filter-vis">
+  <div class="vis-head">
+    <h3>WFI imaging filters (0.48–2.30 μm)</h3>
+    <span class="scale-badge true">Exact STScI bandpasses</span>
+  </div>
+  <div class="vis-controls" role="group" aria-label="Filter chart options">
+    <button type="button" data-dispersers="1" aria-pressed="false">Show Prism &amp; Grism spectroscopy bands</button>
+  </div>
+  <svg class="vis-svg" viewBox="0 0 760 260" role="img" aria-label="Wavelength chart comparing Roman's eight imaging filters F062 through F213 against visible human eyesight from 0.38 to 0.75 micrometers."></svg>
+  <div class="vis-readout flt-detail" aria-live="polite" style="margin-top:14px"></div>
+  <p class="vis-note">Click or select any filter bar to see its exact wavelength range, depth, sharpness, and how our findings use it. The extra-wide <strong>F146</strong> filter spans 0.927 to 2.000 μm — gathering more light than any narrower band for spotting faint eclipsing stars and distant movers.</p>
+</div>
+</section>
+
+<section id="timeline" aria-label="2026 timeline of Roman observations">
+<h2 id="timeline-heading">2026 timeline of Roman observations used here</h2>
+<p>Every Roman dataset behind our current findings comes from public late-2026 commissioning and early survey programs. Follow each observing window straight to the findings built from it.</p>
+<div class="vis-card" id="roman-timeline-vis">
+  <div class="vis-head">
+    <h3>August 2026 – January 2027</h3>
+    <span class="scale-badge true">Real observation dates (UTC)</span>
+  </div>
+  <svg class="vis-svg" viewBox="0 0 760 228" role="img" aria-label="Timeline from August 2026 to January 2027 showing Roman's launch, commissioning, L2 arrival, and the observing windows for Programs 1083, 1006, 1018, and 1400."></svg>
+  <ul class="timeline-list">
+    <li class="window"><div class="t-head"><strong>Program 1083 · Ecliptic high-cadence test</strong><span class="t-date">Sep 30 – Oct 1, 2026</span></div><p style="margin:0;font-size:14px;color:#d3d4d6">3 visits (120 exposures in F106, F146, and F158) near ecliptic latitude 0°, used for early pipeline checks in this repository.</p></li><li class="window"><div class="t-head"><strong>Program 1006 · LMC bar 8-filter commissioning</strong><span class="t-date">Nov 9 – 10, 2026</span></div><p style="margin:0;font-size:14px;color:#d3d4d6">24-hour multi-filter visit at −24.5° telescope roll across F062 through F213. Serves as the blind 20.5-day confirmation epoch on independent detectors.</p><div class="t-links"><a href="../roman-lmc-eighteen/index.html">Eighteen faint stars that keep time for weeks</a><a href="../roman-lmc-fortytwo/index.html">Forty-two more faint stars that keep time for weeks</a><a href="../roman-lmc-forty/index.html">Forty faint pairs of stars in two more fields</a></div></li><li class="window"><div class="t-head"><strong>Program 1018 (CAR-166.0) · LMC bar 6.9-hour visit</strong><span class="t-date">Nov 17, 2026</span></div><p style="margin:0;font-size:14px;color:#d3d4d6">108 F146 exposures taken 12.1 days before the main run at +13° roll, confirming repeating periods across two separate nights.</p><div class="t-links"><a href="../roman-lmc-nineteen/index.html">Nineteen faint stars that dim within hours</a><a href="../roman-lmc-eighteen/index.html">Eighteen faint stars that keep time for weeks</a><a href="../roman-lmc-fortytwo/index.html">Forty-two more faint stars that keep time for weeks</a><a href="../roman-lmc-forty/index.html">Forty faint pairs of stars in two more fields</a></div></li><li class="window"><div class="t-head"><strong>Program 1018 (CAR-166.1) · LMC bar 21.1-hour high-cadence run</strong><span class="t-date">Nov 29 – 30, 2026</span></div><p style="margin:0;font-size:14px;color:#d3d4d6">Repeated 2-minute cadence F146 exposures of the crowded Large Magellanic Cloud bar — the primary discovery dataset for all five LMC variable star pages.</p><div class="t-links"><a href="../roman-lmc-variable/index.html">A variable star in the Large Magellanic Cloud</a><a href="../roman-lmc-nineteen/index.html">Nineteen faint stars that dim within hours</a><a href="../roman-lmc-eighteen/index.html">Eighteen faint stars that keep time for weeks</a><a href="../roman-lmc-fortytwo/index.html">Forty-two more faint stars that keep time for weeks</a><a href="../roman-lmc-forty/index.html">Forty faint pairs of stars in two more fields</a></div></li><li><div class="t-head"><strong>Sun-Earth L2 quasi-halo orbit insertion</strong><span class="t-date">Dec 8, 2026</span></div><p style="margin:0;font-size:14px;color:#d3d4d6">Roman entered its operational halo orbit roughly 1.5 million km beyond Earth on the side away from the Sun.</p></li><li class="window"><div class="t-head"><strong>Program 1400 · XMM-LSS 12-square-degree survey</strong><span class="t-date">Dec 23 – 28, 2026</span></div><p style="margin:0;font-size:14px;color:#d3d4d6">20,778 in-field exposures across all 18 WFI detectors (12 passes in F087, F106, F129, F146, and F213), uncovering 232 slow-moving solar-system bodies.</p><div class="t-links"><a href="../roman-xmm-lss-unlisted/index.html">Slow movers in Roman&#x27;s XMM-LSS field that no list had</a><a href="../roman-xmm-lss-known/index.html">Known distant objects that Roman saw again</a></div></li>
+  </ul>
+</div>
+</section>
+
+<section id="archive-tools" aria-label="MAST archive and repository tools">
+<h2 id="archive-heading">How we pull data from MAST: catalogs vs. images</h2>
+<p>NASA hosts all public Roman data at <a href="https://roman-docs.stsci.edu/data-handbook-home/accessing-wfi-data/the-roman-archive-in-mast">MAST (the Mikulski Archive for Space Telescopes)</a>. Anyone can download both the calibrated images and the source lists — no special access is required.</p>
+<div class="two-col">
+  <div class="info-box">
+    <h3>Source catalogs (Level-4)</h3>
+    <p>For each exposure, MAST publishes a table listing every point of light detected, with its sky position, brightness, and quality flags. A catalog is roughly <strong>70 to 100 times smaller</strong> than the full image.</p>
+    <p>For our XMM-LSS moving-body search, reading 20,778 in-field source catalogs took 65 GB instead of ~4.5 TB of images (6.6 TB for the full 30,924-image program) — letting one computer scan 138 million detections in minutes and download full images only for winning candidates.</p>
+  </div>
+  <div class="info-box">
+    <h3>Calibrated images (Level-2 ASDF)</h3>
+    <p>In dense star fields like the Large Magellanic Cloud bar, hundreds of thousands of stars overlap on a single detector. Standard catalog lists miss subtle brightness dips between blended neighbors.</p>
+    <p>There we download the calibrated Level-2 images (~82 MB per detector exposure), align them, and subtract a sharp reference frame so that only changing stars stand out.</p>
+  </div>
+</div>
+<h3>Open-source tools in this repository</h3>
+<ul class="tools-list">
+  <li><a href="https://github.com/pie-tras/astro-research/blob/main/python/roman_movers.py">roman_movers.py — MAST catalog mover pipeline</a></li>
+  <li><a href="https://github.com/pie-tras/astro-research/blob/main/crates/correlate/README.md">crates/correlate — orbit tracklet linker</a></li>
+  <li><a href="https://github.com/pie-tras/astro-research/blob/main/crates/diffphot/README.md">crates/diffphot — difference-imaging photometry</a></li>
+  <li><a href="https://github.com/pie-tras/astro-research/blob/main/python/precovery.py">precovery.py — archival DECam orbit stacker</a></li>
+  <li><a href="../methods.html">How we search (plain-English guide)</a></li>
+</ul>
+</section>
+
+<section id="how-we-use" aria-label="How we use this source">
+<h2 id="use-heading">How we use it</h2>
+<p>Every finding currently on this site starts from public Roman WFI data in MAST. For distant Kuiper Belt objects in XMM-LSS (Program 1400), our tool roman_movers.py searches MAST&#x27;s Level-4 source catalogs first and downloads calibrated Level-2 ASDF images only for the winning candidates. For faint variable stars in the Large Magellanic Cloud (Programs 1018 and 1006), our image-subtraction pipeline diffphot subtracts a reference frame from hundreds of repeated F146 images to measure brightness changes down to 24.9 magnitude.</p>
+<p><strong>Orbit / site:</strong> Launched August 30, 2026, and inserted into its Sun-Earth L2 quasi-halo orbit on December 8, 2026, about 1.5 million km beyond Earth on the side away from the Sun. Staying far from Earth keeps the telescope thermally stable and out of Earth&#x27;s shadow.</p>
+<p><strong>Where it can look:</strong> Sun pitch angle 54° to 126° from the Sun line (59% of the sky available on any day), 360° yaw around the Sun line, and ±15° roll around the nominal maximum-power angle. Fields within 36° of either ecliptic pole (such as the Large Magellanic Cloud) stay inside the Continuous Viewing Zone year-round.</p>
+</section>
+<section id="findings" aria-label="Findings that use this source">
+<h2 id="findings-heading">Findings that use Roman</h2>
+<ul class="findings-list"><li><div class="finding-top"><a href="../roman-lmc-eighteen/index.html">Eighteen faint stars that keep time for weeks</a><span class="role-chip search">Primary search</span></div><p style="margin:6px 0 0;font-size:15px;color:#d3d4d6">21.1-hour high-cadence LMC bar monitoring in F146; 350,491 stars searched by image subtraction on WFI01</p><div class="obs-meta"><span>Program 1018</span><span>Nov 29–30, 2026</span><span>162 exposures</span><span>Filters: F146</span><span>Detectors: WFI01</span></div><p style="margin:6px 0 0;font-size:15px;color:#d3d4d6">Second commissioning visit 12.1 days earlier at +13° roll used to confirm periodic dips independently</p><div class="obs-meta"><span>Program 1018</span><span>Nov 17, 2026</span><span>108 exposures</span><span>Filters: F146</span><span>Detectors: WFI01</span></div><p style="margin:6px 0 0;font-size:15px;color:#d3d4d6">Third visit 20.5 days earlier at −24.5° roll across all eight WFI imaging filters and 10 independent detectors</p><div class="obs-meta"><span>Program 1006</span><span>Nov 9–10, 2026</span><span>52 exposures</span><span>Filters: F062, F087, F106, F129, F146, F158, F184, F213</span><span>Detectors: WFI01, WFI02, WFI07, WFI08, WFI10, WFI11 (+4 more)</span></div></li>
+<li><div class="finding-top"><a href="../roman-lmc-forty/index.html">Forty faint pairs of stars in two more fields</a><span class="role-chip search">Primary search</span></div><p style="margin:6px 0 0;font-size:15px;color:#d3d4d6">21.1-hour high-cadence LMC bar monitoring in F146 across detectors WFI06 and WFI08 (591,293 stars searched)</p><div class="obs-meta"><span>Program 1018</span><span>Nov 29–30, 2026</span><span>324 exposures</span><span>Filters: F146</span><span>Detectors: WFI06, WFI08</span></div><p style="margin:6px 0 0;font-size:15px;color:#d3d4d6">Earlier 6.85-hour visit 12.1 days before using direct Level-2 forced-aperture photometry during the smooth 0.233° commissioning roll</p><div class="obs-meta"><span>Program 1018</span><span>Nov 17, 2026</span><span>108 exposures</span><span>Filters: F146</span><span>Detectors: WFI06, WFI08</span></div><p style="margin:6px 0 0;font-size:15px;color:#d3d4d6">Third visit 20.5 days earlier at −24.5° roll providing blind phase-lock confirmation across 14 WFI detectors</p><div class="obs-meta"><span>Program 1006</span><span>Nov 9–10, 2026</span><span>288 exposures</span><span>Filters: F146</span><span>Detectors: WFI01, WFI02, WFI03, WFI04, WFI05, WFI06 (+8 more)</span></div></li>
+<li><div class="finding-top"><a href="../roman-lmc-fortytwo/index.html">Forty-two more faint stars that keep time for weeks</a><span class="role-chip search">Primary search</span></div><p style="margin:6px 0 0;font-size:15px;color:#d3d4d6">21.1-hour high-cadence LMC bar monitoring in F146 across detectors WFI04 and WFI13 (674,494 stars searched)</p><div class="obs-meta"><span>Program 1018</span><span>Nov 29–30, 2026</span><span>324 exposures</span><span>Filters: F146</span><span>Detectors: WFI04, WFI13</span></div><p style="margin:6px 0 0;font-size:15px;color:#d3d4d6">Earlier 6.7-hour commissioning visit 12.1 days before at +13° roll confirming periodic eclipses across two nights</p><div class="obs-meta"><span>Program 1018</span><span>Nov 17, 2026</span><span>108 exposures</span><span>Filters: F146</span><span>Detectors: WFI04, WFI13, WFI14</span></div><p style="margin:6px 0 0;font-size:15px;color:#d3d4d6">Third visit 20.5 days earlier at −24.5° roll across all eight WFI imaging filters and independent detectors</p><div class="obs-meta"><span>Program 1006</span><span>Nov 9–10, 2026</span><span>106 exposures</span><span>Filters: F062, F087, F106, F129, F146, F158, F184, F213</span><span>Detectors: WFI01, WFI04, WFI14, WFI15</span></div></li>
+<li><div class="finding-top"><a href="../roman-lmc-nineteen/index.html">Nineteen faint stars that dim within hours</a><span class="role-chip search">Primary search</span></div><p style="margin:6px 0 0;font-size:15px;color:#d3d4d6">21.2-hour high-cadence LMC bar monitoring in F146 used to discover and cross-check the 19 fading stars</p><div class="obs-meta"><span>Program 1018</span><span>Nov 29–30, 2026</span><span>130 exposures</span><span>Filters: F146</span><span>Detectors: WFI01</span></div><p style="margin:6px 0 0;font-size:15px;color:#d3d4d6">Earlier 6.9-hour commissioning visit of the same LMC field 12 days prior, taken at +13° telescope roll</p><div class="obs-meta"><span>Program 1018</span><span>Nov 17, 2026</span><span>108 exposures</span><span>Filters: F146</span><span>Detectors: WFI01</span></div></li>
+<li><div class="finding-top"><a href="../roman-lmc-variable/index.html">A variable star in the Large Magellanic Cloud</a><span class="role-chip search">Primary search</span></div><p style="margin:6px 0 0;font-size:15px;color:#d3d4d6">21.2-hour high-cadence monitoring of one crowded field in the Large Magellanic Cloud bar using the extra-wide F146 filter</p><div class="obs-meta"><span>Program 1018</span><span>Nov 29–30, 2026</span><span>130 exposures</span><span>Filters: F146</span><span>Detectors: WFI01</span></div></li>
+<li><div class="finding-top"><a href="../roman-xmm-lss-known/index.html">Known distant objects that Roman saw again</a><span class="role-chip search">Primary search</span></div><p style="margin:6px 0 0;font-size:15px;color:#d3d4d6">Deep 12-square-degree XMM-LSS survey scanned 12 times in near-infrared light; blind search recovered four cataloged Kuiper Belt bodies</p><div class="obs-meta"><span>Program 1400</span><span>Dec 23–27, 2026</span><span>20,778 exposures</span><span>Filters: F087, F106, F129, F146, F213</span><span>All 18 WFI detectors</span></div></li>
+<li><div class="finding-top"><a href="../roman-xmm-lss-unlisted/index.html">Slow movers in Roman&#x27;s XMM-LSS field that no list had</a><span class="role-chip search">Primary search</span></div><p style="margin:6px 0 0;font-size:15px;color:#d3d4d6">Deep 12-square-degree XMM-LSS survey scanned 12 times in near-infrared light to spot slow-moving bodies</p><div class="obs-meta"><span>Program 1400</span><span>Dec 23–27, 2026</span><span>20,778 exposures</span><span>Filters: F087, F106, F129, F146, F213</span><span>All 18 WFI detectors</span></div></li></ul>
+</section>
+<section id="sources" aria-label="Verified facts and official documentation">
+<h2 id="sources-heading">Verified facts &amp; official documentation</h2>
+<ul class="facts-list"><li>Launched August 30, 2026; closed-loop guiding began September 22, 2026; science commissioning began October 23, 2026. <a href="https://roman-docs.stsci.edu/roman-news-hub/roman-commissioning-datasets">Source</a></li>
+<li>Primary mirror is 2.4 m across (4.5 m² collecting area), feeding 18 H4RG-10 detectors (4088 × 4088 active pixels each, 0.11 arcsec/pixel, 0.281 deg² active area). <a href="https://roman-docs.stsci.edu/roman-instruments/the-wide-field-instrument/observing-with-the-wfi/wfi-quick-reference">Source</a></li>
+<li>Pointing is restricted to 54°–126° from the Sun line (±15° roll), giving access to 59% of the sky on any given day and continuous year-round access near the ecliptic poles. <a href="https://roman-docs.stsci.edu/roman-instruments/the-wide-field-instrument/observing-with-the-wfi/wfi-quick-reference">Source</a></li>
+<li>Eight imaging filters (F062 through F213, including the extra-wide F146 band) cover 0.48 to 2.30 μm, alongside a prism (P127) and grism (G150) for slitless spectroscopy. <a href="https://roman-docs.stsci.edu/roman-instruments-home/wfi-imaging-mode-user-guide/wfi-design/wfi-optical-elements">Source</a></li>
+<li>In our 2026 commissioning data, Program 1006 imaged the LMC bar across all eight filters (Nov 9–10), Program 1018 monitored the LMC bar at 2-minute cadence in F146 (Nov 17 and Nov 29–30), Program 1083 stared at an ecliptic field (Sep 30–Oct 1), and Program 1400 scanned 12 square degrees of XMM-LSS (Dec 23–28). <a href="https://roman-docs.stsci.edu/roman-news-hub/roman-commissioning-datasets/high-cadence-time-series-datasets">Source</a></li></ul>
+<h3>Official documentation &amp; portals</h3><ul class="links-list"><li><a href="https://roman-docs.stsci.edu/roman-instruments/the-wide-field-instrument/observing-with-the-wfi/wfi-quick-reference">Roman WFI Quick Reference (STScI)</a></li><li><a href="https://roman-docs.stsci.edu/roman-instruments-home/wfi-imaging-mode-user-guide/wfi-design/wfi-optical-elements">WFI Optical Elements and Bandpasses (STScI)</a></li><li><a href="https://roman-docs.stsci.edu/roman-instruments/the-wide-field-instrument/description-of-the-wfi">Description of the WFI Focal Plane (STScI)</a></li><li><a href="https://roman-docs.stsci.edu/roman-news-hub/roman-commissioning-datasets">Roman Commissioning Datasets (STScI)</a></li><li><a href="https://roman-docs.stsci.edu/roman-news-hub/roman-commissioning-datasets/high-cadence-time-series-datasets">High-Cadence Time Series Commissioning Datasets (STScI)</a></li><li><a href="https://roman-docs.stsci.edu/data-handbook-home/accessing-wfi-data/the-roman-archive-in-mast">Roman Archive in MAST (STScI)</a></li></ul>
+</section>
+</main>
+<script>window.SOURCE_DATA={"id":"roman","name":"Nancy Grace Roman Space Telescope","short_name":"Roman","filters":[{"name":"F062","min_um":0.48,"max_um":0.76,"center_um":0.6291,"depth_1h_ab":27.97,"psf_fwhm_mas":58,"note":"Visible red (similar to ground R); used in LMC Program 1006 color checks"},{"name":"F087","min_um":0.76,"max_um":0.977,"center_um":0.8696,"depth_1h_ab":27.63,"psf_fwhm_mas":73,"note":"Far-red / near-infrared (similar to z); used in XMM-LSS movers and LMC color checks"},{"name":"F106","min_um":0.927,"max_um":1.192,"center_um":1.0567,"depth_1h_ab":27.6,"psf_fwhm_mas":87,"note":"Near-infrared (similar to Y); used in XMM-LSS movers, Program 1083, and LMC color checks"},{"name":"F129","min_um":1.131,"max_um":1.454,"center_um":1.2901,"depth_1h_ab":27.6,"psf_fwhm_mas":106,"note":"Near-infrared (similar to J); used in XMM-LSS movers and LMC color checks"},{"name":"F146","min_um":0.927,"max_um":2.0,"center_um":1.4378,"depth_1h_ab":28.01,"psf_fwhm_mas":105,"wide":true,"note":"Extra-wide near-infrared band (0.93–2.00 μm) that gathers maximum light; primary filter for our LMC variable searches and deepest XMM-LSS mover images"},{"name":"F158","min_um":1.38,"max_um":1.774,"center_um":1.5749,"depth_1h_ab":27.52,"psf_fwhm_mas":128,"note":"Near-infrared (similar to H); used in LMC Program 1006 color checks and Program 1083"},{"name":"F184","min_um":1.683,"max_um":2.0,"center_um":1.8394,"depth_1h_ab":26.95,"psf_fwhm_mas":146,"note":"Near-infrared (H/K boundary); used in LMC Program 1006 color checks"},{"name":"F213","min_um":1.95,"max_um":2.3,"center_um":2.123,"depth_1h_ab":25.64,"psf_fwhm_mas":169,"note":"Longest-wavelength WFI band (similar to Ks); used in XMM-LSS mover detections and LMC color checks"}],"dispersers":[{"name":"Prism (P127)","min_um":0.75,"max_um":1.8,"center_um":1.275,"note":"Low-resolution slitless spectroscopy (R = 80–180)"},{"name":"Grism (G150)","min_um":1.0,"max_um":1.93,"center_um":1.465,"note":"Higher-resolution slitless spectroscopy (R ≈ 461)"}],"used_filters":["F062","F087","F106","F129","F146","F158","F184","F213"],"roman_findings":[{"id":"roman-lmc-eighteen","title":"Eighteen faint stars that keep time for weeks","search_detectors":["WFI01"],"check_detectors":["WFI02","WFI07","WFI08","WFI10","WFI11","WFI13","WFI14","WFI15","WFI17"],"filters":["F062","F087","F106","F129","F146","F158","F184","F213"]},{"id":"roman-lmc-forty","title":"Forty faint pairs of stars in two more fields","search_detectors":["WFI06","WFI08"],"check_detectors":["WFI01","WFI02","WFI03","WFI04","WFI05","WFI07","WFI09","WFI10","WFI11","WFI12","WFI14","WFI15"],"filters":["F146"]},{"id":"roman-lmc-fortytwo","title":"Forty-two more faint stars that keep time for weeks","search_detectors":["WFI04","WFI13"],"check_detectors":["WFI01","WFI14","WFI15"],"filters":["F062","F087","F106","F129","F146","F158","F184","F213"]},{"id":"roman-lmc-nineteen","title":"Nineteen faint stars that dim within hours","search_detectors":["WFI01"],"check_detectors":[],"filters":["F146"]},{"id":"roman-lmc-variable","title":"A variable star in the Large Magellanic Cloud","search_detectors":["WFI01"],"check_detectors":[],"filters":["F146"]},{"id":"roman-xmm-lss-known","title":"Known distant objects that Roman saw again","search_detectors":["WFI01","WFI02","WFI03","WFI04","WFI05","WFI06","WFI07","WFI08","WFI09","WFI10","WFI11","WFI12","WFI13","WFI14","WFI15","WFI16","WFI17","WFI18"],"check_detectors":[],"filters":["F087","F106","F129","F146","F213"]},{"id":"roman-xmm-lss-unlisted","title":"Slow movers in Roman's XMM-LSS field that no list had","search_detectors":["WFI01","WFI02","WFI03","WFI04","WFI05","WFI06","WFI07","WFI08","WFI09","WFI10","WFI11","WFI12","WFI13","WFI14","WFI15","WFI16","WFI17","WFI18"],"check_detectors":[],"filters":["F087","F106","F129","F146","F213"]}]};</script>
+<script src="sources_vis.js"></script>
+<script src="../glossary.js"></script>
+</body></html>

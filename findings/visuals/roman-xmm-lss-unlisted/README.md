@@ -168,6 +168,7 @@ Sources: [The Kuiper Belt (NASA)](https://science.nasa.gov/solar-system/kuiper-b
 
 ## Updates to this page
 
+* January 2, 2027: Added telescope and observation details, showing where Roman was during program 1400 and linking to the DECam, Rubin, Gaia, and orbit catalog pages.
 * January 1, 2027: For the three bodies with an orbit, a graph beside the map now shows how far off the distance could be in each year, and which years have images.
 * January 1, 2027: The maps now show the three bodies with an orbit where their orbit puts them: RXL0158 at 52 au instead of 56, RXL0204 at 37 instead of 39. The first distances came from a few days of Roman images. For the other eight, red bars show how far the distance could be off.
 * January 1, 2027: The orbit of RXL0158 is on Skydex, as a follow-up to the entry of @lbillings-pixel.

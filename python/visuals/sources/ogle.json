@@ -1,0 +1,63 @@
+{
+ "id": "ogle",
+ "name": "Optical Gravitational Lensing Experiment (OGLE)",
+ "short_name": "OGLE",
+ "kind": "ground-survey",
+ "operator": "Astronomical Observatory of the University of Warsaw",
+ "location": "Las Campanas Observatory, Chile (29.01° S, 70.69° W, elevation 2,380 m)",
+ "mirror_m": 1.3,
+ "mirror_note": "1.3 m Warsaw University Telescope (Ritchey-Chrétien reflector)",
+ "instrument": "OGLE-IV 32-CCD Mosaic Camera",
+ "detectors": "32 E2V44-82 CCD chips (2048 × 4096 pixels each; ~268 megapixels)",
+ "pixel_scale_arcsec": 0.26,
+ "fov_deg2": 1.4,
+ "fov_note": "1.4 deg² field of view; monitors the Galactic Bulge, Disk, and Magellanic Clouds",
+ "filters": [
+  {
+   "name": "V",
+   "min_um": 0.49,
+   "max_um": 0.61,
+   "center_um": 0.55,
+   "note": "Johnson V visible band (~10% of exposures, for star colors)"
+  },
+  {
+   "name": "I",
+   "min_um": 0.72,
+   "max_um": 0.89,
+   "center_um": 0.806,
+   "note": "Cousins I far-red band (~90% of exposures, magnitude 13 to 21.5)"
+  }
+ ],
+ "orbit_note": "Dedicated ground-based survey telescope at Las Campanas Observatory in Chile, running continuously since 1996 (OGLE-IV mosaic camera since 2010, first light 2009) with decades of light curves in the Galactic Bulge and Magellanic Clouds.",
+ "pointing_limits": "Southern sky visible from latitude 29.0° S; focuses on the Galactic Bulge, Galactic Disk, and Large and Small Magellanic Clouds.",
+ "archive": {
+  "name": "OGLE Collection of Variable Stars (OCVS)",
+  "url": "https://www.astrouw.edu.pl/ogle/ogle4/OCVS/"
+ },
+ "official_links": [
+  {
+   "text": "1.3 m Warsaw University Telescope Technical Specs (OGLE)",
+   "url": "https://ogle.astrouw.edu.pl/main/tel.html"
+  },
+  {
+   "text": "OGLE-IV Collection of Variable Stars (OCVS)",
+   "url": "https://www.astrouw.edu.pl/ogle/ogle4/OCVS/"
+  }
+ ],
+ "summary": "Warsaw University's long-running 1.3-meter survey telescope in Chile. Over nearly three decades it has built the gold-standard reference catalogs of variable stars and gravitational microlensing in the Milky Way and Magellanic Clouds.",
+ "how_we_use_it": "OGLE's Collection of Variable Stars (OGLE-III and OGLE-IV) is both our primary prior-art check and our period-accuracy benchmark in the Large Magellanic Cloud. It identified our brightest test star as OGLE-LMC-ECL-13722 (a known 3.8-day eclipsing pair), and known OGLE variables let us confirm that our three-visit Roman period measurements match 10-year OGLE periods to 0.005%–0.025%. We also cross-checked OGLE microlensing alerts against Gaia DR4.",
+ "facts": [
+  {
+   "text": "Uses the 1.3 m Warsaw Telescope at Las Campanas Observatory, Chile, equipped with a 32-CCD OGLE-IV camera (0.26 arcsec/pixel, 1.4 deg² field).",
+   "url": "https://ogle.astrouw.edu.pl/main/tel.html"
+  },
+  {
+   "text": "About 90% of OGLE exposures use the Cousins I filter (reaching magnitude ~21.5) and 10% use Johnson V for colors, with hundreds to thousands of epochs in the LMC.",
+   "url": "https://arxiv.org/html/2503.15596v1"
+  },
+  {
+   "text": "Our Roman LMC searches recover 94.5% of OGLE-IV RR Lyrae stars on WFI01 and agree with 10-year OGLE-IV periods to 0.0046%–0.025% median error.",
+   "url": "https://github.com/pie-tras/astro-research/blob/main/docs/roman-lmc-search.md"
+  }
+ ]
+}
