@@ -97,4 +97,56 @@ import page
 for f in (methods.HERE.parents[1] / "findings/visuals").glob("*/finding.js"):
     d = json.loads(f.read_text().removeprefix("window.FINDING=").replace("<\\/", "</"))
     assert (f.parent / "index.html").read_text() == page.render(d["title"], True), f"{f.parent.name}/index.html is out of date: python python/visuals/rebuild.py"
+
+# Telescope & data-source registry, spec observations, generated sources/ pages, and US spelling on all new source files.
+import sources
+
+registry = sources.load_registry()
+source_ids = {s["id"] for s in registry}
+assert "roman" in source_ids and len(registry) >= 10, "registry must include Roman and supporting telescopes/catalogs"
+valid_kinds = {"space-telescope", "ground-survey", "catalog"}
+valid_roles = {"search", "check", "older-images", "comparison"}
+repo_root = methods.HERE.parents[1]
+for s in registry:
+    assert s["kind"] in valid_kinds, f"{s['id']}: bad kind {s['kind']}"
+    assert s["name"] and s["short_name"] and s["summary"] and s["how_we_use_it"], s["id"]
+    assert s.get("facts") and all(x.get("text") and x.get("url", "").startswith("http") for x in s["facts"]), f"{s['id']}: cited facts required"
+    assert s.get("official_links") and all(x.get("text") and x.get("url", "").startswith("http") for x in s["official_links"]), f"{s['id']}: official links required"
+    for fl in s.get("filters", []):
+        assert fl["name"] and 0 < fl["min_um"] < fl["max_um"], f"{s['id']}: bad filter {fl}"
+
+for f in methods.HERE.glob("specs/*.json"):
+    spec_data = json.loads(f.read_text())
+    obs = spec_data.get("observations")
+    assert obs and isinstance(obs, list), f"{f.name}: must define observations"
+    for o in obs:
+        assert o["telescope"] in source_ids, f"{f.name}: unknown telescope {o['telescope']!r}"
+        assert o["role"] in valid_roles, f"{f.name}: unknown role {o['role']!r}"
+        assert o.get("what"), f"{f.name}: observation missing what"
+        if "start" in o:
+            datetime.fromisoformat(o["start"].rstrip("Z"))
+        if "end" in o:
+            datetime.fromisoformat(o["end"].rstrip("Z"))
+        if "source" in o:
+            assert (repo_root / o["source"]).exists(), f"{f.name}: missing repo source {o['source']}"
+
+sources_out = repo_root / "findings/visuals/sources"
+assert (sources_out / "index.html").exists() and (sources_out / "sources_vis.js").exists(), "run python python/visuals/rebuild.py"
+for sid in source_ids:
+    p = sources_out / f"{sid}.html"
+    assert p.exists(), f"missing generated source page {p}"
+assert (sources_out / "sources_vis.js").read_text() == (methods.HERE / "sources_vis.js").read_text(), "sources_vis.js is out of date"
+assert (repo_root / "findings/visuals/observatory.js").read_text() == (methods.HERE / "observatory.js").read_text(), "observatory.js is out of date"
+
+new_source_files = [
+    *methods.HERE.glob("sources/*.json"),
+    methods.HERE / "sources_index.html",
+    methods.HERE / "source_page.html",
+    methods.HERE / "sources_vis.js",
+    methods.HERE / "observatory.js",
+    *sources_out.glob("*.html"),
+]
+for f in new_source_files:
+    assert not (m := british.search(f.read_text())), f"{f}: {m[0]} should have the US spelling"
+
 print("all checks pass")

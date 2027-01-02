@@ -1,0 +1,54 @@
+{
+ "id": "mpc-jpl",
+ "name": "Minor Planet Center & JPL Horizons / Small-Body Database",
+ "short_name": "MPC & JPL",
+ "kind": "catalog",
+ "operator": "IAU Minor Planet Center (Center for Astrophysics | Harvard & Smithsonian) and NASA Jet Propulsion Laboratory",
+ "location": "Public orbital archives and ephemeris services (Cambridge, MA and Pasadena, CA)",
+ "mirror_m": null,
+ "instrument": "Global solar-system astrometry ledger, orbit catalogs, and numerical ephemerides",
+ "detectors": "Aggregates astrometric measurements from hundreds of ground and space observatories worldwide",
+ "pixel_scale_arcsec": null,
+ "fov_deg2": null,
+ "filters": [],
+ "orbit_note": "Maintains official designations, single-night unlinked tracklets (Isolated Tracklet File), orbital elements, and covariance matrices for asteroids, comets, and trans-Neptunian objects across the solar system.",
+ "pointing_limits": "Covers the whole solar system; MPChecker predicts geocentric sky positions while JPL Horizons computes exact topocentric or spacecraft-centered ephemerides (including Sun-Earth L2).",
+ "archive": {
+  "name": "IAU Minor Planet Center & JPL Small-Body Database",
+  "url": "https://www.minorplanetcenter.net/"
+ },
+ "official_links": [
+  {
+   "text": "IAU Minor Planet Center (MPC)",
+   "url": "https://www.minorplanetcenter.net/"
+  },
+  {
+   "text": "MPChecker (Minor Planet Checker)",
+   "url": "https://www.minorplanetcenter.net/cgi-bin/checkmp.cgi"
+  },
+  {
+   "text": "JPL Small-Body Database Lookup",
+   "url": "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+  },
+  {
+   "text": "JPL Horizons Ephemeris System",
+   "url": "https://ssd.jpl.nasa.gov/horizons/"
+  }
+ ],
+ "summary": "The official international clearinghouses for solar-system small bodies. Together they hold every cataloged asteroid and Kuiper Belt orbit, unlinked historical sightings, and high-precision orbit uncertainties.",
+ "how_we_use_it": "In roman_movers.py known, we download the full MPC and JPL distant-object orbit tables locally and predict where every known body should be at Roman's exact L2 position. That blindly recovered four known Kuiper Belt objects (2015 TP362, 2017 RZ137, 2025 VG39, and 2025 WX46) to validate our pipeline, supplied JPL's orbital covariances for our distance-uncertainty charts, and checked our 11 unlisted XMM-LSS candidates against both MPChecker and the MPC Isolated Tracklet File.",
+ "facts": [
+  {
+   "text": "The IAU Minor Planet Center is the official worldwide repository for positional measurements, designations, and orbits of minor planets, comets, and distant trans-Neptunian objects.",
+   "url": "https://www.minorplanetcenter.net/"
+  },
+  {
+   "text": "NASA JPL's Solar System Dynamics group provides Small-Body Database orbits, covariance matrices, and spacecraft-centered Horizons ephemerides.",
+   "url": "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+  },
+  {
+   "text": "Our Roman Program 1400 search blindly matched 2015 TP362 and 2017 RZ137 within 0.9 arcsec of their MPC orbits, and confirmed our nine posted XMM-LSS candidates matched no entry in JPL, MPC orbits, or MPChecker on December 29, 2026.",
+   "url": "https://github.com/pie-tras/astro-research/blob/main/docs/slow-movers.md"
+  }
+ ]
+}

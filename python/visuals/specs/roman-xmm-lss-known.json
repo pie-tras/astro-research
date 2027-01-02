@@ -174,6 +174,56 @@
   }
  ],
  "summary": "Four cataloged objects that the search found without being told. Where Roman's images put them agrees with their published orbits, which tests both the search and these pictures.",
+ "observations": [
+  {
+   "telescope": "roman",
+   "program": "1400",
+   "what": "Deep 12-square-degree XMM-LSS survey scanned 12 times in near-infrared light; blind search recovered four cataloged Kuiper Belt bodies",
+   "role": "search",
+   "start": "2026-12-23T01:06Z",
+   "end": "2026-12-27T20:29Z",
+   "filters": [
+    "F087",
+    "F106",
+    "F129",
+    "F146",
+    "F213"
+   ],
+   "detectors": [
+    "WFI01",
+    "WFI02",
+    "WFI03",
+    "WFI04",
+    "WFI05",
+    "WFI06",
+    "WFI07",
+    "WFI08",
+    "WFI09",
+    "WFI10",
+    "WFI11",
+    "WFI12",
+    "WFI13",
+    "WFI14",
+    "WFI15",
+    "WFI16",
+    "WFI17",
+    "WFI18"
+   ],
+   "exposures": 20778,
+   "pointing": [
+    36.68,
+    -3.84
+   ],
+   "note": "20,778 in-field exposures across all 18 WFI detectors (Dec 23-28, 2026); Roman's short-arc distances match the published orbits within 0.01 to 0.35 au.",
+   "source": "docs/slow-movers.md"
+  },
+  {
+   "telescope": "mpc-jpl",
+   "what": "Published orbits and JPL Small-Body Database covariance matrices for 2015 TP362, 2017 RZ137, 2025 VG39, and 2025 WX46",
+   "role": "comparison",
+   "source": "python/visuals/specs/orbit-errors/roman-xmm-lss-known.json"
+  }
+ ],
  "log": [
   {
    "when": "2026-12-29T10:44",
@@ -190,6 +240,10 @@
   {
    "when": "2027-01-01T03:57",
    "text": "A graph beside the map now shows how far off the distance could be in each year, for the two orbits whose error is known. For 2025 VG39 and 2025 WX46 the catalog gives none."
+  },
+  {
+   "when": "2027-01-02T03:00",
+   "text": "Added telescope and observation details, showing where Roman was during program 1400 and linking to the Roman and orbit catalog pages."
   }
  ]
 }

@@ -4,8 +4,8 @@
 
 A finding's pictures and map (scene) need the data and MAST, so they stay as they are in its finding.js. Everything that needs no data is
 made again: the HTML of each page, the shared scripts, the fields that come straight from its description in specs/ (text, links, log,
-meaning, observations), its README, the list of findings and the methods page. Run it after changing page.html, page.js, index.html,
-methods.html or a description's text, so that no page is left behind with an older template.
+meaning, observations), its README, the list of findings, the methods page and the telescope pages. Run it after changing page.html,
+page.js, index.html, methods.html, sources_*.html, sources/*.json or a description's text, so that no page is left behind with an older template.
 """
 import json
 import sys

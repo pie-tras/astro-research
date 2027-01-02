@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Hubble Space Telescope (HST) — Telescopes &amp; data</title>
+<meta name="description" content="NASA and ESA&#x27;s 2.4-meter optical, ultraviolet, and near-infrared space telescope in low Earth orbit. More than 35 years of sharp archival pointings make it an essential check on crowded star fields.">
+<meta name="viewport" content="width=device-width">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23ff7a52'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="../site.css">
+<style>
+:root{color-scheme:dark;--bg:#0c0d10;--panel:#171920;--ink:#f2f1ec;--soft:#a5a8b0;--line:#3a3e48;--find:#ff7a52;--known:#5fa8e8}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:auto;padding:0 20px}
+header{padding-top:32px;padding-bottom:24px}
+main{padding-bottom:76px}
+h1{font-size:clamp(32px,4.8vw,50px);line-height:1.06;margin:8px 0 14px;text-wrap:balance}
+h2{font-size:28px;line-height:1.18;margin:52px 0 14px;padding-top:28px;border-top:1px solid var(--line);text-wrap:balance}
+h3{font-size:20px;line-height:1.25;margin:24px 0 10px;text-wrap:balance}
+p{max-width:68ch;margin:0 0 14px;color:#d3d4d6}
+header p.lead{color:var(--soft);font-size:17px}
+a{color:var(--known)}
+a:focus-visible,button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--known);outline-offset:2px}
+.crumb{font-size:15px;margin:0 0 14px}
+.crumb a{color:var(--soft);text-decoration:none}
+.crumb a:hover{color:var(--ink);text-decoration:underline}
+.head-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:6px}
+.kind{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--soft)}
+.kind.space-telescope{color:#9fd0ff;border-color:#3a5675;background:#132030}
+.kind.ground-survey{color:#ffb399;border-color:#6a3d2d;background:#261813}
+.kind.catalog{color:#c9d0dc;border-color:#4b5160;background:#1c202a}
+.operator{font-size:15px;color:var(--soft)}
+.jump{display:flex;flex-wrap:wrap;gap:8px 18px;margin:16px 0 0;padding:12px 0 0;border-top:1px solid #262932;font-size:15px}
+.jump a{color:var(--soft);text-decoration:none;padding:4px 0}
+.jump a:hover{color:var(--ink);text-decoration:underline;text-decoration-color:var(--find);text-underline-offset:4px}
+.spec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px;margin:20px 0 8px}
+.spec-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:15px 17px}
+.spec-card dt{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--soft);margin:0 0 5px}
+.spec-card dd{margin:0;font-size:15px;color:var(--ink);line-height:1.45}
+.spec-card dd small{display:block;font-size:13px;color:var(--soft);margin-top:4px}
+.vis-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin:18px 0 28px}
+.vis-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px;margin-bottom:10px}
+.vis-head h3{margin:0}
+.scale-badge{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:#f3d28c;background:#262013;border-color:#695424}
+.scale-badge.true{color:#9fd0ff;background:#132030;border-color:#3a5675}
+.vis-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 14px}
+.vis-controls button{font:inherit;font-size:14px;color:var(--ink);background:#0c0d10;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+.vis-controls button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:500}
+.vis-controls button:hover{border-color:#747c8f}
+.slider-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:12px 0 10px}
+.slider-row label{font-size:14px;color:var(--soft);font-weight:500}
+.slider-row input[type=range]{flex:1 1 240px;min-height:44px;accent-color:var(--find);cursor:pointer}
+.slider-row output{font-size:15px;font-weight:700;color:var(--ink);min-width:15ch}
+.vis-svg{display:block;width:100%;height:auto;border-radius:8px;background:#0c0d10;border:1px solid #262a34}
+.vis-svg text{font-family:"Schibsted Grotesk",system-ui,sans-serif}
+.vis-split{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:16px;align-items:start}
+.vis-readout{background:#0c0d10;border:1px solid #2b2f3a;border-radius:8px;padding:14px 16px;font-size:14px;line-height:1.5;color:#d3d4d6}
+.vis-readout p{margin:0 0 8px;font-size:14px;max-width:none}
+.vis-readout p:last-child{margin-bottom:0}
+.status-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 10px}
+.status-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:500;border:1px solid var(--line);background:#171920}
+.status-pill.ok{color:#a8efc4;border-color:#2d6143;background:#112319}
+.status-pill.blocked{color:#ffb399;border-color:#6a3d2d;background:#261813}
+.status-pill.info{color:#9fd0ff;border-color:#3a5675;background:#132030}
+.vis-note{font-size:14px;color:var(--soft);margin:10px 0 0;max-width:78ch}
+.two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin:16px 0}
+.info-box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.info-box h3{margin-top:0;font-size:18px}
+.info-box p{font-size:15px;margin-bottom:10px}
+.info-box p:last-child{margin-bottom:0}
+.tools-list{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0;padding:0;list-style:none}
+.tools-list li a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;background:var(--panel);border:1px solid var(--line);color:var(--known);text-decoration:none;font-size:14px}
+.tools-list li a:hover{border-color:var(--known);text-decoration:underline}
+.findings-list{display:grid;gap:14px;margin:16px 0 0;padding:0;list-style:none}
+.findings-list li{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 20px}
+.finding-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 14px;margin-bottom:6px}
+.finding-top a{font-size:18px;font-weight:700;color:var(--ink);text-decoration:none}
+.finding-top a:hover{text-decoration:underline;text-decoration-color:var(--find);text-underline-offset:4px}
+.role-chip{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--soft)}
+.role-chip.search{color:#0c0d10;background:var(--find);border-color:var(--find)}
+.role-chip.check{color:#9fd0ff;background:#132030;border-color:#3a5675}
+.role-chip.older-images{color:#f3d28c;background:#262013;border-color:#695424}
+.role-chip.comparison{color:#c9d0dc;background:#1c202a;border-color:#4b5160}
+.obs-meta{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--soft);margin-top:8px}
+.obs-meta span{background:#0c0d10;border:1px solid #2b2f38;border-radius:6px;padding:2px 8px}
+.facts-list{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:12px}
+.facts-list li{padding:12px 16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;font-size:15px;color:#d3d4d6}
+.facts-list li a{display:inline-block;margin-left:6px;font-size:14px}
+.links-list{display:flex;flex-wrap:wrap;gap:8px 18px;margin:16px 0 0;padding:0;list-style:none}
+.links-list li a{display:inline-flex;align-items:center;min-height:44px;font-size:15px}
+.timeline-list{display:grid;gap:12px;margin:16px 0 0;padding:0;list-style:none}
+.timeline-list li{background:#0c0d10;border:1px solid #2c303b;border-left:3px solid var(--known);border-radius:8px;padding:12px 16px}
+.timeline-list li.window{border-left-color:var(--find)}
+.timeline-list .t-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;margin-bottom:4px}
+.timeline-list .t-date{font-size:13px;font-weight:700;color:var(--find)}
+.timeline-list li:not(.window) .t-date{color:var(--known)}
+.timeline-list .t-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.timeline-list .t-links a{display:inline-flex;align-items:center;min-height:36px;padding:4px 11px;border-radius:6px;background:#171920;border:1px solid var(--line);font-size:13px;text-decoration:none}
+.timeline-list .t-links a:hover{border-color:var(--known);text-decoration:underline}
+.sca-cell{cursor:pointer}
+.sca-cell:hover rect,.sca-cell:focus-visible rect{stroke:#f2f1ec;stroke-width:14}
+.flt-bar{cursor:pointer}
+.flt-bar:hover rect,.flt-bar:focus-visible rect{stroke:#f2f1ec;stroke-width:2}
+@media(max-width:920px){.vis-split{grid-template-columns:1fr}}
+@media(max-width:600px){.vis-card{padding:16px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<header>
+<nav class="site" aria-label="Site"><a href="../index.html">Findings</a><a href="../methods.html">How we search</a><a href="../sources/index.html" aria-current="page">Telescopes & data</a></nav>
+<p class="crumb"><a href="index.html">&larr; All telescopes &amp; data</a></p>
+<div class="head-meta">
+<span class="kind space-telescope">Space telescope</span>
+<span class="operator">NASA and ESA (science operations by STScI)</span>
+</div>
+<h1>Hubble Space Telescope (HST)</h1>
+<p class="lead">NASA and ESA&#x27;s 2.4-meter optical, ultraviolet, and near-infrared space telescope in low Earth orbit. More than 35 years of sharp archival pointings make it an essential check on crowded star fields.</p>
+<div class="jump" aria-label="Jump to section"><a href="#filters">Filters &amp; wavelengths</a><a href="#how-we-use">How we use it</a><a href="#findings">Findings</a><a href="#sources">Official docs</a></div>
+</header>
+<main>
+<section aria-label="Key specifications">
+<h2 id="specs-heading" style="margin-top:12px;padding-top:0;border-top:0">Key specifications</h2>
+<dl class="spec-grid">
+<div class="spec-card"><dt>Location / orbit</dt><dd>Low Earth orbit (~483–540 km altitude, ~95-minute period)</dd></div>
+<div class="spec-card"><dt>Primary mirror</dt><dd>2.4 m<small>2.4 m primary mirror — the same diameter as Roman, with decades of archival optical and UV coverage</small></dd></div>
+<div class="spec-card"><dt>Main instrument</dt><dd>Wide Field Camera 3 (WFC3) and Advanced Camera for Surveys (ACS)</dd></div>
+<div class="spec-card"><dt>Detectors</dt><dd>WFC3/UVIS: two 2k × 4k CCDs (0.04&quot;/pix); WFC3/IR: one 1014 × 1014 active HgCdTe array (0.13&quot;/pix); ACS/WFC: two 2k × 4k CCDs (0.05&quot;/pix)</dd></div>
+<div class="spec-card"><dt>Pixel scale</dt><dd>0.13 arcsec / pixel</dd></div>
+<div class="spec-card"><dt>Field of view</dt><dd>0.00129 deg²<small>WFC3/IR covers 136&quot; × 123&quot; (4.65 arcmin² = 0.00129 deg²), over 200× smaller than Roman WFI; ACS/WFC covers 202&quot; × 202&quot; (0.00315 deg²)</small></dd></div>
+<div class="spec-card"><dt>Public archive</dt><dd><a href="https://mast.stsci.edu/">MAST (Mikulski Archive for Space Telescopes)</a></dd></div>
+</dl>
+</section>
+
+<section id="filters" aria-label="Wavelength coverage and filter bands">
+<h2 id="filters-heading">Wavelength coverage &amp; filter bands</h2>
+<p>See which colors of light Hubble measures compared with human vision (0.38–0.75 μm). Click or focus any filter bar for details.</p>
+<div class="vis-card" id="source-filter-vis">
+  <div class="vis-head">
+    <h3>Hubble filters</h3>
+    <span class="scale-badge true">Cited bandpass ranges</span>
+  </div>
+  <svg class="vis-svg" viewBox="0 0 760 220" role="img" aria-label="Wavelength coverage chart for Hubble Space Telescope (HST) filters compared with visible light."></svg>
+  <div class="vis-readout flt-detail" aria-live="polite" style="margin-top:14px"></div>
+</div>
+</section>
+
+<section id="how-we-use" aria-label="How we use this source">
+<h2 id="use-heading">How we use it</h2>
+<p>We check every Roman Large Magellanic Cloud variable candidate against the Hubble Catalog of Variables (Bonanos et al. 2019, 758 variables on WFI01) — catching one star that was removed from our 18-star entry before posting. Our followup tool also indexes 113,138 public ACS and WFC3 visit catalogs in MAST to check historical brightness at the position of any candidate.</p>
+<p><strong>Orbit / site:</strong> Launched April 1990 into low Earth orbit (~300 miles / ~483–540 km altitude, 28.5° inclination), circling Earth roughly every 95 minutes.</p>
+<p><strong>Where it can look:</strong> Earth blocks roughly half the sky during each 95-minute orbit, with Sun avoidance near 50°; targets near the orbital poles get brief Continuous Viewing Zone windows.</p>
+</section>
+<section id="findings" aria-label="Findings that use this source">
+<h2 id="findings-heading">Findings that use Hubble</h2>
+<ul class="findings-list"><li><div class="finding-top"><a href="../roman-lmc-eighteen/index.html">Eighteen faint stars that keep time for weeks</a><span class="role-chip comparison">Catalog check</span></div><p style="margin:6px 0 0;font-size:15px;color:#d3d4d6">Hubble Catalog of Variables (HCV) checked; caught 1 previously listed variable star that was removed before posting</p></li>
+<li><div class="finding-top"><a href="../roman-lmc-forty/index.html">Forty faint pairs of stars in two more fields</a><span class="role-chip comparison">Catalog check</span></div><p style="margin:6px 0 0;font-size:15px;color:#d3d4d6">Hubble Catalog of Variables (HCV) checked on December 31, 2026</p></li>
+<li><div class="finding-top"><a href="../roman-lmc-fortytwo/index.html">Forty-two more faint stars that keep time for weeks</a><span class="role-chip comparison">Catalog check</span></div><p style="margin:6px 0 0;font-size:15px;color:#d3d4d6">Hubble Catalog of Variables (HCV) checked in the 23-source prior-art audit</p></li></ul>
+</section>
+<section id="sources" aria-label="Verified facts and official documentation">
+<h2 id="sources-heading">Verified facts &amp; official documentation</h2>
+<ul class="facts-list"><li>Orbits Earth roughly every 95 minutes in low Earth orbit (~483–540 km altitude) with a 2.4 m primary mirror. <a href="https://science.nasa.gov/mission/hubble/overview/faqs/">Source</a></li>
+<li>WFC3/IR has a 136&quot; × 123&quot; field of view (4.65 arcmin², 0.00129 deg²), about 218× smaller than Roman WFI&#x27;s 0.281 deg² active area. <a href="https://hst-docs.stsci.edu/wfc3ihb/chapter-7-ir-imaging-with-wfc3/7-4-ir-field-geometry">Source</a></li>
+<li>Our prior-art audit against the Hubble Catalog of Variables caught Roman J052143.62-692845.6 (0.017&quot; match) and kept it out of our unlisted 18-star LMC sample. <a href="https://github.com/pie-tras/astro-research/blob/main/docs/roman-lmc-search.md">Source</a></li></ul>
+<h3>Official documentation &amp; portals</h3><ul class="links-list"><li><a href="https://science.nasa.gov/mission/hubble/overview/faqs/">Hubble Space Telescope Overview (NASA)</a></li><li><a href="https://hst-docs.stsci.edu/wfc3ihb/chapter-1-introduction-to-wfc3/1-3-key-features-of-wfc3">WFC3 Key Features (STScI)</a></li><li><a href="https://hst-docs.stsci.edu/wfc3ihb/chapter-7-ir-imaging-with-wfc3/7-4-ir-field-geometry">WFC3 IR Field Geometry (STScI)</a></li></ul>
+</section>
+</main>
+<script>window.SOURCE_DATA={"id":"hubble","name":"Hubble Space Telescope (HST)","short_name":"Hubble","filters":[{"name":"WFC3 UVIS","min_um":0.2,"max_um":1.0,"center_um":0.6,"note":"62 ultraviolet and visible filters at 0.04\"/pixel over 162\" × 162\""},{"name":"ACS WFC","min_um":0.35,"max_um":1.1,"center_um":0.72,"note":"Visible and far-red imaging at 0.05\"/pixel over 202\" × 202\""},{"name":"WFC3 IR","min_um":0.8,"max_um":1.7,"center_um":1.25,"note":"15 near-infrared filters at 0.13\"/pixel over 136\" × 123\""}],"dispersers":[],"used_filters":[]};</script>
+<script src="sources_vis.js"></script>
+<script src="../glossary.js"></script>
+</body></html>

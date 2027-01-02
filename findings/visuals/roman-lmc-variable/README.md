@@ -54,6 +54,7 @@ Sources: [OGLE's list of eclipsing pairs in this galaxy](https://www.astrouw.edu
 
 ## Updates to this page
 
+* January 2, 2027: Added telescope and observation details, showing where Roman was during program 1018 and linking to the Roman and OGLE pages.
 * December 30, 2026: Added what it is, the other explanations, and what would settle it.
 * December 29, 2026: Found the star in OGLE's lists. It is a known pair of stars, not a discovery.
 * December 29, 2026: First version.

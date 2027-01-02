@@ -1,0 +1,74 @@
+{
+ "id": "jwst",
+ "name": "James Webb Space Telescope (JWST)",
+ "short_name": "JWST",
+ "kind": "space-telescope",
+ "operator": "NASA, ESA, and CSA (science operations by STScI)",
+ "location": "Sun-Earth L2 halo orbit (~1.5 million km from Earth)",
+ "mirror_m": 6.5,
+ "mirror_note": "6.5 m gold-coated beryllium primary mirror made of 18 hexagonal segments (~25 m² collecting area)",
+ "instrument": "NIRCam, NIRSpec, NIRISS, and MIRI",
+ "detectors": "NIRCam uses 10 HgCdTe detectors (2048 × 2048 each) across two 2.2' × 2.2' modules separated by a 44\" gap",
+ "pixel_scale_arcsec": 0.031,
+ "fov_deg2": 0.0027,
+ "fov_note": "NIRCam covers 9.7 arcmin² (0.0027 deg²) simultaneously in short (0.031\"/pix) and long (0.063\"/pix) near-infrared channels — about 100× smaller than Roman WFI",
+ "filters": [
+  {
+   "name": "NIRCam SW",
+   "min_um": 0.6,
+   "max_um": 2.3,
+   "center_um": 1.45,
+   "note": "Short-wavelength channel (0.031\"/pixel); overlaps Roman WFI"
+  },
+  {
+   "name": "NIRCam LW",
+   "min_um": 2.4,
+   "max_um": 5.0,
+   "center_um": 3.7,
+   "note": "Long-wavelength channel (0.063\"/pixel) observed simultaneously via dichroic"
+  },
+  {
+   "name": "MIRI",
+   "min_um": 5.6,
+   "max_um": 25.5,
+   "center_um": 15.5,
+   "note": "Mid-infrared imaging and spectroscopy (0.11\"/pixel over 74\" × 113\")"
+  }
+ ],
+ "orbit_note": "Launched December 25, 2021, operating in a halo orbit around Sun-Earth L2 (~1.5 million km beyond Earth) behind a five-layer sunshield that keeps the telescope cryogenically cold.",
+ "pointing_limits": "Sun pitch angle restricted to roughly 85°–135° from the Sun line (about 39% of the sky at once) so the sunshield always shades the mirror and instruments; fields near the ecliptic poles stay continuously visible.",
+ "archive": {
+  "name": "MAST (Mikulski Archive for Space Telescopes)",
+  "url": "https://mast.stsci.edu/"
+ },
+ "official_links": [
+  {
+   "text": "James Webb Space Telescope Mission Page (NASA)",
+   "url": "https://science.nasa.gov/mission/webb/"
+  },
+  {
+   "text": "JWST Imaging Overview (STScI)",
+   "url": "https://jwst-docs.stsci.edu/methods-and-roadmaps/jwst-imaging"
+  },
+  {
+   "text": "NIRCam Field of View (STScI)",
+   "url": "https://jwst-docs.stsci.edu/jwst-near-infrared-camera/nircam-instrumentation/nircam-field-of-view"
+  }
+ ],
+ "summary": "A 6.5-meter cryogenic infrared space telescope at Sun-Earth L2. Much deeper and sharper in the infrared than wide-field surveys, with a narrower camera that zooms in on smaller patches of sky.",
+ "how_we_use_it": "We compare our Roman Large Magellanic Cloud variable star candidates against the published JWST NIRCam periodic-variable catalog (Wang et al. 2025, 304 stars on part of WFI01). That audit caught three previously listed stars in our 19-star entry and gave an independent period-accuracy test showing our 20.5-day Roman periods agree with multi-year JWST periods to a median of 0.013%. Our followup tool also reads public JWST time-series light curves from MAST.",
+ "facts": [
+  {
+   "text": "Primary mirror spans 6.5 m (18 gold-coated hexagonal segments) in a Sun-Earth L2 halo orbit ~1.5 million km from Earth.",
+   "url": "https://science.nasa.gov/mission/webb/"
+  },
+  {
+   "text": "NIRCam images 9.7 arcmin² simultaneously at 0.6–2.3 μm (0.031\"/pixel) and 2.4–5.0 μm (0.063\"/pixel); MIRI extends imaging to 5.6–25.5 μm.",
+   "url": "https://jwst-docs.stsci.edu/methods-and-roadmaps/jwst-imaging"
+  },
+  {
+   "text": "Comparing 11 overlapping contact binaries against Wang et al. (2025, ApJS 279, 56) verified our three-visit Roman LMC period measurements to 0.0011%–0.036%.",
+   "url": "https://github.com/pie-tras/astro-research/blob/main/docs/roman-lmc-search.md"
+  }
+ ]
+}
