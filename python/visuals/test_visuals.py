@@ -97,4 +97,47 @@ import page
 for f in (methods.HERE.parents[1] / "findings/visuals").glob("*/finding.js"):
     d = json.loads(f.read_text().removeprefix("window.FINDING=").replace("<\\/", "</"))
     assert (f.parent / "index.html").read_text() == page.render(d["title"], True), f"{f.parent.name}/index.html is out of date: python python/visuals/rebuild.py"
+
+# Science communication: methods anchors, glossary data, generated files, offline safety, and US spelling.
+required_anchors = {
+    "data", "source-lists", "moving", "linking", "distance", "difference", "light-curves",
+    "eclipsing-binaries", "one-time", "lensing", "magnitudes", "uncertainty", "chance",
+    "planted", "known", "unused", "older-images", "published", "candidates",
+}
+known_methods = methods.titles()
+assert required_anchors.issubset(known_methods), f"missing method anchors: {required_anchors - set(known_methods)}"
+
+glossary_items = methods.glossary_entries()
+assert len(glossary_items) >= 35, "glossary should cover core astronomy and statistics terms"
+seen_ids = set()
+for item in glossary_items:
+    for key in ("id", "term", "category", "short", "detail"):
+        assert item.get(key), f"glossary entry missing {key}: {item}"
+    assert item["id"] not in seen_ids, f"duplicate glossary id: {item['id']}"
+    seen_ids.add(item["id"])
+    if m_id := item.get("method"):
+        assert m_id in known_methods, f"glossary {item['id']} links to unknown method #{m_id}"
+
+site_dir = methods.HERE.parents[1] / "findings/visuals"
+assert (site_dir / "glossary.js").read_text() == methods.glossary_js_text(), "glossary.js is out of date: python python/visuals/rebuild.py"
+assert (methods.HERE / "glossary.js").read_text() == methods.glossary_js_text(), "python/visuals/glossary.js is out of date: python python/visuals/rebuild.py"
+assert (site_dir / "glossary.html").read_text() == methods.glossary_html_text(), "glossary.html is out of date: python python/visuals/rebuild.py"
+assert (site_dir / "methods_demos.js").read_text() == (methods.HERE / "methods_demos.js").read_text(), "methods_demos.js is out of date: python python/visuals/rebuild.py"
+assert ("Glossary", "glossary.html") in page.NAV, "Glossary must be in page.NAV"
+
+for js_file in (methods.HERE / "glossary.js", methods.HERE / "methods_demos.js"):
+    assert "fetch(" not in js_file.read_text(), f"{js_file.name} must not call fetch() so pages work over file://"
+
+for f in (
+    methods.HERE / "glossary.json",
+    methods.HERE / "glossary_src.js",
+    methods.HERE / "glossary.js",
+    methods.HERE / "glossary.html",
+    methods.HERE / "methods_demos.js",
+    methods.HERE / "methods.py",
+    site_dir / "glossary.html",
+    site_dir / "methods.html",
+):
+    assert not (m := british.search(f.read_text())), f"{f.name}: {m[0]} should have the US spelling"
+
 print("all checks pass")

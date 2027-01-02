@@ -31,7 +31,7 @@ def script(name, value, path):
 
 
 # The menu at the top of every page: label and path from the folder of the findings. Add a line for a new kind of page.
-NAV = [("Findings", "index.html"), ("How we search", "methods.html")]
+NAV = [("Findings", "index.html"), ("How we search", "methods.html"), ("Glossary", "glossary.html")]
 
 
 def nav(root, here=None):
