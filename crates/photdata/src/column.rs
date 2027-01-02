@@ -32,11 +32,13 @@ pub fn string_opt<S: AsRef<str>>(v: impl IntoIterator<Item = Option<S>>) -> Arra
 pub fn same(s: &str, n: usize) -> ArrayRef {
     strings(std::iter::repeat_n(s, n))
 }
-/// An empty list is written as null.
+/// An empty list is written as null; non-finite elements become null elements.
 pub fn f64_lists<'a>(v: impl IntoIterator<Item = &'a [f64]>) -> ArrayRef {
     let mut b = ListBuilder::new(Float64Builder::new());
     for l in v {
-        b.values().append_slice(l);
+        for &x in l {
+            b.values().append_option(x.is_finite().then_some(x));
+        }
         b.append(!l.is_empty());
     }
     Arc::new(b.finish())
@@ -87,14 +89,21 @@ pub fn texts(b: &RecordBatch, name: &str) -> Result<Vec<Option<String>>> {
 pub fn truths(b: &RecordBatch, name: &str) -> Result<Vec<bool>> {
     Ok(get(b, name, &DataType::Boolean)?.as_boolean().iter().map(|v| v == Some(true)).collect())
 }
-/// Lists of numbers, empty for null or if there is no such column.
+/// Lists of numbers, empty for null or if there is no such column. Null list elements become NaN.
 pub fn f64_rows(b: &RecordBatch, name: &str) -> Result<Vec<Vec<f64>>> {
     let Some(c) = b.column_by_name(name) else { return Ok(vec![Vec::new(); b.num_rows()]) };
     let c = c.as_list_opt::<i32>().with_context(|| format!("column {name} is not a list"))?;
     c.iter()
         .map(|v| match v {
             None => Ok(Vec::new()),
-            Some(v) => Ok(v.as_primitive_opt::<Float64Type>().context("not a list of float64")?.values().to_vec()),
+            Some(v) => {
+                let a = v.as_primitive_opt::<Float64Type>().context("not a list of float64")?;
+                Ok(if a.null_count() == 0 {
+                    a.values().to_vec()
+                } else {
+                    a.iter().map(|x| x.unwrap_or(f64::NAN)).collect()
+                })
+            }
         })
         .collect()
 }
@@ -104,7 +113,11 @@ pub fn i64_rows(b: &RecordBatch, name: &str) -> Result<Vec<Vec<i64>>> {
     c.iter()
         .map(|v| match v {
             None => Ok(Vec::new()),
-            Some(v) => Ok(v.as_primitive_opt::<Int64Type>().context("not a list of int64")?.values().to_vec()),
+            Some(v) => {
+                let a = v.as_primitive_opt::<Int64Type>().context("not a list of int64")?;
+                ensure!(a.null_count() == 0, "column {name} has null list elements");
+                Ok(a.values().to_vec())
+            }
         })
         .collect()
 }

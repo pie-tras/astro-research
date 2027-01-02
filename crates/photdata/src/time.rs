@@ -108,6 +108,12 @@ pub fn earth(mjd_utc: f64) -> [f64; 3] {
     [s[0] + s[3], s[1] + s[4], s[2] + s[5]]
 }
 
+/// Barycentric position of the Sun-Earth L2 point at an MJD in UTC, au, ICRS axes, good to 0.0003 au.
+pub fn l2(mjd_utc: f64) -> [f64; 3] {
+    let s = daily(mjd_utc + TT_UTC);
+    std::array::from_fn(|k| s[3 + k] + 1.01007 * s[k])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -130,5 +136,19 @@ mod tests {
         }
         // An image that ZTF started at JD 2458271.943206 and exposed for 30 s. Its light curves say 58271.44046.
         assert!((utc_to_heliocentric(58271.443206 + 15.0 / 86400.0, n) - 58271.44046).abs() < 1.0 / 86400.0);
+    }
+
+    #[test]
+    fn l2_lies_anti_solar_beyond_earth() {
+        for mjd in [58000.0, 59500.0, 60500.0] {
+            let s = daily(mjd + TT_UTC);
+            let e = earth(mjd);
+            let p = l2(mjd);
+            let diff = [p[0] - e[0], p[1] - e[1], p[2] - e[2]];
+            let dist = (diff[0] * diff[0] + diff[1] * diff[1] + diff[2] * diff[2]).sqrt();
+            let sun_earth_dot = diff[0] * s[0] + diff[1] * s[1] + diff[2] * s[2];
+            assert!((dist - 0.01007).abs() < 3e-4, "mjd={mjd} dist={dist}");
+            assert!(sun_earth_dot > 0.0, "mjd={mjd} dot={sun_earth_dot}");
+        }
     }
 }

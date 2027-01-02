@@ -92,8 +92,21 @@ enum Command {
         #[arg(long)]
         dataset: Option<String>,
     },
-    /// Check every file in the store against the layout, and count the rows
-    Check,
+    /// Rebuild per-table `_index.parquet` sidecar files
+    Index {
+        /// Restrict indexing to one table name (e.g. `sources`); omit to index all tables
+        #[arg(long)]
+        table: Option<String>,
+    },
+    /// Check every file in the store against the layout and sort order, and count the rows
+    Check {
+        /// Verify that `_index.parquet` exists and matches every table's files
+        #[arg(long)]
+        check_index: bool,
+        /// Rebuild `_index.parquet` for all tables after checking
+        #[arg(long)]
+        rebuild_index: bool,
+    },
 }
 
 /// The columns of a file that Gaia's converters can use.
@@ -219,18 +232,47 @@ fn main() -> Result<()> {
                 writeln!(out, "{},{},{},{},{},{},{}", e.dataset, e.band, e.time, show(e.mjd_utc), show(e.exposure_s), show(e.depth), e.exposure_id)?;
             }
         }
-        Command::Check => {
+        Command::Index { table } => match table {
+            Some(name) => {
+                let t = Table::ALL.into_iter().find(|t| t.name() == name).with_context(|| format!("unknown table '{name}'"))?;
+                let n = s.rebuild_index(t)?;
+                println!("{n:>10} {} ({})", t.name(), photdata::index::INDEX_FILE);
+            }
+            None => {
+                for (t, n) in s.index_all()? {
+                    println!("{n:>10} {} ({})", t.name(), photdata::index::INDEX_FILE);
+                }
+            }
+        },
+        Command::Check { check_index, rebuild_index } => {
             for t in Table::ALL {
                 let names: Vec<String> = t.fields().iter().map(|f| f.name().clone()).collect();
                 let names: Vec<&str> = names.iter().map(String::as_str).collect();
                 for p in s.files(t, None)? {
                     let mut rows = 0;
+                    let mut prev: Option<RecordBatch> = None;
                     for b in store::read(&p, t, &names, None)? {
                         t.check(&b).with_context(|| p.display().to_string())?;
+                        ensure!(t.is_sorted(&b)?, "{}: batch is not sorted by {:?}", p.display(), t.sort_key());
+                        if let Some(last) = &prev {
+                            ensure!(t.is_sorted_after(last, &b)?, "{}: batches are not sorted by {:?}", p.display(), t.sort_key());
+                        }
                         rows += b.num_rows();
+                        prev = Some(b);
                     }
                     println!("{rows:>10} {}", p.strip_prefix(&s.root).unwrap_or(&p).display());
                 }
+            }
+            if rebuild_index {
+                for (t, n) in s.index_all()? {
+                    eprintln!("indexed {n} files for {}", t.name());
+                }
+            }
+            if check_index {
+                for t in Table::ALL {
+                    s.check_index(t)?;
+                }
+                eprintln!("index check passed");
             }
         }
     }

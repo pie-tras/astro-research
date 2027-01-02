@@ -6,6 +6,7 @@ pub mod coverage;
 pub mod diffphot;
 pub mod gaia;
 pub mod id;
+pub mod index;
 pub mod matching;
 pub mod schema;
 pub mod sky;

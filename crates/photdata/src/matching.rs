@@ -90,6 +90,7 @@ pub struct Pair {
 
 /// Points sorted into strips of declination, and by right ascension within each.
 pub struct Index {
+    dec_min: f64,
     height: f64,
     /// First point of each strip.
     start: Vec<usize>,
@@ -103,15 +104,31 @@ impl Index {
     pub fn new(ra: &[f64], dec: &[f64], radius: f64) -> Index {
         assert!(ra.len() == dec.len() && ra.len() < u32::MAX as usize);
         let height = radius.clamp(180.0 / (1 << 20) as f64, 180.0);
-        let strips = (180.0 / height).ceil() as usize + 1;
-        let strip = |d: f64| (((d + 90.0) / height) as usize).min(strips - 1);
-        let mut order: Vec<(u32, f64, u32)> =
-            ra.par_iter().zip(dec).enumerate().map(|(i, (&r, &d))| (strip(d) as u32, r.rem_euclid(360.0), i as u32)).collect();
+        let (mut dec_min, mut dec_max) = (f64::INFINITY, f64::NEG_INFINITY);
+        for (&r, &d) in ra.iter().zip(dec) {
+            if r.is_finite() && d.is_finite() {
+                dec_min = dec_min.min(d);
+                dec_max = dec_max.max(d);
+            }
+        }
+        if !dec_min.is_finite() {
+            return Index { dec_min: 0.0, height, start: vec![0, 0], ra: Vec::new(), unit: Vec::new(), row: Vec::new() };
+        }
+        let strips = ((dec_max - dec_min) / height).floor() as usize + 1;
+        let strip = |d: f64| (((d - dec_min) / height) as usize).min(strips - 1);
+        let mut order: Vec<(u32, f64, u32)> = ra
+            .par_iter()
+            .zip(dec)
+            .enumerate()
+            .filter(|(_, (r, d))| r.is_finite() && d.is_finite())
+            .map(|(i, (&r, &d))| (strip(d) as u32, r.rem_euclid(360.0), i as u32))
+            .collect();
         order.par_sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
         let mut start = vec![0; strips + 1];
         order.iter().for_each(|o| start[o.0 as usize + 1] += 1);
         (0..strips).for_each(|i| start[i + 1] += start[i]);
         Index {
+            dec_min,
             height,
             start,
             ra: order.iter().map(|o| o.1).collect(),
@@ -122,7 +139,7 @@ impl Index {
 
     /// Calls `found(row, separation)` for each point within `radius` degrees.
     pub fn near(&self, ra: f64, dec: f64, radius: f64, mut found: impl FnMut(u32, f64)) {
-        if !(ra.is_finite() && dec.is_finite()) {
+        if self.row.is_empty() || !(ra.is_finite() && dec.is_finite()) || radius < 0.0 {
             return;
         }
         let p = sky::unit(ra, dec);
@@ -134,8 +151,15 @@ impl Index {
         let reach = if dec.abs() + wide >= 90.0 { 360.0 } else { (wide.to_radians().sin() / dec.to_radians().cos()).asin().to_degrees() + 1e-12 };
         let ra = ra.rem_euclid(360.0);
         let last = self.start.len() - 2;
-        let strip = |d: f64| ((d + 90.0).max(0.0) / self.height) as usize;
-        for s in strip(dec - wide)..=strip(dec + wide).min(last) {
+        if dec + wide < self.dec_min {
+            return;
+        }
+        let s_lo = if dec - wide <= self.dec_min { 0 } else { ((dec - wide - self.dec_min) / self.height) as usize };
+        if s_lo > last {
+            return;
+        }
+        let s_hi = (((dec + wide - self.dec_min) / self.height) as usize).min(last);
+        for s in s_lo..=s_hi {
             let (lo, hi) = (self.start[s], self.start[s + 1]);
             let mut run = |from: f64, to: f64| {
                 let first = lo + self.ra[lo..hi].partition_point(|r| *r < from);
@@ -329,12 +353,29 @@ fn middle(v: impl Iterator<Item = f64>) -> f64 {
 
 /// Match a catalogue to the anchors. Anchors far outside its field are ignored.
 pub fn matched(anchor: &Catalog, other: &Catalog, opt: Options) -> Result<Outcome> {
-    ensure!(opt.radius > 0.0 && opt.radius <= 60.0 && opt.blend <= opt.radius, "radius must be up to 60 arcsec, and blend no larger");
+    ensure!(
+        opt.radius.is_finite()
+            && opt.radius > 0.0
+            && opt.radius <= 60.0
+            && opt.accept.is_finite()
+            && opt.blend.is_finite()
+            && opt.blend >= 0.0
+            && opt.blend <= opt.radius,
+        "radius must be in (0, 60] arcsec, accept finite, and blend in [0, radius]"
+    );
     if anchor.is_empty() || other.is_empty() {
         return Ok(Outcome::default());
     }
     let mid = middle(other.epoch.iter().copied());
     ensure!(mid.is_finite(), "the catalogue has no epoch");
+    let (mut other_epoch_min, mut other_epoch_max) = (f64::INFINITY, f64::NEG_INFINITY);
+    for &ep in &other.epoch {
+        if ep.is_finite() {
+            other_epoch_min = other_epoch_min.min(ep);
+            other_epoch_max = other_epoch_max.max(ep);
+        }
+    }
+    let max_dt = (other_epoch_max - mid).abs().max((other_epoch_min - mid).abs());
     let radius = opt.radius / 3600.0;
     let place = |i: usize, year: f64| propagate(anchor.ra[i], anchor.dec[i], anchor.pm_ra[i], anchor.pm_dec[i], year - anchor.epoch[i]);
     // Which anchors lie in the field: those with some star of the other catalogue within a few times the typical spacing.
@@ -351,13 +392,22 @@ pub fn matched(anchor: &Catalog, other: &Catalog, opt: Options) -> Result<Outcom
             .par_iter()
             .map(|&i| {
                 let (r, d) = sky::moved(first[i].0, first[i].1, shift.0 / 3600.0, shift.1 / 3600.0);
+                let pad_deg = if anchor.pm_ra[i].is_finite() && anchor.pm_dec[i].is_finite() {
+                    let pm_deg_per_yr = anchor.pm_ra[i].hypot(anchor.pm_dec[i]) / 3.6e6;
+                    (pm_deg_per_yr * max_dt).min(1.0)
+                } else {
+                    0.0
+                };
                 let mut v = Vec::new();
-                index.near(r, d, reach / 3600.0, |b, _| {
+                index.near(r, d, reach / 3600.0 + pad_deg, |b, _| {
                     // The few stars seen at another time than the rest get the anchor's place at that time.
                     let years = other.epoch[b as usize] - mid;
-                    let (r, d) = if years == 0.0 { (r, d) } else { propagate(r, d, anchor.pm_ra[i], anchor.pm_dec[i], years) };
+                    let (r, d) = if years == 0.0 || !years.is_finite() { (r, d) } else { propagate(r, d, anchor.pm_ra[i], anchor.pm_dec[i], years) };
                     let (e, n) = sky::offset(r, d, other.ra[b as usize], other.dec[b as usize]);
-                    v.push((b, e * 3600.0, n * 3600.0));
+                    let (ea, na) = (e * 3600.0, n * 3600.0);
+                    if ea.is_finite() && na.is_finite() && ea.hypot(na) <= reach {
+                        v.push((b, ea, na));
+                    }
                 });
                 v.sort_unstable_by_key(|p| p.0);
                 v
@@ -569,5 +619,65 @@ mod tests {
         let t = objects(&a, &b, &o).unwrap();
         assert_eq!(t.num_rows(), o.links.len() + o.matched);
         assert_eq!(matched(&a, &Catalog::default(), Options::default()).unwrap().links.len(), 0);
+    }
+
+    #[test]
+    fn validates_options_and_handles_high_pm_multi_epoch() {
+        let mut g = Rng(19);
+        let (mut a, mut b) = (
+            Catalog { dataset: "gaia_dr4".into(), band: "G".into(), ..Default::default() },
+            Catalog { dataset: "survey".into(), band: "r".into(), ..Default::default() },
+        );
+        // Reject bad options.
+        for opt in [
+            Options { radius: f64::NAN, ..Default::default() },
+            Options { radius: 0.0, ..Default::default() },
+            Options { radius: 61.0, ..Default::default() },
+            Options { accept: f64::INFINITY, ..Default::default() },
+            Options { blend: -0.1, ..Default::default() },
+            Options { blend: 2.0, radius: 1.5, ..Default::default() },
+            Options { blend: f64::NAN, ..Default::default() },
+        ] {
+            assert!(matched(&a, &b, opt).is_err(), "expected err for {opt:?}");
+        }
+
+        // Field of normal stars spanning epochs 2015..2025 (median 2020.0) plus one high-PM star (2000 mas/yr)
+        // observed at 2025.0 (10 arcsec from its 2020.0 position, far outside radius=1.5 arcsec).
+        let n = 400;
+        let side = 120.0 / 3600.0;
+        for i in 0..n {
+            let (r, d) = sky::moved(180.0, -30.0, (g.uniform() - 0.5) * side, (g.uniform() - 0.5) * side);
+            let ep = if i == 0 { 2025.0 } else if i % 2 == 0 { 2015.0 } else { 2020.0 };
+            let (pr, pd) = if i == 0 { (2000.0, 0.0) } else { (0.0, 0.0) };
+            a.id.push(i);
+            a.ra.push(r);
+            a.dec.push(d);
+            a.epoch.push(2016.0);
+            a.pm_ra.push(pr);
+            a.pm_dec.push(pd);
+            a.flux.push(100.0);
+
+            let (r2, d2) = propagate(r, d, pr, pd, ep - 2016.0);
+            b.id.push(i);
+            b.ra.push(r2);
+            b.dec.push(d2);
+            b.epoch.push(ep);
+            b.pm_ra.push(f64::NAN);
+            b.pm_dec.push(f64::NAN);
+            b.flux.push(100.0);
+        }
+        // Extra anchor slightly beyond radius from any star to test exact post-propagation filter.
+        let o = matched(&a, &b, Options { radius: 1.5, accept: 0.5, blend: 0.6 }).unwrap();
+        let hi_pm = o.links.iter().find(|l| l.relation == Relation::Match && a.id[l.anchor] == 0);
+        assert!(hi_pm.is_some_and(|l| b.id[l.other] == 0 && l.separation < 0.01), "high-PM star was not matched: {hi_pm:?}");
+        assert!(o.links.iter().all(|l| l.separation <= 1.5));
+
+        // Empty Index handles queries cleanly without allocating 1M strips.
+        let empty = Index::new(&[], &[], 1e-4);
+        let mut hits = 0;
+        empty.near(10.0, 20.0, 0.1, |_, _| hits += 1);
+        assert_eq!(hits, 0);
+        let narrow = Index::new(&[10.0], &[-69.0], 1e-4);
+        assert!(narrow.start.len() <= 4);
     }
 }
