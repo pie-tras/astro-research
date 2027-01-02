@@ -215,6 +215,7 @@ pub fn save(store: &Store, dataset: &str, section: Option<&str>, bands: &[String
 /// As [`save`], with explicit [`VetOptions`] for cross-star coincidence and baseline-activity vetting.
 pub fn save_with(store: &Store, dataset: &str, section: Option<&str>, bands: &[String], opt: Options, vet_opt: VetOptions) -> Result<Vec<Done>> {
     ensure!(!bands.is_empty() && bands.iter().enumerate().all(|(i, b)| !bands[..i].contains(b)), "bands must be given once each");
+    let opt = Options { only_events: true, ..opt };
     let mut done = Vec::new();
     for path in store.files(Table::Measurements, Some(dataset))? {
         let name = path.file_stem().context("a file without a name")?.to_string_lossy().into_owned();

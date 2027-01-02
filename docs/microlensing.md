@@ -152,6 +152,31 @@ Both free-floating planet candidates in these fields, MOA-9y-5919 and MOA-9y-770
 The other two are started once, from a guess near the truth, and stop in a wrong minimum. The whole search tries
 many starts and finds the right one. On 4 cores it takes 19 ms per star.
 
+### Stars that are not fitted
+
+`--only-events` and `lens-events` first look at each star for a stretch that is brighter than the rest. They skip stars without
+one, and stars that leave their mean as clearly at least three more times. Season-long curves of 8,390 points, 4 cores:
+
+| Stars | Every star fitted | With the filter |
+| --- | --- | --- |
+| Constant, ideal noise | 30 ms per star | 0.7 ms |
+| Constant, scatter of real Roman bulge stars | 30 ms | 2.7 ms |
+| Same, plus a made-up slow drift of half an error | 74 ms | 56 ms |
+| Real bulge stars, only 35 points each | 0.37 ms | 0.02 ms |
+
+How many real stars drift over a season is not known, and it decides the speed.
+
+What it loses, compared with fitting every star:
+
+| Light curves | `lens` lost | `unclear` lost | `neither` lost |
+| --- | --- | --- | --- |
+| 1,381 MOA-II light curves, real events among them | 0 of 585 | 2 of 158 | 146 of 519 |
+| 1,500 artificial events in season-long curves, half with a drift | 1 of 382 | 0 of 263 | 196 of 753 |
+| 377,457 bulge stars, 1,369 with an artificial event, 35 points | 1 of 449 | 9 of 872 | 19 of 418 |
+
+No binary lens in the MOA sample was lost. The stars that are left get exactly the same fit as before. The file is read in
+parts, about 1 GB at a time with one band, so a season of light curves does not have to fit in memory.
+
 ## Repeat it
 
 ```sh

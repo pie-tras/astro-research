@@ -244,11 +244,15 @@ pub struct Options {
     /// would be negative light. Infinity when the zero of the flux means nothing, as in difference images.
     /// Bands that show no light outside the event are never limited.
     pub max_source: f64,
+    /// Skip stars that never brighten enough for a verdict, and those that change as much again and again, without
+    /// fitting them. That takes about a hundredth of
+    /// the time of a fit.
+    pub only_events: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { gamma: 0.0, min_improvement: 100.0, margin: 10.0, min_points: 5, max_elsewhere: 0.3, max_misfit: 3.0, max_source: 1.0 }
+        Options { gamma: 0.0, min_improvement: 100.0, margin: 10.0, min_points: 5, max_elsewhere: 0.3, max_misfit: 3.0, max_source: 1.0, only_events: false }
     }
 }
 
@@ -625,9 +629,89 @@ fn descend(d: &Data, shape: Shape, p: Theta, span: f64, steps: usize, enough: f6
     (best, p)
 }
 
-/// Where the light curve stands out most: centre and duration of the best few boxes, over all bands.
-fn seeds(d: &Data, span: f64) -> Vec<(f64, f64)> {
+/// Share of `min_improvement` that the best box must reach for a star to be fitted. A box misses part of an event, and
+/// noise alone reaches about a fifth of the default in a season of Roman images.
+const WORTH_FITTING: f64 = 0.3;
+/// A star that changes like its best box this many more times varies all the time.
+const REPEATS: usize = 3;
+
+/// The box that takes most chi-squared off a constant star in one band.
+#[derive(Clone, Copy, Default)]
+struct Best {
+    gain: f64,
+    from: f64,
+    to: f64,
+}
+
+impl Best {
+    /// How many of its widths `t` is before (negative) or after the box.
+    fn place(&self, t: f64) -> f64 {
+        (if t < self.from { t - self.from } else { (t - self.to).max(0.0) }) / (self.to - self.from)
+    }
+}
+
+/// Widths from the best box where hardly any light of most lenses is left.
+const AWAY: f64 = 3.0;
+
+/// Whether the best boxes of [`seeds`], one per band, can belong to an event worth a verdict, on a star that does not do the
+/// same all the time.
+///
+/// The noise is that between neighbouring points, which a slow change does not raise.
+fn brightens(d: &Data, best: &[Best], opt: &Options) -> bool {
+    let Some((band, top)) = d.bands.windows(2).zip(best).max_by(|a, b| a.1.gain.total_cmp(&b.1.gain)) else { return true };
+    let steps = d.bands.windows(2).flat_map(|b| b[0] + 1..b[1]);
+    let mut steps: Vec<(bool, f64)> = steps
+        .map(|i| (top.place(d.t[i]).abs() > AWAY, (d.f[i] - d.f[i - 1]).powi(2) / (d.w[i].powi(-2) + d.w[i - 1].powi(-2))))
+        .collect();
+    if steps.is_empty() {
+        return true;
+    }
+    let (n, sum) = steps.iter().filter(|s| s.0).fold((0, 0.0), |a, s| (a.0 + 1, a.1 + s.1));
+    let noise = if n >= 200 {
+        sum / n as f64
+    } else {
+        // Most points of a short light curve may belong to the event, so take the lower quartile. It is 0.1015 for a
+        // squared normal variable.
+        let quarter = steps.len() / 4;
+        steps.select_nth_unstable_by(quarter, |a, b| a.1.total_cmp(&b.1)).1.1 / 0.1015
+    };
+    let noise = noise.max(1.0);
+    best.iter().map(|b| b.gain).sum::<f64>() >= WORTH_FITTING * opt.min_improvement * noise
+        && repeats(d, band[0]..band[1], top, noise, opt.max_elsewhere) < REPEATS
+}
+
+/// How often one band leaves its mean for as long as its best box, by `max_elsewhere` of that box and by 5 errors, as the
+/// verdict judges the rest of a light curve. Counted well away from that box.
+fn repeats(d: &Data, band: std::ops::Range<usize>, best: &Best, noise: f64, max_elsewhere: f64) -> usize {
+    let away: Vec<(i64, f64, f64)> = band
+        .map(|i| (best.place(d.t[i]), d.f[i], d.w[i] * d.w[i]))
+        .filter(|x| x.0.abs() > AWAY)
+        .map(|(p, f, w)| (p.floor() as i64, f, w))
+        .collect();
+    let sum = |v: &[(i64, f64, f64)], zero: f64| v.iter().fold((0.0, 0.0), |a, x| (a.0 + x.2, a.1 + x.2 * (x.1 - zero)));
+    let (w, wf) = sum(&away, 0.0);
+    let least = (max_elsewhere.powi(2) * best.gain).max(25.0 * noise);
+    // Before or after the box, and up, down or neither.
+    let states: Vec<(bool, i8)> = away
+        .chunk_by(|a, b| a.0 == b.0)
+        .map(|v| (v[0].0 > 0, sum(v, wf / w)))
+        .map(|(after, (w, wf))| (after, if wf * wf / w < least { 0 } else if wf > 0.0 { 1 } else { -1 }))
+        .collect();
+    // Neighbouring stretches are one change, and one that reaches the box is the event itself: a lens that passes close
+    // has a narrow peak and wide wings.
+    let runs: Vec<(bool, i8)> = states.chunk_by(|a, b| a == b).map(|v| v[0]).collect();
+    let near = |after: bool| {
+        let next = if after { runs.iter().find(|r| r.0) } else { runs.iter().rfind(|r| !r.0) };
+        usize::from(next.is_some_and(|r| r.1 == 1))
+    };
+    runs.iter().filter(|r| r.1 != 0).count() - near(false) - near(true)
+}
+
+/// Where the light curve stands out most: centre and duration of the best few boxes, over all bands. Also the best
+/// box of each band.
+fn seeds(d: &Data, span: f64) -> (Vec<(f64, f64)>, Vec<Best>) {
     let mut all: Vec<(f64, f64, f64)> = Vec::new();
+    let mut best = Vec::new();
     for b in d.bands.windows(2) {
         let (t, f, w) = (&d.t[b[0]..b[1]], &d.f[b[0]..b[1]], &d.w[b[0]..b[1]]);
         if t.len() < 5 {
@@ -644,7 +728,8 @@ fn seeds(d: &Data, span: f64) -> Vec<(f64, f64)> {
         let mut gaps: Vec<f64> = t.windows(2).map(|x| x[1] - x[0]).filter(|&g| g > 0.0).collect();
         gaps.sort_by(f64::total_cmp);
         let Some(&step) = gaps.get(gaps.len() / 4) else { continue };
-        let mut width = 2.0 * step;
+        let [total, over] = s;
+        let (mut width, mut most) = (2.0 * step, Best::default());
         while width < span {
             let (mut lo, mut top) = (0, (0.0, 0.0));
             for hi in 0..t.len() {
@@ -653,7 +738,14 @@ fn seeds(d: &Data, span: f64) -> Vec<(f64, f64)> {
                 }
                 // One bright point is a glitch as far as this search can tell.
                 if hi > lo {
-                    let q = (sums[hi + 1][1] - sums[lo][1]) / (sums[hi + 1][0] - sums[lo][0]).sqrt();
+                    let (inside, light) = (sums[hi + 1][0] - sums[lo][0], sums[hi + 1][1] - sums[lo][1]);
+                    // Against the mean of the other points, since a long event moves the median.
+                    let above = light - over * inside / total;
+                    let gain = above * above / (inside * (1.0 - inside / total));
+                    if above > 0.0 && inside < total && gain > most.gain {
+                        most = Best { gain, from: t[lo], to: t[hi] };
+                    }
+                    let q = light / inside.sqrt();
                     if q > top.0 {
                         let light: f64 = (lo..=hi).map(|i| (w[i] * (f[i] - base)).max(0.0)).sum();
                         let centre = (lo..=hi).map(|i| t[i] * (w[i] * (f[i] - base)).max(0.0)).sum::<f64>() / light;
@@ -666,10 +758,11 @@ fn seeds(d: &Data, span: f64) -> Vec<(f64, f64)> {
             }
             width *= 1.6;
         }
+        best.push(most);
     }
     all.sort_by(|a, b| b.0.total_cmp(&a.0));
     all.truncate(4);
-    all.into_iter().map(|x| (x.1, x.2)).collect()
+    (all.into_iter().map(|x| (x.1, x.2)).collect(), best)
 }
 
 /// Starting points around one event: its time, its duration and the parameters to try.
@@ -741,7 +834,8 @@ fn finish(d: &Data, shape: Shape, p: Theta, w: &mut Work) -> Fit {
     }
 }
 
-/// Fit both lens models and a flare to one star, and compare them. None with fewer than 8 points.
+/// Fit both lens models and a flare to one star, and compare them. None with fewer than 8 points, and for stars that
+/// [`Options::only_events`] skips.
 pub fn classify(bands: &[Band], opt: Options) -> Option<Report> {
     let d = Data::new(bands, opt.max_source);
     let n = d.t.len();
@@ -753,9 +847,12 @@ pub fn classify(bands: &[Band], opt: Options) -> Option<Report> {
     if span <= 0.0 {
         return None;
     }
+    let (seeds, best) = seeds(&d, span);
+    if opt.only_events && !brightens(&d, &best, &opt) {
+        return None;
+    }
     let w = &mut Work::default();
     let constant = solve(&d, &vec![0.0; n], false, &mut w.fluxes);
-    let seeds = seeds(&d, span);
 
     let around = |list: &dyn Fn(f64, f64) -> Vec<Theta>| -> Vec<Starts> {
         seeds.iter().map(|&(t0, width)| (t0, width, list(t0, width))).collect()
@@ -1001,6 +1098,47 @@ mod tests {
             let r = classify(&[Band { time: &t[part.clone()], flux: &f[part.clone()], err: &e[part] }], Options::default()).unwrap();
             assert!(!r.whole && r.verdict != Verdict::Lens, "{r:?}");
         }
+    }
+
+    #[test]
+    fn skips_only_stars_without_an_event() {
+        let n = 2000;
+        let t: Vec<f64> = (0..n).map(|i| i as f64 * 0.01).collect();
+        // Repeatable normal noise, three times larger than the errors say.
+        let mut seed = 1u64;
+        let mut uniform01 = || {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((seed >> 33) as f64 + 0.5) / 2f64.powi(31)
+        };
+        let noise: Vec<f64> = (0..n).map(|_| 3.0 * (-2.0 * uniform01().ln()).sqrt() * (std::f64::consts::TAU * uniform01()).cos()).collect();
+        let opt = Options { only_events: true, ..Options::default() };
+        let run = |shape: &dyn Fn(f64) -> f64, opt| {
+            let f: Vec<f64> = t.iter().zip(&noise).map(|(&t, n)| 500.0 + shape(t) + n).collect();
+            classify(&[Band { time: &t, flux: &f, err: &vec![1.0; n] }], opt)
+        };
+        assert!(run(&|_| 0.0, opt).is_none());
+        assert!(run(&|_| 0.0, Options::default()).is_some());
+        // A star that keeps changing is no lens either.
+        assert!(run(&|t| 20.0 * (t * 3.0).sin(), Options::default()).unwrap().verdict != Verdict::Lens);
+        assert!(run(&|t| 20.0 * (t * 3.0).sin(), opt).is_none());
+        // Barely worth a verdict, short or lasting most of the light curve.
+        for (te, height) in [(0.1, 14.0), (0.5, 6.0), (6.0, 2.2)] {
+            let event = |t: f64| height * (point(((t - 9.3) / te).hypot(0.5)) - 1.0);
+            let (fitted, skipping) = (run(&event, Options::default()).unwrap(), run(&event, opt));
+            let improvement = (fitted.chi2_constant - fitted.best().chi2) / fitted.noise;
+            assert!((100.0..300.0).contains(&improvement), "{te}: {improvement}");
+            assert_eq!(skipping.map(|r| r.verdict), Some(fitted.verdict), "{te}");
+        }
+    }
+
+    #[test]
+    fn a_close_passage_is_one_event() {
+        // Seen from the ground: five points a night, and wings that stay bright for nights around a one-night peak.
+        let t: Vec<f64> = (0..2000).map(|i| (i / 5) as f64 + (i % 5) as f64 * 0.02).collect();
+        let f: Vec<f64> = t.iter().map(|t| 20.0 * point(((t - 200.04) / 90.0).hypot(0.01))).collect();
+        let d = Data::new(&[Band { time: &t, flux: &f, err: &vec![1.0; t.len()] }], 1.0);
+        let gain = (20.0f64 * 100.0).powi(2) * 5.0;
+        assert!(repeats(&d, 0..t.len(), &Best { gain, from: 200.0, to: 200.08 }, 1.0, 0.3) < REPEATS);
     }
 
     #[test]
