@@ -53,15 +53,25 @@ All rates are indicative December 2026 GCP Spot/Standard rates; verify current r
 ## Move a run to a faster machine
 
 The period search takes nearly all the time, so a GPU or newer processors help, and a faster connection does not. Copy the data disk and start a new machine on the copy. The finished files, their
-settings and the commit go along, and the old machine and its disk stay as they are until you delete them. **Neither machine has been tried yet: the times are estimates for 28,000 files.**
+settings and the commit go along, and the old machine and its disk stay as they are until you delete them. **The GPU machine is measured: 2.2 s per file on 2 January 2027, against 26 s on
+`e2-highcpu-16`.** The C4 has not been tried, so its time is an estimate. Both are for 28,000 files.
 
 | Machine | Zone | Time | Cost with disk |
 | --- | --- | --- | --- |
-| `g2-standard-8`, one NVIDIA L4, `--on-demand` (~$0.90/h) | `europe-west4-b` | 16 to 31 hours | ~$20 to $35 |
+| `g2-standard-8`, one NVIDIA L4, `--on-demand` (~$0.90/h) | `europe-west4-c` or `-b` | about 18 hours | ~$20 |
 | `c4-highcpu-32`, Spot (~$0.43/h) | `europe-north1-a` | 2.5 to 4 days | ~$35 to $55 |
 
 **Limits to check first** ([quotas page](https://console.cloud.google.com/iam-admin/quotas)): "GPUs (all regions)" and "NVIDIA L4 GPUs" in `europe-west4` must be at least 1. The 800 GB `pd-balanced` disk
 counts toward "Persistent Disk SSD (GB)" in its region, which needs at least 830. For the C4, its own processor limit in `europe-north1` must be at least 32, and there is a limit for Hyperdisk Balanced. A Free Trial account gets no GPU.
+
+**Look for a free GPU before you copy the disk.** A disk stays in its zone, and a zone is often out of GPUs: on 2 January 2027 `europe-west4-b` was, and `-c` was not. `europe-west4-a` has no L4 at all
+([list of zones](https://docs.cloud.google.com/compute/docs/regions-zones/gpu-regions-zones)). This starts a small test machine, which deletes itself after 10 minutes. If Google answers `ZONE_RESOURCE_POOL_EXHAUSTED`, try the next zone:
+
+```sh
+gcloud compute instances create l4-test --zone=europe-west4-c --machine-type=g2-standard-8 --maintenance-policy=TERMINATE \
+    --max-run-duration=10m --instance-termination-action=DELETE
+gcloud compute instances delete l4-test --zone=europe-west4-c    # The GPU limit is 1, so remove it before the next step
+```
 
 ```sh
 # 1. Copy the disk. The machine is off for a few minutes, so that the copy is clean.
@@ -70,8 +80,8 @@ gcloud compute snapshots create gaia-copy --source-disk=gaia-dr4-runner-data --s
 scripts/gcp_gaia_run.sh start
 
 # 2a. GPU
-gcloud compute disks create gaia-gpu-data --source-snapshot=gaia-copy --zone=europe-west4-b --type=pd-balanced
-scripts/gcp_gaia_run.sh create --mode full --progress --name gaia-gpu --zone europe-west4-b \
+gcloud compute disks create gaia-gpu-data --source-snapshot=gaia-copy --zone=europe-west4-c --type=pd-balanced
+scripts/gcp_gaia_run.sh create --mode full --progress --name gaia-gpu --zone europe-west4-c \
     --machine g2-standard-8 --threads 8 --on-demand --disk-type pd-balanced --max-hours 72
 
 # 2b. Or newer processors
@@ -81,11 +91,45 @@ scripts/gcp_gaia_run.sh create --mode full --progress --name gaia-c4 --zone euro
 ```
 
 * **After an hour**, compare "seconds per file" on the new machine's page with the old one. If it is faster and looks normal, `stop` the old machine. Until then both search, and both cost money.
-* All later commands for the new machine need its `--name` and `--zone`, such as `status --name gaia-gpu --zone europe-west4-b`.
+* All later commands for the new machine need its `--name` and `--zone`, such as `status --name gaia-gpu --zone europe-west4-c`.
 * **On a GPU machine**, setup may restart the machine once, to load the kernel that the driver is made for. `survey` runs with `--gpu on`, so without a working GPU it stops instead of searching slowly.
   Results match those of processors: in two real files, 6 of 198,753 stars got another period, none of them significant.
 * **`--on-demand`** costs more than Spot, but Google does not take the machine back for others. The hard stop time and the power-off at the end work the same way. It also works with other machines.
-* **Afterwards**, delete what is left: `delete --delete-disk` for both machines (the old one needs `--force`, as its results were never exported), and `gcloud compute snapshots delete gaia-copy`.
+* **Afterwards**, follow [When the run ends on a GPU machine](#when-the-run-ends-on-a-gpu-machine).
+
+### When the run ends on a GPU machine
+
+The machine finishes by itself: it runs `bright_stars.py` over all sections, packs the export, and switches off. The results are then only on its 800 GB disk, which costs about $3 a day. Do not start the GPU machine
+again for the rest, because its GPU may be taken. Put the disk into an ordinary machine, which finds nothing left to search, packs again, copies everything to a bucket in the same region and switches off:
+
+```sh
+# 1. A private bucket for the results, about $12 a month for 600 GB
+B=gs://YOUR-BUCKET-NAME
+gcloud storage buckets create $B --location=europe-west4 --uniform-bucket-level-access --public-access-prevention --soft-delete-duration=0
+SA=serviceAccount:$(gcloud projects describe $(gcloud config get-value project) --format="value(projectNumber)")-compute@developer.gserviceaccount.com
+gcloud storage buckets add-iam-policy-binding $B --member=$SA --role=roles/storage.objectUser
+gcloud storage buckets add-iam-policy-binding $B --member=$SA --role=roles/storage.legacyBucketReader
+
+# 2. The disk moves to a machine without a GPU (~$0.30/h, a few hours)
+scripts/gcp_gaia_run.sh delete --name gaia-gpu --zone europe-west4-c        # Keeps the disk
+scripts/gcp_gaia_run.sh create --mode full --progress --name gaia-gpu --zone europe-west4-c --machine e2-standard-8 --threads 8 \
+    --on-demand --disk-type pd-balanced --gcs-bucket $B/gaia-dr4 --sync-hours 0 --max-hours 72
+
+# 3. When the page says "Finished": look at the sizes, then copy home only the small files
+gcloud storage ls -l "$B/gaia-dr4/*.tar" "$B/gaia-dr4/*.csv"
+gcloud storage cp "$B/gaia-dr4/run-*.tar" $B/gaia-dr4/bright-stars.csv data/
+
+# 4. Delete the disk. This refuses unless the machine recorded a complete upload
+scripts/gcp_gaia_run.sh start --name gaia-gpu --zone europe-west4-c          # More than 72 hours later, add --extend-hours 4
+scripts/gcp_gaia_run.sh status --name gaia-gpu --zone europe-west4-c         # Look for UPLOAD_STATUS=ok and all files done
+scripts/gcp_gaia_run.sh delete --delete-disk --name gaia-gpu --zone europe-west4-c
+
+# 5. Only now the old machine, its disk and the snapshot. --force, because nothing was exported from that disk
+scripts/gcp_gaia_run.sh delete --delete-disk --force
+gcloud compute snapshots delete gaia-copy
+```
+
+If the page says "Finished, but some files failed", step 2 tries those files again. `bright_stars.py` needs every file, so do not go on to step 4 while any is missing.
 
 ## Progress page
 
