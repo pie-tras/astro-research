@@ -1122,16 +1122,19 @@ fi
 export PATH="/root/.cargo/bin:$PATH"
 
 # The NVIDIA driver, with Ubuntu's ready-made modules for Google's kernel, and its Vulkan part, which the search uses.
+# That part needs libegl1 even without a screen, but its package does not ask for it: Vulkan then finds no GPU.
 setup_gpu() {
     local driver=580-server installed=/var/lib/gaia-gpu-installed rebooted=/var/lib/gaia-gpu-rebooted
     if [[ ! -f "$installed" ]]; then
         # Updates in the background could replace the driver under a running search.
         systemctl disable --now apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service || true
         retry install_packages_from_anywhere linux-image-gcp "linux-modules-nvidia-${driver}-gcp" \
-            "nvidia-utils-${driver}" "libnvidia-gl-${driver}" nvidia-modprobe libvulkan1 || return 1
+            "nvidia-utils-${driver}" "libnvidia-gl-${driver}" nvidia-modprobe libvulkan1 libegl1 vulkan-tools || return 1
         touch "$installed"
     fi
     if modprobe nvidia && nvidia-smi -L; then
+        # Only for the log. `survey` itself stops if Vulkan finds no GPU.
+        vulkaninfo --summary 2>&1 | grep -E 'deviceName|ERROR' || true
         return 0
     fi
     # The modules are for the newest kernel, and the image may have started an older one.
