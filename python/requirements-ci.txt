@@ -11,3 +11,4 @@ pillow
 pyyaml
 h5py
 numba
+lz4
