@@ -601,7 +601,7 @@ mod tests {
             observer_km: Some([-431_683.22, 1_032_107.1, 602_773.33]),
             remarks: None,
         };
-        let ok = |o: AdesObservation| format_xml(&context(), &[o.clone()]).is_ok() && format_psv(&context(), &[o]).is_ok();
+        let ok = |o: AdesObservation| format_xml(&context(), std::slice::from_ref(&o)).is_ok() && format_psv(&context(), &[o]).is_ok();
         assert!(ok(good.clone()));
         assert!(!ok(AdesObservation { band: Some("F146".into()), ..good.clone() }));
         assert!(!ok(AdesObservation { mag: None, ..good.clone() }));

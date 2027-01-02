@@ -15,6 +15,7 @@ use photdata::{id, sky};
 /// telescope; `vx` and `vy` in `params` are without the telescope's own motion.
 ///
 /// Returns `(n_events, n_detections)` written.
+#[allow(clippy::too_many_arguments)]
 pub fn export_to_store(
     store: &Store,
     dataset: &str,
