@@ -99,6 +99,7 @@ machine runs, and saves a copy of the page in `data/`, in case the address does 
 * **Bookmark the address that `create` printed.** After sign-in, Google swaps it for a temporary one, and reloading that later gives an error such as "Locked Domain Expired". Open the original address again.
 * **Only you can open it**, on any device where you are signed in to Google with the account that ran `create`. The bucket is set so that it cannot be made public. Its name holds a
   hash instead of the project's name, and no port is opened on the machine.
+* **After a failure, it shows the end of the log**, so the reason can be read while the machine is off.
 * **It costs almost nothing:** about 300 small uploads a day, a few cents for the whole run. Each report takes under a second of one thread, at the lowest priority, and about 90 MB of memory for a
   moment (measured with 33,500 finished files). If a report fails, the search goes on.
 * It is set up only by `create`, so a machine that already runs cannot get one. It does not change the results or the settings, and also works on a data disk with an older copy of the repository.

@@ -16,6 +16,7 @@ import json
 import math
 import os
 import shutil
+import subprocess
 import sys
 import time
 import urllib.parse
@@ -24,6 +25,7 @@ from pathlib import Path
 
 METADATA = os.environ.get("GAIA_METADATA_URL", "http://metadata.google.internal/computeMetadata/v1")
 STORAGE = os.environ.get("GAIA_STORAGE_URL", "https://storage.googleapis.com")
+SETUP_LOG = os.environ.get("GAIA_SETUP_LOG", "/var/log/gaia-startup.log")
 # What is kept of each manifest file. Raise CACHE_VERSION with any change here.
 CACHE_VERSION = 1
 COUNTS = ("stars", "points", "events", "events_passed", "fake_dips", "fake_dips_found", "fake_periods", "fake_periods_found")
@@ -160,6 +162,7 @@ def collect(a, now):
     return {
         "now": now, "every": a.every, "name": a.name, "zone": a.zone, "mode": a.mode, "url": a.url,
         "state": status, "halted": halted, "failures": state.get("FAILURES"),
+        "log": last_lines(status),
         "export": state.get("EXPORT_STATUS"), "upload": state.get("UPLOAD_STATUS"),
         "taken": status in ("stopping", "interrupted") and (metadata("instance/preempted") or "").strip() == "TRUE",
         "deadline": utc_seconds(metadata("instance/attributes/gaia-deadline")),
@@ -171,6 +174,20 @@ def collect(a, now):
         "output": output, "output_left": output / len(done) * left if done else None, "disk": disk, "keep_free": KEEP_FREE,
         "bins": bins([e["at"] for e in entries], max(e["at"] for e in entries) if halted and entries else now),
     }
+
+
+def last_lines(state):
+    """The end of the log after a failure, since nobody can read it on a machine that is off."""
+    if state == "setup_failed":
+        command = ["tail", "-n", "25", SETUP_LOG]
+    elif state in ("retrying", "failed_max_retries", "stopped_early", "stopped_unusual"):
+        command = ["journalctl", "-u", "gaia-survey.service", "-n", "25", "-o", "cat", "--no-pager"]
+    else:
+        return ""
+    try:
+        return subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=10).stdout[-5000:]
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
 
 
 def upload(bucket, name, page):
@@ -244,6 +261,7 @@ a { color: inherit; }
 <div><strong id="head">__PLAIN__</strong><p id="text">If this page is much older than five minutes, the machine is off.</p><code id="command" hidden></code></div></section>
 <section class="card"><div class="big"><b id="percent"></b><span id="files"></span></div>
 <div class="meter"><i id="fill" style="width:0"></i></div><p class="soft" id="left"></p></section>
+<section class="card" id="log" hidden><h2>End of the log</h2><code id="lines" style="white-space: pre-wrap"></code></section>
 <div class="tiles" id="tiles"></div>
 <section class="card" id="problems" hidden><h2>Needs attention</h2><ul></ul></section>
 <section class="card" id="speed" hidden><h2 id="per"></h2><p class="soft">Gaps are times when the machine was off or waiting.</p><div id="chart"></div>
@@ -389,6 +407,7 @@ if (b.n.length) {
   chart();
   addEventListener("resize", chart);
 }
+if (d.log) { $("log").hidden = false; say("lines", d.log); }
 draw();
 setInterval(draw, 30000);
 if (d.url && location.protocol === "https:") {

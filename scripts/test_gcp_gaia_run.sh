@@ -488,7 +488,7 @@ assert_eq "$changes_rc" "2" "--progress is refused with --mode changes"
 
 echo "=== 14. Progress page: what it counts ==="
 python3 -I - "$ROOT/scripts/gcp_progress.py" "$sb/page" <<'PY' && pass "the reporter counts files, settings, shares and failures" || fail "the reporter counts files, settings, shares and failures"
-import json, pathlib, re, subprocess, sys
+import json, os, pathlib, re, subprocess, sys
 script, mount = sys.argv[1], pathlib.Path(sys.argv[2])
 folder = mount / "run/manifest"
 folder.mkdir(parents=True)
@@ -518,6 +518,12 @@ assert page("test")["goal"] == 2
 (mount / "run/share.txt").write_text("1-2/4")
 d = page()
 assert (d["goal"], d["done"]) == (100, 3), d
+assert d["log"] == "", d
+(mount / "setup.log").write_text("".join(f"line {i}\n" for i in range(99)) + "E: no driver\n")
+os.environ["GAIA_SETUP_LOG"] = str(mount / "setup.log")
+(mount / ".runner-state").write_text("STATE=setup_failed\n")
+d = page()
+assert d["log"].endswith("line 98\nE: no driver\n") and len(d["log"].splitlines()) == 25, d
 PY
 
 echo "=== 15. status uses git safe.directory for root-owned repo ==="
