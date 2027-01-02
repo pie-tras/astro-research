@@ -28,15 +28,15 @@ additions: image photometry as its own stage, object identity, and a run manager
 | Stage | Status | Today | To reach the target |
 | --- | --- | --- | --- |
 | Gaia input | Exists | Cones, lists, and full-sky HTTP-range streaming (DR3 and DR4) | Join `SpuriousSignal` table |
-| Roman input | Exists | Level 2 images from the public bucket, streaming per detector and filter (5 of 18 LMC SCAs searched) | Crowded bulge fields (program 1054 first), multi-roll and multi-season joining |
+| Roman input | Exists | Level 2 images from the public bucket, streaming per detector and filter (5 of 18 LMC SCAs searched; 2 bulge SCAs rehearsed with `diffphot follow`, PR #89) | Galactic Center crowding, multi-roll and multi-season joining |
 | ZTF input | Exists | Images around one position; bulk DR24 Parquet light-curve reader (`photdata import-ztf`, `ztf_stars.py`) | Scale beyond the 10k-star pilot and dip cross-checks |
 | Hubble, JWST input | Exists | `followup`: [catalogues and light curves](followup.md) of the archive | Images, where the catalogues are not enough |
-| Image photometry | Exists | `diffphot` including streaming `build-ref` / `subtract` (`streaming.rs`, PR #29) and dither fixes (PR #52, #55) | Crowded-field forced ePSF and native roll-drift handling (currently Python prototype) |
+| Image photometry | Exists | `diffphot` including streaming `build-ref` / `subtract` (`streaming.rs`, PR #29), `align.rs` + `follow` (PR #89), Rust empirical ePSF `--phot psf` (PR #90), and dither fixes (PR #52, #55) | Native roll-drift handling and multi-season joining |
 | Common photometry | Exists | `photdata`: [shared tables](photometry-format.md), with converters for Gaia DR4, [ZTF light curves](ztf.md) and `diffphot` | HATS v3 partitioning, object-store backend |
 | Detection: periodic | Exists | CPU + `wgpu` GPU Lomb–Scargle (`ls_gpu.rs`), SIMD dense BLS and Fast Folding Algorithm (`ffa.rs`, PR #28) | Rust detrending, TLS, transit CLI, events as output |
-| Detection: one-time | Exists | Box-shaped dips and brightenings, false-event + bright-star streak filter (PR #53), microlensing and flare fits | Joining events across sections; binary lens search (PR #77, on hold until the Gaia run ends) |
+| Detection: one-time | Exists | Box-shaped dips and brightenings, false-event + bright-star streak filter (PR #53), microlensing and flare fits, `lens_events` vetting (PR #88), and `--only-events` prefilter (PR #92) | Joining events across sections; binary lens search (PR #77, on hold until the Gaia run ends) |
 | Detection: in images | Exists | New, variable and moving sources; unbounded star catalog in streaming mode | Linking over more than one run; GPU shift-and-stack |
-| Event viewer | Exists | `diffphot` runs, `photdata` v2 stores (also light curves without images), `PERPLANE` cutouts, linked events, and simulated events | Several bands at once; more than 20,000 events; saving verdicts; ASDF direct viewing |
+| Event viewer | Exists | `diffphot` runs, `photdata` v2 stores (light curves without images), `PERPLANE` cutouts, linked/simulated events, multi-band overlays, `>20k` event scale/pagination, and persistent `labels.jsonl` vetting (PR #91) | ASDF direct viewing |
 | Object identity | Exists | `photdata match`: Gaia to one other dataset, one filter at a time | Joining the same star from overlapping detectors and filters |
 | Correlation and its viewer | Exists | `correlate` + `eventview` link view ([correlation.md](correlation.md)); 232 XMM-LSS movers ([slow-movers.md](slow-movers.md)); multi-season DECam shift-and-stack precovery (`python/precovery.py`, [precovery.md](precovery.md)) | Multi-season curved linking in Rust; real Roman+ground lens pairs; Gaia's position |
 | Run manager | Exists | `survey`: all Gaia DR4 light curves, in sections, with stop/restart ([run-manager.md](run-manager.md)); GCP Spot VM runner, progress page, and auto-restart ([gcp-gaia.md](gcp-gaia.md)) | Other datasets, native cloud object store |
@@ -49,9 +49,9 @@ In order of how much trouble each would cause if left late.
    about 1.3 of every 1,000 fluxes, a million times the expected real rate. Every detector needs
    rejection rules, known-object checks and a measured false-alarm rate. Faster code produces false
    events faster.
-2. **Limits that quietly cut a large run short.** `diffphot` measures at most 50,000 stars and saves
-   at most 500 stationary events per run by default. One Roman detector in the bulge should hold about 300,000
-   stars brighter than magnitude 21 (estimate). `gaiaphot` collects its results in memory. A run
+2. **Limits that quietly cut a large run short.** Legacy `diffphot run` measures at most 50,000 stars and saves
+   at most 500 stationary events per run by default (streaming `build-ref`/`subtract` is unbounded since PR #29). One Roman detector in the bulge holds about 376,000
+   stars ([measured](roman-bulge.md)). `gaiaphot` collects its results in memory. A run
    must report what it dropped.
 3. **Images are not light curves.** Gaia delivers measured fluxes. Roman, Hubble and JWST deliver
    images, so they need alignment, subtraction and measurement first. That is most of the work and
@@ -76,7 +76,7 @@ In order of how much trouble each would cause if left late.
     [Data Preview 2](https://dp2.lsst.io/index.html) needs a data-rights account, and
     [Data Release 1](https://rubinobservatory.org/for-scientists/resources/early-science) is
     expected between July and November 2028.
-11. **Automatic checks.** Validation is run by hand. It should run on every pull request.
+11. **Automatic checks.** `scripts/ci.sh` runs Clippy, Rust tests, link checks, shell tests, and offline Python parity/unit suites locally (PR #87); GitHub Actions auto-triggers remain paused while minutes are exhausted.
 
 ## Common photometry
 
@@ -126,7 +126,7 @@ The split can wait until a second dataset needs it. The schema cannot, since eve
 | How far and how massive is a lens? | One brightening seen from two places | Works for free-floating planets; done once with Gaia and ground data |
 | Is this one TNO crossing many stars? | Dips along a track | Blind linking needs six clear dips. The body's own light fills them, so almost nothing at 42 au qualifies |
 | Is this known TNO dimming stars? | Dips at predicted places | Works in simulation from about 50 km |
-| Is this one moving object? | Image detections on several nights | Works: four slow movers in real Roman images |
+| Is this one moving object? | Image detections on several nights | Works: 232 XMM-LSS movers and 3 solved DECam orbits ([slow-movers.md](slow-movers.md), [precovery.md](precovery.md)) |
 
 A free-floating planet will not cross a second star in our data, so events at different stars should
 not be linked to look for one. Numbers and limits are in [correlation.md](correlation.md).

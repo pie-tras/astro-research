@@ -2,7 +2,7 @@
 
 **Initial offline benchmark · 29 December 2026 · baseline `0c215cb`**
 
-Independent of V1a's Gaia archive-access blocker. Implements the synthetic-only option in [cross-survey-hypotheses.md](cross-survey-hypotheses.md), not the real archive planner. No actual archive requests, observations, new candidates or production code changes.
+Independent of V1a (whose real-data DR4 calibration ran on 30 December 2026; [v1a-calibration.md](v1a-calibration.md)). Implements the synthetic-only option in [cross-survey-hypotheses.md](cross-survey-hypotheses.md), not the real archive planner. No actual archive requests, observations, new candidates or production code changes.
 
 ## Experimental design
 
@@ -56,14 +56,14 @@ Gain/MB resolves 147/300 nominal cases correctly versus 87/300 for deepest-first
 
 A next offline iteration (not implemented here) should integrate timing/period posterior samples as shared latent parameters across requests, include multiple natural/artifact alternatives, calibrated flux and nondetection likelihoods, and compare at fixed confidently-wrong rates using separate development and untouched evaluation seeds. Report uncertainty intervals for paired policy differences and class-specific errors, particularly neither. Test multiple budgets and request-cost/coverage distributions derived from actual metadata once available; include best-single or small combinatorial batch selection as appropriate. Do not tune a confidence threshold on this reported ensemble and call it held-out validation.
 
-**Real-target gate remains closed.** A viable target must have credible hypotheses, independent archived exposures at useful times/depth, affordable footprint and measured request economics. The current two-visit Gaia leads and short Roman arcs were explicitly identified as insufficient in PR #33 reviews. Do not issue archive requests or make candidate claims until review approves the next step. V1a can proceed separately when archive access is restored.
+**Real-target gate remains closed.** A viable target must have credible hypotheses, independent archived exposures at useful times/depth, affordable footprint and measured request economics. The current two-visit Gaia leads and short Roman arcs were explicitly identified as insufficient in PR #33 reviews. Do not issue archive requests or make candidate claims until review approves the next step.
 
 
 ## Follow-up: shared ephemeris uncertainty and held-out confidence
 
 [research_archive_uncertainty.py](../python/research_archive_uncertainty.py) retains 13 weighted fractional period offsets per alias (−0.0018 to +0.0018, Gaussian weights with width 0.0006), plus the neither state. Offset is a shared latent state across all requests, not redrawn independently per exposure. Information gain marginalizes the latent states into the nine hypotheses before computing entropy; posterior updates retain the latent states. The fixed-period policies have identical ledgers and observations. Each policy uses the same 12 MB/six-request cap without early confidence stopping, then a threshold is chosen on 200 development cases to allow at most 2% confidently wrong per case. Report on 300 untouched cases per ensemble with a separate seed. Nominal and stress ensembles are not identical draws. The chosen thresholds are not guarantees of equal realized error rates. The timing prior is illustrative and deliberately matches the stress generator; broader misspecification and measured archive metadata are still needed.
 
-Run `OPENBLAS_NUM_THREADS=1 python python/research_archive_uncertainty.py` (local wall time 31.2 s). The latent prior normalization assertion passed. Results:
+Run `OPENBLAS_NUM_THREADS=1 python python/research_archive_uncertainty.py` (with `PYTHONPATH=python` if running under `PYTHONSAFEPATH=1` / `python -P`; local wall time 31.2 s). The latent prior normalization assertion passed. Results:
 
 | Ensemble / policy | Threshold | Correct confident | Wrong confident | Abstain | Mean MB | Mean log loss |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

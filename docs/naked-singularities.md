@@ -87,7 +87,7 @@ very close in, with images far too faint to measure. In ordinary microlensing th
 
 | | Data | Why | Access from our cloud sessions |
 | --- | --- | --- | --- |
-| 1 | LIGO and Virgo strain, runs O1 to [O4b](https://gwosc.org/O4/O4b), with data-quality flags and the list of test signals put in on purpose | The only place where the signal itself could be | Works since 1 January 2027 |
+| 1 | LIGO and Virgo strain, runs O1 to [O4b](https://gwosc.org/O4/O4b) and [O4c](https://arxiv.org/abs/2612.24172) (GWTC-5.0 and GWTC-6.0 public as of Dec 2026; IR1 starts 13 Jan 2027), with data-quality flags and the list of test signals put in on purpose | The only place where the signal itself could be | Works since 1 January 2027 |
 | 2 | Catalog of known mergers | To remove them, and as test cases | Same site |
 | 3 | Fermi gamma-ray triggers and GCN notices | A flash in the same second would make a candidate far stronger | Works |
 | 4 | ZTF and Rubin alerts | To look for a glow in the days after a candidate | ZTF works |

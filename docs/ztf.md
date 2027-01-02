@@ -17,7 +17,7 @@ photdata check
 M=data/store/measurements/ztf_dr24/f000600-c01-q1-r.parquet
 gaiaphot lightcurves $M --band r --out data/periods.csv             # periods
 gaiaphot events $M --band r --out data/events.csv                   # dips and brightenings
-gaiaphot microlens $M --bands r--out data/lens.csv                  # lensing
+gaiaphot microlens $M --bands r --out data/lens.csv                  # lensing
 changes tables --dataset ztf_dr24 --out data/ztf-changes            # changed eclipses, vanished stars, lasting changes
 ```
 
@@ -52,11 +52,13 @@ so these are not average numbers for the sky.
 | Search | Time, 18,755 light curves, 4 cores | Result |
 | --- | --- | --- |
 | Dips and brightenings | 1.5 s | 3,280 in r and 1,385 in g. Only 69 stars show one in both filters at once, mostly known eclipsing pairs |
-| Periods | 88 s | Of 1,708 Gaia pairs, 997 are found in r, 832 of them at Gaia's period or a simple multiple |
+| Periods | 88 s | Of 1,708 Gaia pairs (note: line 49 lists 1,704; difference not reconciled from local artifacts), 997 are found in r, 832 of them at Gaia's period or a simple multiple |
 | Lensing | 38 s | 20 single-filter candidates, **none in both filters** |
 | Changes | 19 s | **0** lasting changes, **0** vanished stars, 5 changed eclipses in one filter only, so none confirmed |
 
 **Nothing here is new enough to publish.** The most useful result is about [dips from Gaia](#do-the-gaia-dips-repeat).
+
+*(A separate image-subtraction check on ZTF field 354 — listed in [findings/ranked.csv](../findings/ranked.csv) — recovered the known TDE outburst `AT2019qiz` [`ZTF-1`] plus four low-significance variable candidates [`ZTF-2`–`ZTF-5`] that remain `not checked` because Gaia and IRSA did not answer.)*
 
 ### What would we miss?
 

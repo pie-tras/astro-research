@@ -59,8 +59,9 @@ The published burst is near 930 Hz with a strength of 19. We recover 6.8, mostly
 * The six shapes are our guesses, not predictions. A real collapse could look different and be missed here.
 * Each detector may have its own phase, which is more generous than a real wave allows. It makes every fit a little too good, ordinary or not.
 * Only short signals from 20 to 1,500 Hz are tried, and no mix of two events.
-* The list holds bursts that were published by name and whose data are public. We found no such list for the runs after January 2024.
+* The list holds bursts that were published by name and whose data are public. GWTC-5.0 (O4b) and GWTC-6.0 (O4c) are now public as compact-binary catalogues, while no named unexplained-burst list for the runs after January 2024 was checked.
 * For two bursts, louder glitches within 0.7 s drew the fit away. There, and for 2023-08-30, we set the time or the pitch to the published one.
+* **Historical masking and library limits:** the reported runs used `DATA`-only masking prior to companion PR #97 adding `CAT1`/`CAT2` and hardware-injection masking (`collapse_pilot.py` masks). The library is asymmetric (`4,530` ordinary vs `780` collapse templates), and quiet-stretch selection rejects `max(|v|) >= 5.5` before computing residual standard deviations (`usual.std()`).
 
 ## Repeat it
 
