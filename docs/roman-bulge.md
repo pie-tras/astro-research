@@ -89,11 +89,48 @@ share of the added light (median):
 | 2 to 3 pixels | 38% | -8% |
 | 3 to 4 pixels | 8% | -5% |
 
-The artificial light is a plain Gaussian, sharper than Roman's stars. So the fit gives 19 to 26% too much of it, and takes some from the
-neighbors. Real events have the shape of the stars, but how well the fit does on them is not measured here.
+The artificial light here is a plain Gaussian, sharper than Roman's stars. The fit gives 19 to 26% too much of it and takes some
+from the neighbors. [With the light of real stars](#how-well-a-rise-is-measured) neither happens.
 
 The shape must come from good stars. At first it was built mostly from false detections beside saturated stars, and its peak came out
 between 0.04 and 0.13 instead of about 0.25.
+
+## How well a rise is measured
+
+**The 19 to 26% came from the test, not from the fit.** When the artificial stars are made of real starlight, a star that gets
+brighter is measured right within 0.5% by circles and 2% by the fit, in the median. Single stars scatter more with the fit.
+
+The bulge has no bright star without neighbors, so the light comes from 291 stars in 25 images of the Large Magellanic Cloud, taken with
+the same detector and filter two months later. It is copied pixel by pixel, moved by whole pixels only, and made fainter.
+Bulge stars have 1 to 2% less of their light in the middle than these. 3,000 artificial stars of magnitude 19 to 23 went into all 35
+images of `wfi05`. `diffphot` found about 1,700 and measured them in 7 of the images, once as they are and once 1.2 to 6 times brighter.
+
+| | Circle | Shape of the star |
+| --- | --- | --- |
+| Added light, Gaussian, measured / true | 1.00 | 1.17 |
+| Added light, real, measured / true | 0.84 | 0.89 |
+| The same, on the scale of the star in the reference | 1.005 | 0.98 |
+| Middle 68% of the stars | 0.99 to 1.04 | 0.87 to 1.06 |
+| Middle 68%, star found within 0.2 pixels of its true place | 0.99 to 1.02 | 0.93 to 1.06 |
+| Change of one star's result from image to image | 1.2% | 3.7% |
+| Star itself, neighbor at 2 to 3 pixels, measured / true | 1.25 | 1.00 |
+| Added light that shows up on a neighbor at 2 to 3 pixels | 33% | -1% |
+
+"True" is the light within 6 pixels. Both methods miss a fixed part of it, in the reference as in the images, so that part cancels in
+a light curve and only matters when fluxes are compared with another telescope.
+
+* **For the shape of a light curve, circles are better:** 1.2% against 3.7% of the added light from image to image. This matters
+  for small signals on a bright event, such as planets. Part of both numbers may come from the test, whose copies are up to 0.05 pixels off.
+* **For telling which star rose, and how bright it is, the fit is better.** A circle counts part of a close neighbor as the star, so the
+  rise looks too small, and the neighbor seems to rise too. A lensing fit can correct the first with a term for blended light.
+* **The fit needs the right place.** For a star found more than 0.4 pixels off, mostly one that is merged with a neighbor, it misses 15% of the
+  rise. Circles do not.
+
+The 11% that the fit misses comes from its weights: with equal weights for all pixels it gave 1.00 in a trial. That did not lower the 3.7%
+(it became 4.4%), and neither did the star shape measured in the Magellanic Cloud, a smaller fitting radius, or no background term. Leaving out stars with
+bad pixels lowers it to 3.1%. The rest is unexplained.
+
+Not tested: other detectors, events that are in the reference too, and whole light curves of events.
 
 ## What a season costs
 
@@ -131,6 +168,9 @@ diffphot run --dataset "Roman bulge" --max-stars 500000 --max-events 100000 --ou
 gaiaphot microlens data/runs/bulge/flux.parquet --only-events --out lenses.parquet
 python python/diffphot_lenses.py make data/runs/bulge --out fakes    # then run again with --inject fakes.csv, and check
 ```
+
+The test with real starlight is `python/diffphot_real_stars.py`; the commands are at its top. The donors are every 26th image of
+`--program 1018 --detector wfi05 --prefix r0101802001001`, 25 in all, and the 7 measured images are numbers 3, 8, 13 and so on of the 35.
 
 The last three digits of the prefix choose the field. For `wfi05` above they are 004, 010, 016, 022 and 028 after
 `r0105402002001002` and again after `r0105402002001003`; for `wfi11`, 003, 009, 015, 021 and 027.
