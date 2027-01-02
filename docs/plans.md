@@ -49,7 +49,7 @@ corrected by brightness and region.
   each ([roman-bulge.md](roman-bulge.md)).
 * One detector over a full season is about 8,400 images. `diffphot` originally needed 6 bytes of scratch per pixel and image,
   or 840 GB. **Done (PR #29):** `diffphot build-ref` and `diffphot subtract` (`streaming.rs`) build the reference once and stream images with bounded RAM.
-* The transit search on dense light curves was where we only matched astropy on one core. **CPU done (PR #28):** fused SIMD dense `bls` and AVX-512/AVX2 Fast Folding Algorithm (`ffa.rs`) are merged; Rust detrending and GPU FFA remain open.
+* The transit search on dense light curves was where we only matched astropy on one core. **CPU done (PR #28):** fused SIMD dense `bls` and AVX-512/AVX2 Fast Folding Algorithm (`ffa.rs`) are merged; Rust [detrending](detrending.md) exists as a library; GPU FFA remains open.
 * Science operations [start on 1 January 2027](https://roman-docs.stsci.edu/roman-news-hub/roman-data-access-faq).
   Until the first bulge season, the commissioning series are the test data: the LMC (`5` of `18` detectors searched) and six bulge fields of program 1054 (rehearsed on `wfi05`/`wfi11` in [roman-bulge.md](roman-bulge.md)).
 
@@ -111,7 +111,7 @@ Agreed on 1 January 2027 (updated 2 January 2027). Two dates set the order: the 
 | | Work | When |
 | --- | --- | --- |
 | 1 | Let the [Gaia run](gcp-gaia.md) finish. Change nothing in `survey` | To about 10 January; its time limit ends on 18 January |
-| 2 | **Roman bulge rehearsal: [first results](roman-bulge.md).** `diffphot` (with `align.rs`, `follow`/`join`, and `--phot psf`), `lens_events` vetting (PR #88), and faster `microlens --only-events` (PR #92) hold up in crowded fields. Still to build: comparing with known variable-star catalogues (OGLE/VVV), moving-object rejection in `microlens`, and a multi-week test | Now to 12 February |
+| 2 | **Roman bulge rehearsal: [first results](roman-bulge.md).** `diffphot` (with `align.rs`, `follow`/`join`, and `--phot psf`), `lens_events` vetting (PR #88), and faster `microlens --only-events` (PR #92) hold up in crowded fields. [`bulge_vet.py`](bulge-vetting.md) compares candidates with OGLE/VVV variables and movers. Still to do: run it on the rehearsal, and a multi-week test | Now to 12 February |
 | 3 | After Gaia: export, bright-star step, rank the events. Then the [`changes`](changes.md) pass: eclipses that stop, stars that vanish | Mid-January |
 | 4 | Merge PR #77 (binary lenses) when the Gaia run has ended and step 2 gives a believable false-alarm rate. Use it on Roman first | Before 12 February |
 | 5 | Follow Roman's first bulge season as its images appear, starting with a few detectors | From 12 February |

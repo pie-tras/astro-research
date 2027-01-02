@@ -30,6 +30,7 @@ Benchmark and validation tables stay in the [main README](../README.md), next to
 | File | What it answers |
 | --- | --- |
 | [photometry-format.md](photometry-format.md) | What are the common v2 Parquet tables that every telescope's data is converted into? |
+| [photdata-index.md](photdata-index.md) | How does the index let a search skip files, and when is it out of date? |
 | [diffphot-format.md](diffphot-format.md) | What files and FITS cutouts does `diffphot` write? |
 
 ## Science methods and survey guides
@@ -46,6 +47,8 @@ Benchmark and validation tables stay in the [main README](../README.md), next to
 | [slow-movers.md](slow-movers.md) | How do we find distant solar-system bodies in Roman's source lists, and which are missed? |
 | [precovery.md](precovery.md) | How do we find a Roman mover in years of older DECam images to solve its orbit? |
 | [roman-bulge.md](roman-bulge.md) | Are `diffphot` and the lens searches ready for Roman's bulge season, and what is still missing? |
+| [bulge-vetting.md](bulge-vetting.md) | How do I compare Roman bulge candidates with known variable stars and moving objects? |
+| [detrending.md](detrending.md) | How are slow drifts taken out of a light curve before a transit search? |
 | [ztf.md](ztf.md) | How do I search ZTF's DR24 light curves, how far can they be trusted, and what did the pilot find? |
 | [followup.md](followup.md) | What did Hubble and JWST measure at a place, and how far can it be trusted? |
 

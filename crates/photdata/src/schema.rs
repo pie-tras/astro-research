@@ -227,23 +227,32 @@ impl Table {
         Ok(())
     }
 
-    /// Whether the batch is already in non-decreasing `sort_key` order.
-    pub fn is_sorted(self, b: &RecordBatch) -> Result<bool> {
+    /// The order that every version has written. Files from before 2 January 2027, such as those of the full Gaia run, leave the rows of
+    /// one place or object in any order in the tables whose key was then a single column.
+    pub fn first_sort_key(self) -> &'static [&'static str] {
+        match self {
+            Table::Measurements | Table::LinkMembers => self.sort_key(),
+            _ => &self.sort_key()[..1],
+        }
+    }
+
+    /// Whether the batch is already in non-decreasing order of `keys`.
+    pub fn is_sorted(self, b: &RecordBatch, keys: &[&str]) -> Result<bool> {
         if b.num_rows() <= 1 {
             return Ok(true);
         }
-        let key = self.sort_key().iter().map(|n| Ok(SortColumn { values: b.column_by_name(n).with_context(|| format!("no column {n}"))?.clone(), options: None }));
+        let key = keys.iter().map(|n| Ok(SortColumn { values: b.column_by_name(n).with_context(|| format!("no column {n}"))?.clone(), options: None }));
         let order = lexsort_to_indices(&key.collect::<Result<Vec<_>>>()?, None)?;
         Ok(order.values().windows(2).all(|w| w[0] < w[1]))
     }
 
-    /// Whether the first row of `curr` sorts at or after the last row of `prev` by `sort_key`.
-    pub fn is_sorted_after(self, prev: &RecordBatch, curr: &RecordBatch) -> Result<bool> {
+    /// Whether the first row of `curr` sorts at or after the last row of `prev` by `keys`.
+    pub fn is_sorted_after(self, prev: &RecordBatch, curr: &RecordBatch, keys: &[&str]) -> Result<bool> {
         if prev.num_rows() == 0 || curr.num_rows() == 0 {
             return Ok(true);
         }
-        let mut cols = Vec::with_capacity(self.sort_key().len());
-        for n in self.sort_key() {
+        let mut cols = Vec::with_capacity(keys.len());
+        for n in keys {
             let a = prev.column_by_name(n).with_context(|| format!("no column {n}"))?.slice(prev.num_rows() - 1, 1);
             let b = curr.column_by_name(n).with_context(|| format!("no column {n}"))?.slice(0, 1);
             let joined = arrow::compute::concat(&[a.as_ref(), b.as_ref()])?;
@@ -387,16 +396,18 @@ mod tests {
             ("dec", f64s([1.0, 1.0, 1.0])),
             ("epoch", f64s([2016.0, 2016.0, 2016.0])),
         ]).unwrap();
-        assert!(!Table::Sources.is_sorted(&src).unwrap());
+        assert!(!Table::Sources.is_sorted(&src, Table::Sources.sort_key()).unwrap());
+        // A file of an earlier version, which sorted by place only, still passes `photdata check`.
+        assert!(Table::Sources.is_sorted(&src, Table::Sources.first_sort_key()).unwrap());
         let sorted = Table::Sources.sorted(&src).unwrap();
-        assert!(Table::Sources.is_sorted(&sorted).unwrap());
+        assert!(Table::Sources.is_sorted(&sorted, Table::Sources.sort_key()).unwrap());
         assert_eq!(ids(&sorted, "source_id").unwrap(), [1, 2, 2]);
         assert_eq!(
             texts(&sorted, "band").unwrap(),
             [Some("r".into()), Some("g".into()), Some("r".into())]
         );
-        assert!(Table::Sources.is_sorted_after(&sorted.slice(0, 2), &sorted.slice(2, 1)).unwrap());
-        assert!(!Table::Sources.is_sorted_after(&sorted.slice(2, 1), &sorted.slice(0, 1)).unwrap());
+        assert!(Table::Sources.is_sorted_after(&sorted.slice(0, 2), &sorted.slice(2, 1), Table::Sources.sort_key()).unwrap());
+        assert!(!Table::Sources.is_sorted_after(&sorted.slice(2, 1), &sorted.slice(0, 1), Table::Sources.sort_key()).unwrap());
     }
 
     /// The document is what other people build on, so it has to name every column.

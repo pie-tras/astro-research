@@ -57,11 +57,11 @@ fn get_pool(threads: usize) -> PyResult<Arc<rayon::ThreadPool>> {
     Ok(pool)
 }
 
-/// Run with the GIL detached: `1` executes directly on the calling thread, `0` uses Rayon's
-/// global thread pool, and `n > 1` reuses a cached `n`-thread pool.
+/// Run with the GIL detached: `0` uses Rayon's global thread pool, and `n` a cached pool of `n` threads. One thread needs a pool too,
+/// because the kernels start parallel loops themselves, and the one-core timings against astropy depend on it.
 fn on<R: Send>(py: Python<'_>, threads: usize, f: impl FnOnce() -> R + Send) -> PyResult<R> {
     match threads {
-        0 | 1 => Ok(py.detach(f)),
+        0 => Ok(py.detach(f)),
         n => {
             let pool = get_pool(n)?;
             Ok(py.detach(|| pool.install(f)))

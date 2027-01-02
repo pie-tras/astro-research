@@ -70,30 +70,17 @@ TABULAR_NAMED_FORMATS = {"vvv", "vivace", "vsx"}
 
 OGLE_BLG_BASE_URL = "https://ftp.astrouw.edu.pl/ogle/ogle4/OCVS/blg"
 OGLE_DEFAULT_COLLECTIONS = ("rrlyr", "ecl", "lpv", "cep", "dsct")
+# The names on OGLE's server, which tells capitals apart. ident.dat has no periods, so a wrong name here loses them.
 OGLE_COMPANION_FILES: dict[str, tuple[str, ...]] = {
-    "rrlyr": ("rrlyr.dat", "rrab.dat", "rrc.dat", "rrd.dat"),
-    "ecl": ("ecl.dat",),
-    "lpv": ("lpv.dat", "mira.dat", "srv.dat", "osarg.dat"),
-    "cep": ("cep.dat", "cepF.dat", "cep1O.dat", "t2cep.dat", "acep.dat"),
+    "rrlyr": ("RRab.dat", "RRc.dat", "RRd.dat", "aRRd.dat"),
+    "ecl": ("ecl.dat", "ell.dat"),
+    "lpv": ("Miras.dat",),
+    "cep": ("cepF.dat", "cep1O.dat", "cepF1O.dat", "cep1O2O.dat", "cep1O2O3O.dat", "cep2O3O.dat"),
     "dsct": ("dsct.dat",),
 }
-OGLE_ALL_COMPANIONS = (
-    "rrlyr.dat",
-    "ecl.dat",
-    "lpv.dat",
-    "cep.dat",
-    "dsct.dat",
-    "rrab.dat",
-    "rrc.dat",
-    "rrd.dat",
-    "mira.dat",
-    "srv.dat",
-    "osarg.dat",
-    "t2cep.dat",
-    "acep.dat",
-    "cepF.dat",
-    "cep1O.dat",
-    "list.dat",
+# Also names that other copies of the lists use.
+OGLE_ALL_COMPANIONS = tuple(name for names in OGLE_COMPANION_FILES.values() for name in names) + (
+    "rrlyr.dat", "lpv.dat", "cep.dat", "rrab.dat", "rrc.dat", "rrd.dat", "mira.dat", "srv.dat", "osarg.dat", "t2cep.dat", "acep.dat", "list.dat",
 )
 
 VIZIER_TSV_URL = "https://vizier.cds.unistra.fr/viz-bin/asu-tsv"

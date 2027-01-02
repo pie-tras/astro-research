@@ -59,7 +59,7 @@ class TestCatalogParsing(unittest.TestCase):
                 encoding="utf-8",
             )
             # Standard OGLE companion table: ID I_mag V_mag Period ...
-            (d / "rrlyr.dat").write_text(
+            (d / "RRab.dat").write_text(
                 "\n".join(
                     [
                         "# companion table",
@@ -377,7 +377,7 @@ class TestEndToEndCLI(unittest.TestCase):
             )
             lenses.to_parquet(lenses_path, index=False)
 
-            # OGLE ident.dat + companion rrlyr.dat matching source 2 (268.0100, -29.7000)
+            # OGLE ident.dat + companion RRab.dat matching source 2 (268.0100, -29.7000)
             # 268.0100 deg = 17h 52m 02.40s, -29.7000 deg = -29:42:00.0
             ogle_dir = root / "ogle_rrlyr"
             ogle_dir.mkdir()
@@ -386,7 +386,7 @@ class TestEndToEndCLI(unittest.TestCase):
                 "# OGLE bulge\nOGLE-BLG-RRLYR-99999  RRab  17:52:02.40  -29:42:00.0  BLG501.01.99\n",
                 encoding="utf-8",
             )
-            (ogle_dir / "rrlyr.dat").write_text(
+            (ogle_dir / "RRab.dat").write_text(
                 "OGLE-BLG-RRLYR-99999  16.10  17.30  0.57891\n",
                 encoding="utf-8",
             )
@@ -544,7 +544,7 @@ class TestEndToEndCLI(unittest.TestCase):
             seen_urls.append(url)
             if url.endswith("ident.dat"):
                 return FakeResp(b"OGLE-BLG-RRLYR-00001 RRab 17:52:00.00 -29:42:00.0\n")
-            if url.endswith("rrlyr.dat"):
+            if url.endswith("RRab.dat"):
                 return FakeResp(b"OGLE-BLG-RRLYR-00001 16.0 17.0 0.5\n")
             raise bv.urllib.error.HTTPError(url, 404, "Not Found", None, None)  # type: ignore[arg-type]
 
@@ -559,12 +559,12 @@ class TestEndToEndCLI(unittest.TestCase):
                     self.assertIn("ftp.astrouw.edu.pl/ogle/ogle4/OCVS/blg/rrlyr/", u)
                     self.assertNotIn("ra=", u.lower())
                     self.assertNotIn("dec=", u.lower())
-                # Second call uses cache for existing files (ident.dat, rrlyr.dat).
+                # Second call uses cache for existing files (ident.dat, RRab.dat).
                 seen_urls.clear()
                 with contextlib.redirect_stdout(io.StringIO()):
                     rc2 = bv.main(["fetch", "--out", tmp, "--source", "ogle", "--ogle-collections", "rrlyr"])
                 self.assertEqual(rc2, 0)
-                self.assertTrue(all(not u.endswith(("ident.dat", "rrlyr.dat")) for u in seen_urls))
+                self.assertTrue(all(not u.endswith(("ident.dat", "RRab.dat")) for u in seen_urls))
 
 
 if __name__ == "__main__":

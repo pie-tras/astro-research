@@ -108,7 +108,8 @@ pub fn earth(mjd_utc: f64) -> [f64; 3] {
     [s[0] + s[3], s[1] + s[4], s[2] + s[5]]
 }
 
-/// Barycentric position of the Sun-Earth L2 point at an MJD in UTC, au, ICRS axes, good to 0.0003 au.
+/// Barycentric position of the Sun-Earth L2 point at an MJD in UTC, au, ICRS axes, good to 0.0003 au. A telescope that circles L2 is
+/// not at it: Gaia was typically 0.0019 au (280,000 km) away and up to 0.0026, a fifth of its distance from the Earth.
 pub fn l2(mjd_utc: f64) -> [f64; 3] {
     let s = daily(mjd_utc + TT_UTC);
     std::array::from_fn(|k| s[3 + k] + 1.01007 * s[k])

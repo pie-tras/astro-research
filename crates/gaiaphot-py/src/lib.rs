@@ -9,6 +9,13 @@ use rayon::prelude::*;
 type Vec64<'py> = Bound<'py, PyArray1<f64>>;
 type In<'py> = PyReadonlyArray1<'py, f64>;
 
+/// Run with the GIL detached, on all cores or on one. One core needs its own pool, because the kernels start parallel loops themselves.
+fn on<R: Send>(py: Python<'_>, parallel: bool, f: impl FnOnce() -> R + Send) -> R {
+    static ONE: std::sync::LazyLock<rayon::ThreadPool> =
+        std::sync::LazyLock::new(|| rayon::ThreadPoolBuilder::new().num_threads(1).build().expect("a thread"));
+    py.detach(|| if parallel { f() } else { ONE.install(f) })
+}
+
 fn same_len(lens: &[usize]) -> PyResult<()> {
     if lens.windows(2).all(|w| w[0] == w[1]) { Ok(()) } else { Err(PyValueError::new_err("arrays differ in length")) }
 }
@@ -263,8 +270,7 @@ fn single_events<'py>(
         return Err(PyValueError::new_err("threshold must be finite"));
     }
     let opt = events::Options { max_width, side, min_outside, threshold, scale_errors };
-    let _ = parallel;
-    let out = py.detach(|| events::find(f, e, &groups, &sources, opt));
+    let out = on(py, parallel, || events::find(f, e, &groups, &sources, opt));
     let rows: Vec<(usize, &events::Event)> =
         out.iter().enumerate().flat_map(|(i, (_, v))| v.iter().map(move |x| (i, x))).collect();
     let col = |g: fn(&(usize, &events::Event)) -> f64| rows.iter().map(g).collect::<Vec<_>>().into_pyarray(py);
@@ -309,8 +315,7 @@ fn microlens<'py>(
     same_len(&[t.len(), f.len(), e.len()])?;
     let bands = bounds(bands.as_slice()?, t.len())?;
     let stars = bounds(stars.as_slice()?, bands.len().saturating_sub(1))?;
-    let _ = parallel;
-    let out = py.detach(|| {
+    let out = on(py, parallel, || {
         let curves: Vec<Vec<lens::Band>> = stars
             .windows(2)
             .map(|s| {

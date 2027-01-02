@@ -451,7 +451,8 @@ fn decode_entries(path: &Path, table: Table) -> Result<Vec<IndexEntry>> {
     Ok(out)
 }
 
-/// Filter `files` using `_index.parquet` when present. Any file on disk not listed in the index is kept conservatively.
+/// Filter `files` using `_index.parquet` when present. A file that the index does not list, or that was written after the index,
+/// is kept, because its bounds are not known.
 pub(crate) fn prune_files(
     store: &Store,
     table: Table,
@@ -465,6 +466,10 @@ pub(crate) fn prune_files(
         return Ok(files);
     };
     let base = store.root.join(table.name());
+    let indexed_at = std::fs::metadata(index_path(store, table)).and_then(|m| m.modified()).ok();
+    let current = |p: &Path, e: &IndexEntry| {
+        std::fs::metadata(p).is_ok_and(|m| m.len() as i64 == e.byte_size && m.modified().ok().zip(indexed_at).is_some_and(|(file, index)| file < index))
+    };
     let by_rel: HashMap<String, IndexEntry> = entries.into_iter().map(|e| (e.rel_path.clone(), e)).collect();
     let mut out = Vec::with_capacity(files.len());
     for p in files {
@@ -473,7 +478,7 @@ pub(crate) fn prune_files(
             continue;
         };
         match by_rel.get(&rel) {
-            Some(entry) if !keep(entry) => {}
+            Some(entry) if !keep(entry) && current(&p, entry) => {}
             _ => out.push(p),
         }
     }
@@ -628,6 +633,33 @@ mod tests {
         let wrap_ids: Vec<i64> = wrap_rows.iter().flat_map(|b| column::ids(b, "source_id").unwrap()).collect();
         assert!(wrap_ids.contains(&0), "wrapped cone missed source 0: {wrap_ids:?}");
 
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_section_written_after_the_index_is_still_read() {
+        let root = std::env::temp_dir().join(format!("photdata-index-stale-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let store = Store::new(&root);
+        let put = |section: &str, id: i64, ra: f64| {
+            let b = Table::Sources.batch(vec![
+                ("dataset", same("test", 1)), ("band", same("r", 1)), ("source_id", i64s([id])), ("healpix29", i64s([sky::healpix29(ra, 0.0)])),
+                ("ra", f64s([ra])), ("dec", f64s([0.0])), ("epoch", f64s([2020.0])),
+            ]).unwrap();
+            let o = Origin { dataset: "test".into(), section: section.into(), software: "test".into(), more: Vec::new() };
+            store.write(Table::Sources, &o, &b).unwrap();
+        };
+        put("a", 1, 10.0);
+        put("b", 2, 20.0);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        store.rebuild_index(Table::Sources).unwrap();
+        assert_eq!(store.candidate_files_for_ids(Table::Sources, Some("test"), "source_id", &[2]).unwrap().len(), 1);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        // The same number of rows, other contents.
+        put("a", 7, 70.0);
+        let n = |b: Vec<RecordBatch>| b.iter().map(RecordBatch::num_rows).sum::<usize>();
+        assert_eq!(n(store.read(Table::Sources, Some("test"), &["ra"], Some(("source_id", &[7]))).unwrap()), 1);
+        assert_eq!(n(store.read_cone(Table::Sources, Some("test"), 70.0, 0.0, 0.01, &["source_id"]).unwrap()), 1);
         std::fs::remove_dir_all(root).unwrap();
     }
 

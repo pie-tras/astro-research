@@ -50,3 +50,6 @@ photdata -s data/store check --check-index
 # Verify layout and sort order, then rebuild indexes
 photdata -s data/store check --rebuild-index
 ```
+
+A file written after the index is always read, so an old index costs time but never hides rows. Run `index` again after an import.
+`check` accepts files from before 2 January 2027, such as those of the full Gaia run, and says that they are sorted by place only.

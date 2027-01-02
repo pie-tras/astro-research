@@ -250,15 +250,21 @@ fn main() -> Result<()> {
                 let names: Vec<&str> = names.iter().map(String::as_str).collect();
                 for p in s.files(t, None)? {
                     let mut rows = 0;
-                    let mut prev: Option<RecordBatch> = None;
+                    let (mut prev, mut full): (Option<RecordBatch>, bool) = (None, true);
+                    let key = t.first_sort_key();
                     for b in store::read(&p, t, &names, None)? {
                         t.check(&b).with_context(|| p.display().to_string())?;
-                        ensure!(t.is_sorted(&b)?, "{}: batch is not sorted by {:?}", p.display(), t.sort_key());
+                        ensure!(t.is_sorted(&b, key)?, "{}: batch is not sorted by {key:?}", p.display());
+                        full &= t.is_sorted(&b, t.sort_key())?;
                         if let Some(last) = &prev {
-                            ensure!(t.is_sorted_after(last, &b)?, "{}: batches are not sorted by {:?}", p.display(), t.sort_key());
+                            ensure!(t.is_sorted_after(last, &b, key)?, "{}: batches are not sorted by {key:?}", p.display());
+                            full &= t.is_sorted_after(last, &b, t.sort_key())?;
                         }
                         rows += b.num_rows();
                         prev = Some(b);
+                    }
+                    if !full {
+                        eprintln!("{}: an older file, sorted only by {key:?}", p.display());
                     }
                     println!("{rows:>10} {}", p.strip_prefix(&s.root).unwrap_or(&p).display());
                 }

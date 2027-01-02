@@ -243,60 +243,15 @@ pub fn import(run: &Path, store: &Store, dataset: &str, section: &str, run_path:
         more: vec![("inputs".into(), names.join(","))],
     };
     let mut counts = Counts::new();
-    let new_band = Table::Bands.batch(vec![
+    // One file per band, always with the same contents, so that imports of several detectors at once cannot undo each other.
+    let bands = Table::Bands.batch(vec![
         ("dataset", same(dataset, 1)),
         ("band", same(&band, 1)),
         ("native_unit", same("uJy", 1)),
         ("ujy_per_native", f64s([1.0])),
     ])?;
-    let bands_path = store.path(Table::Bands, dataset, "all")?;
-    let merged_bands = if bands_path.exists() {
-        let mut seen = HashSet::new();
-        let mut out_ds = Vec::new();
-        let mut out_band = Vec::new();
-        let mut out_unit = Vec::new();
-        let mut out_wave = Vec::new();
-        let mut out_ujy = Vec::new();
-        let mut out_err = Vec::new();
-        let mut push_batch = |b: &RecordBatch| -> Result<()> {
-            let ds = texts(b, "dataset")?;
-            let bn = texts(b, "band")?;
-            let un = texts(b, "native_unit")?;
-            let wv = numbers_or_nan(b, "wavelength_nm")?;
-            let uj = numbers_or_nan(b, "ujy_per_native")?;
-            let sc = numbers_or_nan(b, "scale_error")?;
-            for i in 0..b.num_rows() {
-                let d = ds[i].clone().unwrap_or_default();
-                let n = bn[i].clone().unwrap_or_default();
-                if seen.insert((d.clone(), n.clone())) {
-                    out_ds.push(d);
-                    out_band.push(n);
-                    out_unit.push(un[i].clone().unwrap_or_default());
-                    out_wave.push(wv[i]);
-                    out_ujy.push(uj[i]);
-                    out_err.push(sc[i]);
-                }
-            }
-            Ok(())
-        };
-        push_batch(&new_band)?;
-        for b in crate::store::read(&bands_path, Table::Bands, &["dataset", "band", "native_unit", "wavelength_nm", "ujy_per_native", "scale_error"], None)? {
-            push_batch(&b)?;
-        }
-        Table::Bands.sorted(&Table::Bands.batch(vec![
-            ("dataset", strings(out_ds)),
-            ("band", strings(out_band)),
-            ("native_unit", strings(out_unit)),
-            ("wavelength_nm", f64s(out_wave)),
-            ("ujy_per_native", f64s(out_ujy)),
-            ("scale_error", f64s(out_err)),
-        ])?)?
-    } else {
-        new_band
-    };
-    let bands_origin = Origin { section: "all".into(), more: Vec::new(), ..origin.clone() };
-    store.write(Table::Bands, &bands_origin, &merged_bands)?;
-    counts.push((Table::Bands, merged_bands.num_rows()));
+    store.write(Table::Bands, &Origin { section: band.clone(), more: Vec::new(), ..origin.clone() }, &bands)?;
+    counts.push((Table::Bands, 1));
     let mut put = |t: Table, columns| -> Result<()> {
         let b = t.batch(columns)?;
         store.write(t, &origin, &b)?;
