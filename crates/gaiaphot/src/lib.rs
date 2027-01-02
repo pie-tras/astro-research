@@ -3,6 +3,7 @@ pub mod bls;
 pub mod catalog;
 pub mod ccd;
 pub mod clip;
+pub mod detrend;
 pub mod events;
 pub mod ffa;
 pub mod lens;
