@@ -44,6 +44,8 @@ def visits(t, f, e):
     t, f, e = t[ok], f[ok], e[ok]
     if not len(t):
         return t, f, e
+    order = np.argsort(t, kind="stable")
+    t, f, e = t[order], f[order], e[order]
     start = np.r_[0, np.flatnonzero(np.diff(t) > 0.5) + 1]
     w = 1 / e**2
     total = np.add.reduceat(w, start)
@@ -97,14 +99,16 @@ def examine(curves, when, limits=LIMITS):
     if depth < l["quiet"] * max(scatter, np.median(e) / usual):
         return None, "not quiet"
     # Single points, since an average over a visit can hide a short eclipse.
-    tp, fp, ep = (np.asarray(x)[np.isfinite(curves["G"][1]) & (np.asarray(curves["G"][2]) > 0)] for x in curves["G"])
+    gt, gf, ge = (np.asarray(x) for x in curves["G"])
+    ok = np.isfinite(gt) & np.isfinite(gf) & np.isfinite(ge) & (ge > 0)
+    tp, fp, ep = gt[ok], gf[ok], ge[ok]
     in_dip = (tp > t[a] - 0.5) & (tp < t[b] + 0.5)
     margin = np.maximum(depth / 3, 4 * np.hypot(ep / usual, scatter))
     if np.any((1 - fp / usual > margin) & ~in_dip):
         return None, "other dips"
     for k in range(a, b + 1):
         near = abs(tp - t[k]) < 0.5
-        if np.ptp(fp[near]) / usual > max(l["max_change"] * depth, 5 * np.hypot(np.median(ep[near]) / usual, scatter)):
+        if np.any(near) and np.ptp(fp[near]) / usual > max(l["max_change"] * depth, 5 * np.hypot(np.median(ep[near]) / usual, scatter)):
             return None, "too fast"
     strays = np.mean(f[out] / usual - 1 > np.maximum(depth / 3, 5 * e[out] / usual))
     if strays > l["max_strays"]:
