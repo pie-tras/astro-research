@@ -72,7 +72,7 @@ if __name__ == "__main__":
     ap.add_argument("--epochs")
     ap.add_argument("--json")
     a = ap.parse_args()
-    cores = len(os.sched_getaffinity(0))
+    cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
     print(f"astropy {astropy.__version__}, numpy {np.__version__}, {cores} cores\n")
     print(f"{'task':<47} {'astropy call':<40} {'astropy':>13} | {'gaiaphot, 1 thread':^24} | gaiaphot, all cores")
 
@@ -153,7 +153,7 @@ if __name__ == "__main__":
     for label, (t, f, e, off) in sets:
         n = len(off) - 1
         jobs = [(t[off[i]:off[i + 1]], f[off[i]:off[i + 1]], e[off[i]:off[i + 1]]) for i in range(n)]
-        with mp.get_context("fork").Pool(cores) as pool:
+        with mp.get_context("spawn").Pool(cores) as pool:
             pool.map(astropy_source, jobs[:cores * 4])
             s = time.perf_counter()
             pool.map(astropy_source, jobs, chunksize=8)

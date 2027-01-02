@@ -44,12 +44,18 @@ if a.cmd == "make":
         for v in zip(ra, dec, flux, t[first] - 1e-4, t[first + n - 1] + 1e-4):
             f.write("%.9f,%.9f,%.6f,%.6f,%.6f\n" % v)
 else:
-    fakes = np.loadtxt(a.fakes, delimiter=",")
+    fakes = np.loadtxt(a.fakes, delimiter=",", ndmin=2)
     ev = pq.read_table(a.run + "/events.parquet").to_pandas()
     ep = dict(list(pq.read_table(a.run + "/event_epochs.parquet").to_pandas().groupby("event_id")))
+    if fakes.size == 0:
+        print("no injected stars")
+        raise SystemExit(0)
     x, y = wcs.all_world2pix(fakes[:, 0], fakes[:, 1], 0)
     out = []
     for i, (_, _, flux, t0, t1) in enumerate(fakes):
+        if len(ev) == 0:
+            out.append((flux, False, np.nan, np.nan, np.nan))
+            continue
         d = np.hypot(ev.x - x[i], ev.y - y[i])
         k = d.idxmin()
         if d[k] > 1.5:
@@ -64,7 +70,7 @@ else:
         off = np.median(b.flux)
         w = 1 / g.flux_err**2
         out.append((flux, True, ((g.flux - off) * w).sum() / w.sum() / flux, np.median((g.flux - off - flux) / g.flux_err), d[k]))
-    out = np.array(out, float)
+    out = np.array(out, float).reshape(-1, 5)
     print("| Flux, uJy | Injected | Recovered | Median measured / true | 16-84% range | Median position error, px |\n| --- | --- | --- | --- | --- | --- |")
     edges = np.geomspace(out[:, 0].min(), out[:, 0].max() * 1.0001, 7)
     for lo, hi in zip(edges, edges[1:]):

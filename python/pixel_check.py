@@ -62,6 +62,8 @@ def piece(job):
             light[i] = values[s[0] : s[-1]].reshape(8, 18)
     light, back, row = light.sum(2), lists(t, "background", 10)[:, 2:] * WINDOW, t["ccd_row"].to_numpy()
     where = {k: i for i, k in enumerate(zip(t["source_id"].to_pylist(), t["transit_id"].to_pylist()))}
+    if not where:
+        return None
     lo, hi = min(where)[0], max(where)[0]
     out = []
     for f in flux_files:
@@ -88,6 +90,8 @@ def piece(job):
             m = at >= 0
             at = at[m]
             out.append((c["source_id"].to_numpy()[m], flux[m], lists(c, "af_flux_error", 9)[m].astype(float), light[at], back[at], row[at]))
+    if not out:
+        return None
     out = [np.concatenate(x) for x in zip(*out)]
     order = np.argsort(out[0], kind="stable")
     return [x[order] for x in out]
@@ -107,7 +111,7 @@ def change(light, back, row, usual=None):
 
 def dips(sid, flux, err):
     """Transit, CCD and height of the dips in one CCD whose neighbours are quiet."""
-    stars = np.r_[0, np.flatnonzero(np.diff(sid)) + 1, len(sid)].astype(np.int64)
+    stars = np.array([0], dtype=np.int64) if len(sid) == 0 else np.r_[0, np.flatnonzero(np.diff(sid)) + 1, len(sid)].astype(np.int64)
     e, _ = gaiaphot.single_events(flux.ravel(), err.ravel(), np.arange(len(sid) + 1) * 9, stars, 2)
     start, width, height, chi2 = e[1].astype(int), e[2], e[4], e[6]
     q = (width == 1) & (chi2 < 2.5) & (height < 0)
@@ -124,7 +128,9 @@ if __name__ == "__main__":
     flux_files = listing(FLUXES)
     jobs = [(f, flux_files, random.randrange(9)) for f in random.sample(listing(IMAGES), a.files)]
     with ThreadPoolExecutor(5) as pool:
-        parts = list(pool.map(piece, jobs))
+        parts = [part for part in pool.map(piece, jobs) if part is not None]
+    if not parts:
+        raise SystemExit("no matching sources found")
     # A star can be in two pieces only if one file was cut there; its identifier then appears in two runs.
     sid, flux, err, light, back, row = (np.concatenate(x) for x in zip(*parts))
     fell, usual = change(light, back, row)
