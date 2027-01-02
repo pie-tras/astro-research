@@ -132,11 +132,30 @@ for f in methods.HERE.glob("specs/*.json"):
 
 sources_out = repo_root / "findings/visuals/sources"
 assert (sources_out / "index.html").exists() and (sources_out / "sources_vis.js").exists(), "run python python/visuals/rebuild.py"
-for sid in source_ids:
-    p = sources_out / f"{sid}.html"
+by_source, _ = sources.scan_findings(repo_root / "findings/visuals")
+roman_findings = []
+for rf in by_source.get("roman", []):
+    sd, cd, fl = set(), set(), set()
+    for e in rf["entries"]:
+        fl.update(e.get("filters", []))
+        for det in e.get("detectors", []):
+            (sd if e.get("role") == "search" else cd).add(det)
+    roman_findings.append({"id": rf["id"], "title": rf["title"], "search_detectors": sorted(sd), "check_detectors": sorted(cd - sd), "filters": sorted(fl)})
+assert (sources_out / "index.html").read_text() == sources.render_index(registry, by_source), "sources/index.html is out of date: python python/visuals/rebuild.py"
+for s in registry:
+    p = sources_out / f"{s['id']}.html"
     assert p.exists(), f"missing generated source page {p}"
+    used_f = by_source.get(s["id"], [])
+    used_flts = {fl for item in used_f for e in item["entries"] for fl in e.get("filters", [])}
+    assert p.read_text() == sources.render_source_page(s, used_f, roman_findings, used_flts), f"sources/{s['id']}.html is out of date: python python/visuals/rebuild.py"
 assert (sources_out / "sources_vis.js").read_text() == (methods.HERE / "sources_vis.js").read_text(), "sources_vis.js is out of date"
 assert (repo_root / "findings/visuals/observatory.js").read_text() == (methods.HERE / "observatory.js").read_text(), "observatory.js is out of date"
+
+# observatory.js SOURCE_NAMES stays in sync with python/visuals/sources/*.json, and Roman WFI GRID uses sky orientation (WFI16 upper-left).
+obs_js = (methods.HERE / "observatory.js").read_text()
+for s in registry:
+    assert f"{s['name']!r}" in obs_js and f"{s['short_name']!r}" in obs_js, f"observatory.js SOURCE_NAMES missing or out of sync for {s['id']}"
+assert "['WFI16', 'WFI13', 'WFI10', 'WFI01', 'WFI04', 'WFI07']" in (methods.HERE / "sources_vis.js").read_text(), "WFI sky orientation must place WFI16 upper-left"
 
 new_source_files = [
     *methods.HERE.glob("sources/*.json"),

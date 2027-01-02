@@ -100,7 +100,7 @@ def render_specs_dl(src):
     add("Main instrument", escape(src.get("instrument")))
     add("Detectors", escape(src.get("detectors")))
     if src.get("pixel_scale_arcsec") is not None:
-        add("Pixel scale", f'{src["pixel_scale_arcsec"]} arcsec / pixel')
+        add("Pixel scale", f'{src["pixel_scale_arcsec"]} arcsec / pixel', src.get("pixel_scale_note"))
     if src.get("fov_deg2") is not None:
         add("Field of view", f'{src["fov_deg2"]} deg²', src.get("fov_note"))
     elif src.get("fov_note"):
@@ -248,7 +248,7 @@ def render_roman_visuals(roman_findings):
   <div class="info-box">
     <h3>Source catalogs (Level-4)</h3>
     <p>For each exposure, MAST publishes a table listing every point of light detected, with its sky position, brightness, and quality flags. A catalog is roughly <strong>70 to 100 times smaller</strong> than the full image.</p>
-    <p>For our XMM-LSS moving-body search, reading 20,778 source catalogs took 65 GB instead of 6.6 TB — letting one computer scan 138 million detections in minutes and download full images only for winning candidates.</p>
+    <p>For our XMM-LSS moving-body search, reading 20,778 in-field source catalogs took 65 GB instead of ~4.5 TB of images (6.6 TB for the full 30,924-image program) — letting one computer scan 138 million detections in minutes and download full images only for winning candidates.</p>
   </div>
   <div class="info-box">
     <h3>Calibrated images (Level-2 ASDF)</h3>
@@ -387,7 +387,7 @@ def render_source_page(src, used_findings, roman_findings, used_filters):
 
     out = tpl
     replacements = {
-        "<!--NAV-->": page.nav("../", "sources/index.html"),
+        "<!--NAV-->": page.nav("../"),
         "<!--TITLE-->": escape(src["name"]),
         "<!--DESCRIPTION-->": escape(src["summary"]),
         "<!--KIND_CLASS-->": escape(kind),

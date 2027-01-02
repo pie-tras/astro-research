@@ -4,7 +4,7 @@
  "short_name": "Rubin",
  "kind": "ground-survey",
  "operator": "NSF NOIRLab and SLAC National Accelerator Laboratory (NSF / DOE)",
- "location": "Cerro Pachón, Chile (30.24° S, 70.75° W, elevation 2,673 m)",
+ "location": "Cerro Pachón, Chile (30.24° S, 70.75° W, elevation 2,647 m)",
  "mirror_m": 8.4,
  "mirror_note": "Simonyi Survey Telescope: 8.4 m primary/tertiary mirror (6.5 m effective collecting diameter)",
  "instrument": "LSST Camera (LSSTCam)",
@@ -64,6 +64,10 @@
  },
  "official_links": [
   {
+   "text": "Rubin Observatory Key Numbers",
+   "url": "https://rubinobservatory.org/for-scientists/rubin-101/key-numbers"
+  },
+  {
    "text": "Rubin Observatory Alerts and Brokers",
    "url": "https://rubinobservatory.org/for-scientists/data-products/alerts-and-brokers"
   },
@@ -76,16 +80,16 @@
    "url": "https://lsstcam.lsst.io/"
   }
  ],
- "summary": "An 8.4-meter wide-field survey telescope in Chile carrying a 3.2-gigapixel camera. Its public transient and moving-object alerts repeatedly map the entire southern sky down to ~24.5 magnitude per visit.",
+ "summary": "An 8.4-meter wide-field survey telescope in Chile carrying a 3.2-gigapixel camera. Its public transient and moving-object alerts repeatedly map the entire southern sky down to ~24.0–24.5 magnitude per visit.",
  "how_we_use_it": "For brighter distant bodies (up to ~24 mag) found in Roman images, public Rubin alerts bridge the gap to older archival images: Devanshi Singh (@devanshi-s04) used public Rubin alerts alongside DECam frames to narrow and solve the 12-year orbit of our XMM-LSS body RXL0204. Direct ingestion of Rubin Prompt Products and alert brokers is planned for future cross-survey searches.",
  "facts": [
   {
-   "text": "The 8.4 m Simonyi Survey Telescope and 3.2-gigapixel LSSTCam image 9.6 deg² at 0.2 arcsec/pixel across six optical and near-infrared filters (u, g, r, i, z, y).",
-   "url": "https://lsstcam.lsst.io/"
+   "text": "The 8.4 m Simonyi Survey Telescope on El Peñón, Cerro Pachón (elevation 2,647 m) and 3.2-gigapixel LSSTCam image 9.6 deg² at 0.2 arcsec/pixel across six filters (u, g, r, i, z, y).",
+   "url": "https://rubinobservatory.org/for-scientists/rubin-101/key-numbers"
   },
   {
-   "text": "Effective filter wavelengths span 0.366 μm (u) to 0.971 μm (y), reaching r ≈ 24.5 in single visits and r ≈ 27.5 in stacked 10-year maps.",
-   "url": "https://smtn-002.lsst.io/"
+   "text": "Effective filter wavelengths span 0.366 μm (u) to 0.971 μm (y), with median single-visit depth r ≈ 24.0 (24.5 at dark-sky zenith) and 10-year coadded depth r ≈ 26.9 (up to 27.5 in Ivezić et al. 2019).",
+   "url": "https://rubinobservatory.org/for-scientists/rubin-101/key-numbers"
   },
   {
    "text": "Public Rubin alerts helped narrow the orbit of RXL0204 (from our XMM-LSS Roman search) before archival DECam images extended its arc to 2014.",

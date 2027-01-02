@@ -28,7 +28,7 @@
    "note": "Cousins I far-red band (~90% of exposures, magnitude 13 to 21.5)"
   }
  ],
- "orbit_note": "Dedicated ground-based survey telescope at Las Campanas Observatory in Chile, running continuously since 1996 (OGLE-IV mosaic camera since 2009) with decades of light curves in the Galactic Bulge and Magellanic Clouds.",
+ "orbit_note": "Dedicated ground-based survey telescope at Las Campanas Observatory in Chile, running continuously since 1996 (OGLE-IV mosaic camera since 2010, first light 2009) with decades of light curves in the Galactic Bulge and Magellanic Clouds.",
  "pointing_limits": "Southern sky visible from latitude 29.0° S; focuses on the Galactic Bulge, Galactic Disk, and Large and Small Magellanic Clouds.",
  "archive": {
   "name": "OGLE Collection of Variable Stars (OCVS)",

@@ -92,19 +92,19 @@
   },
   {
    "telescope": "ogle",
-   "what": "OGLE-III and OGLE-IV LMC variable star catalogs checked on December 31, 2026",
+   "what": "OGLE-III and OGLE-IV LMC variable star catalogs checked on December 30, 2026",
    "role": "comparison",
    "source": "docs/roman-lmc-wfi06-wfi08-brightenings.md"
   },
   {
    "telescope": "gaia",
-   "what": "Gaia DR3 and DR4 variability catalogs checked on December 31, 2026",
+   "what": "Gaia DR3 (checked December 30, 2026) and Gaia DR4 (checked December 31, 2026) variability catalogs checked",
    "role": "comparison",
    "source": "docs/roman-lmc-wfi06-wfi08-brightenings.md"
   },
   {
    "telescope": "hubble",
-   "what": "Hubble Catalog of Variables (HCV) checked on December 31, 2026",
+   "what": "Hubble Catalog of Variables (HCV) checked on December 30, 2026",
    "role": "comparison",
    "source": "docs/roman-lmc-wfi06-wfi08-brightenings.md"
   },

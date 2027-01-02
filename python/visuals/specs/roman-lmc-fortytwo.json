@@ -62,8 +62,8 @@
    "program": "1006",
    "what": "Third visit 20.5 days earlier at −24.5° roll across all eight WFI imaging filters and independent detectors",
    "role": "check",
-   "start": "2026-11-09T21:31Z",
-   "end": "2026-11-10T10:27Z",
+   "start": "2026-11-09T12:00Z",
+   "end": "2026-11-10T12:14Z",
    "filters": [
     "F062",
     "F087",
@@ -85,7 +85,7 @@
     80.5,
     -69.5
    ],
-   "note": "49 frames on WFI14/WFI15 and 57 frames on WFI01/WFI04, verifying phase lock over 20.5 days.",
+   "note": "24.2-hour 8-filter visit (49 frames on WFI14/WFI15 and 57 on WFI01/WFI04); the F146 phase-lock photometry subset spans 12.9 hours (Nov 9 21:31 to Nov 10 10:27 UTC), confirming phase lock over 20.5 days.",
    "source": "docs/roman-lmc-multi-sca.md"
   },
   {

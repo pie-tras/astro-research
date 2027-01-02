@@ -10,8 +10,9 @@
  "instrument": "Astrometric Field, BP/RP Photometers, and Radial Velocity Spectrometer",
  "detectors": "106 CCDs totaling roughly 1 gigapixel (62 astrometric CCDs, 14 photometric CCDs, 12 spectroscopic CCDs, plus sky mappers and monitors)",
  "pixel_scale_arcsec": 0.059,
- "fov_deg2": 0.72,
- "fov_note": "Two 0.7° × 0.7° fields of view projected onto one shared focal plane as the spacecraft spins every 6 hours",
+ "pixel_scale_note": "Rectangular astrometric pixels: 0.059\" along-scan × 0.177\" across-scan",
+ "fov_deg2": 0.98,
+ "fov_note": "Two 0.7° × 0.7° fields of view (~0.49 deg² each, ~0.98 deg² combined) projected onto one shared focal plane as the spacecraft spins every 6 hours",
  "filters": [
   {
    "name": "G",
