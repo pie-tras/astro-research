@@ -1,6 +1,8 @@
 //! Links events that one object caused.
 //!
 //! - [`link`]: finds unknown orbits through single dips or moving detections.
+//! - [`heliolinc`]: Holman et al. (2018) heliocentric curved-orbit tracklet linking with covariance.
+//! - [`ades`]: MPC ADES 2022 PSV/XML export, TDB→UTC conversion, and known-body cross-matching.
 //! - [`track`]: adds up the dips along the predicted track of a known object.
 //! - [`lens`]: distance and mass from one lensing event seen from two places.
 //! - [`observer`]: where Gaia and the Earth were, for tables that do not say.
@@ -9,6 +11,8 @@
 //!
 //! Units: au, days and radians inside; milliarcseconds and km where a name says so. Times are TDB at
 //! the observer, not barycentric: over a season the difference is worth arcseconds for an object at 40 au.
+pub mod ades;
+pub mod heliolinc;
 pub mod lens;
 pub mod link;
 pub mod observer;
