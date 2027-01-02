@@ -18,4 +18,6 @@ pub mod psf;
 pub mod resample;
 pub mod streaming;
 pub mod time;
+pub mod vet;
 pub mod wcs;
+pub mod zogy;

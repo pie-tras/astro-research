@@ -42,7 +42,7 @@ pub fn project(ra: f64, dec: f64, crval: [f64; 2]) -> (f64, f64) {
     let ((s0, c0), (s, c)) = (crval[1].to_radians().sin_cos(), dec.to_radians().sin_cos());
     let (sa, ca) = (ra - crval[0]).to_radians().sin_cos();
     let d = s * s0 + c * c0 * ca;
-    if d <= 0.0 {
+    if !(d > 1e-12) {
         return (f64::NAN, f64::NAN);
     }
     ((c * sa / d).to_degrees(), ((s * c0 - c * s0 * ca) / d).to_degrees())
@@ -210,9 +210,12 @@ impl Wcs {
         match self {
             Wcs::Tan(t) => t.world(x, y),
             Wcs::Gwcs(t) => {
-                let mut v = vec![x, y];
-                t.eval(&mut v);
-                (v[0].rem_euclid(360.0), v[1])
+                let mut coords = crate::asdf::SmallCoords { data: [x, y, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], len: 2 };
+                if t.try_eval(&mut coords).is_ok() && coords.len >= 2 {
+                    (coords.data[0].rem_euclid(360.0), coords.data[1])
+                } else {
+                    (f64::NAN, f64::NAN)
+                }
             }
         }
     }
@@ -233,6 +236,13 @@ impl Wcs {
         (j[0] * j[3] - j[1] * j[2]).abs().sqrt() * 3600.0
     }
 
+    /// Pixel solid angle in steradians at `(x, y)`.
+    pub fn pixel_area_sr(&self, x: f64, y: f64) -> f64 {
+        let j = self.jacobian(x, y);
+        let deg_to_rad = std::f64::consts::PI / 180.0;
+        (j[0] * j[3] - j[1] * j[2]).abs() * deg_to_rad * deg_to_rad
+    }
+
     /// Pixel of a sky position, by Newton's method from a starting pixel. None if it does not converge.
     pub fn to_pixel(&self, ra: f64, dec: f64, start: (f64, f64)) -> Option<(f64, f64)> {
         let (mut x, mut y) = start;
@@ -241,6 +251,9 @@ impl Wcs {
             let (r, d) = self.to_world(x, y);
             let (a, b) = project(ra, dec, [r, d]);
             let det = j[0] * j[3] - j[1] * j[2];
+            if !(det.is_finite() && det.abs() > 1e-30 && a.is_finite() && b.is_finite()) {
+                return None;
+            }
             let (dx, dy) = ((j[3] * a - j[1] * b) / det, (j[0] * b - j[2] * a) / det);
             x += dx;
             y += dy;
@@ -274,6 +287,28 @@ mod tests {
         // A point on the other side of the sky has no pixel.
         let far = |k: f64| w.to_pixel((ra + 180.0).rem_euclid(360.0), -dec + k, (1500.0, 1500.0));
         assert!(far(0.0).is_none() && far(0.1).is_none());
+    }
+
+    #[test]
+    fn antipodal_degenerate_and_pixel_area() {
+        // Point at 90 degrees or antipodal returns NaN.
+        let (xi, eta) = project(90.0, 0.0, [0.0, 0.0]);
+        assert!(xi.is_nan() && eta.is_nan());
+        let (xi2, eta2) = project(180.0, -30.0, [0.0, 30.0]);
+        assert!(xi2.is_nan() && eta2.is_nan());
+
+        // Degenerate zero-determinant WCS returns None instead of NaN/inf loop.
+        let deg = Wcs::Tan(Tan { crval: [10.0, 20.0], crpix: [0.0, 0.0], cd: [0.0, 0.0, 0.0, 0.0], distortion: Distortion::None });
+        assert!(deg.to_pixel(10.0, 20.0, (0.0, 0.0)).is_none());
+
+        // Roman-like 0.11 arcsec pixel solid angle.
+        let scale_deg = 0.11 / 3600.0;
+        let roman = Wcs::Tan(Tan { crval: [10.0, 20.0], crpix: [0.0, 0.0], cd: [scale_deg, 0.0, 0.0, scale_deg], distortion: Distortion::None });
+        let expected_sr = (0.11f64 / 206_264.806_247_096_36).powi(2);
+        let got_sr = roman.pixel_area_sr(0.0, 0.0);
+        assert!((got_sr - expected_sr).abs() / expected_sr < 1e-6, "got {got_sr} expected {expected_sr}");
+        let ratio = crate::frame::pixel_area_scale(&roman, 0.0, 0.0, expected_sr);
+        assert!((ratio - 1.0).abs() < 1e-6);
     }
 
     #[test]
