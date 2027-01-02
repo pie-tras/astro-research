@@ -79,6 +79,7 @@ of events and light curves, a reference frame, and image cubes around each event
 `crates/eventview/src/model.rs`.
 
 * The graph shows flux relative to the reference, or the difference flux if the event has none (with per-band relative overlay and clickable band toggles for multi-band stores).
+* An arrow at the top or bottom edge of the graph is a point outside its scale, in the color of its band. Point at it for the value, or click it.
 * The reference, science and difference images share one view. Drag to pan and scroll to zoom.
 * The rings are drawn at the position and radii recorded for that epoch.
 * Click a point of the light curve, or a row of its table, to see the images of that epoch.

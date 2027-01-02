@@ -135,6 +135,36 @@ fn cross(ui: &egui::Painter, at: Pos2) {
     ui.line_segment([at + vec2(-3.5, 3.5), at + vec2(3.5, -3.5)], s);
 }
 
+/// An arrow at the graph's edge, for a point above or below it.
+fn arrow(ui: &egui::Painter, at: Pos2, up: bool, color: Color32) {
+    let d = if up { -1.0 } else { 1.0 };
+    let s = Stroke::new(2.0, color);
+    let tip = at + vec2(0.0, 5.0 * d);
+    ui.line_segment([at - vec2(0.0, 5.0 * d), tip], s);
+    ui.line_segment([tip + vec2(-4.0, -4.0 * d), tip], s);
+    ui.line_segment([tip + vec2(4.0, -4.0 * d), tip], s);
+}
+
+/// Where to draw the arrows of points above (`true`) or below the graph. `places` are in order of time.
+/// Arrows that would cover each other are stacked inwards.
+fn edge_arrows(places: &[Pos2], frame: Rect) -> Vec<Option<(Pos2, bool)>> {
+    const APART: f32 = 11.0;
+    const STEP: f32 = 13.0;
+    let mut last = [[f32::NEG_INFINITY; 6]; 2];
+    let arrow = |at: &Pos2| {
+        let up = at.y < frame.top();
+        if !(up || at.y > frame.bottom()) || !frame.x_range().contains(at.x) {
+            return None;
+        }
+        let rows = &mut last[usize::from(up)];
+        let row = rows.iter().position(|x| at.x - x >= APART).unwrap_or(rows.len() - 1);
+        rows[row] = at.x;
+        let inwards = 8.0 + row as f32 * STEP;
+        Some((pos2(at.x, if up { frame.top() + inwards } else { frame.bottom() - inwards }), up))
+    };
+    places.iter().map(arrow).collect()
+}
+
 pub fn legend(ui: &mut Ui, bands: &[String], hidden: &mut HashSet<String>, any_flagged: bool) {
     for (i, band) in bands.iter().enumerate() {
         let is_hidden = hidden.contains(band);
@@ -324,11 +354,23 @@ pub fn graph(ui: &mut Ui, id: usize, event: &Event, epochs: &[Epoch], bands: &[S
     let frame = *plot.transform.frame();
     let painter = ui.painter().with_clip_rect(frame);
     let place = |e: &Epoch, y: f64| plot.transform.position_from_point(&PlotPoint::new(e.mjd - origin, y));
-    let anchor = |e: &Epoch| {
-        let (y, _) = scaled(e);
-        // Epochs without a flux sit on the bottom edge, so that they can still be opened.
-        if y.is_finite() { place(e, y) } else { pos2(place(e, 0.0).x, frame.bottom() - 7.0) }
-    };
+    let natural: Vec<Pos2> = epochs
+        .iter()
+        .map(|e| {
+            let (y, _) = scaled(e);
+            if opts.hidden.contains(&e.band) {
+                Pos2::new(f32::NAN, f32::NAN)
+            } else if y.is_finite() {
+                place(e, y)
+            } else {
+                // Epochs without a flux sit on the bottom edge, so that they can still be opened.
+                pos2(place(e, 0.0).x, frame.bottom() - 7.0)
+            }
+        })
+        .collect();
+    // Points above or below the graph get an arrow at its edge, so that none is missed.
+    let outside = edge_arrows(&natural, frame);
+    let anchor = |i: usize| outside[i].map_or(natural[i], |(at, _)| at);
     let x = place(&epochs[selected], 0.0).x;
     painter.vline(x, frame.y_range(), Stroke::new(1.0, theme::AXIS));
 
@@ -348,12 +390,18 @@ pub fn graph(ui: &mut Ui, id: usize, event: &Event, epochs: &[Epoch], bands: &[S
             return;
         }
         let band = bands.iter().position(|b| *b == e.band).unwrap_or(0);
-        if e.usable() { marker(&painter, anchor(e), band, e.detected, false) } else { cross(&painter, anchor(e)) }
+        if let Some((at, up)) = outside[i] {
+            arrow(&painter, at, up, if e.usable() { theme::BANDS[band % 3] } else { theme::MUTED });
+        } else if e.usable() {
+            marker(&painter, anchor(i), band, e.detected, false);
+        } else {
+            cross(&painter, anchor(i));
+        }
     };
     (0..epochs.len()).for_each(point);
     if !opts.hidden.contains(&epochs[selected].band) {
         point(selected);
-        painter.circle_stroke(anchor(&epochs[selected]), 8.0, Stroke::new(2.0, Color32::WHITE));
+        painter.circle_stroke(anchor(selected), 8.0, Stroke::new(2.0, Color32::WHITE));
     }
 
     let pointer = plot.response.hover_pos()?;
@@ -361,15 +409,16 @@ pub fn graph(ui: &mut Ui, id: usize, event: &Event, epochs: &[Epoch], bands: &[S
         .iter()
         .enumerate()
         .filter(|(_, e)| !opts.hidden.contains(&e.band))
-        .map(|(i, e)| (i, anchor(e).distance(pointer)))
+        .map(|(i, _)| (i, anchor(i).distance(pointer)))
         .min_by(|a, b| a.1.total_cmp(&b.1))?;
     if nearest.1 > 24.0 {
         return None;
     }
     let e = &epochs[nearest.0];
-    painter.circle_stroke(anchor(e), 6.5, Stroke::new(1.0, theme::INK));
+    painter.circle_stroke(anchor(nearest.0), 6.5, Stroke::new(1.0, theme::INK));
     let clicked = plot.response.clicked();
-    plot.response.on_hover_text_at_pointer(describe(e, event, scale_of(e)));
+    let note = outside[nearest.0].map_or("", |(_, up)| if up { "Above the graph: " } else { "Below the graph: " });
+    plot.response.on_hover_text_at_pointer(format!("{note}{}", describe(e, event, scale_of(e))));
     clicked.then_some(nearest.0)
 }
 
@@ -488,6 +537,29 @@ mod tests {
         // Hiding DIFF lets the remaining positive bands normalize cleanly.
         hidden.insert("DIFF".into());
         assert!(can_normalize_visible(&epochs, &m, &PlotOptions { hidden: &hidden, relative_by_band: true, primary_band: Some("G") }));
+    }
+
+    #[test]
+    fn points_outside_the_graph_get_arrows_that_do_not_cover_each_other() {
+        let frame = Rect::from_min_max(pos2(100.0, 50.0), pos2(500.0, 250.0));
+        let places = [
+            pos2(50.0, -900.0),  // left of the graph
+            pos2(200.0, 150.0),  // inside
+            pos2(300.0, -900.0), // above, three at the same time
+            pos2(300.0, 20.0),
+            pos2(303.0, 10.0),
+            pos2(303.0, 400.0), // below
+            pos2(400.0, -5.0),  // above, apart from the others
+            Pos2::new(f32::NAN, f32::NAN), // hidden band
+        ];
+        let arrows = edge_arrows(&places, frame);
+        assert_eq!(arrows.iter().map(|a| a.map(|(_, up)| up)).collect::<Vec<_>>(), [None, None, Some(true), Some(true), Some(true), Some(false), Some(true), None]);
+        let at: Vec<Pos2> = arrows.iter().flatten().map(|(at, _)| *at).collect();
+        assert!(at.iter().all(|p| frame.shrink(5.0).contains(*p)));
+        for (i, a) in at.iter().enumerate() {
+            assert!(at[..i].iter().all(|b| a.distance(*b) > 9.0), "arrows overlap: {at:?}");
+        }
+        assert_eq!(at[0].y, at[4].y, "an arrow on its own stays at the edge");
     }
 
     #[test]
