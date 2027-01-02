@@ -2,52 +2,301 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>TITLE</title>
 <meta name="claude:search" content="An astronomy finding shown in full: a solar system map in 3D and a map of the night sky that can be turned by dragging, blinking telescope images of each object, and a chart of the steps from raw data to result. Dark, like a planetarium.">
-<meta name="viewport" content="width=device-width">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="site.css">
 <style>
-:root{color-scheme:dark;--bg:#0c0d10;--panel:#171920;--ink:#f2f1ec;--soft:#a5a8b0;--line:#3a3e48;--find:#ff7a52;--known:#5fa8e8}
+:root{color-scheme:dark;--bg:#0c0d10;--panel:#171920;--panel-2:#12141a;--ink:#f2f1ec;--soft:#a5a8b0;--line:#2d313c;--line-strong:#3e4352;--find:#ff7a52;--known:#5fa8e8}
 *{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
-section,header{max-width:1240px;margin:auto;padding:0 20px}
-header{padding-top:32px;padding-bottom:16px}
-h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;margin:0 0 12px;max-width:19ch;text-wrap:balance}
-h2{font-size:28px;line-height:1.15;margin:56px 0 14px}
+section,header,.wrap{max-width:1240px;margin:auto;padding:0 20px}
+a{color:var(--known)}
+a:focus-visible,button:focus-visible,input:focus-visible,canvas:focus-visible,svg:focus-visible{outline:3px solid var(--known);outline-offset:2px}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line-strong);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;transition:background-color .15s,border-color .15s,color .15s}
+button:hover:not(:disabled){border-color:#697084;background:#1e212b}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:500}
+button[aria-pressed=true]:hover{background:#e4e3de}
+button:disabled{opacity:.45;cursor:not-allowed}
+[hidden]{display:none !important}
+
+/* Compact header with key-facts strip */
+header{padding-top:12px;padding-bottom:8px}
+header nav.site{margin-bottom:6px}
+.hero{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(240px,.85fr);gap:10px 24px;align-items:start}
+h1{font-size:clamp(24px,2.75vw,34px);line-height:1.08;margin:0 0 6px;max-width:28ch;text-wrap:balance;letter-spacing:-.015em}
+#summary{max-width:72ch;margin:0;color:var(--soft);font-size:14.5px;line-height:1.45}
+.hero-meta{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px 13px;display:flex;flex-direction:column;gap:5px;font-size:13.5px}
+#keyfacts{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--ink);font-weight:500}
+#keyfacts span{display:inline-flex;align-items:center;gap:6px}
+#keyfacts .dot{width:8px;height:8px;border-radius:50%;background:var(--find);flex:none}
+#links{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0;font-size:13.5px}
+#links:empty{display:none}
+#updated{font-size:12.5px;color:var(--soft);margin:0}
+#updated:empty{display:none}
+
+/* In-page jump bar */
+nav.jump{display:flex;flex-wrap:wrap;gap:2px 6px;margin-top:8px;padding-top:6px;border-top:1px solid var(--line)}
+nav.jump a{color:var(--soft);text-decoration:none;font-size:13.5px;min-height:44px;margin:-4px 0;padding:0 10px;border-radius:8px;display:inline-flex;align-items:center;border:1px solid transparent;transition:color .15s,background-color .15s,border-color .15s}
+nav.jump a:hover{color:var(--ink);background:var(--panel);border-color:var(--line)}
+
+/* Viewer workspace */
+#viewer{padding-top:4px;padding-bottom:8px}
+#both{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+#both.has-certain{grid-template-columns:minmax(0,1fr) 316px}
+#viewer-card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+#viewer-card:fullscreen{border:0;border-radius:0;background:var(--bg)}
+#viewer-card:fullscreen #stage{flex:1;height:auto;max-height:none;min-height:0}
+
+/* Viewer toolbar (single compact row on desktop, tidy wrapped rows on mobile) */
+#bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:7px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+.bar-group{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.bar-tools{display:inline-flex;align-items:center;gap:5px;flex-wrap:nowrap}
+.seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:2px;gap:2px}
+.seg button{border:0;background:transparent;min-height:40px;padding:0 10px;border-radius:6px;font-size:13px}
+.seg button:hover:not([aria-pressed=true]){background:#1b1e28}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#bar .act{min-height:44px;padding:0 10px;font-size:13px}
+#bar .icon-btn{min-width:44px;min-height:44px;padding:0;font-size:17px;line-height:1}
+#stage-step{display:inline-flex;align-items:center;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:2px}
+#stage-step button{border:0;background:transparent;min-width:38px;min-height:40px;padding:0;border-radius:6px;font-size:17px}
+#stage-step button:hover{background:#1b1e28}
+#stage-cur{font-size:12.5px;font-weight:500;padding:0 5px;max-width:146px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+#stage-cur small{color:var(--soft);font-weight:400;margin-left:3px}
+
+/* Orbit time scrubber bar */
+#time{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 10px;background:#13161e;border-bottom:1px solid var(--line);font-size:13.5px}
+#time button{min-height:40px;padding:0 12px;font-size:13px}
+#play{min-width:74px}
+#when{flex:1 1 160px;max-width:340px;accent-color:var(--find);min-height:40px;cursor:pointer}
+#year{min-width:8ch;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+#period{color:var(--soft);font-size:13px}
+
+/* Pure unobstructed canvas stage */
+#stage{position:relative;height:min(54vh,485px);min-height:350px;background:#0a0c12;overflow:hidden}
+#view{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;display:block}
+#view.dragging{cursor:grabbing}
+#view.hovering{cursor:pointer}
+#hud{position:absolute;left:12px;bottom:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;pointer-events:none}
+.hud-pill{background:rgba(12,13,16,.84);border:1px solid rgba(62,67,82,.85);border-radius:7px;padding:4px 9px;font-size:12px;color:var(--ink);display:inline-flex;align-items:center;gap:7px;backdrop-filter:blur(4px)}
+#scale-bar{display:inline-block;height:6px;border:1.5px solid var(--ink);border-top:0;min-width:40px}
+#focus-tag{color:var(--soft)}
+#focus-tag b{color:var(--ink);font-weight:500}
+#hint{position:absolute;right:12px;bottom:10px;background:rgba(12,13,16,.78);border:1px solid rgba(62,67,82,.65);border-radius:7px;padding:4px 9px;font-size:12px;color:var(--soft);pointer-events:none;transition:opacity .2s}
+#wheel-toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(12,13,16,.92);border:1px solid var(--line-strong);border-radius:8px;padding:6px 12px;font-size:13px;color:var(--ink);pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap}
+#wheel-toast.show{opacity:1}
+#tip{position:absolute;left:0;top:0;background:rgba(12,13,16,.94);border:1px solid var(--line-strong);border-radius:8px;padding:7px 10px;font-size:13px;line-height:1.35;color:var(--ink);pointer-events:none;max-width:270px;box-shadow:0 8px 24px rgba(0,0,0,.55);z-index:4}
+#tip b{display:block;font-size:14px;color:var(--ink)}
+#tip span{display:block;color:var(--soft);margin-top:2px}
+
+/* HTML Legend & caption bar below canvas */
+#legend-bar{padding:8px 12px;background:var(--panel);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+#swatches{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--ink)}
+.sw{display:inline-flex;align-items:center;gap:6px}
+.sw-dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.sw-line{width:18px;height:0;border-top:2px solid currentColor;display:inline-block;flex:none}
+.sw-dash{width:18px;height:0;border-top:2px dashed currentColor;display:inline-block;flex:none}
+.sw-bar{width:16px;height:8px;position:relative;display:inline-block;flex:none}
+.sw-bar::before{content:"";position:absolute;left:0;right:0;top:3px;height:2px;background:var(--find)}
+.sw-bar::after{content:"";position:absolute;inset:0;border-inline:2px solid var(--find)}
+.sw-cloud{width:16px;height:10px;border-radius:50%;background:rgba(165,195,245,.22);border:1px dashed rgba(165,195,245,.6);display:inline-block;flex:none}
+#says{font-size:12.5px;line-height:1.4;color:var(--soft);margin:0;max-width:none}
+
+/* Docked distance uncertainty card (never overlaps canvas) */
+#certain{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:13px 15px;display:flex;flex-direction:column;gap:4px}
+#certain h3{margin:0;font-size:15px;line-height:1.3;color:var(--ink)}
+#certain .cert-sub{margin:0 0 4px;font-size:12.5px;color:var(--soft)}
+#certain svg{display:block;width:100%;height:auto;margin:2px 0 6px;touch-action:pan-y;border-radius:6px;background:#0c0e14}
+#certain text{font:12px "Schibsted Grotesk",system-ui,sans-serif;fill:var(--soft)}
+#certain p.cert-read{margin:0;font-size:12.5px;line-height:1.45;color:var(--soft);max-width:none}
+
+/* Sections below */
+h2{font-size:26px;line-height:1.15;margin:38px 0 14px;scroll-margin-top:16px}
 p{max-width:68ch;margin:0 0 12px;color:var(--soft)}
-button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 16px;cursor:pointer}
-button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-button:focus-visible,canvas:focus-visible{outline:3px solid var(--known);outline-offset:2px}
-a{color:var(--known)}#links{display:flex;flex-wrap:wrap;gap:4px 20px}#links:empty{display:none}
-#stage{position:relative;height:min(66vh,680px);min-height:380px;border-block:1px solid var(--line)}
-canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:pan-y}
-#bar{position:absolute;left:max(20px,calc(50% - 600px));top:16px;display:flex;gap:8px;flex-wrap:wrap}
-#says{position:absolute;left:max(20px,calc(50% - 600px));right:20px;bottom:10px;font-size:14px;margin:0;pointer-events:none;text-shadow:0 0 4px var(--bg),0 0 4px var(--bg),0 0 8px var(--bg)}
-#time{display:flex;align-items:center;gap:12px;flex-basis:100%}#time[hidden]{display:none}#time button{min-width:84px}#when{width:min(300px,38vw);accent-color:var(--find);min-height:44px}#year{min-width:9ch;font-size:15px;text-shadow:0 0 6px var(--bg)}
-#both{position:relative}#certain{position:absolute;right:max(20px,calc(50% - 600px));top:16px;width:340px;padding:12px 14px 10px;background:#0c0d10e8;border:1px solid var(--line);border-radius:8px}#certain[hidden]{display:none}#certain h3{margin:0;font-size:15px;line-height:1.3}#certain p{margin:0;font-size:13px;line-height:1.4}#certain svg{display:block;width:100%;height:auto;margin:6px 0;touch-action:pan-y}#certain text{font:12px "Schibsted Grotesk",system-ui,sans-serif;fill:var(--soft)}#certain .now{fill:var(--ink);font-weight:700}#updated{font-size:15px;margin:12px 0 0}#updates{padding-bottom:64px}#updates dl{display:grid;grid-template-columns:minmax(0,170px) minmax(0,68ch);gap:0 32px;margin:0}#updates dt,#updates dd{margin:0;padding:12px 0;border-top:1px solid var(--line)}#updates dd{color:#d3d4d6}
-#names{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
-#facts{display:flex;flex-wrap:wrap;gap:8px 36px;margin:0 0 18px}#facts div{font-size:15px;color:var(--soft)}#facts b{display:block;font-size:26px;line-height:1.2;color:var(--ink)}
-figure{margin:0 0 24px}figure video,figure img{display:block;width:100%;height:auto;background:#000;border-radius:6px}
+
+/* Scalable object picker */
+#picker{margin:0 0 18px;display:flex;flex-direction:column;gap:10px}
+#picker-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#filter{flex:1 1 220px;max-width:340px;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line-strong);background:var(--panel);color:var(--ink);font:inherit;font-size:15px}
+#filter::placeholder{color:var(--soft)}
+#obj-count{font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums;margin-right:auto}
+.pick-nav{display:inline-flex;gap:6px;align-items:center}
+#names{display:flex;flex-wrap:wrap;gap:8px}
+#names.many{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:6px;max-height:146px;overflow-y:auto;padding:8px;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;scrollbar-color:var(--line-strong) transparent}
+#names.many button{justify-content:flex-start;font-size:13px;padding:0 10px;min-height:44px;overflow:hidden;text-overflow:ellipsis}
+#names button .orb-dot{width:7px;height:7px;border-radius:50%;background:var(--known);flex:none}
+#names button[aria-pressed=true] .orb-dot{background:#12599e}
+#no-match{font-size:14px;color:var(--soft);margin:0;padding:8px 0}
+
+/* Selected object facts strip */
+#facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:0 0 18px}
+#facts .fact{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:11px 14px;font-size:14px;color:var(--soft);line-height:1.4}
+#facts b{display:block;font-size:20px;line-height:1.25;color:var(--ink);margin-bottom:2px;overflow-wrap:anywhere}
+
+/* Figures & shots */
+figure{margin:0 0 24px}
+figure video,figure img{display:block;width:100%;height:auto;background:#000;border-radius:8px;border:1px solid var(--line)}
 figcaption{font-size:14px;color:var(--soft);margin-top:8px}
 #shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:0 24px;align-items:start}
-#meaning h3{font-size:20px;margin:32px 0 6px}#meaning .main{font-size:20px;line-height:1.5;color:var(--ink);max-width:56ch}
-#meaning dl{display:grid;grid-template-columns:minmax(0,270px) minmax(0,68ch);gap:0 32px;margin:0}#meaning dt,#meaning dd{margin:0;padding:12px 0;border-top:1px solid var(--line)}#meaning dt{font-weight:700}#meaning dt span{display:block;font-weight:400;font-size:15px;color:var(--find)}#meaning dd{color:#d3d4d6}#meaning .from-where{font-size:14px;margin-top:20px;max-width:none}
+
+/* Meaning section */
+#meaning h3{font-size:20px;margin:28px 0 6px}
+#meaning .main{font-size:19px;line-height:1.5;color:var(--ink);max-width:58ch}
+#meaning dl{display:grid;grid-template-columns:minmax(0,270px) minmax(0,68ch);gap:0 32px;margin:0}
+#meaning dt,#meaning dd{margin:0;padding:12px 0;border-top:1px solid var(--line)}
+#meaning dt{font-weight:700}
+#meaning dt span{display:block;font-weight:400;font-size:15px;color:var(--find)}
+#meaning dd{color:#d3d4d6}
+#meaning .from-where{font-size:14px;margin-top:20px;max-width:none}
+
+/* Flow section */
 ol{list-style:none;margin:0;padding:0 0 12px}
-li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:center;position:relative;padding-bottom:34px}
-li:not(:last-child)::after{content:"";position:absolute;left:50%;bottom:8px;width:9px;height:9px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg)}
-.from{border:1px solid var(--known);border-radius:8px;padding:10px 14px;font-size:15px}
-.step{background:var(--panel);border-radius:8px;padding:16px 20px}li:last-child .step{outline:2px solid var(--find)}
-.step h3{margin:0 0 4px;font-size:18px}.step p{margin:0 0 6px;font-size:15px;color:var(--ink)}.step .methods{font-size:14px;margin:6px 0 0;color:var(--soft)}code{font-size:13px;color:var(--soft);overflow-wrap:anywhere}
-.left{font-size:15px;color:var(--soft);margin-top:4px}.left b{font-size:26px;color:var(--ink);margin-right:8px}li:last-child .left b{color:var(--find)}
-.out{font-size:15px;color:var(--soft)}.out::before{content:"Set aside: "}
-@media(max-width:1060px){#certain{position:static;width:auto;max-width:560px;margin:16px 20px 0}}@media(max-width:760px){#updates dl{grid-template-columns:1fr}#updates dt{padding-bottom:0;color:var(--soft)}#updates dd{border:0;padding-top:4px}#bar{gap:6px}#bar button{padding:0 11px}#meaning dl{grid-template-columns:1fr}#meaning dt{padding-bottom:0}#meaning dd{border:0;padding-top:4px}li{grid-template-columns:1fr;gap:10px}#names{gap:6px}#names button{padding:0 8px;font-size:13px}}
+#steps li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:center;position:relative;padding-bottom:34px}
+#steps li:not(:last-child)::after{content:"";position:absolute;left:50%;bottom:8px;width:9px;height:9px;border:solid var(--soft);border-width:0 2px 2px 0;transform:translateX(-50%) rotate(45deg)}
+.from{border:1px solid var(--known);border-radius:8px;padding:10px 14px;font-size:14px;color:#d6e7f7;margin-bottom:6px}
+.from:last-child{margin-bottom:0}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 20px}
+#steps li:last-child .step{border-color:var(--find);box-shadow:0 0 0 1px var(--find)}
+.step h3{margin:0 0 4px;font-size:18px}
+.step p{margin:0 0 6px;font-size:15px;color:var(--ink)}
+.step .methods{font-size:14px;margin:6px 0 0;color:var(--soft)}
+code{font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+.left{font-size:15px;color:var(--soft);margin-top:4px}
+.left b{font-size:26px;color:var(--ink);margin-right:8px}
+#steps li:last-child .left b{color:var(--find)}
+.out{font-size:14px;color:var(--soft);margin-bottom:4px}
+.out:last-child{margin-bottom:0}
+.out::before{content:"Set aside: ";color:#8a8f9c}
+
+/* Updates section */
+#updates{padding-bottom:64px}
+#updates dl{display:grid;grid-template-columns:minmax(0,170px) minmax(0,68ch);gap:0 32px;margin:0}
+#updates dt,#updates dd{margin:0;padding:12px 0;border-top:1px solid var(--line)}
+#updates dd{color:#d3d4d6}
+
+/* Responsive breakpoints */
+@media(max-width:1100px){
+  #both.has-certain{grid-template-columns:minmax(0,1fr)}
+  #certain{max-width:560px}
+  .hero{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:760px){
+  section,header,.wrap{padding:0 14px}
+  header{padding-top:10px;padding-bottom:6px}
+  .hero{gap:8px}
+  .hero-meta{padding:8px 11px;gap:4px}
+  nav.jump{gap:0 4px;margin-top:6px;padding-top:4px}
+  nav.jump a{padding:0 8px;font-size:13px}
+  #stage{height:min(52vh,380px);min-height:300px}
+  #bar{padding:6px 8px;gap:5px}
+  #bar .act{padding:0 9px;font-size:12.5px}
+  .seg button{padding:0 9px;font-size:12.5px}
+  #stage-cur{max-width:116px}
+  #hint{display:none}
+  #names{gap:6px}
+  #names button{padding:0 10px;font-size:13px}
+  #names.many{grid-template-columns:1fr;max-height:176px}
+  #meaning dl,#updates dl{grid-template-columns:1fr}
+  #meaning dt,#updates dt{padding-bottom:0}
+  #updates dt{color:var(--soft)}
+  #meaning dd,#updates dd{border:0;padding-top:4px}
+  #steps li{grid-template-columns:1fr;gap:8px;padding-bottom:30px}
+  #steps li > div:empty{display:none}
+  .step{padding:14px 16px}
+  .out{padding-left:10px;border-left:2px solid var(--line)}
+}
 </style></head><body>
-<header><!--NAV--><h1 id="title">TITLE</h1><p id="summary"></p><p id="links"></p><p id="updated"></p></header>
-<div id="both"><div id="stage"><canvas id="view" tabindex="0" aria-label="Map that turns. Drag it, or use the arrow keys, plus and minus."></canvas>
-<div id="bar"><button id="solar" aria-pressed="true">Solar system</button><button id="orbits" aria-pressed="false">Whole orbit</button><button id="sky" aria-pressed="false">Night sky</button><button id="near" aria-label="Zoom in">+</button><button id="wide" aria-label="Zoom out">−</button>
-<div id="time" hidden><button id="play">Play</button><input id="when" type="range" min="0" max="1000" value="0" aria-label="Years from now"><output id="year"></output></div></div>
-<p id="says"></p></div>
-<div id="certain" hidden><h3></h3><svg viewBox="0 0 312 168" role="img" tabindex="0"></svg><p></p></div></div>
-<section><h2 id="head">In the images</h2><div id="names"></div><div id="facts"></div><div id="shots"></div></section>
+<header><!--NAV-->
+<div class="hero">
+  <div class="hero-main"><h1 id="title">TITLE</h1><p id="summary"></p></div>
+  <div class="hero-meta"><div id="keyfacts"></div><p id="links"></p><p id="updated"></p></div>
+</div>
+<nav class="jump" id="jump" aria-label="On this page">
+  <a href="#viewer" id="jump-map">Map</a>
+  <a href="#images" id="jump-images">Images</a>
+  <a href="#observed" id="jump-observed" hidden>When taken</a>
+  <a href="#meaning" id="jump-meaning">What it is</a>
+  <a href="#flow" id="jump-flow">How it was found</a>
+  <a href="#updates" id="jump-updates">Updates</a>
+</nav>
+</header>
+<div class="wrap" id="viewer">
+<div id="both">
+  <div id="viewer-card">
+    <div id="bar">
+      <div class="bar-group">
+        <div class="seg" role="group" aria-label="Map view">
+          <button id="solar" aria-pressed="true">Solar system</button>
+          <button id="orbits" aria-pressed="false">Whole orbit</button>
+          <button id="sky" aria-pressed="false">Night sky</button>
+        </div>
+        <button id="focus" class="act" aria-pressed="false" title="Center and frame the selected object (F)">Focus selected</button>
+        <button id="sun-view" class="act" aria-pressed="true" title="Center on the Sun and full solar system (R)">Center on Sun</button>
+        <button id="field-view" class="act" aria-pressed="false" hidden title="Zoom to the finding's sky field">Zoom to field</button>
+        <button id="whole-sky" class="act" aria-pressed="false" hidden title="Zoom out to constellations and Milky Way">Whole sky</button>
+      </div>
+      <div class="bar-group">
+        <div id="stage-step" aria-label="Step through objects">
+          <button id="stage-prev" aria-label="Previous object" title="Previous object ([)">‹</button>
+          <span id="stage-cur"></span>
+          <button id="stage-next" aria-label="Next object" title="Next object (])">›</button>
+        </div>
+        <div class="bar-tools">
+          <button id="reset" class="act" title="Reset camera view (R)">Reset</button>
+          <button id="near" class="icon-btn" aria-label="Zoom in" title="Zoom in (+)">+</button>
+          <button id="wide" class="icon-btn" aria-label="Zoom out" title="Zoom out (-)">−</button>
+          <button id="full" class="icon-btn" aria-label="Enter fullscreen" aria-pressed="false" title="Fullscreen">⛶</button>
+        </div>
+      </div>
+    </div>
+    <div id="time" hidden>
+      <button id="play" aria-label="Play orbit animation" title="Play or pause orbit animation (Space)">Play</button>
+      <input id="when" type="range" min="0" max="1000" value="0" aria-label="Years along orbit">
+      <output id="year">Today</output>
+      <button id="today-btn" hidden title="Jump back to today">Back to today</button>
+      <span id="period"></span>
+    </div>
+    <div id="stage">
+      <canvas id="view" tabindex="0" aria-label="Interactive astronomy map. Drag to turn or pan, use arrow keys, plus and minus to zoom, F to focus selected object, R to reset view, and bracket keys for previous or next object."></canvas>
+      <div id="hud" aria-hidden="true">
+        <span class="hud-pill"><span id="scale-bar"></span><span id="scale-label"></span></span>
+        <span class="hud-pill" id="focus-tag"></span>
+      </div>
+      <div id="hint" aria-hidden="true">Drag to turn · Ctrl+scroll or +/− to zoom · F focus · R reset · [ / ] switch</div>
+      <div id="wheel-toast" role="status" aria-live="polite">Use Ctrl + scroll, pinch, or +/− to zoom</div>
+      <div id="tip" hidden></div>
+    </div>
+    <div id="legend-bar">
+      <div id="swatches" aria-label="Map legend"></div>
+      <p id="says"></p>
+    </div>
+  </div>
+  <aside id="certain" hidden>
+    <h3></h3>
+    <p class="cert-sub">Three times the formal orbit error over time</p>
+    <svg viewBox="0 0 312 168" role="img" tabindex="0"></svg>
+    <p class="cert-read"></p>
+  </aside>
+</div>
+</div>
+<section id="images">
+  <h2 id="head">In the images</h2>
+  <div id="picker">
+    <div id="picker-bar">
+      <input id="filter" type="search" placeholder="Filter objects by name or note…" aria-label="Filter objects">
+      <span id="obj-count" aria-live="polite"></span>
+      <div class="pick-nav">
+        <button id="prev-obj" aria-label="Previous object" title="Previous object ([)">‹ Prev</button>
+        <button id="next-obj" aria-label="Next object" title="Next object (])">Next ›</button>
+      </div>
+    </div>
+    <div id="names" role="group" aria-label="Objects in this finding"></div>
+    <p id="no-match" hidden>No objects match that filter.</p>
+  </div>
+  <div id="facts"></div>
+  <div id="shots"></div>
+</section>
 <section id="observed" hidden></section>
 <section id="meaning"><h2>What this probably is</h2></section>
 <section id="flow"><h2 id="how"></h2><ol id="steps"></ol></section>
