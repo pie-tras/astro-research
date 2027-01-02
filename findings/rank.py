@@ -136,7 +136,7 @@ def variables():
         if o is not None and (not x.known or x.known.startswith("OGLE4:")):
             why += f"; {o.ogle} is {o.separation_arcsec:.2f} arcsec away"
             if not o.matched and o.ogle in x.known:
-                why += ", the same star because the periods agree (docs/roman-lmc-search.md)"
+                why += ", matched visually (other_periods_as_good = 0.125; docs/roman-lmc-search.md)"
             elif not o.matched:
                 why += ", too far to call it the same star"
             elif o.fold_explains == o.fold_explains:

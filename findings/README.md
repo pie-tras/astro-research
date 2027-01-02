@@ -6,7 +6,7 @@ what others had published by then. Most were already listed by someone else.
 | File | What it holds |
 | --- | --- |
 | [ranked.csv](ranked.csv) | All 771, strongest evidence first, with position, both ratings, other people's names for it and the reasons |
-| [unlisted.csv](unlisted.csv) | The 106 that no list contains and we have not posted: the mover RXL0214, 83 variable-star candidates in the LMC, and 22 localized slow brightening candidates on WFI06 and WFI08 (not shown to be one-time) |
+| [unlisted.csv](unlisted.csv) | The 106 that no list contains and we have not posted: the mover RXL0214, 83 variable-star/transient candidates in the LMC (82 variable, 1 transient), and 22 localized slow brightening candidates on WFI06 and WFI08 (not shown to be one-time) |
 | [roman_lmc_wfi01_two_visit.csv](roman_lmc_wfi01_two_visit.csv) | The 84 variable stars from the search of all 350,491 stars in one detector (Roman program 1018), each seen again on another night: 48 in other people's lists, 25 posted by us in two entries, 11 in no list ([report](../docs/roman-lmc-search.md)) |
 | [roman_lmc_wfi13_wfi04_three_visit.csv](roman_lmc_wfi13_wfi04_three_visit.csv) | The 65 unlisted eclipsing binary candidates, checked by eye, from searching all 674,494 stars in WFI13 and WFI04 (Roman programs 1018 and 1006): 42 posted on Skydex, 23 held back ([report](../docs/roman-lmc-multi-sca.md)) |
 | [roman_lmc_wfi06_wfi08_brightenings.csv](roman_lmc_wfi06_wfi08_brightenings.csv) | The 22 visually checked unlisted localized slow brightening candidates (not shown to be one-time: 5 quiet during the other visit, 14 Nov 29–30 single-visit, 3 Nov 17 direct-image) plus 3 of 8 `wfi06` Skydex `slow-events.csv` positive controls surviving our full shortlist (`N = 0` high-amplitude short FFP candidates across 15.4M star-hours; [report](../docs/roman-lmc-wfi06-wfi08-brightenings.md)) |
@@ -65,9 +65,9 @@ One score would hide the difference between "surely there" and "nobody has seen 
 | --- | --- | --- |
 | confirmed | A known object, or found by another telescope where the path leads | Not used: for most stars we compared places, not periods |
 | strong | Mover grade A, or grade B that others also linked | Known, or vetted by others and coherent here, or good and repeats in unused images. From the search of all stars: seen in all three visits and past the stricter test, or in a catalog or vetted list |
-| good | Grade B, or a weaker one that others also linked | Coherence 0.8 or more, not from three points or a straight drift. From the search of all stars: seen in two visits, or in three and held back (still repeating) |
+| good | Grade B, or a weaker one that others also linked | Coherence 0.8 or more, not from three points or a straight drift. From the search of all stars: seen in two visits, or in three on WFI13/WFI04 and held back (still repeating); WFI06/WFI08 and WFI01 non-gold rows are unchanged |
 | fair | Grade C, or a clear source with a short record | Coherence 0.5 or more, or listed by others, or the change comes from a close neighbor, or a localized slow brightening not shown to be one-time |
-| weak | The rest | The rest, including 3-visit held-back stars that fail to repeat (`r09 < 0.3` or `Δχ²_09 < 0`) |
+| weak | The rest | The rest, including WFI13/WFI04 3-visit held-back stars that fail to repeat (`r09 < 0.3` or `Δχ²_09 < 0`); WFI06/WFI08 and WFI01 non-gold rows are unchanged |
 
 **What raises a mover:** showing up in images that the search did not use lifts it one step. **What would lower it:** being absent from
 clean images that should show it.
@@ -103,7 +103,7 @@ that lasts for hours could repeat too. Periods in `evidence` come from 21 hours 
 
 ## Sources of the comparison
 
-The Skydex repository on 30 December 2026 (tables CC BY 4.0). For program 1400: `roman-1400-xmm-lss-tnos` by @lbillings-pixel and its follow-ups by @guillochon and
+The Skydex repository on 30–31 December 2026 (with RXL0158 follow-up 1 January 2027 UTC; tables CC BY 4.0). For program 1400: `roman-1400-xmm-lss-tnos` by @lbillings-pixel and its follow-ups by @guillochon and
 @VictorLiwentao, `sfjc-roman-xmm-lss-tnos` by @sfjc, `98au-object` by @WoshuaJolk, `roman-1400-j0225409m044643` by @obergnick, and `xmm35b`, `xmm38a` and
 `xmm40d` by @OortCloudd. For program 1083: entries by @Belzedar94, @twobitapps and @lbillings-pixel, and R. Pinho's list as quoted in them. For the LMC: mainly
 `roman-lmc-short-period-variable-candidates` by @pmcao and colleagues, Gaia DR4 (its variability flag, within 0.1 arcsec), and the variable star lists of [OGLE-IV](https://www.astrouw.edu.pl/ogle/ogle4/OCVS/) and
