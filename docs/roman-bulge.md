@@ -106,20 +106,22 @@ of a 72-day season. One detector in one field, out of 108:
 | Download, only the planes we need | 3.7 GB | 0.9 TB |
 | `build-ref` and `subtract` | 47 s | 2 hours |
 | Light curves on disk | 0.2 GB | 50 GB |
-| `gaiaphot microlens`, every star | 160 s | 11 hours |
+| `gaiaphot microlens`, every star | 160 s | 3.1 hours |
+| Same with `--only-events`, if few stars drift | 8 s | 20 minutes |
 
 Memory stayed below 5 GB with `run` and 3 GB with the streaming commands. Images need not be kept after they are measured.
 
 ## Before 12 February
+
+Also done: `gaiaphot microlens --only-events` [skips stars that never brighten](microlensing.md#stars-that-are-not-fitted).
 
 Done: **[`diffphot follow`](usage.md)** fetches the new images of one field and detector, adds them to what is there and deletes them.
 On the 35 images of `wfi05`, in batches and once killed halfway, every flux came out identical to one `subtract` of all of them.
 `diffphot run` solves the offsets slightly differently: typically 0.03 of the error bar.
 The errors differ by up to about 10%, since each batch estimates its own.
 
-1. **Fit fewer stars:** only those with a brightening need the slow lens fit, which starts from the beginning each time.
-2. **Known variables:** compare candidates with OGLE and VVV lists of variable stars, and with moving objects in the same images.
-3. **The galactic center field** is more crowded, and has not been tried.
+1. **Known variables:** compare candidates with OGLE and VVV lists of variable stars, and with moving objects in the same images.
+2. **The galactic center field** is more crowded, and has not been tried.
 
 ## Run it again
 
