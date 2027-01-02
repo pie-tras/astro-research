@@ -34,8 +34,18 @@ class Strain:
             self.start = int(f["meta/GPSstart"][()])
             x = f["strain/Strain"][:]
             dq, names = f["quality/simple/DQmask"][:], [n.decode() for n in f["quality/simple/DQShortnames"][:]]
+            has_inj = "quality/injections/Injmask" in f and "quality/injections/InjShortnames" in f
+            inj = f["quality/injections/Injmask"][:] if has_inj else None
+            inames = [n.decode() for n in f["quality/injections/InjShortnames"][:]] if has_inj else []
             assert f["meta/Detector"][()].decode() == name and len(x) == len(dq) * FS
         good = np.isfinite(x) & np.repeat((dq >> names.index("DATA")) & 1 == 1, FS)
+        for flag in ("CBC_CAT1", "BURST_CAT1", "BURST_CAT2"):
+            if flag in names:
+                good &= np.repeat((dq >> names.index(flag)) & 1 == 1, FS)
+        if has_inj:
+            for flag in ("NO_CBC_HW_INJ", "NO_BURST_HW_INJ", "NO_DETCHAR_HW_INJ"):
+                if flag in inames:
+                    good &= np.repeat((inj >> inames.index(flag)) & 1 == 1, FS)
         self.name, self.good, self.x = name, good, np.where(good, x, 0.0)
         w = np.hanning(LONG)
         p = [np.abs(np.fft.rfft(w * self.x[i:i + LONG])) ** 2 for i in range(0, len(x) - LONG, LONG // 2)
@@ -68,7 +78,7 @@ def merger(mass, ratio, spin):
     return out
 
 
-def library():
+def library(include_merger=True):
     """Names, settings and spectra (one-sided, any size) of every signal that is tried."""
     rows, spectra = [], []
     pitches = np.geomspace(LOW, 1300, 130)  # 3% steps
@@ -85,11 +95,12 @@ def library():
             if q > 0.7:
                 rows.append(("ringing", p, q, 0))
                 spectra.append(np.fft.rfft(np.exp(-np.pi * p * late / q + 2j * np.pi * p * late).real))
-    for m in np.geomspace(15, 600, 90):
-        for ratio in (1.01, 2, 4, 7):
-            for spin in (-0.8, -0.4, 0, 0.4, 0.8):
-                rows.append(("merger", m, ratio, spin))
-                spectra.append(merger(m, ratio, spin))
+    if include_merger:
+        for m in np.geomspace(15, 600, 90):
+            for ratio in (1.01, 2, 4, 7):
+                for spin in (-0.8, -0.4, 0, 0.4, 0.8):
+                    rows.append(("merger", m, ratio, spin))
+                    spectra.append(merger(m, ratio, spin))
     return rows, np.array([s / np.abs(s).max() for s in spectra], np.complex64)
 
 
@@ -251,7 +262,8 @@ def main():
     for j, path in enumerate(a.glitches):
         alone, _, _ = fit([banks[j]], [cuts[j]], 0, near)
         mine, found = judge.lead(alone), {}
-        listed = {round(float(g["event_time"]), 2): g for g in csv.DictReader(open(path))}  # some are listed many times
+        with open(path) as fh:
+            listed = {round(float(g["event_time"]), 2): g for g in csv.DictReader(fh)}  # some are listed many times
         for t, g in listed.items():
             if det[j].start + 20 < t < det[j].start + 4076 and float(g["ml_confidence"]) > 0.9 and abs(t - gps) > 1 \
                     and 7.5 < float(g["snr"]) < 50:

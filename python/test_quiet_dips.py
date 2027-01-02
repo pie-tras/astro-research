@@ -248,6 +248,37 @@ class Examine(unittest.TestCase):
         curves["RP"] = (np.array([]), np.array([]), np.array([]))
         self.assertEqual(qd.examine(curves, when), (None, "no colour"))
 
+    def test_nonfinite_time_and_inf_err_ignored(self):
+        curves, when, _ = make_curves(dip_indices=(10, 11, 12), depth=0.25, g_mag=15.0)
+        t, f, e = curves["G"]
+        # NaN time with low flux and +inf error outside the dip must be ignored cleanly.
+        curves["G"] = (
+            np.append(t, [np.nan, t[2] + 0.01]),
+            np.append(f, [f[0] * 0.5, f[0] * 0.5]),
+            np.append(e, [e[0], np.inf]),
+        )
+        row, why = qd.examine(curves, when)
+        self.assertIsNone(why)
+        self.assertEqual(row["grade"], "strong")
+
+    def test_empty_near_window_does_not_crash(self):
+        curves, when, vt = make_curves(dip_indices=(10, 11, 12), depth=0.25, points_per_visit=1)
+        t, f, e = curves["G"]
+        base_f, base_e = float(f[11]), float(e[11])
+        mask = np.ones(len(t), dtype=bool)
+        mask[11] = False
+        # Unsorted pair on the middle dip visit yields np.diff < 0 (not > 0.5), so visits() merges them into
+        # one visit centered at vt[11] while both raw points sit 0.7 d away inside in_dip — genuinely producing
+        # an empty abs(tp - t[k]) < 0.5 slice at line 106.
+        curves["G"] = (
+            np.insert(t[mask], 11, [vt[11] + 0.7, vt[11] - 0.7]),
+            np.insert(f[mask], 11, [base_f, base_f]),
+            np.insert(e[mask], 11, [base_e, base_e]),
+        )
+        row, why = qd.examine(curves, when)
+        self.assertIsNone(why)
+        self.assertEqual(row["grade"], "strong")
+
 
 class EndToEnd(unittest.TestCase):
     def test_section_and_cli_ranking_and_filters(self):

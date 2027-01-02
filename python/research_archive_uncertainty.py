@@ -1,6 +1,13 @@
 """V2 follow-up: shared ephemeris latent states and held-out risk calibration."""
+from pathlib import Path
+import sys
 import numpy as np
-from research_archive_selection import normalize, entropy, outcomes
+
+try:
+    from research_archive_selection import normalize, entropy, outcomes
+except ModuleNotFoundError:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from research_archive_selection import normalize, entropy, outcomes
 
 J = np.linspace(-.0018, .0018, 13)
 W = normalize(np.exp(-.5*(J/.0006)**2))
