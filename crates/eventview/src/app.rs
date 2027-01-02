@@ -3,7 +3,7 @@
 use crate::curve::{self, PlotOptions};
 use crate::frames::{Frames, Slot};
 use crate::gpu::Gpu;
-use crate::labels::{Label, LabelStore, Verdict};
+use crate::labels::{Label, LabelStore, Mutation, Verdict};
 use crate::link_view::{Action, LinkView};
 use crate::links::LinkSource;
 use crate::model::{Epoch, Event, EventSource, Plane};
@@ -12,7 +12,7 @@ use crate::theme;
 use crate::view::View;
 use eframe::egui::{self, Align, Button, CentralPanel, Color32, ComboBox, DragValue, Frame, Key, Layout, Margin, Panel, RichText, ScrollArea, Sense, Slider, Stroke, TextEdit, Ui, vec2};
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -53,6 +53,9 @@ pub struct App {
     frames: Frames,
     settings: Settings,
     labels: LabelStore,
+    /// Cached single sidecar path when all events share one directory (avoids per-event PathBuf allocations on 1M+ lists).
+    single_labels_path: Option<PathBuf>,
+    multi_labels_paths: bool,
 
     /// All event indices pre-sorted by descending significance.
     order: Vec<usize>,
@@ -70,7 +73,7 @@ pub struct App {
     listed: Vec<usize>,
     /// Last known position of `self.event` in `listed`, so navigation keeps its place if labeling filters it out.
     last_listed_pos: Option<usize>,
-    /// Number of events in `self.source` that currently have a human verdict.
+    /// Number of events in `self.source` that currently have a human `Label` (maintained in O(1)).
     labeled_in_source: usize,
     page: usize,
     event: Option<usize>,
@@ -78,6 +81,7 @@ pub struct App {
     note_draft: String,
 
     epochs: Vec<Epoch>,
+    primary_band: Option<String>,
     bands: Vec<String>,
     hidden_bands: HashSet<String>,
     relative_bands: bool,
@@ -122,7 +126,10 @@ impl App {
             .iter()
             .map(|e| format!("{} {} {} {}", e.id, e.kind, e.dataset, e.vet_status.as_deref().unwrap_or("")).to_lowercase())
             .collect();
-        let labels = LabelStore::open(source.labels_path());
+        let all_paths = source.all_labels_paths();
+        let multi_labels_paths = all_paths.len() > 1;
+        let single_labels_path = (all_paths.len() == 1).then(|| all_paths[0].clone());
+        let labels = LabelStore::open_many(all_paths);
 
         let mut app = Self {
             links: None,
@@ -131,6 +138,8 @@ impl App {
             source,
             settings: Settings::default(),
             labels,
+            single_labels_path,
+            multi_labels_paths,
             order,
             search_keys,
             filter: String::new(),
@@ -149,6 +158,7 @@ impl App {
             scroll_to_event: false,
             note_draft: String::new(),
             epochs: Vec::new(),
+            primary_band: None,
             bands: Vec::new(),
             hidden_bands: HashSet::new(),
             relative_bands: false,
@@ -163,7 +173,7 @@ impl App {
             table: false,
             revealed: None,
         };
-        app.refresh_labeled_count();
+        app.recount_labeled();
         app.apply_filter();
         if let Some(&first) = app.listed.first() {
             app.select_event(first);
@@ -179,37 +189,87 @@ impl App {
 
     /// Overrides the sidecar `labels.jsonl` path used to load and persist human vetting verdicts.
     pub fn with_labels(mut self, path: Option<PathBuf>) -> Self {
+        self.single_labels_path = path.clone();
+        self.multi_labels_paths = false;
         self.labels = LabelStore::open(path);
         if let Some(i) = self.event {
-            let e = &self.source.events()[i];
-            self.note_draft = self.labels.get(e).map_or(String::new(), |v| v.note.clone());
+            self.note_draft = self.verdict_of(i).map_or(String::new(), |v| v.note.clone());
         }
-        self.refresh_labeled_count();
+        self.recount_labeled();
         self.apply_filter();
         self
     }
 
-    fn refresh_labeled_count(&mut self) {
-        self.labeled_in_source = if self.labels.count() == 0 {
-            0
+    fn target_path_for(&self, event: usize) -> Option<PathBuf> {
+        if self.multi_labels_paths {
+            self.source.labels_path(event)
         } else {
-            self.source.events().iter().filter(|e| self.labels.get(e).is_some()).count()
-        };
-    }
-
-    /// Persists any edited vetting note on the currently selected labeled event before switching away.
-    fn flush_note(&mut self) {
-        let Some(i) = self.event else { return };
-        let Some(e) = self.source.events().get(i).cloned() else { return };
-        let Some(v) = self.labels.get(&e) else { return };
-        if v.note != self.note_draft.trim() {
-            self.set_label(v.label);
+            self.single_labels_path.clone()
         }
     }
 
-    /// Current human verdict for an event index, if any.
+    fn verdict_of(&self, event: usize) -> Option<&Verdict> {
+        if self.labels.is_empty() {
+            return None;
+        }
+        let e = self.source.events().get(event)?;
+        if self.multi_labels_paths {
+            let p = self.source.labels_path(event);
+            self.labels.get(e, p.as_deref())
+        } else {
+            self.labels.get(e, self.single_labels_path.as_deref())
+        }
+    }
+
+    /// Full scan used only at startup and when switching label files; interactive edits update in O(1).
+    fn recount_labeled(&mut self) {
+        self.labeled_in_source = if self.labels.count() == 0 {
+            0
+        } else {
+            (0..self.source.events().len())
+                .filter(|&i| self.verdict_of(i).and_then(|v| v.label).is_some())
+                .count()
+        };
+    }
+
+    fn apply_mutation(&mut self, m: Mutation) {
+        match (m.had_label, m.has_label) {
+            (false, true) => self.labeled_in_source += 1,
+            (true, false) => self.labeled_in_source = self.labeled_in_source.saturating_sub(1),
+            _ => {}
+        }
+    }
+
+    /// Persists any edited vetting note on the currently selected event (even without a label).
+    pub fn flush_note(&mut self) {
+        let Some(i) = self.event else { return };
+        let Some(e) = self.source.events().get(i).cloned() else { return };
+        let target = self.target_path_for(i);
+        let current_note = self.labels.get(&e, target.as_deref()).map_or("", |v| v.note.as_str());
+        if current_note != self.note_draft.trim()
+            && let Ok(m) = self.labels.set_note(&e, target.as_deref(), self.note_draft.clone())
+        {
+            self.note_draft = self.labels.get(&e, target.as_deref()).map_or(String::new(), |v| v.note.clone());
+            self.apply_mutation(m);
+            if !self.filter.is_empty() {
+                self.apply_filter();
+            }
+        }
+    }
+
+    /// Sets the in-progress note draft text (for UI/test helpers; persisted on blur, switch, or exit).
+    pub fn set_note_draft(&mut self, note: impl Into<String>) {
+        self.note_draft = note.into();
+    }
+
+    /// Current human verdict and/or note for an event index, if any.
     pub fn label_of(&self, event: usize) -> Option<&Verdict> {
-        self.source.events().get(event).and_then(|e| self.labels.get(e))
+        self.verdict_of(event)
+    }
+
+    /// Number of events in the current source carrying a human label (maintained in O(1)).
+    pub fn labeled_count(&self) -> usize {
+        self.labeled_in_source
     }
 
     /// Number of events currently matching the sidebar filters.
@@ -221,22 +281,24 @@ impl App {
     pub fn set_label(&mut self, label: Label) {
         let Some(i) = self.event else { return };
         let e = self.source.events()[i].clone();
-        if self.labels.set(&e, label, self.note_draft.clone()).is_ok() {
-            self.note_draft = self.labels.get(&e).map_or(String::new(), |v| v.note.clone());
-            self.refresh_labeled_count();
+        let target = self.target_path_for(i);
+        if let Ok(m) = self.labels.set(&e, target.as_deref(), label, self.note_draft.clone()) {
+            self.note_draft = self.labels.get(&e, target.as_deref()).map_or(String::new(), |v| v.note.clone());
+            self.apply_mutation(m);
             if self.status_filter_depends_on_labels() || !self.filter.is_empty() {
                 self.apply_filter();
             }
         }
     }
 
-    /// Clears the human vetting label on the currently selected event.
+    /// Clears the human vetting label and note on the currently selected event.
     pub fn clear_label(&mut self) {
         let Some(i) = self.event else { return };
         let e = self.source.events()[i].clone();
-        if self.labels.clear(&e).is_ok() {
+        let target = self.target_path_for(i);
+        if let Ok(m) = self.labels.clear(&e, target.as_deref()) {
             self.note_draft.clear();
-            self.refresh_labeled_count();
+            self.apply_mutation(m);
             if self.status_filter_depends_on_labels() || !self.filter.is_empty() {
                 self.apply_filter();
             }
@@ -245,12 +307,11 @@ impl App {
 
     /// Undoes the most recent human vetting change and syncs the draft note.
     pub fn undo_label(&mut self) {
-        if self.labels.undo().is_ok() {
+        if let Ok(Some(m)) = self.labels.undo() {
             if let Some(i) = self.event {
-                let e = &self.source.events()[i];
-                self.note_draft = self.labels.get(e).map_or(String::new(), |v| v.note.clone());
+                self.note_draft = self.verdict_of(i).map_or(String::new(), |v| v.note.clone());
             }
-            self.refresh_labeled_count();
+            self.apply_mutation(m);
             if self.status_filter_depends_on_labels() || !self.filter.is_empty() {
                 self.apply_filter();
             }
@@ -263,14 +324,13 @@ impl App {
         if n == 0 {
             return;
         }
-        let events = self.source.events();
         let start = match self.listed.iter().position(|e| Some(*e) == self.event) {
             Some(p) => (p + 1) % n,
             None => self.last_listed_pos.unwrap_or(0) % n,
         };
         for offset in 0..n {
             let idx = self.listed[(start + offset) % n];
-            if self.labels.get(&events[idx]).is_none() {
+            if self.verdict_of(idx).and_then(|v| v.label).is_none() {
                 if Some(idx) != self.event {
                     self.select_event(idx);
                     self.scroll_to_event = true;
@@ -295,6 +355,7 @@ impl App {
     fn apply_filter(&mut self) {
         let events = self.source.events();
         let words: Vec<String> = self.filter.split_whitespace().map(str::to_lowercase).collect();
+        let need_verdict = !self.labels.is_empty() && (self.status_filter_depends_on_labels() || !words.is_empty());
         self.listed.clear();
         for &i in &self.order {
             let e = &events[i];
@@ -311,12 +372,20 @@ impl App {
             if self.min_snr > 0.0 && !(e.significance.is_finite() && e.significance.abs() >= self.min_snr) {
                 continue;
             }
-            let verdict = self.labels.get(e);
+            let verdict = if !need_verdict {
+                None
+            } else if self.multi_labels_paths {
+                let p = self.source.labels_path(i);
+                self.labels.get(e, p.as_deref())
+            } else {
+                self.labels.get(e, self.single_labels_path.as_deref())
+            };
+            let human_label = verdict.and_then(|v| v.label);
             let status_ok = match &self.status_filter {
                 StatusFilter::All => true,
-                StatusFilter::Unlabeled => verdict.is_none(),
-                StatusFilter::Labeled => verdict.is_some(),
-                StatusFilter::Human(want) => verdict.is_some_and(|v| v.label == *want),
+                StatusFilter::Unlabeled => human_label.is_none(),
+                StatusFilter::Labeled => human_label.is_some(),
+                StatusFilter::Human(want) => human_label == Some(*want),
                 StatusFilter::Vet(want) => e.vet_status.as_deref() == Some(want.as_str()),
             };
             if !status_ok {
@@ -326,7 +395,9 @@ impl App {
                 let key = &self.search_keys[i];
                 let matches = words.iter().all(|w| {
                     key.contains(w)
-                        || verdict.is_some_and(|v| v.label.as_str().contains(w) || v.note.to_lowercase().contains(w))
+                        || verdict.is_some_and(|v| {
+                            v.label.is_some_and(|l| l.as_str().contains(w)) || v.note.to_lowercase().contains(w)
+                        })
                 });
                 if !matches {
                     continue;
@@ -356,10 +427,7 @@ impl App {
         self.hidden_bands.clear();
         self.playing = false;
         let event_data = self.source.events().get(event).cloned();
-        self.note_draft = event_data
-            .as_ref()
-            .and_then(|e| self.labels.get(e))
-            .map_or(String::new(), |v| v.note.clone());
+        self.note_draft = self.verdict_of(event).map_or(String::new(), |v| v.note.clone());
         match self.source.epochs(event) {
             Ok(epochs) => {
                 self.problem = epochs.is_empty().then(|| "This event has no measurements".into());
@@ -370,12 +438,12 @@ impl App {
                 self.epochs.clear();
             }
         }
-        self.bands = curve::bands(&self.epochs);
+        self.primary_band = event_data.as_ref().and_then(|e| curve::event_band_label(e, &self.epochs));
+        self.bands = curve::bands_ordered(&self.epochs, self.primary_band.as_deref());
         // Overlay multi-band absolute-flux light curves (e.g. Gaia G/BP/RP + ZTF) on a relative scale by default.
         self.relative_bands = self.bands.len() > 1 && event_data.as_ref().is_some_and(|e| !e.baseline.is_finite());
-        // Open at the strongest measurement.
-        let strength = |e: &Epoch| if e.usable() && e.snr.is_finite() { e.snr.abs() } else { -1.0 };
-        self.epoch = (0..self.epochs.len()).max_by(|&a, &b| strength(&self.epochs[a]).total_cmp(&strength(&self.epochs[b]))).unwrap_or(0);
+        // Open on the event's own band, preferring detected measurements over outliers in other bands.
+        self.epoch = curve::initial_epoch(&self.epochs, self.primary_band.as_deref());
         self.fit = Some(Fit::Event);
     }
 
@@ -627,11 +695,17 @@ impl App {
                     None => e.kind.clone(),
                 };
                 p.text(rect.left_bottom() + vec2(8.0, -4.0), egui::Align2::LEFT_BOTTOM, subtitle, font(11.5), ink);
-                let sig_pos = if self.labels.get(e).is_some() { rect.right_top() + vec2(-8.0, 4.0) } else { rect.right_center() + vec2(-8.0, 0.0) };
-                let sig_align = if self.labels.get(e).is_some() { egui::Align2::RIGHT_TOP } else { egui::Align2::RIGHT_CENTER };
+                let verdict = self.verdict_of(i);
+                let badge = verdict.and_then(|v| {
+                    v.label
+                        .map(|l| (l.as_str(), l.color()))
+                        .or_else(|| (!v.note.is_empty()).then_some(("note", theme::MUTED)))
+                });
+                let sig_pos = if badge.is_some() { rect.right_top() + vec2(-8.0, 4.0) } else { rect.right_center() + vec2(-8.0, 0.0) };
+                let sig_align = if badge.is_some() { egui::Align2::RIGHT_TOP } else { egui::Align2::RIGHT_CENTER };
                 p.text(sig_pos, sig_align, format!("{:.1}σ", e.significance), font(13.0), theme::INK);
-                if let Some(v) = self.labels.get(e) {
-                    p.text(rect.right_bottom() + vec2(-8.0, -4.0), egui::Align2::RIGHT_BOTTOM, v.label.as_str(), font(11.0), v.label.color());
+                if let Some((text, color)) = badge {
+                    p.text(rect.right_bottom() + vec2(-8.0, -4.0), egui::Align2::RIGHT_BOTTOM, text, font(11.0), color);
                 }
                 if response.clicked() {
                     clicked = Some(i);
@@ -644,8 +718,13 @@ impl App {
     }
 
     fn header(&mut self, ui: &mut Ui) {
-        let current_event: Option<Event> = self.event.and_then(|i| self.source.events().get(i).cloned());
-        if let Some(e) = &current_event {
+        let current: Option<(usize, Event)> = self.event.and_then(|i| self.source.events().get(i).cloned().map(|e| (i, e)));
+        if let Some((idx, e)) = &current {
+            let verdict = self.verdict_of(*idx).cloned();
+            let active_label = verdict.as_ref().and_then(|v| v.label);
+            let has_verdict_or_note = verdict.is_some();
+            let target_path = self.labels.effective_path(self.target_path_for(*idx).as_deref());
+
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(&e.id).strong().size(17.0));
                 ui.label(&e.kind);
@@ -657,14 +736,13 @@ impl App {
                 ui.label(format!("{:.6}°", e.ra));
                 ui.weak("Dec");
                 ui.label(format!("{:+.6}°", e.dec));
-                if let Some(v) = self.labels.get(e) {
+                if let Some(l) = active_label {
                     ui.separator();
-                    ui.label(RichText::new(v.label.title()).strong().color(v.label.color()));
+                    ui.label(RichText::new(l.title()).strong().color(l.color()));
                 }
             });
 
             // Human vetting verdict bar.
-            let active_label = self.labels.get(e).map(|v| v.label);
             let mut chosen: Option<Label> = None;
             let mut clear = false;
             let mut undo = false;
@@ -684,7 +762,7 @@ impl App {
                         chosen = Some(l);
                     }
                 }
-                if ui.add_enabled(active_label.is_some(), Button::new("Clear")).on_hover_text("Key 0").clicked() {
+                if ui.add_enabled(has_verdict_or_note, Button::new("Clear")).on_hover_text("Key 0").clicked() {
                     clear = true;
                 }
                 if ui.add_enabled(self.labels.can_undo(), Button::new("Undo")).on_hover_text("Ctrl+Z").clicked() {
@@ -694,18 +772,18 @@ impl App {
                     jump_unlabeled = true;
                 }
                 let note_resp = ui.add(TextEdit::singleline(&mut self.note_draft).hint_text("Vetting note…").desired_width(180.0));
-                if note_resp.lost_focus() && active_label.is_some() {
+                if note_resp.lost_focus() {
                     commit_note = true;
                 }
                 if let Some(err) = self.labels.last_error() {
                     ui.label(RichText::new(err).color(Color32::from_rgb(0xe7, 0x4c, 0x3c)));
-                } else if let Some(path) = self.labels.path() {
-                    let name = path.file_name().map_or("labels.jsonl".into(), |n| n.to_string_lossy().into_owned());
+                } else if let Some(path) = &target_path {
+                    let label_name = short_label_path(path, self.multi_labels_paths);
                     let skipped = self.labels.skipped_lines();
                     let status = if skipped > 0 {
-                        format!("Saving to {name} ({skipped} skipped)")
+                        format!("Saving to {label_name} ({skipped} skipped)")
                     } else {
-                        format!("Saving to {name}")
+                        format!("Saving to {label_name}")
                     };
                     ui.weak(status).on_hover_text(path.display().to_string());
                 } else {
@@ -718,8 +796,8 @@ impl App {
                 self.undo_label();
             } else if let Some(l) = chosen {
                 self.set_label(l);
-            } else if commit_note && let Some(l) = active_label {
-                self.set_label(l);
+            } else if commit_note {
+                self.flush_note();
             }
             if jump_unlabeled {
                 self.next_unlabeled();
@@ -844,7 +922,11 @@ impl App {
             self.revealed = Some((event, self.epoch));
             curve::table(ui, event_data, &self.epochs, self.epoch, reveal)
         } else {
-            let opts = PlotOptions { hidden: &self.hidden_bands, relative_by_band: self.relative_bands };
+            let opts = PlotOptions {
+                hidden: &self.hidden_bands,
+                relative_by_band: self.relative_bands,
+                primary_band: self.primary_band.as_deref(),
+            };
             curve::graph(ui, event, event_data, &self.epochs, &self.bands, self.epoch, &opts)
         };
         if let Some(i) = clicked {
@@ -870,7 +952,27 @@ impl App {
     }
 }
 
+fn short_label_path(path: &Path, include_parent: bool) -> String {
+    let file = path.file_name().map_or("labels.jsonl".into(), |n| n.to_string_lossy().into_owned());
+    if include_parent
+        && let Some(dir) = path.parent().and_then(Path::file_name)
+    {
+        return format!("{}/{file}", dir.to_string_lossy());
+    }
+    file
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        self.flush_note();
+    }
+}
+
 impl eframe::App for App {
+    fn on_exit(&mut self) {
+        self.flush_note();
+    }
+
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.frames.begin();

@@ -132,6 +132,9 @@ fn bad_data_is_reported_and_does_not_crash() {
         id: id.into(),
         kind: "Test".into(),
         dataset: "Test".into(),
+        band: None,
+        store_event_id: None,
+        store_dataset: None,
         vet_status: None,
         ra: f64::NAN,
         dec: 0.0,
@@ -150,7 +153,8 @@ fn bad_data_is_reported_and_does_not_crash() {
     open(Arc::new(Broken(vec![]))).render().unwrap();
 }
 
-/// Image-less multi-band source (Gaia-like G/BP/RP) to test full-height curve layout and vetting persistence.
+/// Image-less multi-band source (Gaia-like G/BP/RP with unflagged BP/RP outliers) to test
+/// full-height curve layout, initial epoch selection, and vetting/note persistence.
 struct MultiBandCurves {
     events: Vec<Event>,
     labels: std::path::PathBuf,
@@ -166,16 +170,22 @@ impl EventSource for MultiBandCurves {
     fn epochs(&self, _: usize) -> anyhow::Result<Vec<Epoch>> {
         let mut out = Vec::new();
         for (band, base) in [("G", 1000.0), ("BP", 400.0), ("RP", 1600.0)] {
-            for k in 0..6 {
-                let dip = if k == 3 { 0.8 } else { 1.0 };
+            for k in 0..8 {
+                let (flux, snr, detected) = match (band, k) {
+                    ("G", 5) => (base * 0.75, -25.0, true),
+                    // Large unflagged BP/RP outliers outside the G event must not hijack initial selection or Y scale.
+                    ("BP", 2) => (base * 22.0, 900.0, false),
+                    ("RP", 0) => (base * 15.0, 1200.0, false),
+                    _ => (base, 0.0, false),
+                };
                 out.push(Epoch {
-                    mjd: 60000.0 + k as f64 * 10.0,
+                    mjd: 60000.0 + k as f64 * 60.0,
                     band: band.into(),
-                    flux: base * dip,
+                    flux,
                     flux_err: base * 0.01,
-                    snr: if k == 3 { -20.0 } else { 0.0 },
+                    snr,
                     problem: None,
-                    detected: k == 3,
+                    detected,
                     x: 0.0,
                     y: 0.0,
                     rings: Rings { aperture: 0.0, annulus_in: 0.0, annulus_out: 0.0 },
@@ -189,8 +199,11 @@ impl EventSource for MultiBandCurves {
     fn image(&self, _: &ImageKey) -> anyhow::Result<eventview::image::Image> {
         anyhow::bail!("image-less source")
     }
-    fn labels_path(&self) -> Option<std::path::PathBuf> {
+    fn labels_path(&self, _event: usize) -> Option<std::path::PathBuf> {
         Some(self.labels.clone())
+    }
+    fn all_labels_paths(&self) -> Vec<std::path::PathBuf> {
+        vec![self.labels.clone()]
     }
 }
 
@@ -205,6 +218,9 @@ fn vetting_shortcuts_persist_across_reopen_and_multiband_renders() {
                     id: "G-1".into(),
                     kind: "dip".into(),
                     dataset: "gaia_dr4 G".into(),
+                    band: Some("G".into()),
+                    store_event_id: Some(1001),
+                    store_dataset: Some("gaia_dr4".into()),
                     vet_status: Some("pass".into()),
                     ra: 267.0,
                     dec: -29.0,
@@ -218,10 +234,29 @@ fn vetting_shortcuts_persist_across_reopen_and_multiband_renders() {
                     id: "G-2".into(),
                     kind: "lens".into(),
                     dataset: "gaia_dr4 G".into(),
+                    band: Some("G".into()),
+                    store_event_id: Some(1002),
+                    store_dataset: Some("gaia_dr4".into()),
                     vet_status: Some("review".into()),
                     ra: 268.0,
                     dec: -28.0,
                     significance: 12.0,
+                    flux_label: "Flux (µJy)".into(),
+                    baseline: f64::NAN,
+                    time_scale: "TDB".into(),
+                    sky: None,
+                },
+                Event {
+                    id: "G-3".into(),
+                    kind: "dip".into(),
+                    dataset: "gaia_dr4 G".into(),
+                    band: Some("G".into()),
+                    store_event_id: Some(1003),
+                    store_dataset: Some("gaia_dr4".into()),
+                    vet_status: Some("pass".into()),
+                    ra: 269.0,
+                    dec: -27.0,
+                    significance: 9.0,
                     flux_label: "Flux (µJy)".into(),
                     baseline: f64::NAN,
                     time_scale: "TDB".into(),
@@ -232,35 +267,65 @@ fn vetting_shortcuts_persist_across_reopen_and_multiband_renders() {
         })
     };
 
-    let mut h = open(make_source());
+    let source = make_source();
+    let epochs0 = source.epochs(0).unwrap();
+    let mut h = open(source);
     assert_eq!(h.state().selected().0, Some(0));
-    // Press 5 -> Lens, verify persisted immediately, then press U -> jumps to unlabeled event 1.
+    // Must open on the detected G dip (MJD 60300), NOT the 22x BP or 15x RP outliers.
+    let initial_ep = &epochs0[h.state().selected().1];
+    assert_eq!(initial_ep.band, "G");
+    assert!(initial_ep.detected);
+    assert_eq!(h.state().labeled_count(), 0);
+
+    // Type a note on unlabeled event 0 and switch away: note must persist without a label.
+    h.state_mut().set_note_draft("follow up in ZTF");
+    h.state_mut().select_event(1);
+    h.run_steps(2);
+    assert_eq!(h.state().labeled_count(), 0, "note-only entry must not increment labeled_count");
+    assert_eq!(h.state().label_of(0).and_then(|v| v.label), None);
+    assert_eq!(h.state().label_of(0).map(|v| v.note.as_str()), Some("follow up in ZTF"));
+
+    // Label event 0 as Lens (5), verify O(1) labeled_count == 1, then press U -> jumps to unlabeled event 1.
+    h.state_mut().select_event(0);
     h.key_press(Key::Num5);
     h.run_steps(2);
-    assert_eq!(h.state().label_of(0).map(|v| v.label), Some(Label::Lens));
+    assert_eq!(h.state().label_of(0).and_then(|v| v.label), Some(Label::Lens));
+    assert_eq!(h.state().label_of(0).map(|v| v.note.as_str()), Some("follow up in ZTF"));
+    assert_eq!(h.state().labeled_count(), 1);
     h.key_press(Key::U);
     h.run_steps(2);
     assert_eq!(h.state().selected().0, Some(1));
+
     // Label event 1 as Artifact (2), then clear (0), then undo restores Artifact.
     h.key_press(Key::Num2);
     h.run_steps(2);
-    assert_eq!(h.state().label_of(1).map(|v| v.label), Some(Label::Artifact));
+    assert_eq!(h.state().label_of(1).and_then(|v| v.label), Some(Label::Artifact));
+    assert_eq!(h.state().labeled_count(), 2);
     h.key_press(Key::Num0);
     h.run_steps(2);
     assert!(h.state().label_of(1).is_none());
+    assert_eq!(h.state().labeled_count(), 1);
     h.state_mut().undo_label();
     h.run_steps(2);
-    assert_eq!(h.state().label_of(1).map(|v| v.label), Some(Label::Artifact));
-    // Toggle Relative by band checkbox and render full-height image-less plot.
+    assert_eq!(h.state().label_of(1).and_then(|v| v.label), Some(Label::Artifact));
+    assert_eq!(h.state().labeled_count(), 2);
+
+    // Move to unlabeled event 2, type an in-progress note, and close window without switching away.
+    h.state_mut().select_event(2);
+    h.state_mut().set_note_draft("unsaved note flushed on exit");
     h.get_by_label("Relative by band").click();
     h.run_steps(2);
     h.render().unwrap();
     drop(h);
 
-    // Reopen fresh App and verify both verdicts reloaded from labels.jsonl.
+    // Reopen fresh App and verify labels AND the exit-flushed note-only entry all reloaded.
     let mut reopened = open(make_source());
-    assert_eq!(reopened.state().label_of(0).map(|v| v.label), Some(Label::Lens));
-    assert_eq!(reopened.state().label_of(1).map(|v| v.label), Some(Label::Artifact));
+    assert_eq!(reopened.state().labeled_count(), 2);
+    assert_eq!(reopened.state().label_of(0).and_then(|v| v.label), Some(Label::Lens));
+    assert_eq!(reopened.state().label_of(0).map(|v| v.note.as_str()), Some("follow up in ZTF"));
+    assert_eq!(reopened.state().label_of(1).and_then(|v| v.label), Some(Label::Artifact));
+    assert_eq!(reopened.state().label_of(2).and_then(|v| v.label), None);
+    assert_eq!(reopened.state().label_of(2).map(|v| v.note.as_str()), Some("unsaved note flushed on exit"));
     reopened.render().unwrap();
 
     std::fs::remove_file(&labels).unwrap();
@@ -275,6 +340,9 @@ fn paginates_large_multi_dataset_event_list() {
             id: format!("E-{i:05}"),
             kind: if i % 2 == 0 { "dip".into() } else { "lens".into() },
             dataset: if i % 3 == 0 { "gaia_dr4 G".into() } else { "roman F146".into() },
+            band: Some(if i % 3 == 0 { "G".into() } else { "F146".into() }),
+            store_event_id: Some(i as i64),
+            store_dataset: Some(if i % 3 == 0 { "gaia_dr4".into() } else { "roman".into() }),
             vet_status: Some(if i % 5 == 0 { "review".into() } else { "pass".into() }),
             ra: 267.0,
             dec: -29.0,

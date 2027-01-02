@@ -15,6 +15,26 @@ pub struct PlotOptions<'a> {
     pub hidden: &'a HashSet<String>,
     /// Divide each band by its median usable flux so bands with different absolute scales overlay cleanly.
     pub relative_by_band: bool,
+    /// Band in which the event was detected (matching `Epoch::band`), if single-band.
+    pub primary_band: Option<&'a str>,
+}
+
+/// Resolves the `Epoch::band` label corresponding to `event.band`, handling dataset-prefixed multi-survey bands.
+pub fn event_band_label(event: &Event, epochs: &[Epoch]) -> Option<String> {
+    let band = event.band.as_deref()?;
+    if epochs.iter().any(|e| e.band == band) {
+        return Some(band.to_string());
+    }
+    if let Some(ds) = event.store_dataset.as_deref() {
+        let prefixed = format!("{ds} {band}");
+        if epochs.iter().any(|e| e.band == prefixed) {
+            return Some(prefixed);
+        }
+    }
+    if epochs.iter().any(|e| e.band == event.dataset) {
+        return Some(event.dataset.clone());
+    }
+    None
 }
 
 /// Bands of a light curve in order of first appearance.
@@ -26,6 +46,51 @@ pub fn bands(epochs: &[Epoch]) -> Vec<String> {
         }
     }
     out
+}
+
+/// Bands of a light curve, putting `primary_band` first when present so it always receives color 0.
+pub fn bands_ordered(epochs: &[Epoch], primary_band: Option<&str>) -> Vec<String> {
+    let mut out = bands(epochs);
+    if let Some(primary) = primary_band
+        && let Some(pos) = out.iter().position(|b| b == primary)
+        && pos > 0
+    {
+        let first = out.remove(pos);
+        out.insert(0, first);
+    }
+    out
+}
+
+/// Chooses which epoch to open an event on: restricts to `primary_band` when present,
+/// preferring usable `detected` points, then any `detected` point, then strongest usable `|snr|`.
+pub fn initial_epoch(epochs: &[Epoch], primary_band: Option<&str>) -> usize {
+    if epochs.is_empty() {
+        return 0;
+    }
+    let restrict = primary_band.filter(|p| epochs.iter().any(|e| e.band == *p));
+    let rank = |e: &Epoch| -> (u8, f64) {
+        let tier = if e.detected && e.usable() {
+            3
+        } else if e.detected {
+            2
+        } else if e.usable() && e.snr.is_finite() {
+            1
+        } else {
+            0
+        };
+        let snr = if e.snr.is_finite() { e.snr.abs() } else { -1.0 };
+        (tier, snr)
+    };
+    epochs
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| restrict.is_none_or(|p| e.band == p))
+        .max_by(|(_, a), (_, b)| {
+            let (ta, sa) = rank(a);
+            let (tb, sb) = rank(b);
+            ta.cmp(&tb).then_with(|| sa.total_cmp(&sb))
+        })
+        .map_or(0, |(i, _)| i)
 }
 
 /// Median usable flux for each band, used when overlaying bands on a relative scale.
@@ -135,6 +200,80 @@ fn can_normalize_visible(epochs: &[Epoch], medians: &HashMap<String, f64>, opts:
     !visible_bands_with_usable.is_empty() && visible_bands_with_usable.iter().all(|b| medians.contains_key(*b))
 }
 
+/// Computes default Y-axis bounds `(lo, hi)` before margin.
+///
+/// All usable points of the event's own band (plus any `detected` points) always fit in the scale.
+/// Other overlaid bands (such as Gaia BP/RP) use percentile + robust-sigma bounds so single
+/// unflagged outliers outside the event do not squash the rest of the light curve.
+pub(crate) fn compute_y_bounds(
+    event: &Event,
+    epochs: &[Epoch],
+    medians: &HashMap<String, f64>,
+    normalized_any: bool,
+    opts: &PlotOptions<'_>,
+) -> (f64, f64) {
+    let scale_of = |e: &Epoch| if normalized_any { medians.get(&e.band).copied() } else { None };
+    let scaled = |e: &Epoch| -> (f64, f64) {
+        match scale_of(e) {
+            Some(m) => (e.flux / m, e.flux_err / m),
+            None => (e.flux, e.flux_err),
+        }
+    };
+    let baseline = if normalized_any {
+        Some(1.0)
+    } else if event.baseline.is_finite() {
+        Some(event.baseline)
+    } else {
+        None
+    };
+
+    let (mut lo, mut hi) = baseline.map_or((f64::INFINITY, f64::NEG_INFINITY), |b| (b, b));
+    let mut other_bands: HashMap<&str, Vec<f64>> = HashMap::new();
+    for e in epochs.iter().filter(|e| e.usable() && !opts.hidden.contains(&e.band)) {
+        let (y, err) = scaled(e);
+        if !y.is_finite() {
+            continue;
+        }
+        let is_primary = opts.primary_band.is_none_or(|p| e.band == p);
+        if is_primary || e.detected {
+            let err = if err.is_finite() { err.abs() } else { 0.0 };
+            lo = lo.min(y - err);
+            hi = hi.max(y + err);
+        } else {
+            other_bands.entry(e.band.as_str()).or_default().push(y);
+        }
+    }
+
+    for mut vals in other_bands.into_values() {
+        let n = vals.len();
+        if n == 0 {
+            continue;
+        }
+        vals.sort_by(f64::total_cmp);
+        let med = vals[n / 2];
+        if n <= 4 {
+            lo = lo.min(med);
+            hi = hi.max(med);
+        } else {
+            let p5 = vals[(n - 1) * 5 / 100];
+            let p16 = vals[(n - 1) * 16 / 100];
+            let p84 = vals[(n - 1) * 84 / 100];
+            let p95 = vals[(n - 1) * 95 / 100];
+            let sigma = (0.5 * (p84 - p16)).max(1e-6 * med.abs());
+            lo = lo.min(p5.max(med - 6.0 * sigma));
+            hi = hi.max(p95.min(med + 6.0 * sigma));
+        }
+    }
+
+    if !lo.is_finite() || !hi.is_finite() {
+        (0.0, 1.0)
+    } else if (hi - lo).abs() < 1e-12 {
+        (lo - 1.0, hi + 1.0)
+    } else {
+        (lo, hi)
+    }
+}
+
 /// Draws the graph. Returns the epoch that was clicked.
 pub fn graph(ui: &mut Ui, id: usize, event: &Event, epochs: &[Epoch], bands: &[String], selected: usize, opts: &PlotOptions<'_>) -> Option<usize> {
     let origin = epochs.first()?.mjd.floor();
@@ -160,19 +299,7 @@ pub fn graph(ui: &mut Ui, id: usize, event: &Event, epochs: &[Epoch], bands: &[S
         None
     };
 
-    // Unreliable points and hidden bands must not squash the scale.
-    let (mut lo, mut hi) = baseline.map_or((f64::INFINITY, f64::NEG_INFINITY), |b| (b, b));
-    for e in epochs.iter().filter(|e| e.usable() && !opts.hidden.contains(&e.band)) {
-        let (y, err) = scaled(e);
-        let err = if err.is_finite() { err.abs() } else { 0.0 };
-        lo = lo.min(y - err);
-        hi = hi.max(y + err);
-    }
-    if !lo.is_finite() || !hi.is_finite() {
-        (lo, hi) = (0.0, 1.0);
-    } else if (hi - lo).abs() < 1e-12 {
-        (lo, hi) = (lo - 1.0, hi + 1.0);
-    }
+    let (lo, hi) = compute_y_bounds(event, epochs, &medians, normalized_any, opts);
     let margin = 0.06 * (hi - lo);
 
     let y_label = if normalized_any { "Flux / band median".to_string() } else { event.flux_label.clone() };
@@ -317,6 +444,25 @@ mod tests {
         }
     }
 
+    fn gaia_event() -> Event {
+        Event {
+            id: "4439241519105608929".into(),
+            kind: "dip".into(),
+            dataset: "gaia_dr4 G".into(),
+            band: Some("G".into()),
+            store_event_id: Some(4439241519105608929),
+            store_dataset: Some("gaia_dr4".into()),
+            vet_status: Some("pass".into()),
+            ra: 267.0,
+            dec: -29.0,
+            significance: 18.0,
+            flux_label: "Flux (µJy)".into(),
+            baseline: f64::NAN,
+            time_scale: "TDB".into(),
+            sky: None,
+        }
+    }
+
     #[test]
     fn band_medians_skip_unusable_and_non_positive_bands() {
         let epochs = vec![
@@ -338,9 +484,66 @@ mod tests {
 
         // While non-positive DIFF is visible, do not mix dimensionless ratios with raw counts.
         let mut hidden = HashSet::new();
-        assert!(!can_normalize_visible(&epochs, &m, &PlotOptions { hidden: &hidden, relative_by_band: true }));
+        assert!(!can_normalize_visible(&epochs, &m, &PlotOptions { hidden: &hidden, relative_by_band: true, primary_band: Some("G") }));
         // Hiding DIFF lets the remaining positive bands normalize cleanly.
         hidden.insert("DIFF".into());
-        assert!(can_normalize_visible(&epochs, &m, &PlotOptions { hidden: &hidden, relative_by_band: true }));
+        assert!(can_normalize_visible(&epochs, &m, &PlotOptions { hidden: &hidden, relative_by_band: true, primary_band: Some("G") }));
+    }
+
+    #[test]
+    fn bp_and_rp_outliers_outside_event_do_not_hijack_selection_or_scale() {
+        let event = gaia_event();
+        let mut epochs = Vec::new();
+        // 20 epochs spanning 500 days; real G dip is at day 450 (flux 650 vs median 1000).
+        for k in 0..20 {
+            let mjd = 60000.0 + k as f64 * 25.0;
+            let in_dip = k == 18; // day 450
+            let mut g = mk(mjd, "G", if in_dip { 650.0 } else { 1000.0 + (k % 3) as f64 * 5.0 }, None);
+            g.flux_err = 10.0;
+            g.snr = if in_dip { -35.0 } else { 0.5 };
+            g.detected = in_dip;
+            epochs.push(g);
+
+            // BP has an unflagged 22x outlier at day 200 (k == 8), far outside the G event.
+            let mut bp = mk(mjd, "BP", if k == 8 { 8800.0 } else { 400.0 + (k % 3) as f64 * 4.0 }, None);
+            bp.flux_err = 8.0;
+            bp.snr = if k == 8 { 1050.0 } else { 0.3 };
+            epochs.push(bp);
+
+            // RP has an unflagged outlier 425 days before the event (k == 1).
+            let mut rp = mk(mjd, "RP", if k == 1 { 24000.0 } else { 1500.0 + (k % 3) as f64 * 10.0 }, None);
+            rp.flux_err = 15.0;
+            rp.snr = if k == 1 { 1500.0 } else { 0.4 };
+            epochs.push(rp);
+        }
+        // Also add a stronger non-detected G blip to verify `detected` G points still win.
+        let mut g_other = mk(60050.0, "G", 900.0, None);
+        g_other.flux_err = 1.0;
+        g_other.snr = -100.0;
+        epochs.push(g_other);
+        epochs.sort_by(|a, b| a.mjd.total_cmp(&b.mjd));
+
+        let primary = event_band_label(&event, &epochs);
+        assert_eq!(primary.as_deref(), Some("G"));
+
+        // Initial epoch must land on the detected G dip at MJD 60450, not the BP/RP outliers or undetected G blip.
+        let chosen = initial_epoch(&epochs, primary.as_deref());
+        assert_eq!(epochs[chosen].band, "G");
+        assert!(epochs[chosen].detected);
+        assert_eq!(epochs[chosen].mjd, 60450.0);
+
+        // Relative Y scale must stay near the G dip [~0.64, ~1.05], NOT stretched to 22x by BP/RP outliers.
+        let hidden = HashSet::new();
+        let opts = PlotOptions { hidden: &hidden, relative_by_band: true, primary_band: primary.as_deref() };
+        let medians = band_medians(&epochs);
+        let (lo, hi) = compute_y_bounds(&event, &epochs, &medians, true, &opts);
+        assert!((0.5..=0.65).contains(&lo), "lo={lo}");
+        assert!((1.0..2.0).contains(&hi), "BP/RP outliers stretched relative y-scale: hi={hi}");
+
+        // Raw flux scale must also stay near [~400, ~1600], NOT stretched to 24000 by BP/RP outliers.
+        let raw_opts = PlotOptions { hidden: &hidden, relative_by_band: false, primary_band: primary.as_deref() };
+        let (raw_lo, raw_hi) = compute_y_bounds(&event, &epochs, &HashMap::new(), false, &raw_opts);
+        assert!((350.0..=410.0).contains(&raw_lo), "raw_lo={raw_lo}");
+        assert!((1500.0..2500.0).contains(&raw_hi), "BP/RP outliers stretched raw y-scale: raw_hi={raw_hi}");
     }
 }

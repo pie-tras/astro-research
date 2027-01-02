@@ -17,7 +17,7 @@ use photdata::schema::Table;
 use photdata::store::Store;
 use photdata::time::EPOCH_MJD;
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -37,6 +37,13 @@ struct Curved {
     time: (f64, f64),
 }
 
+struct StoreMeta {
+    event_id: i64,
+    dataset: String,
+    band: String,
+    vet_status: Option<String>,
+}
+
 struct ObjectsIndex {
     by_source: HashMap<(String, i64), Vec<i64>>,
     by_object: HashMap<i64, Vec<(String, i64)>>,
@@ -45,7 +52,9 @@ struct ObjectsIndex {
 pub struct Stored {
     store: Store,
     runs: Runs,
-    /// Those of `runs`, then the rest.
+    /// Indices into `self.runs.events()` for the leading image-backed entries of `self.events`.
+    run_events: Vec<usize>,
+    /// Accepted events of `runs`, then the rest.
     events: Vec<Event>,
     curved: Vec<Curved>,
     left_out: usize,
@@ -82,7 +91,8 @@ impl Stored {
         let store = Store::new(root);
         let has_objects = !store.files(Table::Objects, None)?.is_empty();
         let mut dirs: Vec<PathBuf> = Vec::new();
-        let mut native: HashMap<(PathBuf, String), i64> = HashMap::new();
+        let mut native: HashMap<(PathBuf, String), StoreMeta> = HashMap::new();
+        let mut rejected_native: HashSet<(PathBuf, String)> = HashSet::new();
         let mut rest: Vec<(i64, Event, Curved)> = Vec::new();
         let names = ["event_id", "dataset", "band", "kind", "source_id", "ra", "dec", "snr", "time_start", "time_end", "vet_status", "run_path", "native_id"];
         for b in store.read(Table::Events, None, &names, None)? {
@@ -93,17 +103,30 @@ impl Stored {
             let n = |c| numbers(&b, c);
             let (ra, dec, snr, start, end) = (n("ra")?, n("dec")?, n("snr")?, n("time_start")?, n("time_end")?);
             for i in 0..id.len() {
+                let is_rejected = vet[i].as_deref() == Some("reject");
                 if let (Some(run), Some(own)) = (&run[i], &own[i]) {
                     let dir = store.root.join(run);
                     if dir.join("events.parquet").exists() {
+                        if !options.include_rejected && is_rejected {
+                            rejected_native.insert((dir, own.clone()));
+                            continue;
+                        }
                         if !dirs.contains(&dir) {
                             dirs.push(dir.clone());
                         }
-                        native.insert((dir, own.clone()), id[i]);
+                        native.insert(
+                            (dir, own.clone()),
+                            StoreMeta {
+                                event_id: id[i],
+                                dataset: set[i].clone().unwrap_or_default(),
+                                band: band[i].clone().unwrap_or_default(),
+                                vet_status: vet[i].clone(),
+                            },
+                        );
                         continue;
                     }
                 }
-                if !options.include_rejected && vet[i].as_deref() == Some("reject") {
+                if !options.include_rejected && is_rejected {
                     continue;
                 }
                 let (Some(source_id), Some(dataset), Some(band)) = (source[i], set[i].clone(), band[i].clone()) else { continue };
@@ -111,6 +134,9 @@ impl Stored {
                     id: id[i].to_string(),
                     kind: kind[i].clone().unwrap_or_else(|| "unknown".into()),
                     dataset: format!("{dataset} {band}"),
+                    band: Some(band.clone()),
+                    store_event_id: Some(id[i]),
+                    store_dataset: Some(dataset.clone()),
                     vet_status: vet[i].clone(),
                     ra: ra[i],
                     dec: dec[i],
@@ -133,15 +159,27 @@ impl Stored {
             None => 0,
         };
         let runs = Runs::open(&dirs)?;
-        let mut events = runs.events().to_vec();
+        let mut events = Vec::with_capacity(runs.events().len() + rest.len());
+        let mut run_events = Vec::with_capacity(runs.events().len());
         let mut place = HashMap::new();
-        for (i, e) in events.iter().enumerate() {
-            if let Some(&id) = native.get(&(runs.directory(i).to_path_buf(), e.id.clone())) {
-                place.insert(id, i);
+        for (run_idx, mut e) in runs.events().iter().cloned().enumerate() {
+            let key = (runs.directory(run_idx).to_path_buf(), e.id.clone());
+            if !options.include_rejected && rejected_native.contains(&key) {
+                continue;
             }
+            if let Some(meta) = native.get(&key) {
+                e.vet_status = meta.vet_status.clone();
+                e.store_event_id = Some(meta.event_id);
+                e.store_dataset = (!meta.dataset.is_empty()).then(|| meta.dataset.clone());
+                if !meta.band.is_empty() {
+                    e.band = Some(meta.band.clone());
+                }
+                place.insert(meta.event_id, events.len());
+            }
+            run_events.push(run_idx);
+            events.push(e);
         }
         let mut curved = Vec::with_capacity(rest.len());
-        events.reserve(rest.len());
         for (id, e, c) in rest {
             place.insert(id, events.len());
             events.push(e);
@@ -158,7 +196,7 @@ impl Stored {
                 expected_false: Some(l.expected_false).filter(|f| f.is_finite()),
             })
             .collect();
-        Ok(Stored { store, runs, events, curved, left_out, has_objects, objects: Mutex::new(None), links, listed, place })
+        Ok(Stored { store, runs, run_events, events, curved, left_out, has_objects, objects: Mutex::new(None), links, listed, place })
     }
 
     /// Number of weaker image-less events omitted due to `StoreOptions::limit`.
@@ -278,11 +316,10 @@ impl EventSource for Stored {
         &self.events
     }
     fn epochs(&self, event: usize) -> Result<Vec<Epoch>> {
-        let with_images = self.runs.events().len();
-        if event < with_images {
-            return self.runs.epochs(event);
+        if let Some(&run_idx) = self.run_events.get(event) {
+            return self.runs.epochs(run_idx);
         }
-        let c = &self.curved[event - with_images];
+        let c = &self.curved[event - self.run_events.len()];
         let targets = self.matched_sources(&c.dataset, c.source_id)?;
         let mut curves = Vec::new();
         for (ds, sid) in &targets {
@@ -309,6 +346,7 @@ impl EventSource for Stored {
             sorted.sort_by(f64::total_cmp);
             let middle = sorted.get(sorted.len() / 2).copied().unwrap_or(f64::NAN);
             let band_label = label_for(&l.dataset, &l.band);
+            let is_event_band = l.dataset == c.dataset && l.band == c.band;
             for i in 0..l.time.len() {
                 let mjd = EPOCH_MJD + l.time[i];
                 if !mjd.is_finite() {
@@ -326,7 +364,8 @@ impl EventSource for Stored {
                     flux_err: l.flux_err[i],
                     snr,
                     problem: (l.flag[i] != 0).then(|| format!("flag {}", l.flag[i])),
-                    detected: l.time[i] >= c.time.0 - 1e-6 && l.time[i] <= c.time.1 + 1e-6,
+                    // Only the searched band itself was part of the detection; other bands are context.
+                    detected: is_event_band && l.time[i] >= c.time.0 - 1e-6 && l.time[i] <= c.time.1 + 1e-6,
                     x: 0.0,
                     y: 0.0,
                     rings: Rings { aperture: 0.0, annulus_in: 0.0, annulus_out: 0.0 },
@@ -345,8 +384,11 @@ impl EventSource for Stored {
     fn image(&self, key: &ImageKey) -> Result<Image> {
         self.runs.image(key)
     }
-    fn labels_path(&self) -> Option<PathBuf> {
+    fn labels_path(&self, _event: usize) -> Option<PathBuf> {
         Some(self.store.root.join("labels.jsonl"))
+    }
+    fn all_labels_paths(&self) -> Vec<PathBuf> {
+        vec![self.store.root.join("labels.jsonl")]
     }
 }
 
@@ -471,11 +513,23 @@ pub fn open_with(root: PathBuf, options: StoreOptions) -> Result<Arc<Stored>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arrow::array::{ArrayRef, BooleanArray, Float64Array, Int32Array, Int64Array, RecordBatch, StringArray};
+    use parquet::{arrow::ArrowWriter, file::metadata::KeyValue, file::properties::WriterProperties};
     use photdata::column::{f64s, i32s, i64_opt, i64s, same, string_opt, strings};
     use photdata::store::Origin;
 
     fn origin(dataset: &str, section: &str) -> Origin {
         Origin { dataset: dataset.into(), section: section.into(), software: "test".into(), more: vec![] }
+    }
+
+    fn write_run_table(path: &std::path::Path, columns: Vec<(&str, ArrayRef)>) {
+        let batch = RecordBatch::try_from_iter_with_nullable(columns.into_iter().map(|(n, c)| (n, c, true))).unwrap();
+        let notes = [("format_version", "1"), ("dataset", "ecliptic"), ("instrument", "Roman WFI01"), ("filter", "F146"), ("flux_unit", "uJy")];
+        let notes = notes.iter().map(|(k, v)| KeyValue::new(k.to_string(), v.to_string())).collect();
+        let properties = WriterProperties::builder().set_key_value_metadata(Some(notes)).build();
+        let mut w = ArrowWriter::try_new(std::fs::File::create(path).unwrap(), batch.schema(), Some(properties)).unwrap();
+        w.write(&batch).unwrap();
+        w.close().unwrap();
     }
 
     #[test]
@@ -536,16 +590,20 @@ mod tests {
 
         // First open without Objects table: should return G, BP, RP with crisp band names.
         let stored_single = Stored::open(root.clone()).unwrap();
-        assert_eq!(stored_single.labels_path(), Some(root.join("labels.jsonl")));
+        assert_eq!(stored_single.labels_path(0), Some(root.join("labels.jsonl")));
         assert_eq!(stored_single.events().len(), 1);
         assert_eq!(stored_single.events()[0].vet_status.as_deref(), Some("pass"));
+        assert_eq!(stored_single.events()[0].band.as_deref(), Some("G"));
+        assert_eq!(stored_single.events()[0].store_event_id, Some(1001));
+        assert_eq!(stored_single.events()[0].store_dataset.as_deref(), Some("gaia_dr4"));
         let epochs = stored_single.epochs(0).unwrap();
         assert_eq!(epochs.len(), 6);
         let bands = crate::curve::bands(&epochs);
         assert_eq!(bands, vec!["G", "BP", "RP"]);
         assert!(epochs.windows(2).all(|w| w[0].mjd <= w[1].mjd));
-        // Points at time=20.0 (MJD = EPOCH_MJD + 20.0) are marked detected across all three bands.
-        assert_eq!(epochs.iter().filter(|e| e.detected).count(), 3);
+        // Only the searched band (G) at time=20.0 is marked detected; BP/RP are context only.
+        let detected_bands: Vec<&str> = epochs.iter().filter(|e| e.detected).map(|e| e.band.as_str()).collect();
+        assert_eq!(detected_bands, vec!["G"]);
 
         // Now add Objects cross-match linking Gaia 42 and ZTF 99 into object_id 777,
         // plus a contaminating ZTF 100 "blend" neighbor sharing object_id 777 that must be excluded.
@@ -604,13 +662,105 @@ mod tests {
         assert_eq!(bands, vec!["gaia_dr4 G", "gaia_dr4 BP", "gaia_dr4 RP", "ztf zr"]);
         assert!(epochs.iter().all(|e| e.flux < 5000.0), "blend star flux must not leak into matched band");
         assert!(epochs.windows(2).all(|w| w[0].mjd <= w[1].mjd));
-        assert_eq!(epochs.iter().filter(|e| e.detected).count(), 4);
+        let detected_bands: Vec<&str> = epochs.iter().filter(|e| e.detected).map(|e| e.band.as_str()).collect();
+        assert_eq!(detected_bands, vec!["gaia_dr4 G"]);
 
         // Event 1 (SNR 10.0) is blend star ZTF 100: must not pull in anchor Gaia 42 or match ZTF 99.
         let blend_epochs = stored_multi.epochs(1).unwrap();
         assert_eq!(blend_epochs.len(), 2);
         assert_eq!(crate::curve::bands(&blend_epochs), vec!["zr"]);
         assert!(blend_epochs.iter().all(|e| e.flux >= 9000.0));
+
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn image_backed_store_events_respect_vet_status_and_carry_store_ids() {
+        let root = std::env::temp_dir().join(format!("eventview-roman-vet-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let run_dir = root.join("runs/roman_wfi01");
+        std::fs::create_dir_all(&run_dir).unwrap();
+
+        // Mini diffphot run with 3 events (native IDs 601, 602, 603).
+        write_run_table(&run_dir.join("events.parquet"), vec![
+            ("event_id", Arc::new(Int64Array::from(vec![601, 602, 603]))),
+            ("kind", Arc::new(StringArray::from(vec![Some("transient"), Some("transient"), Some("variable")]))),
+            ("ra", Arc::new(Float64Array::from(vec![267.0, 267.1, 267.2]))),
+            ("dec", Arc::new(Float64Array::from(vec![-29.0, -29.1, -29.2]))),
+            ("snr", Arc::new(Float64Array::from(vec![15.0, 12.0, 18.0]))),
+            ("ref_flux", Arc::new(Float64Array::from(vec![None, None, Some(100.0)]))),
+            ("cutout_path", Arc::new(StringArray::from(vec![Option::<&str>::None; 3]))),
+        ]);
+        write_run_table(&run_dir.join("event_epochs.parquet"), vec![
+            ("event_id", Arc::new(Int64Array::from(vec![601, 602, 603]))),
+            ("epoch", Arc::new(Int32Array::from(vec![Some(0), Some(0), Some(0)]))),
+            ("mjd_utc", Arc::new(Float64Array::from(vec![61001.0, 61002.0, 61003.0]))),
+            ("x", Arc::new(Float64Array::from(vec![10.0, 20.0, 30.0]))),
+            ("y", Arc::new(Float64Array::from(vec![10.0, 20.0, 30.0]))),
+            ("r_ap", Arc::new(Float64Array::from(vec![2.0; 3]))),
+            ("r_in", Arc::new(Float64Array::from(vec![4.0; 3]))),
+            ("r_out", Arc::new(Float64Array::from(vec![6.0; 3]))),
+            ("flux", Arc::new(Float64Array::from(vec![10.0, 20.0, 30.0]))),
+            ("flux_err", Arc::new(Float64Array::from(vec![1.0; 3]))),
+            ("rel_flux", Arc::new(Float64Array::from(vec![None, None, Some(1.3)]))),
+            ("rel_flux_err", Arc::new(Float64Array::from(vec![0.1; 3]))),
+            ("detected", Arc::new(BooleanArray::from(vec![true, true, true]))),
+            ("flag", Arc::new(Int32Array::from(vec![Some(0); 3]))),
+            ("plane", Arc::new(Int32Array::from(vec![Option::<i32>::None; 3]))),
+        ]);
+        write_run_table(&run_dir.join("images.parquet"), vec![
+            ("epoch", Arc::new(Int32Array::from(vec![Some(0)]))),
+            ("science_path", Arc::new(StringArray::from(vec![Option::<&str>::None]))),
+            ("diff_path", Arc::new(StringArray::from(vec![Option::<&str>::None]))),
+        ]);
+
+        // Store Events table marks 601 and 602 as "reject", and 603 as "pass".
+        let store = Store::new(&root);
+        let events = Table::Events
+            .batch(vec![
+                ("event_id", i64s([90001, 90002, 90003])),
+                ("healpix29", i64s([1, 2, 3])),
+                ("dataset", same("roman_1083", 3)),
+                ("band", same("F146", 3)),
+                ("search", same("diffphot", 3)),
+                ("kind", strings(["transient", "transient", "variable"])),
+                ("ra", f64s([267.0, 267.1, 267.2])),
+                ("dec", f64s([-29.0, -29.1, -29.2])),
+                ("time_start", f64s([1.0, 2.0, 3.0])),
+                ("time_peak", f64s([1.0, 2.0, 3.0])),
+                ("time_end", f64s([1.0, 2.0, 3.0])),
+                ("snr", f64s([15.0, 12.0, 18.0])),
+                ("n_points", i32s([1, 1, 1])),
+                ("vet_status", string_opt([Some("reject"), Some("reject"), Some("pass")])),
+                ("run_path", string_opt([Some("runs/roman_wfi01"); 3])),
+                ("native_id", string_opt([Some("601"), Some("602"), Some("603")])),
+            ])
+            .unwrap();
+        store.write(Table::Events, &origin("roman_1083", "s0"), &events).unwrap();
+
+        // Default excludes rejected image-backed events and copies store metadata + vet_status.
+        let default_open = Stored::open(root.clone()).unwrap();
+        assert_eq!(default_open.events().len(), 1);
+        let e = &default_open.events()[0];
+        assert_eq!(e.id, "603");
+        assert_eq!(e.vet_status.as_deref(), Some("pass"));
+        assert_eq!(e.store_event_id, Some(90003));
+        assert_eq!(e.store_dataset.as_deref(), Some("roman_1083"));
+        assert_eq!(e.band.as_deref(), Some("F146"));
+        // Verify Stored::epochs maps filtered index 0 -> run event 603 (MJD 61003.0).
+        let ep = default_open.epochs(0).unwrap();
+        assert_eq!(ep.len(), 1);
+        assert_eq!(ep[0].mjd, 61003.0);
+
+        // With include_rejected, all 3 image-backed events appear with their exact vet_status.
+        let with_rej = Stored::open_with(root.clone(), StoreOptions { limit: None, include_rejected: true }).unwrap();
+        assert_eq!(with_rej.events().len(), 3);
+        let statuses: Vec<(&str, Option<&str>, Option<i64>)> = with_rej
+            .events()
+            .iter()
+            .map(|ev| (ev.id.as_str(), ev.vet_status.as_deref(), ev.store_event_id))
+            .collect();
+        assert_eq!(statuses, vec![("601", Some("reject"), Some(90001)), ("602", Some("reject"), Some(90002)), ("603", Some("pass"), Some(90003))]);
 
         std::fs::remove_dir_all(&root).unwrap();
     }

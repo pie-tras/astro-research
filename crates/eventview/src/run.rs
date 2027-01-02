@@ -142,6 +142,9 @@ impl Runs {
                     id: id.to_string(),
                     kind: kinds[i].clone().unwrap_or_else(|| "unknown".into()),
                     dataset: dataset.clone(),
+                    band: (!band.is_empty()).then(|| band.clone()),
+                    store_event_id: None,
+                    store_dataset: None,
                     vet_status: None,
                     ra: ra[i],
                     dec: dec[i],
@@ -270,7 +273,18 @@ impl EventSource for Runs {
         fits::open(&key.file, &key.hdu, key.plane)
     }
 
-    fn labels_path(&self) -> Option<PathBuf> {
-        self.runs.first().map(|r| r.dir.join("labels.jsonl"))
+    fn labels_path(&self, event: usize) -> Option<PathBuf> {
+        self.place.get(event).map(|(run, _, _)| self.runs[*run].dir.join("labels.jsonl"))
+    }
+
+    fn all_labels_paths(&self) -> Vec<PathBuf> {
+        let mut paths = Vec::new();
+        for run in &self.runs {
+            let p = run.dir.join("labels.jsonl");
+            if !paths.contains(&p) {
+                paths.push(p);
+            }
+        }
+        paths
     }
 }

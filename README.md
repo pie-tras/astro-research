@@ -84,7 +84,7 @@ of events and light curves, a reference frame, and image cubes around each event
 * Click a point of the light curve, or a row of its table, to see the images of that epoch.
 * Masked pixels are striped. The brightness range stays fixed while stepping through the epochs of
   an event in one filter.
-* Human vetting verdicts and notes append immediately to `labels.jsonl` in the store or first run directory (override with `--labels PATH`).
+* Human vetting verdicts and notes append immediately to `labels.jsonl` in the store or each run directory (override with `--labels PATH`).
 
 | Key | Action |
 | --- | --- |

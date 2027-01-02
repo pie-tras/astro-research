@@ -74,7 +74,7 @@ cargo run --release -p eventview -- --store path/to/store    # common photometry
 cargo run --release -p eventview -- --store path/to/store --include-rejected --limit 50000 --labels verdicts.jsonl
 ```
 
-Human vetting verdicts are assigned with `1`–`6` (`real`, `artifact`, `variable`, `flare`, `lens`, `mover`), cleared with `0`, undone with `Ctrl+Z`, and navigated with `U` (next unlabeled). Verdicts and notes append immediately to `labels.jsonl` in the store or first run directory (or `--labels PATH`). Other keys and controls are in the [main README](../README.md#viewing-events).
+Human vetting verdicts are assigned with `1`–`6` (`real`, `artifact`, `variable`, `flare`, `lens`, `mover`), cleared with `0`, undone with `Ctrl+Z`, and navigated with `U` (next unlabeled). Verdicts and notes append immediately to `labels.jsonl` in the store or each run directory (or `--labels PATH`). Other keys and controls are in the [main README](../README.md#viewing-events).
 
 ## 4. Images and one-time events
 

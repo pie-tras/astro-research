@@ -1,13 +1,14 @@
-//! Append-only human vetting verdicts saved alongside a store or run (`labels.jsonl`).
+//! Append-only human vetting verdicts and notes saved alongside a store or run (`labels.jsonl`).
 //!
-//! Each line is a standalone JSON object recording the timestamp, event identifier, coordinates,
-//! verdict label (`null` when cleared), and optional free-text note. On startup the file is
-//! replayed in order so the latest record for each `(dataset, event_id)` wins.
+//! Each line is a standalone JSON object written in a single buffer, recording the timestamp,
+//! event identifiers (including store `store_event_id`, `store_dataset`, and `band` when present),
+//! coordinates, verdict label (`null` when unlabeled or cleared), and optional free-text note.
+//! On startup all backing files are replayed in order so the latest record per event wins.
 
 use crate::model::Event;
 use anyhow::{Context, Result};
 use eframe::egui::Color32;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
@@ -92,29 +93,109 @@ impl Label {
     }
 }
 
-/// Active human verdict and optional note for one event.
+/// Active human verdict and/or note for one event.
+///
+/// Whenever stored in `LabelStore`, at least one of `label.is_some()` or `!note.is_empty()` holds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Verdict {
-    pub label: Label,
+    pub label: Option<Label>,
     pub note: String,
+}
+
+impl Verdict {
+    fn is_empty(&self) -> bool {
+        self.label.is_none() && self.note.is_empty()
+    }
+}
+
+/// Result of a verdict/note mutation, used to maintain labeled counts in O(1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mutation {
+    pub had_label: bool,
+    pub has_label: bool,
+}
+
+#[derive(Default)]
+struct FileVerdicts {
+    by_store: HashMap<i64, Verdict>,
+    /// Keyed by `dataset` -> `event_id` so lookups borrow `&str` without allocating.
+    by_native: HashMap<String, HashMap<String, Verdict>>,
+}
+
+impl FileVerdicts {
+    fn is_empty(&self) -> bool {
+        self.by_store.is_empty() && self.by_native.is_empty()
+    }
+
+    fn count_labeled(&self) -> usize {
+        self.by_store.values().filter(|v| v.label.is_some()).count()
+            + self.by_native.values().flat_map(HashMap::values).filter(|v| v.label.is_some()).count()
+    }
+
+    fn get_store(&self, store_event_id: i64) -> Option<&Verdict> {
+        self.by_store.get(&store_event_id)
+    }
+
+    fn get_native(&self, dataset: &str, event_id: &str) -> Option<&Verdict> {
+        self.by_native.get(dataset)?.get(event_id)
+    }
+
+    fn remove_native(&mut self, dataset: &str, event_id: &str) {
+        if let Some(inner) = self.by_native.get_mut(dataset) {
+            inner.remove(event_id);
+            if inner.is_empty() {
+                self.by_native.remove(dataset);
+            }
+        }
+    }
+
+    fn set_entry(&mut self, store_event_id: Option<i64>, dataset: &str, event_id: &str, verdict: Option<Verdict>) {
+        match (store_event_id, verdict) {
+            (Some(sid), Some(v)) => {
+                // Upgrade any legacy native-keyed entry so the canonical store key owns it.
+                self.remove_native(dataset, event_id);
+                self.by_store.insert(sid, v);
+            }
+            (Some(sid), None) => {
+                self.by_store.remove(&sid);
+                self.remove_native(dataset, event_id);
+            }
+            (None, Some(v)) => {
+                self.by_native.entry(dataset.to_string()).or_default().insert(event_id.to_string(), v);
+            }
+            (None, None) => {
+                self.remove_native(dataset, event_id);
+            }
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
 struct EventMeta {
+    path: Option<PathBuf>,
     dataset: String,
     event_id: String,
+    band: Option<String>,
+    store_event_id: Option<i64>,
+    store_dataset: Option<String>,
     kind: String,
     ra: f64,
     dec: f64,
 }
 
 impl EventMeta {
-    fn from_event(e: &Event) -> Self {
-        Self { dataset: e.dataset.clone(), event_id: e.id.clone(), kind: e.kind.clone(), ra: e.ra, dec: e.dec }
-    }
-
-    fn key(&self) -> (String, String) {
-        (self.dataset.clone(), self.event_id.clone())
+    fn from_event(e: &Event, path: Option<PathBuf>) -> Self {
+        Self {
+            path,
+            dataset: e.dataset.clone(),
+            event_id: e.id.clone(),
+            band: e.band.clone(),
+            store_event_id: e.store_event_id,
+            store_dataset: e.store_dataset.clone(),
+            kind: e.kind.clone(),
+            ra: e.ra,
+            dec: e.dec,
+        }
     }
 }
 
@@ -123,36 +204,81 @@ struct UndoEntry {
     previous: Option<Verdict>,
 }
 
-/// In-memory index backed by an optional append-only `labels.jsonl` file.
+/// In-memory index backed by one or more append-only `labels.jsonl` files.
 pub struct LabelStore {
-    path: Option<PathBuf>,
-    verdicts: HashMap<(String, String), Verdict>,
+    /// Explicit `--labels PATH` override; when `None`, each event writes to its own `target` path.
+    override_path: Option<PathBuf>,
+    files: HashMap<PathBuf, FileVerdicts>,
+    /// In-memory verdicts when no backing file path exists (e.g. synthetic demos).
+    ephemeral: FileVerdicts,
     history: Vec<UndoEntry>,
     skipped_lines: usize,
     last_error: Option<String>,
 }
 
 impl LabelStore {
-    /// Opens an existing `labels.jsonl` sidecar if present, or starts empty.
+    /// Opens a single `labels.jsonl` sidecar (used for `--labels PATH`, single stores, and tests).
     pub fn open(path: Option<PathBuf>) -> Self {
         let mut store = Self {
-            path,
-            verdicts: HashMap::new(),
+            override_path: path.clone(),
+            files: HashMap::new(),
+            ephemeral: FileVerdicts::default(),
             history: Vec::new(),
             skipped_lines: 0,
             last_error: None,
         };
-        if let Some(p) = store.path.clone()
-            && p.exists()
-            && let Err(e) = store.load(&p)
-        {
-            store.last_error = Some(format!("Could not read {}: {e:#}", p.display()));
+        if let Some(p) = path {
+            store.load_if_exists(&p);
         }
         store
     }
 
+    /// Opens and loads all per-directory `labels.jsonl` sidecars for a multi-run or store source.
+    pub fn open_many(paths: Vec<PathBuf>) -> Self {
+        let mut store = Self {
+            override_path: None,
+            files: HashMap::new(),
+            ephemeral: FileVerdicts::default(),
+            history: Vec::new(),
+            skipped_lines: 0,
+            last_error: None,
+        };
+        for p in paths {
+            store.load_if_exists(&p);
+        }
+        store
+    }
+
+    fn load_if_exists(&mut self, path: &Path) {
+        if path.exists()
+            && let Err(e) = self.load(path)
+        {
+            self.last_error = Some(format!("Could not read {}: {e:#}", path.display()));
+        }
+    }
+
+    fn bucket(&self, path: Option<&Path>) -> Option<&FileVerdicts> {
+        match path {
+            Some(p) => self.files.get(p),
+            None => Some(&self.ephemeral),
+        }
+    }
+
+    fn bucket_mut(&mut self, path: Option<&Path>) -> &mut FileVerdicts {
+        match path {
+            Some(p) => {
+                if !self.files.contains_key(p) {
+                    self.files.insert(p.to_path_buf(), FileVerdicts::default());
+                }
+                self.files.get_mut(p).expect("inserted above")
+            }
+            None => &mut self.ephemeral,
+        }
+    }
+
     fn load(&mut self, path: &Path) -> Result<()> {
         let file = File::open(path).with_context(|| format!("cannot open {}", path.display()))?;
+        let mut bucket = self.files.remove(path).unwrap_or_default();
         for line in BufReader::new(file).lines() {
             let line = line?;
             let trimmed = line.trim();
@@ -167,35 +293,46 @@ impl LabelStore {
                 self.skipped_lines += 1;
                 continue;
             };
-            let dataset = v.get("dataset").and_then(Value::as_str).unwrap_or_default().to_string();
-            let key = (dataset, event_id.to_string());
-            match v.get("label") {
-                Some(Value::Null) => {
-                    self.verdicts.remove(&key);
-                }
+            let dataset = v.get("dataset").and_then(Value::as_str).unwrap_or_default();
+            let store_event_id = v.get("store_event_id").and_then(Value::as_i64);
+            let label = match v.get("label") {
+                Some(Value::Null) => None,
                 Some(Value::String(s)) => match Label::parse(s) {
-                    Some(label) => {
-                        let note = v.get("note").and_then(Value::as_str).unwrap_or_default().to_string();
-                        self.verdicts.insert(key, Verdict { label, note });
-                    }
+                    Some(l) => Some(l),
                     None => {
                         self.skipped_lines += 1;
+                        continue;
                     }
                 },
                 _ => {
                     self.skipped_lines += 1;
+                    continue;
                 }
-            }
+            };
+            let note = v.get("note").and_then(Value::as_str).unwrap_or_default().trim().to_string();
+            let verdict = Verdict { label, note };
+            let next = (!verdict.is_empty()).then_some(verdict);
+            bucket.set_entry(store_event_id, dataset, event_id, next);
+        }
+        if !bucket.is_empty() {
+            self.files.insert(path.to_path_buf(), bucket);
         }
         Ok(())
     }
 
-    pub fn path(&self) -> Option<&Path> {
-        self.path.as_deref()
+    /// Resolves the target file path for an event (CLI `--labels` override takes precedence).
+    pub fn effective_path(&self, target: Option<&Path>) -> Option<PathBuf> {
+        self.override_path.clone().or_else(|| target.map(Path::to_path_buf))
     }
 
+    /// Number of stored entries that carry a human `Label` (excluding note-only entries).
     pub fn count(&self) -> usize {
-        self.verdicts.len()
+        self.ephemeral.count_labeled() + self.files.values().map(FileVerdicts::count_labeled).sum::<usize>()
+    }
+
+    /// True if no labels or notes are stored.
+    pub fn is_empty(&self) -> bool {
+        self.ephemeral.is_empty() && self.files.values().all(FileVerdicts::is_empty)
     }
 
     pub fn skipped_lines(&self) -> usize {
@@ -210,61 +347,76 @@ impl LabelStore {
         !self.history.is_empty()
     }
 
-    pub fn get(&self, event: &Event) -> Option<&Verdict> {
-        self.verdicts.get(&(event.dataset.clone(), event.id.clone()))
+    pub fn get(&self, event: &Event, target: Option<&Path>) -> Option<&Verdict> {
+        let bucket = self.bucket(self.override_path.as_deref().or(target))?;
+        if let Some(store_event_id) = event.store_event_id
+            && let Some(v) = bucket.get_store(store_event_id)
+        {
+            return Some(v);
+        }
+        bucket.get_native(&event.dataset, &event.id)
     }
 
     /// Assigns (or updates) the human verdict and note for `event`, persisting immediately.
-    pub fn set(&mut self, event: &Event, label: Label, note: String) -> Result<()> {
-        let meta = EventMeta::from_event(event);
-        let key = meta.key();
-        let next = Verdict { label, note: note.trim().to_string() };
-        if self.verdicts.get(&key) == Some(&next) {
-            return Ok(());
-        }
-        self.record(&meta, Some(&next))?;
-        let previous = self.verdicts.insert(key, next);
-        self.history.push(UndoEntry { meta, previous });
-        Ok(())
+    pub fn set(&mut self, event: &Event, target: Option<&Path>, label: Label, note: String) -> Result<Mutation> {
+        self.apply(event, target, Some(Verdict { label: Some(label), note: note.trim().to_string() }))
     }
 
-    /// Clears any verdict on `event`, recording a null-label entry in the append-only log.
-    pub fn clear(&mut self, event: &Event) -> Result<()> {
-        let meta = EventMeta::from_event(event);
-        let key = meta.key();
-        if !self.verdicts.contains_key(&key) {
-            return Ok(());
-        }
-        self.record(&meta, None)?;
-        let previous = self.verdicts.remove(&key);
-        self.history.push(UndoEntry { meta, previous });
-        Ok(())
+    /// Updates only the note on `event` (preserving any existing label, or storing a note-only record).
+    pub fn set_note(&mut self, event: &Event, target: Option<&Path>, note: String) -> Result<Mutation> {
+        let label = self.get(event, target).and_then(|v| v.label);
+        let note = note.trim().to_string();
+        let next = if label.is_none() && note.is_empty() { None } else { Some(Verdict { label, note }) };
+        self.apply(event, target, next)
     }
 
-    /// Reverts the last verdict change and appends the restored state to the log.
-    /// Returns the `(dataset, event_id)` that was reverted, if any.
-    pub fn undo(&mut self) -> Result<Option<(String, String)>> {
+    /// Clears any verdict and note on `event`, recording a null-label / empty-note entry.
+    pub fn clear(&mut self, event: &Event, target: Option<&Path>) -> Result<Mutation> {
+        self.apply(event, target, None)
+    }
+
+    fn apply(&mut self, event: &Event, target: Option<&Path>, next: Option<Verdict>) -> Result<Mutation> {
+        let path = self.effective_path(target);
+        let meta = EventMeta::from_event(event, path);
+        let current = self.get_by_meta(&meta).cloned();
+        let had_label = current.as_ref().and_then(|v| v.label).is_some();
+        let has_label = next.as_ref().and_then(|v| v.label).is_some();
+        if current == next {
+            return Ok(Mutation { had_label, has_label });
+        }
+        self.record(&meta, next.as_ref())?;
+        self.bucket_mut(meta.path.as_deref()).set_entry(meta.store_event_id, &meta.dataset, &meta.event_id, next);
+        self.history.push(UndoEntry { meta, previous: current });
+        Ok(Mutation { had_label, has_label })
+    }
+
+    fn get_by_meta(&self, meta: &EventMeta) -> Option<&Verdict> {
+        let bucket = self.bucket(meta.path.as_deref())?;
+        if let Some(store_event_id) = meta.store_event_id
+            && let Some(v) = bucket.get_store(store_event_id)
+        {
+            return Some(v);
+        }
+        bucket.get_native(&meta.dataset, &meta.event_id)
+    }
+
+    /// Reverts the last verdict/note change and appends the restored state to the log.
+    pub fn undo(&mut self) -> Result<Option<Mutation>> {
         let Some(entry) = self.history.last() else {
             return Ok(None);
         };
         let meta = entry.meta.clone();
         let previous = entry.previous.clone();
+        let had_label = self.get_by_meta(&meta).and_then(|v| v.label).is_some();
+        let has_label = previous.as_ref().and_then(|v| v.label).is_some();
         self.record(&meta, previous.as_ref())?;
         self.history.pop();
-        let key = meta.key();
-        match previous {
-            Some(v) => {
-                self.verdicts.insert(key.clone(), v);
-            }
-            None => {
-                self.verdicts.remove(&key);
-            }
-        }
-        Ok(Some(key))
+        self.bucket_mut(meta.path.as_deref()).set_entry(meta.store_event_id, &meta.dataset, &meta.event_id, previous);
+        Ok(Some(Mutation { had_label, has_label }))
     }
 
     fn record(&mut self, meta: &EventMeta, verdict: Option<&Verdict>) -> Result<()> {
-        let Some(path) = &self.path else {
+        let Some(path) = &meta.path else {
             self.last_error = None;
             return Ok(());
         };
@@ -285,16 +437,25 @@ fn append_jsonl(path: &Path, meta: &EventMeta, verdict: Option<&Verdict>) -> Res
     }
     let ra = meta.ra.is_finite().then_some(meta.ra);
     let dec = meta.dec.is_finite().then_some(meta.dec);
-    let line = json!({
-        "timestamp_utc": utc_timestamp_now(),
-        "dataset": meta.dataset,
-        "event_id": meta.event_id,
-        "kind": meta.kind,
-        "ra": ra,
-        "dec": dec,
-        "label": verdict.map(|v| v.label.as_str()),
-        "note": verdict.map_or("", |v| v.note.as_str()),
-    });
+    let mut obj = Map::with_capacity(11);
+    obj.insert("timestamp_utc".into(), json!(utc_timestamp_now()));
+    obj.insert("dataset".into(), json!(meta.dataset));
+    obj.insert("event_id".into(), json!(meta.event_id));
+    if let Some(band) = &meta.band {
+        obj.insert("band".into(), json!(band));
+    }
+    if let Some(sid) = meta.store_event_id {
+        obj.insert("store_event_id".into(), json!(sid));
+    }
+    if let Some(sds) = &meta.store_dataset {
+        obj.insert("store_dataset".into(), json!(sds));
+    }
+    obj.insert("kind".into(), json!(meta.kind));
+    obj.insert("ra".into(), json!(ra));
+    obj.insert("dec".into(), json!(dec));
+    obj.insert("label".into(), json!(verdict.and_then(|v| v.label).map(Label::as_str)));
+    obj.insert("note".into(), json!(verdict.map_or("", |v| v.note.as_str())));
+
     let mut needs_newline = false;
     if let Ok(mut existing) = File::open(path)
         && let Ok(stat) = existing.metadata()
@@ -306,15 +467,20 @@ fn append_jsonl(path: &Path, meta: &EventMeta, verdict: Option<&Verdict>) -> Res
             needs_newline = true;
         }
     }
+    // Build the entire record in memory so O_APPEND emits it in one write() syscall.
+    let mut buf = Vec::with_capacity(256);
+    if needs_newline {
+        buf.push(b'\n');
+    }
+    serde_json::to_writer(&mut buf, &Value::Object(obj))?;
+    buf.push(b'\n');
+
     let mut file = OpenOptions::new()
         .create(true)
         .append(true)
         .open(path)
         .with_context(|| format!("cannot write {}", path.display()))?;
-    if needs_newline {
-        writeln!(file)?;
-    }
-    writeln!(file, "{line}")?;
+    file.write_all(&buf)?;
     file.flush()?;
     Ok(())
 }
@@ -354,6 +520,9 @@ mod tests {
             id: id.into(),
             kind: "dip".into(),
             dataset: dataset.into(),
+            band: Some("G".into()),
+            store_event_id: None,
+            store_dataset: None,
             vet_status: Some("pass".into()),
             ra: 267.125,
             dec: -29.25,
@@ -374,31 +543,119 @@ mod tests {
 
         let mut store = LabelStore::open(Some(path.clone()));
         assert_eq!(store.count(), 0);
-        store.set(&e1, Label::Lens, "achromatic bump".into()).unwrap();
-        store.set(&e2, Label::Artifact, "diffraction spike".into()).unwrap();
+        assert_eq!(store.set(&e1, None, Label::Lens, "achromatic bump".into()).unwrap(), Mutation { had_label: false, has_label: true });
+        assert_eq!(store.set(&e2, None, Label::Artifact, "diffraction spike".into()).unwrap(), Mutation { had_label: false, has_label: true });
         // Override e1 with a new label and note.
-        store.set(&e1, Label::Real, "confirmed".into()).unwrap();
+        assert_eq!(store.set(&e1, None, Label::Real, "confirmed".into()).unwrap(), Mutation { had_label: true, has_label: true });
         assert_eq!(store.count(), 2);
-        assert_eq!(store.get(&e1), Some(&Verdict { label: Label::Real, note: "confirmed".into() }));
+        assert_eq!(store.get(&e1, None), Some(&Verdict { label: Some(Label::Real), note: "confirmed".into() }));
 
         // Undo reverts e1 back to Lens and appends a record.
-        let reverted = store.undo().unwrap();
-        assert_eq!(reverted, Some(("gaia_dr4 G".into(), "101".into())));
-        assert_eq!(store.get(&e1), Some(&Verdict { label: Label::Lens, note: "achromatic bump".into() }));
+        assert_eq!(store.undo().unwrap(), Some(Mutation { had_label: true, has_label: true }));
+        assert_eq!(store.get(&e1, None), Some(&Verdict { label: Some(Label::Lens), note: "achromatic bump".into() }));
 
         // Clear e2 and verify reload reproduces the exact final state.
-        store.clear(&e2).unwrap();
-        assert!(store.get(&e2).is_none());
+        assert_eq!(store.clear(&e2, None).unwrap(), Mutation { had_label: true, has_label: false });
+        assert!(store.get(&e2, None).is_none());
 
         let reloaded = LabelStore::open(Some(path.clone()));
         assert_eq!(reloaded.skipped_lines(), 0);
         assert_eq!(reloaded.count(), 1);
-        assert_eq!(reloaded.get(&e1), Some(&Verdict { label: Label::Lens, note: "achromatic bump".into() }));
-        assert!(reloaded.get(&e2).is_none());
+        assert_eq!(reloaded.get(&e1, None), Some(&Verdict { label: Some(Label::Lens), note: "achromatic bump".into() }));
+        assert!(reloaded.get(&e2, None).is_none());
 
         // Append-only log should contain all 5 mutations.
         let text = std::fs::read_to_string(&path).unwrap();
         assert_eq!(text.lines().count(), 5);
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn preserves_note_without_label_across_reload_and_undo() {
+        let path = std::env::temp_dir().join(format!("eventview-labels-note-{}.jsonl", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let e = sample_event("505", "gaia_dr4 G");
+
+        let mut store = LabelStore::open(Some(path.clone()));
+        // Save a note without assigning a label.
+        assert_eq!(store.set_note(&e, None, "check ZTF cutout".into()).unwrap(), Mutation { had_label: false, has_label: false });
+        assert_eq!(store.count(), 0, "note-only entry should not count as labeled");
+        assert_eq!(store.get(&e, None), Some(&Verdict { label: None, note: "check ZTF cutout".into() }));
+
+        // Reload must NOT treat label:null + non-empty note as cleared.
+        let reloaded = LabelStore::open(Some(path.clone()));
+        assert_eq!(reloaded.skipped_lines(), 0);
+        assert_eq!(reloaded.get(&e, None), Some(&Verdict { label: None, note: "check ZTF cutout".into() }));
+
+        // Clearing removes the note-only entry; undo restores it.
+        store.clear(&e, None).unwrap();
+        assert!(store.get(&e, None).is_none());
+        let reloaded_cleared = LabelStore::open(Some(path.clone()));
+        assert!(reloaded_cleared.get(&e, None).is_none());
+
+        store.undo().unwrap();
+        assert_eq!(store.get(&e, None), Some(&Verdict { label: None, note: "check ZTF cutout".into() }));
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn isolates_multi_run_labels_per_directory_independent_of_order() {
+        let base = std::env::temp_dir().join(format!("eventview-multirun-labels-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let run_a = base.join("run_a/labels.jsonl");
+        let run_b = base.join("run_b/labels.jsonl");
+        let e_a = sample_event("1", "WFI F146 field");
+        let e_b = sample_event("1", "WFI F146 field"); // colliding id & dataset across two runs
+
+        let mut store = LabelStore::open_many(vec![run_a.clone(), run_b.clone()]);
+        store.set(&e_a, Some(&run_a), Label::Lens, "in run a".into()).unwrap();
+        store.set(&e_b, Some(&run_b), Label::Artifact, "in run b".into()).unwrap();
+        assert!(run_a.exists() && run_b.exists());
+
+        // Reopen run_b alone: sees its own Artifact label, not run_a's Lens.
+        let alone_b = LabelStore::open_many(vec![run_b.clone()]);
+        assert_eq!(alone_b.get(&e_b, Some(&run_b)), Some(&Verdict { label: Some(Label::Artifact), note: "in run b".into() }));
+
+        // Reopen in reversed order (run_b, run_a): both keep their own labels cleanly.
+        let reversed = LabelStore::open_many(vec![run_b.clone(), run_a.clone()]);
+        assert_eq!(reversed.get(&e_a, Some(&run_a)), Some(&Verdict { label: Some(Label::Lens), note: "in run a".into() }));
+        assert_eq!(reversed.get(&e_b, Some(&run_b)), Some(&Verdict { label: Some(Label::Artifact), note: "in run b".into() }));
+
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn writes_store_event_id_dataset_and_band_and_reads_legacy_lines() {
+        let path = std::env::temp_dir().join(format!("eventview-labels-storeid-{}.jsonl", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        // Seed a legacy line without store_event_id.
+        std::fs::write(&path, "{\"dataset\":\"Roman WFI01 F146 ecliptic\",\"event_id\":\"606\",\"label\":\"real\",\"note\":\"legacy\"}\n").unwrap();
+
+        let mut e = sample_event("606", "Roman WFI01 F146 ecliptic");
+        e.band = Some("F146".into());
+        e.store_event_id = Some(6_004_989_378_081_241_622);
+        e.store_dataset = Some("roman_1083".into());
+
+        // Legacy line is still found via fallback.
+        let mut store = LabelStore::open(Some(path.clone()));
+        assert_eq!(store.get(&e, None), Some(&Verdict { label: Some(Label::Real), note: "legacy".into() }));
+
+        // Updating writes store_event_id, store_dataset, and band to JSONL.
+        store.set(&e, None, Label::Lens, "updated".into()).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let last: Value = serde_json::from_str(text.lines().last().unwrap()).unwrap();
+        assert_eq!(last["store_event_id"].as_i64(), Some(6_004_989_378_081_241_622));
+        assert_eq!(last["store_dataset"].as_str(), Some("roman_1083"));
+        assert_eq!(last["band"].as_str(), Some("F146"));
+        assert_eq!(last["event_id"].as_str(), Some("606"));
+
+        // Reopen finds the verdict by store_event_id even if the display dataset name changes.
+        let mut renamed = e.clone();
+        renamed.dataset = "Roman WFI01 F146 renamed".into();
+        let reloaded = LabelStore::open(Some(path.clone()));
+        assert_eq!(reloaded.count(), 1);
+        assert_eq!(reloaded.get(&renamed, None), Some(&Verdict { label: Some(Label::Lens), note: "updated".into() }));
+
         std::fs::remove_file(&path).unwrap();
     }
 
@@ -418,13 +675,13 @@ mod tests {
         let mut e = sample_event("9", "d");
         e.ra = f64::NAN;
         e.dec = f64::INFINITY;
-        store.set(&e, Label::Mover, "".into()).unwrap();
+        store.set(&e, None, Label::Mover, "".into()).unwrap();
 
         let reloaded = LabelStore::open(Some(path.clone()));
         assert_eq!(reloaded.skipped_lines(), 3);
         assert_eq!(reloaded.count(), 2);
-        assert_eq!(reloaded.get(&sample_event("7", "d")).map(|v| v.label), Some(Label::Flare));
-        assert_eq!(reloaded.get(&e).map(|v| v.label), Some(Label::Mover));
+        assert_eq!(reloaded.get(&sample_event("7", "d"), None).and_then(|v| v.label), Some(Label::Flare));
+        assert_eq!(reloaded.get(&e, None).and_then(|v| v.label), Some(Label::Mover));
         std::fs::remove_file(&path).unwrap();
     }
 
@@ -437,21 +694,21 @@ mod tests {
         // Pointing labels_path at an existing directory forces append_jsonl to fail cleanly.
         let mut store = LabelStore::open(Some(dir_path.clone()));
         let e = sample_event("42", "gaia_dr4 G");
-        assert!(store.set(&e, Label::Real, "retry me".into()).is_err());
+        assert!(store.set(&e, None, Label::Real, "retry me".into()).is_err());
         assert!(store.last_error().is_some());
-        assert!(store.get(&e).is_none(), "failed write must not mutate in-memory verdicts");
+        assert!(store.get(&e, None).is_none(), "failed write must not mutate in-memory verdicts");
         assert!(!store.can_undo(), "failed write must not push undo history");
 
         // Removing the blocking directory allows retrying the exact same verdict cleanly.
         std::fs::remove_dir(&dir_path).unwrap();
-        store.set(&e, Label::Real, "retry me".into()).unwrap();
+        store.set(&e, None, Label::Real, "retry me".into()).unwrap();
         assert!(store.last_error().is_none());
-        assert_eq!(store.get(&e), Some(&Verdict { label: Label::Real, note: "retry me".into() }));
+        assert_eq!(store.get(&e, None), Some(&Verdict { label: Some(Label::Real), note: "retry me".into() }));
         assert!(store.can_undo());
 
         // Reload confirms the retried write persisted.
         let reloaded = LabelStore::open(Some(dir_path.clone()));
-        assert_eq!(reloaded.get(&e), Some(&Verdict { label: Label::Real, note: "retry me".into() }));
+        assert_eq!(reloaded.get(&e, None), Some(&Verdict { label: Some(Label::Real), note: "retry me".into() }));
         std::fs::remove_file(&dir_path).unwrap();
     }
 

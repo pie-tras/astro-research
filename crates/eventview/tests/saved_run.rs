@@ -170,3 +170,16 @@ fn falls_back_to_cutout_ref_and_sorts_epochs_by_mjd() {
 
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn each_run_uses_its_own_labels_path() {
+    let dir_a = write_run("labels-a", "1");
+    let dir_b = write_run("labels-b", "1");
+    let runs = Runs::open(&[dir_a.clone(), dir_b.clone()]).unwrap();
+    assert_eq!(runs.events().len(), 6);
+    assert_eq!(runs.labels_path(0), Some(dir_a.join("labels.jsonl")));
+    assert_eq!(runs.labels_path(3), Some(dir_b.join("labels.jsonl")));
+    assert_eq!(runs.all_labels_paths(), vec![dir_a.join("labels.jsonl"), dir_b.join("labels.jsonl")]);
+    std::fs::remove_dir_all(dir_a).unwrap();
+    std::fs::remove_dir_all(dir_b).unwrap();
+}

@@ -149,10 +149,15 @@ impl Synthetic {
         let cx = (self.width as f64 - 1.0) * 0.5;
         let cy = (self.height as f64 - 1.0) * 0.5;
         let dec = -29.0 + (t.y - cy) * scale;
+        let campaign = &CAMPAIGNS[t.campaign];
+        let band = (campaign.bands.len() == 1).then(|| campaign.bands[0].to_string());
         Event {
             id: format!("SYN-{:03}", i + 1),
             kind: kind.into(),
             dataset: "Simulated".into(),
+            band,
+            store_event_id: None,
+            store_dataset: None,
             vet_status: None,
             ra: 267.0 - (t.x - cx) * scale / dec.to_radians().cos(),
             dec,
