@@ -33,7 +33,7 @@ Each animation is also an MP4 when `ffmpeg` is there. Skydex takes neither GIF n
 `--repo findings/visuals` also writes `findings/visuals/<id>/`, beside the Skydex entries:
 
 * `README.md`, which GitHub shows with its moving pictures.
-* `index.html`, the page with maps to turn. It needs `page.js` and `sky.js` from the folder above, and also opens from a clone.
+* `index.html`, the page with maps to turn. It uses the shared scripts and stylesheet (`page.js`, `sky.js`, `site.css`, `observatory.js`, `glossary.js`) from the folder above, and also opens from a clone.
 
 It then rewrites `findings/visuals/index.html`, which lists every finding that has a folder there, and `methods.html`, which explains the methods. GitHub Pages serves the `main` branch, so a merge puts them all at
 [pie-tras.github.io/astro-research/findings/visuals](https://pie-tras.github.io/astro-research/findings/visuals/) a minute or two later. Pages serves the whole repository, not only this folder.
@@ -47,15 +47,13 @@ Everything on the site is in US spelling, which the tests check.
 
 ### Changing the look of every page
 
-The pages are made from templates here: `page.html` and `page.js` for a finding, `index.html` for the list, `methods.html`, and the files that
-every page shares (`site.css`, `glossary.js`, `observatory.js`). After changing one of them, or the text of a description, make every page again:
+The pages are made from templates in `python/visuals/`: `page.html`, `page.js` and `observatory.js` for a finding, `index.html` for the list, `methods.html`, and the files that every page shares (`site.css`, `glossary.js`). After changing one of them, or a finding's top-level text, make every page again:
 
 ```sh
 python python/visuals/rebuild.py      # no data and no download needed
 ```
 
-It keeps each finding's pictures and map as they are in its `finding.js`, and makes the rest again. The tests fail if a page was made from an
-older template, because a page left behind breaks when the shared `page.js` changes.
+It keeps each finding's pictures, map geometry and per-object notes as they are in its `finding.js`, and makes the rest again. The tests fail if a finding page or shared file was left out of date, because a page left behind can break when `page.js` changes.
 
 ## The methods page
 

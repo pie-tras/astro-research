@@ -11,7 +11,7 @@
 html{scroll-behavior:smooth;scroll-padding-top:24px}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
 header,.page{max-width:1240px;margin:auto;padding:0 20px}
-header{padding-top:32px;padding-bottom:40px}header p:first-child{font-size:16px}
+header{padding-top:32px;padding-bottom:40px}
 .page{display:grid;grid-template-columns:260px minmax(0,680px);gap:72px;padding-bottom:72px}
 h1{font-size:clamp(36px,5vw,52px);line-height:1.05;margin:0 0 16px}
 h2{font-size:32px;line-height:1.15;margin:0 0 12px;padding-top:40px;border-top:1px solid var(--line);text-wrap:balance}
@@ -20,9 +20,9 @@ h3{font-size:22px;line-height:1.25;margin:0 0 10px;text-wrap:balance}
 p{max-width:64ch;margin:0 0 14px;color:#d3d4d6}header p,.lead{color:var(--soft)}
 a{color:var(--known)}a:focus-visible,button:focus-visible{outline:3px solid var(--known);outline-offset:3px}
 section{padding-top:36px}section:target h3{color:var(--find)}
-nav{position:sticky;top:24px;align-self:start;max-height:calc(100vh - 48px);overflow:auto;font-size:15px;line-height:1.35}
-nav b{display:block;margin:18px 0 4px}nav b:first-child{margin-top:0}
-nav a{display:block;padding:5px 0;color:var(--soft);text-decoration:none}nav a:hover{color:var(--ink);text-decoration:underline}
+.page nav{position:sticky;top:24px;align-self:start;max-height:calc(100vh - 48px);overflow:auto;font-size:15px;line-height:1.35}
+.page nav b{display:block;margin:18px 0 4px}.page nav b:first-child{margin-top:0}
+.page nav a{display:block;padding:5px 0;color:var(--soft);text-decoration:none}.page nav a:hover{color:var(--ink);text-decoration:underline}
 figure{margin:22px 0;max-width:600px}figure img,figure svg{display:block;width:100%;height:auto;border-radius:6px}
 figure svg text{font:13px "Schibsted Grotesk",system-ui,sans-serif;fill:var(--soft)}figure svg .ink{fill:var(--ink)}
 figcaption{font-size:14px;line-height:1.45;color:var(--soft);margin-top:10px}
@@ -32,7 +32,7 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var
 .numbers{display:flex;flex-wrap:wrap;gap:8px 44px;margin:20px 0}.numbers div{font-size:15px;line-height:1.35;color:var(--soft);max-width:19ch}.numbers b{display:block;font-size:34px;line-height:1.2;color:var(--ink)}
 table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;font-weight:400;padding:5px 0;color:var(--soft)}th{width:44%}td:last-child{width:3.2em;text-align:right;color:var(--ink)}
 .bar{height:12px;border-radius:0 4px 4px 0;background:var(--known)}
-@media(max-width:960px){.page{grid-template-columns:minmax(0,1fr);gap:40px}nav{position:static;max-height:none;border-block:1px solid var(--line);padding:18px 0}nav a{padding:10px 0}}
+@media(max-width:960px){.page{grid-template-columns:minmax(0,1fr);gap:40px}.page nav{position:static;max-height:none;border-block:1px solid var(--line);padding:18px 0}.page nav a{padding:10px 0}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style></head><body>
 <header><!--NAV-->

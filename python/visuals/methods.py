@@ -7,8 +7,6 @@ from pathlib import Path
 
 import numpy as np
 
-import page
-
 HERE = Path(__file__).parent
 DOCS = "https://github.com/pie-tras/astro-research/blob/main/docs"
 FIND, KNOWN, INK, SOFT, FAINT, PANEL = "#ff7a52", "#5fa8e8", "#f2f1ec", "#a5a8b0", "#3a3e48", "#171920"
@@ -78,6 +76,8 @@ def curves():
 
 def write(repo):
     """methods.html beside the findings, with the findings that used each section."""
+    import page
+
     text, used = (HERE / "methods.html").read_text(), {}
     for f in sorted(repo.glob("*/finding.js")):
         d = json.loads(f.read_text().removeprefix("window.FINDING=").replace("<\\/", "</"))
