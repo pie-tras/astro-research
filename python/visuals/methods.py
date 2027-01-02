@@ -1,11 +1,14 @@
-"""The page that explains our methods to people who know no astronomy, and the links between it and the findings."""
+"""The methods page, interactive demo data, and site-wide glossary generator."""
 import csv
 import html
 import json
 import re
+import shutil
 from pathlib import Path
 
 import numpy as np
+
+import kepler
 
 HERE = Path(__file__).parent
 DOCS = "https://github.com/pie-tras/astro-research/blob/main/docs"
@@ -74,8 +77,97 @@ def curves():
     return picture(420, 168, s, "Three light curves. A passing planet: one even bump. A flare: a sudden rise and slow fade. A pair of stars: dips that repeat")
 
 
+def orbit_error_data():
+    """Real 1980-2060 distance error curves (3x formal error) for our three precovered movers."""
+    raw = json.loads((HERE / "specs/orbit-errors/roman-xmm-lss-unlisted.json").read_text())["bodies"]
+    days = 51544.5 + (np.arange(1980, 2061) - 2000) * 365.25
+    out = {}
+    for name in ("RXL0182", "RXL0158", "RXL0204"):
+        if name not in raw:
+            continue
+        b = raw[name]
+        err = (3.0 * kepler.distance_error(b["at"], b["epoch_mjd"], b["covariance"], days)).round(5).tolist()
+        out[name] = {"from": 1980, "au": err, "images": b.get("images", [])}
+    return out
+
+
+def glossary_entries():
+    """Load the single-source-of-truth glossary definitions."""
+    return json.loads((HERE / "glossary.json").read_text())
+
+
+def glossary_js_text():
+    """Compile glossary.json into the standalone glossary.js runtime (no fetch required)."""
+    entries = glossary_entries()
+    payload = json.dumps(entries, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    return (HERE / "glossary_src.js").read_text().replace("__GLOSSARY_DATA__", payload)
+
+
+def glossary_html_text():
+    """Render the searchable, category-filterable A-Z glossary.html page from glossary.json."""
+    import page
+
+    entries = glossary_entries()
+    method_titles = titles()
+    esc = html.escape
+
+    categories = []
+    for e in entries:
+        if e["category"] not in categories:
+            categories.append(e["category"])
+    cat_html = "".join(f'<button type="button" data-cat="{esc(c)}" aria-pressed="false">{esc(c)}</button>' for c in categories)
+
+    by_letter = {}
+    for e in sorted(entries, key=lambda x: x["term"].lower()):
+        ch = e["term"][0].upper()
+        by_letter.setdefault(ch, []).append(e)
+
+    az_html = "".join(
+        f'<a href="#letter-{ch}" data-letter="{ch}" aria-disabled="{"false" if ch in by_letter else "true"}"'
+        + ("" if ch in by_letter else ' tabindex="-1"')
+        + f">{ch}</a>"
+        for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    )
+
+    groups_html = []
+    for ch in sorted(by_letter):
+        cards = []
+        for e in by_letter[ch]:
+            words = [e["term"], e["category"], e["short"], e.get("detail", ""), *e.get("aliases", []), *e.get("acronyms", [])]
+            search_blob = " ".join(words).lower()
+            foot = []
+            if m := e.get("method"):
+                if m not in method_titles:
+                    raise SystemExit(f"glossary.json entry {e['id']!r} names missing method section {m!r}")
+                foot.append(f'<a href="methods.html#{esc(m)}">Interactive explanation: {esc(method_titles[m])} &rarr;</a>')
+            foot.append(f'<a href="#{esc(e["id"])}">Link to term</a>')
+            cards.append(
+                f'<article class="term-card" id="{esc(e["id"])}" data-cat="{esc(e["category"])}" data-search="{esc(search_blob)}">'
+                f'<div class="term-top"><h3>{esc(e["term"])}</h3><span class="term-cat">{esc(e["category"])}</span></div>'
+                f'<p class="term-short">{esc(e["short"])}</p>'
+                + (f'<p class="term-detail">{esc(e["detail"])}</p>' if e.get("detail") else "")
+                + f'<div class="term-foot">{"".join(foot)}</div>'
+                f"</article>"
+            )
+        groups_html.append(
+            f'<section class="letter-group" id="letter-{ch}" data-letter="{ch}" aria-label="Terms starting with {ch}">'
+            f'<h2 class="letter-head">{ch}</h2>'
+            f'<div class="term-list">{"".join(cards)}</div>'
+            f"</section>"
+        )
+
+    tpl = (HERE / "glossary.html").read_text()
+    return (
+        tpl.replace("<!--NAV-->", page.nav("", "glossary.html"))
+        .replace("COUNT", f"Showing all {len(entries)} terms")
+        .replace("<!--CATEGORIES-->", cat_html)
+        .replace("<!--AZ-->", az_html)
+        .replace("<!--ENTRIES-->", "\n".join(groups_html))
+    )
+
+
 def write(repo):
-    """methods.html beside the findings, with the findings that used each section."""
+    """Write methods.html, methods_demos.js, glossary.js, and glossary.html beside the findings."""
     import page
 
     text, used = (HERE / "methods.html").read_text(), {}
@@ -92,5 +184,24 @@ def write(repo):
         if line == "USED":
             line = f'<p class="more">Used for: {"".join(f"<span>{x}</span>" for x in used[here])}</p>' if here in used else '<p class="more">No finding on this site uses this yet.</p>'
         lines.append(line)
-    text = "\n".join(lines).replace("DOCS/", DOCS + "/").replace("MENU", menu).replace("<!--NAV-->", page.nav("", "methods.html")).replace("LENS<", lens() + "<").replace("CURVES<", curves() + "<")
-    (repo / "methods.html").write_text(text.replace("SCATTER", scatter(repo.parent / "input")) + "\n")
+    err_script = "<script>window.ORBIT_ERRORS_DEMO=" + json.dumps(orbit_error_data(), separators=(",", ":")).replace("</", "<\\/") + ";</script>"
+    text = (
+        "\n".join(lines)
+        .replace("DOCS/", DOCS + "/")
+        .replace("MENU", menu)
+        .replace("<!--NAV-->", page.nav("", "methods.html"))
+        .replace("<!--LENS-->", lens())
+        .replace("LENS<", lens() + "<")
+        .replace("CURVES<", curves() + "<")
+        .replace("<!--ORBIT_ERROR_DATA-->", err_script)
+        .replace("SCATTER", scatter(repo.parent / "input"))
+    )
+    (repo / "methods.html").write_text(text + "\n")
+    shutil.copy(HERE / "methods_demos.js", repo / "methods_demos.js")
+
+    g_js = glossary_js_text()
+    src_gloss = HERE / "glossary.js"
+    if not src_gloss.exists() or src_gloss.read_text() != g_js:
+        src_gloss.write_text(g_js)
+    (repo / "glossary.js").write_text(g_js)
+    (repo / "glossary.html").write_text(glossary_html_text())
