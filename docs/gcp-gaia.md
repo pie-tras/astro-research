@@ -113,14 +113,14 @@ gcloud storage buckets add-iam-policy-binding $B --member=$SA --role=roles/stora
 # 2. The disk moves to a machine without a GPU (~$0.30/h, a few hours)
 scripts/gcp_gaia_run.sh delete --name gaia-gpu --zone europe-west4-c        # Keeps the disk
 scripts/gcp_gaia_run.sh create --mode full --progress --name gaia-gpu --zone europe-west4-c --machine e2-standard-8 --threads 8 \
-    --on-demand --disk-type pd-balanced --gcs-bucket $B/gaia-dr4 --sync-hours 0 --max-hours 24
+    --on-demand --disk-type pd-balanced --gcs-bucket $B/gaia-dr4 --sync-hours 0 --max-hours 72
 
 # 3. When the page says "Finished": look at the sizes, then copy home only the small files
 gcloud storage ls -l "$B/gaia-dr4/*.tar" "$B/gaia-dr4/*.csv"
 gcloud storage cp "$B/gaia-dr4/run-*.tar" $B/gaia-dr4/bright-stars.csv data/
 
 # 4. Delete the disk. This refuses unless the machine recorded a complete upload
-scripts/gcp_gaia_run.sh start --name gaia-gpu --zone europe-west4-c
+scripts/gcp_gaia_run.sh start --name gaia-gpu --zone europe-west4-c          # More than 72 hours later, add --extend-hours 4
 scripts/gcp_gaia_run.sh status --name gaia-gpu --zone europe-west4-c         # Look for UPLOAD_STATUS=ok and all files done
 scripts/gcp_gaia_run.sh delete --delete-disk --name gaia-gpu --zone europe-west4-c
 
