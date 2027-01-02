@@ -1,73 +1,2297 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<title>Findings</title>
-<meta name="description" content="What our searches of public telescope data turned up, with the real images, maps and how each was found.">
-<meta name="viewport" content="width=device-width">
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Findings — Public Telescope Archive Searches</title>
+<meta name="description" content="Open-source searches of public telescope archives for distant solar-system bodies, variable stars, and other overlooked objects, with real images, interactive maps, and full provenance.">
+<meta name="theme-color" content="#0c0d10">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="canonical" href="https://pie-tras.github.io/astro-research/findings/visuals/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="astro-research">
+<meta property="og:title" content="Findings — Public Telescope Archive Searches">
+<meta property="og:description" content="Real telescope images, interactive sky and solar-system maps, and step-by-step search records from public archives.">
+<meta property="og:url" content="https://pie-tras.github.io/astro-research/findings/visuals/">
+<meta property="og:image" content="<!--OG_IMAGE-->">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Findings — Public Telescope Archive Searches">
+<meta name="twitter:description" content="Real telescope images, interactive sky and solar-system maps, and step-by-step search records from public archives.">
+<meta name="twitter:image" content="<!--OG_IMAGE-->">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="site.css">
 <style>
-:root{color-scheme:dark;--bg:#0c0d10;--ink:#f2f1ec;--soft:#a5a8b0;--line:#3a3e48;--find:#ff7a52;--known:#5fa8e8}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif}
-header,main,footer{max-width:1240px;margin:auto;padding:0 20px}
-header{padding-top:40px;padding-bottom:28px}
-h1{font-size:clamp(36px,5vw,52px);line-height:1.05;margin:0 0 12px}
-h2{font-size:28px;line-height:1.15;margin:0 0 10px;text-wrap:balance}
-p{max-width:62ch;margin:0 0 14px;color:var(--soft)}
-a{color:var(--known)}h2 a{color:var(--ink);text-decoration-color:var(--find);text-underline-offset:5px}
-a:focus-visible{outline:3px solid var(--known);outline-offset:3px}
-article{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:36px;align-items:center;padding:32px 0;border-top:1px solid var(--line)}
-img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:top;border-radius:6px;background:#000}
-.links{display:flex;flex-wrap:wrap;gap:4px 24px;color:var(--ink)}
-#tools{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:end;padding-bottom:24px}#tools[hidden]{display:none}
-#tools label,#kinds{font-size:14px;color:var(--soft);border:0;margin:0;padding:0}#kinds legend{padding:0;margin-bottom:4px}#tools label>*{display:block;margin-top:4px}
-#kinds div{display:flex;flex-wrap:wrap;gap:8px}
-button,select,input{font:inherit;font-size:16px;color:var(--ink);background:#171920;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px}button{cursor:pointer}
-input{width:min(280px,86vw)}input::placeholder{color:var(--soft)}
-button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--known);outline-offset:2px}
-.new{font-size:15px}.new b{color:var(--ink);font-weight:500}
-.hits{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:10px}.hits:empty{display:none}
-article[hidden]{display:none}#none{padding:24px 0 48px}
-footer{padding-top:24px;padding-bottom:56px;border-top:1px solid var(--line)}
-@media(max-width:760px){article{grid-template-columns:1fr;gap:18px}}
-</style></head><body>
-<header><!--NAV--><h1>Findings</h1><p>What our searches of public telescope data turned up. Each page has the real images, maps that turn, and the steps from raw data to result.</p><p>New to this? <a href="methods.html">How we search</a> explains every step without jargon.</p></header>
-<main>
-<div id="tools" hidden>
-<fieldset id="kinds"><legend>Show</legend><div><button data-tag="" aria-pressed="true">All</button><button data-tag="bodies" aria-pressed="false">Distant bodies</button><button data-tag="stars" aria-pressed="false">Variable stars</button><button data-tag="orbits" aria-pressed="false">With orbits</button><button data-tag="skydex" aria-pressed="false">On Skydex</button></div></fieldset>
-<label>Sort by<select id="sort"><option value="updated">Latest update</option><option value="added">Newest finding</option><option value="oldest">Oldest finding</option><option value="count">Most objects</option></select></label>
-<label>Find an object or a word<input id="find" type="search" placeholder="RXL0182"></label>
-</div>
-<div id="list">
-CARDS
-</div>
-<p id="none" role="status" hidden>No finding matches. <button id="reset">Show all</button></p>
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.55 var(--font);
+  overflow-x: clip;
+}
+
+.wrap {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.page-head {
+  padding-top: 24px;
+  padding-bottom: 24px;
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--find);
+}
+
+.page-head h1 {
+  font-size: clamp(36px, 5vw, 54px);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  margin: 0 0 12px;
+}
+
+.hero-lead {
+  max-width: 66ch;
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--body);
+}
+
+.start-here {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-top: 20px;
+}
+
+.start-kicker {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-right: 4px;
+}
+
+.start-link {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-height: 44px;
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.start-link:hover {
+  border-color: var(--known);
+  background: var(--panel-hover);
+}
+
+.start-link strong {
+  color: var(--known);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.start-link span {
+  font-size: 13px;
+  color: var(--soft);
+}
+
+/* All-Sky Overview Map */
+.sky-panel {
+  margin: 8px 0 28px;
+  padding: 18px 20px 16px;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.sky-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 20px;
+  margin-bottom: 12px;
+}
+
+.sky-head h2 {
+  font-size: 19px;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.sky-status {
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.sky-desc {
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: var(--soft);
+  max-width: 78ch;
+}
+
+.sky-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2.05 / 1;
+  min-height: 220px;
+  max-height: 490px;
+  user-select: none;
+}
+
+#sky-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.sky-hits {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sky-hit {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.sky-hit:focus-visible {
+  outline: 3px solid var(--known);
+  outline-offset: 0;
+  background: rgba(95, 168, 232, 0.14);
+}
+
+.sky-tip {
+  position: absolute;
+  z-index: 20;
+  pointer-events: none;
+  max-width: min(300px, calc(100% - 16px));
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: rgba(14, 16, 22, 0.96);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.sky-tip[hidden] {
+  display: none;
+}
+
+.sky-tip-title {
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
+.sky-tip-meta {
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.sky-tip-hint {
+  margin-top: 5px;
+  color: var(--known);
+  font-size: 12px;
+}
+
+.sky-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.legend-band {
+  width: 18px;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(160, 190, 238, 0.14), rgba(185, 208, 245, 0.42), rgba(160, 190, 238, 0.14));
+  border: 1px solid rgba(185, 208, 245, 0.25);
+}
+
+.legend-ecliptic {
+  width: 18px;
+  height: 0;
+  border-top: 2px dashed rgba(233, 185, 90, 0.72);
+}
+
+.legend-dim {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.3;
+  border: 1px solid var(--soft);
+}
+
+.legend-note {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Cluster Drawer */
+.sky-drawer {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+}
+
+.sky-drawer[hidden] {
+  display: none;
+}
+
+.sky-drawer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-bottom: 10px;
+}
+
+.sky-drawer-head h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.sky-drawer-sub {
+  font-size: 13px;
+  color: var(--soft);
+  margin: 2px 0 0;
+}
+
+.sky-drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sky-drawer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.sky-drawer-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+}
+
+.sky-drawer-item.is-dim {
+  opacity: 0.5;
+}
+
+.sky-drawer-item-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.sky-drawer-item a {
+  color: var(--ink);
+  font-weight: 500;
+  line-height: 1.35;
+  text-decoration-color: var(--find);
+  text-underline-offset: 4px;
+  padding: 4px 0;
+}
+
+.sky-drawer-item a:hover {
+  color: var(--find);
+}
+
+.sky-drawer-item-meta {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--soft);
+}
+
+/* Controls & Facets */
+.controls-panel {
+  padding: 18px 20px;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin-bottom: 18px;
+}
+
+.controls-panel[hidden] {
+  display: none;
+}
+
+.controls-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+  align-items: end;
+}
+
+.control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.control-search {
+  flex: 1 1 280px;
+}
+
+.control-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--soft);
+}
+
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 44px 0 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+
+.search-field input::placeholder {
+  color: var(--muted);
+}
+
+.search-field input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search-clear {
+  position: absolute;
+  right: 2px;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--soft);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.search-clear:hover {
+  color: var(--ink);
+  background: var(--panel-hover);
+}
+
+.search-clear[hidden] {
+  display: none;
+}
+
+.control-select {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.view-toggle {
+  display: inline-flex;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.view-toggle button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--soft);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.view-toggle button + button {
+  border-left: 1px solid var(--line);
+}
+
+.view-toggle button:hover {
+  color: var(--ink);
+  background: var(--panel-hover);
+}
+
+.view-toggle button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.facets-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.facet-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.facet-group legend {
+  float: left;
+  min-width: 96px;
+  padding: 0;
+  margin-right: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.facet-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1 1 240px;
+}
+
+/* Results status bar */
+.results-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 0 0 16px;
+}
+
+#summary-line {
+  margin: 0;
+  font-size: 15px;
+  color: var(--soft);
+}
+
+#summary-line strong {
+  color: var(--ink);
+}
+
+.results-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.region-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 122, 82, 0.45);
+  background: var(--find-soft);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.region-pill[hidden] {
+  display: none;
+}
+
+.region-pill button {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px;
+  min-width: 28px;
+  min-height: 28px;
+}
+
+/* Card Grid */
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
+  gap: 20px;
+}
+
+.cards-grid[hidden] {
+  display: none;
+}
+
+.finding-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.card-media {
+  position: relative;
+  display: block;
+  background: #000;
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.card-media img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: top;
+  background: #000;
+}
+
+.card-count {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(12, 13, 16, 0.86);
+  border: 1px solid rgba(242, 241, 236, 0.18);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  backdrop-filter: blur(4px);
+}
+
+.card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 16px 18px 16px;
+}
+
+.card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.finding-card h3 {
+  font-size: 20px;
+  line-height: 1.24;
+  margin: 0 0 6px;
+  text-wrap: balance;
+}
+
+.finding-card h3 a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.finding-card h3 a:hover {
+  color: var(--find);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.card-loc {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.card-summary {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card-hits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.card-hits:empty {
+  display: none;
+}
+
+.hit-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 2px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 122, 82, 0.4);
+  background: var(--find-soft);
+  color: #ffd0c1;
+  font-family: var(--mono);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.hit-link:hover {
+  background: var(--find);
+  color: var(--bg);
+}
+
+.hit-more {
+  font-size: 12px;
+  color: var(--soft);
+}
+
+.card-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.card-ext {
+  color: var(--known);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.card-ext:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Compact Table View */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.table-wrap[hidden] {
+  display: none;
+}
+
+.findings-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  min-width: 640px;
+}
+
+.findings-table th {
+  text-align: left;
+  padding: 12px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.findings-table td {
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+  color: var(--soft);
+}
+
+.findings-table tbody tr:first-child td {
+  border-top: 0;
+}
+
+.findings-table tbody tr:hover {
+  background: var(--panel-hover);
+}
+
+.findings-table .col-num {
+  text-align: right;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.findings-table .col-date {
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.table-title {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.table-title:hover {
+  color: var(--find);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.table-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.table-topic {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  color: var(--body);
+}
+
+.table-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.table-mob-meta {
+  display: none;
+}
+
+/* Pagination & Empty state */
+.pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin: 28px 0 8px;
+}
+
+.pager[hidden] {
+  display: none;
+}
+
+.empty-state {
+  padding: 40px 24px;
+  text-align: center;
+  background: var(--bg-elev);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+}
+
+.empty-state[hidden] {
+  display: none;
+}
+
+.empty-state h3 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+
+.empty-state p {
+  margin: 0 auto 18px;
+  max-width: 52ch;
+  color: var(--soft);
+}
+
+@media (max-width: 720px) {
+  .page-head {
+    padding-top: 16px;
+    padding-bottom: 18px;
+  }
+
+  .sky-panel,
+  .controls-panel {
+    padding: 14px;
+  }
+
+  .sky-stage {
+    aspect-ratio: 1.75 / 1;
+    min-height: 200px;
+  }
+
+  .legend-note {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+
+  .facet-group legend {
+    float: none;
+    min-width: 0;
+    width: 100%;
+    margin-bottom: 2px;
+  }
+
+  .control-select,
+  .view-toggle {
+    width: 100%;
+  }
+
+  .view-toggle button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .control-group {
+    flex: 1 1 100%;
+  }
+
+  .sky-drawer-item-meta {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .findings-table {
+    min-width: 0;
+  }
+
+  .findings-table th,
+  .findings-table td {
+    padding: 10px;
+  }
+
+  .findings-table .col-hide-sm {
+    display: none;
+  }
+
+  .table-mob-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 8px;
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--soft);
+  }
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to findings</a>
+<header class="wrap page-head">
+<!--NAV-->
+<p class="eyebrow">Public archive searches</p>
+<h1>Findings</h1>
+<p class="hero-lead">Open-source searches of public telescope archives for distant solar-system bodies, variable stars, and other overlooked objects. Every page pairs the real telescope images with interactive sky and solar-system maps and each step from raw data to result.</p>
+<!--START_LINKS-->
+<!--STATS-->
+</header>
+
+<main id="main" class="wrap">
+<section id="sky-section" class="sky-panel" aria-label="Sky overview" hidden>
+  <div class="sky-head">
+    <h2 id="sky-heading">Sky overview</h2>
+    <span id="sky-status" class="sky-status mono"></span>
+  </div>
+  <p class="sky-desc">The whole sky unrolled like a world map (east left, north up, RA 0h–24h centered at 0h). Circle size shows object count; overlapping fields group into numbered markers you can click or select with the keyboard.</p>
+  <div id="sky-stage" class="sky-stage">
+    <canvas id="sky-canvas" aria-hidden="true"></canvas>
+    <div id="sky-hits" class="sky-hits" role="group" aria-label="Findings plotted on the all-sky map"></div>
+    <div id="sky-tip" class="sky-tip" aria-hidden="true" hidden></div>
+  </div>
+  <div id="sky-drawer" class="sky-drawer" hidden></div>
+  <div id="sky-legend" class="sky-legend" aria-label="Sky map legend"></div>
+</section>
+
+<section id="catalog" aria-label="Browse findings">
+  <h2 id="catalog-heading" class="visually-hidden">Browse findings</h2>
+  <div id="tools" class="controls-panel" hidden>
+    <div class="controls-top">
+      <div class="control-group control-search">
+        <label class="control-label" for="find">Search titles, fields, constellations, or object names</label>
+        <div class="search-field">
+          <input id="find" type="search" placeholder="Try RXL0182, Dorado, XMM-LSS, eclipsing…" autocomplete="off">
+          <button id="clear-find" type="button" class="search-clear" aria-label="Clear search" hidden>×</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <label class="control-label" for="sort">Sort by</label>
+        <select id="sort" class="control-select">
+          <option value="updated">Latest update</option>
+          <option value="added">Newest finding</option>
+          <option value="oldest">Oldest finding</option>
+          <option value="count">Most objects</option>
+          <option value="title">Title A–Z</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <span class="control-label" id="view-label">View</span>
+        <div class="view-toggle" role="group" aria-label="View mode">
+          <button type="button" data-view="grid" aria-pressed="true"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="1.5" width="5" height="5" rx="1"/><rect x="9.5" y="1.5" width="5" height="5" rx="1"/><rect x="1.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/></svg>Grid</button>
+          <button type="button" data-view="table" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><line x1="1.5" y1="3.5" x2="14.5" y2="3.5"/><line x1="1.5" y1="8" x2="14.5" y2="8"/><line x1="1.5" y1="12.5" x2="14.5" y2="12.5"/></svg>Table</button>
+        </div>
+      </div>
+    </div>
+    <div id="facets" class="facets-wrap"></div>
+  </div>
+
+  <div class="results-bar">
+    <p id="summary-line" role="status" aria-live="polite"></p>
+    <div class="results-actions">
+      <span id="region-pill" class="region-pill" hidden><span id="region-pill-text"></span><button id="clear-region" type="button" aria-label="Clear sky region filter">×</button></span>
+      <button id="reset-bar" type="button" class="btn btn-ghost" hidden>Clear filters</button>
+    </div>
+  </div>
+
+  <div id="list" class="cards-grid">
+<!--CARDS-->
+  </div>
+  <div id="table-wrap" class="table-wrap" hidden></div>
+  <div id="pager" class="pager" hidden>
+    <button id="more" type="button" class="btn"></button>
+  </div>
+  <div id="none" class="empty-state" role="status" hidden>
+    <h3>No findings match these filters</h3>
+    <p id="none-detail">Try clearing a filter or broadening your search term.</p>
+    <button id="reset" type="button" class="btn btn-primary">Reset all filters</button>
+  </div>
+</section>
 </main>
-<footer><p>These are candidates unless a page says otherwise. <a href="https://github.com/pie-tras/astro-research/tree/main/findings">All candidates, ranked</a> and the code are on GitHub.</p></footer>
+
+<footer class="wrap site-footer">
+  <div class="site-footer-grid">
+    <div>
+      <h2>Candidates, not discoveries</h2>
+      <p>Unless a page marks an object as already known, everything here is a candidate until independent observations confirm it. Each page records how it was checked and what could still explain it.</p>
+    </div>
+    <div>
+      <h2>Open data &amp; code</h2>
+      <p>Browse <a href="https://github.com/pie-tras/astro-research/tree/main/findings">all candidates, ranked</a> and inspect the search code in the <a href="https://github.com/pie-tras/astro-research">astro-research repository</a>. Every finding is built from public telescope archives.</p>
+    </div>
+    <div>
+      <h2>Sky map credits</h2>
+      <p>Background stars and constellation lines on the all-sky map come from <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a> by Olaf Frohn (BSD 3-Clause license).</p>
+    </div>
+  </div>
+</footer>
+
+<script id="findings-data" type="application/json"><!--DATA--></script>
+<script src="sky.js"></script>
 <script>
 {
-const $ = id => document.getElementById(id), cards = [...document.querySelectorAll('article')], buttons = [...document.querySelectorAll('#kinds button')];
-let tag = '';
-function apply() {
-  const by = $('sort').value, word = $('find').value.trim().toLowerCase();
-  const order = { updated: (a, b) => b.updated.localeCompare(a.updated), added: (a, b) => b.added.localeCompare(a.added), oldest: (a, b) => a.added.localeCompare(b.added), count: (a, b) => b.count - a.count }[by];
-  $('list').append(...cards.sort((a, b) => order(a.dataset, b.dataset)));
-  for (const c of cards) {
-    const names = word ? c.dataset.names.split('|').filter(n => n.toLowerCase().includes(word)) : [], page = c.querySelector('h2 a').getAttribute('href');
-    c.hidden = !((!tag || c.dataset.tags.split(' ').includes(tag)) && (!word || names.length || c.querySelector('div').textContent.toLowerCase().includes(word)));
-    // Straight to the object that was asked for, unless there are too many.
-    c.querySelector('.hits').replaceChildren(...names.length > 8 ? [`${names.length} objects match`] : names.map(n => { const a = document.createElement('a'); a.textContent = n; a.href = `${page}#${encodeURIComponent(n)}`; return a; }));
-  }
-  $('none').hidden = cards.some(c => !c.hidden);
-  for (const b of buttons) b.setAttribute('aria-pressed', b.dataset.tag === tag);
+const $ = id => document.getElementById(id);
+const RAW = JSON.parse($('findings-data').textContent || '[]');
+const SKY = window.SKY || { stars: [], constellations: [] };
+const PAGE_SIZE = 24;
+
+const TOPIC_LABELS = {
+  'distant-bodies': 'Distant bodies',
+  'variable-stars': 'Variable stars',
+  microlensing: 'Microlensing',
+  transients: 'Brief events',
+  radio: 'Radio sources',
+};
+
+const TOPIC_COLORS = {
+  'distant-bodies': '#ff7a52',
+  'variable-stars': '#5fa8e8',
+  microlensing: '#e9b95a',
+  transients: '#b68df5',
+  radio: '#4ec5c1',
+};
+
+const FALLBACK_PALETTE = ['#63ca8f', '#f08bb8', '#7dd3fc', '#f59e0b', '#a3e635'];
+
+const SOURCE_LABELS = {
+  roman: 'Roman',
+  gaia: 'Gaia',
+  decam: 'DECam',
+  rubin: 'Rubin',
+  lsst: 'Rubin',
+  ztf: 'ZTF',
+  jwst: 'JWST',
+  hubble: 'Hubble',
+  hst: 'Hubble',
+  ogle: 'OGLE',
+  tess: 'TESS',
+  wise: 'WISE',
+  neowise: 'NEOWISE',
+  chandra: 'Chandra',
+  vla: 'VLA',
+  alma: 'ALMA',
+  meerkat: 'MeerKAT',
+  panstarrs: 'Pan-STARRS',
+  'pan-starrs': 'Pan-STARRS',
+};
+
+const STATUS_DEFS = [
+  { id: 'skydex', label: 'On Skydex', test: f => f.skydex },
+  { id: 'orbits', label: 'With orbits', test: f => f.orbits > 0 },
+  { id: 'known', label: 'Known benchmark objects', test: f => f.known },
+];
+
+const topicLabel = slug => TOPIC_LABELS[slug] || slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+const sourceLabel = slug => {
+  const low = String(slug || '').toLowerCase();
+  if (SOURCE_LABELS[low]) return SOURCE_LABELS[low];
+  return low.length <= 4 ? low.toUpperCase() : low.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+};
+const topicColor = slug => {
+  if (TOPIC_COLORS[slug]) return TOPIC_COLORS[slug];
+  let h = 0;
+  for (let i = 0; i < slug.length; i++) h = (h * 31 + slug.charCodeAt(i)) | 0;
+  return FALLBACK_PALETTE[Math.abs(h) % FALLBACK_PALETTE.length];
+};
+const fmtNum = n => Number(n).toLocaleString('en-US');
+
+// Precompute search index once so filtering stays fast at 500+ findings / 20,000+ objects.
+const FINDINGS = RAW.map(f => {
+  const sources = Array.isArray(f.sources) ? f.sources : [];
+  const names = Array.isArray(f.names) ? f.names : [];
+  const loc = [f.field, f.place].filter(Boolean).join(' · ');
+  const tLabel = topicLabel(f.topic);
+  const sLabels = sources.map(sourceLabel);
+  return {
+    ...f,
+    sources,
+    names,
+    _loc: loc,
+    _topicLabel: tLabel,
+    _topicColor: topicColor(f.topic),
+    _sourceLabels: sLabels,
+    _hay: [f.title, f.summary, f.field, f.place, f.topic, tLabel, ...sources, ...sLabels].join(' ').toLowerCase(),
+    _namesLow: names.map(n => n.toLowerCase()),
+  };
+});
+
+const ALL_TOPICS = (() => {
+  const counts = new Map();
+  for (const f of FINDINGS) counts.set(f.topic, (counts.get(f.topic) || 0) + 1);
+  return [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a) || topicLabel(a).localeCompare(topicLabel(b)));
+})();
+
+const ALL_SOURCES = (() => {
+  const counts = new Map();
+  for (const f of FINDINGS) for (const s of f.sources) counts.set(s, (counts.get(s) || 0) + 1);
+  return [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a) || sourceLabel(a).localeCompare(sourceLabel(b)));
+})();
+
+const ACTIVE_STATUS_DEFS = STATUS_DEFS.filter(def => FINDINGS.some(def.test));
+
+const state = {
+  topic: '',
+  source: '',
+  status: '',
+  q: '',
+  sort: 'updated',
+  view: 'grid',
+  page: 1,
+  regionIds: null,
+  regionLabel: '',
+};
+
+const VALID_SORTS = new Set(['updated', 'added', 'oldest', 'count', 'title']);
+const VALID_VIEWS = new Set(['grid', 'table']);
+
+function readUrlState() {
+  try {
+    const p = new URLSearchParams(window.location.search);
+    const topic = p.get('topic') || '';
+    const source = p.get('source') || '';
+    const status = p.get('status') || '';
+    const q = p.get('q') || '';
+    const sort = p.get('sort') || 'updated';
+    const view = p.get('view') || 'grid';
+    if (topic && ALL_TOPICS.includes(topic)) state.topic = topic;
+    if (source && ALL_SOURCES.includes(source)) state.source = source;
+    if (status && ACTIVE_STATUS_DEFS.some(d => d.id === status)) state.status = status;
+    if (q) state.q = q;
+    if (VALID_SORTS.has(sort)) state.sort = sort;
+    if (VALID_VIEWS.has(view)) state.view = view;
+  } catch (_) {}
 }
-for (const b of buttons) b.onclick = () => { tag = b.dataset.tag; apply(); };
-$('sort').onchange = apply; $('find').oninput = apply;
-$('reset').onclick = () => { tag = ''; $('find').value = ''; apply(); };
-// The browser may have kept the choices from before a reload.
-$('tools').hidden = false; apply();
+
+function writeUrlState() {
+  try {
+    const p = new URLSearchParams();
+    if (state.topic) p.set('topic', state.topic);
+    if (state.source) p.set('source', state.source);
+    if (state.status) p.set('status', state.status);
+    if (state.q.trim()) p.set('q', state.q.trim());
+    if (state.sort !== 'updated') p.set('sort', state.sort);
+    if (state.view !== 'grid') p.set('view', state.view);
+    const qs = p.toString();
+    const next = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
+    window.history.replaceState(null, '', next);
+  } catch (_) {}
+}
+
+function matchSearch(f, rawQuery) {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return { ok: true, hits: [] };
+  const hits = [];
+  for (let i = 0; i < f._namesLow.length; i++) {
+    if (f._namesLow[i].includes(q)) hits.push(f.names[i]);
+  }
+  if (hits.length || f._hay.includes(q)) return { ok: true, hits };
+  const parts = q.split(/\s+/).filter(Boolean);
+  if (parts.length > 1) {
+    const allOk = parts.every(part => f._hay.includes(part) || f._namesLow.some(n => n.includes(part)));
+    if (allOk) {
+      const partHits = [];
+      for (let i = 0; i < f._namesLow.length; i++) {
+        if (parts.some(part => f._namesLow[i].includes(part))) partHits.push(f.names[i]);
+      }
+      return { ok: true, hits: partHits };
+    }
+  }
+  return { ok: false, hits: [] };
+}
+
+function matchesFacets(f, ignore = '') {
+  if (ignore !== 'topic' && state.topic && f.topic !== state.topic) return false;
+  if (ignore !== 'source' && state.source && !f.sources.includes(state.source)) return false;
+  if (ignore !== 'status' && state.status) {
+    const def = STATUS_DEFS.find(d => d.id === state.status);
+    if (def && !def.test(f)) return false;
+  }
+  if (ignore !== 'region' && state.regionIds && !state.regionIds.has(f.id)) return false;
+  return true;
+}
+
+const COMPARATORS = {
+  updated: (a, b) => b.updated.localeCompare(a.updated) || Number(b.skydex) - Number(a.skydex) || b.count - a.count || b.added.localeCompare(a.added) || a.id.localeCompare(b.id),
+  added: (a, b) => b.added.localeCompare(a.added) || b.updated.localeCompare(a.updated) || a.id.localeCompare(b.id),
+  oldest: (a, b) => a.added.localeCompare(b.added) || a.id.localeCompare(b.id),
+  count: (a, b) => b.count - a.count || b.updated.localeCompare(a.updated),
+  title: (a, b) => a.title.localeCompare(b.title),
+};
+
+// Build dynamic facet UI once; update counts and pressed states on every filter change.
+const facetButtons = [];
+
+function buildFacets() {
+  const host = $('facets');
+  host.replaceChildren();
+  facetButtons.length = 0;
+
+  function addGroup(key, title, options) {
+    const fs = document.createElement('fieldset');
+    fs.className = 'facet-group';
+    const lg = document.createElement('legend');
+    lg.textContent = title;
+    const row = document.createElement('div');
+    row.className = 'facet-chips';
+    for (const opt of options) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip';
+      btn.dataset.facet = key;
+      btn.dataset.val = opt.val;
+      btn.setAttribute('aria-pressed', 'false');
+      if (opt.color) {
+        const dot = document.createElement('span');
+        dot.className = 'chip-dot';
+        dot.style.background = opt.color;
+        dot.setAttribute('aria-hidden', 'true');
+        btn.append(dot);
+      }
+      const lbl = document.createElement('span');
+      lbl.textContent = opt.label;
+      const cnt = document.createElement('span');
+      cnt.className = 'chip-count';
+      cnt.textContent = '0';
+      btn.append(lbl, cnt);
+      btn.onclick = () => {
+        state[key] = state[key] === opt.val ? '' : opt.val;
+        state.page = 1;
+        update();
+      };
+      row.append(btn);
+      facetButtons.push({ key, val: opt.val, btn, cnt });
+    }
+    fs.append(lg, row);
+    host.append(fs);
+  }
+
+  if (ALL_TOPICS.length) {
+    addGroup('topic', 'Topic', [
+      { val: '', label: 'All' },
+      ...ALL_TOPICS.map(t => ({ val: t, label: topicLabel(t), color: topicColor(t) })),
+    ]);
+  }
+  if (ALL_SOURCES.length) {
+    addGroup('source', 'Telescope', [
+      { val: '', label: 'All' },
+      ...ALL_SOURCES.map(s => ({ val: s, label: sourceLabel(s) })),
+    ]);
+  }
+  if (ACTIVE_STATUS_DEFS.length) {
+    addGroup('status', 'Status', [
+      { val: '', label: 'All' },
+      ...ACTIVE_STATUS_DEFS.map(d => ({ val: d.id, label: d.label })),
+    ]);
+  }
+}
+
+function makeEl(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function renderHitLinks(hits, href) {
+  const box = makeEl('div', 'card-hits');
+  if (!hits.length) return box;
+  const shown = hits.slice(0, 6);
+  for (const name of shown) {
+    const a = makeEl('a', 'hit-link', name);
+    a.href = `${href}#${encodeURIComponent(name)}`;
+    box.append(a);
+  }
+  if (hits.length > shown.length) {
+    const rem = hits.length - shown.length;
+    const more = makeEl('a', 'hit-more', `+${fmtNum(rem)} more matching object${rem === 1 ? '' : 's'}`);
+    more.href = href;
+    box.append(more);
+  }
+  return box;
+}
+
+function makeBadge(text, kind, dotColor) {
+  const b = makeEl('span', `badge badge-${kind}`);
+  if (dotColor) {
+    const d = makeEl('span', 'chip-dot');
+    d.style.background = dotColor;
+    d.setAttribute('aria-hidden', 'true');
+    b.append(d);
+  }
+  b.append(document.createTextNode(text));
+  return b;
+}
+
+function renderCard(f, hits) {
+  const href = `${f.id}/index.html`;
+  const art = makeEl('article', 'card finding-card');
+
+  const media = makeEl('a', 'card-media');
+  media.href = href;
+  media.tabIndex = -1;
+  media.setAttribute('aria-hidden', 'true');
+  const img = document.createElement('img');
+  img.src = `${f.id}/${f.img}`;
+  img.alt = '';
+  img.loading = 'lazy';
+  const cnt = makeEl('span', 'card-count mono', `${fmtNum(f.count)} object${f.count === 1 ? '' : 's'}`);
+  media.append(img, cnt);
+
+  const body = makeEl('div', 'card-body');
+  const meta = makeEl('div', 'card-meta');
+  meta.append(makeBadge(f._topicLabel, 'neutral', f._topicColor));
+  if (f.skydex) meta.append(makeBadge('On Skydex', 'ok'));
+  if (f.orbits > 0) meta.append(makeBadge(`${fmtNum(f.orbits)} orbit${f.orbits === 1 ? '' : 's'}`, 'find'));
+  if (f.known) meta.append(makeBadge('Known benchmark', 'known'));
+  for (const s of f._sourceLabels) meta.append(makeBadge(s, 'neutral'));
+  body.append(meta);
+
+  const h3 = document.createElement('h3');
+  const a = makeEl('a', '', f.title);
+  a.href = href;
+  h3.append(a);
+  body.append(h3);
+
+  if (f._loc) body.append(makeEl('p', 'card-loc', f._loc));
+  body.append(makeEl('p', 'card-summary', f.summary));
+  if (hits.length) body.append(renderHitLinks(hits, href));
+
+  const foot = makeEl('div', 'card-foot');
+  foot.append(makeEl('span', 'card-date', `Updated ${f.updated_short}`));
+  if (f.links && f.links.length) {
+    const first = f.links[0];
+    const ext = makeEl('a', 'card-ext', first.t);
+    ext.href = first.u;
+    foot.append(ext);
+  }
+  body.append(foot);
+  art.append(media, body);
+  return art;
+}
+
+function renderTable(slice, hitMap) {
+  const wrap = $('table-wrap');
+  const table = makeEl('table', 'findings-table');
+  const thead = document.createElement('thead');
+  const hr = document.createElement('tr');
+  const cols = [
+    { label: 'Finding', cls: '' },
+    { label: 'Topic', cls: 'col-hide-sm' },
+    ...(ALL_SOURCES.length ? [{ label: 'Telescope', cls: 'col-hide-sm' }] : []),
+    { label: 'Objects', cls: 'col-num' },
+    { label: 'Status', cls: 'col-hide-sm' },
+    { label: 'Updated', cls: 'col-date' },
+  ];
+  for (const c of cols) {
+    const th = makeEl('th', c.cls, c.label);
+    th.scope = 'col';
+    hr.append(th);
+  }
+  thead.append(hr);
+
+  const tbody = document.createElement('tbody');
+  for (const f of slice) {
+    const href = `${f.id}/index.html`;
+    const tr = document.createElement('tr');
+
+    const tdTitle = document.createElement('td');
+    const a = makeEl('a', 'table-title', f.title);
+    a.href = href;
+    tdTitle.append(a);
+    if (f._loc) tdTitle.append(makeEl('div', 'table-sub', f._loc));
+    const mobMeta = makeEl('div', 'table-mob-meta');
+    mobMeta.append(makeBadge(f._topicLabel, 'neutral', f._topicColor));
+    if (f.skydex) mobMeta.append(makeBadge('Skydex', 'ok'));
+    if (f.orbits > 0) mobMeta.append(makeBadge('Orbits', 'find'));
+    if (f.known) mobMeta.append(makeBadge('Known', 'known'));
+    for (const s of f._sourceLabels) mobMeta.append(makeBadge(s, 'neutral'));
+    tdTitle.append(mobMeta);
+    const hits = hitMap.get(f.id) || [];
+    if (hits.length) tdTitle.append(renderHitLinks(hits, href));
+    tr.append(tdTitle);
+
+    const tdTopic = makeEl('td', 'col-hide-sm');
+    const topicSpan = makeEl('span', 'table-topic');
+    const dot = makeEl('span', 'chip-dot');
+    dot.style.background = f._topicColor;
+    dot.setAttribute('aria-hidden', 'true');
+    topicSpan.append(dot, document.createTextNode(f._topicLabel));
+    tdTopic.append(topicSpan);
+    tr.append(tdTopic);
+
+    if (ALL_SOURCES.length) {
+      const tdSrc = makeEl('td', 'col-hide-sm');
+      tdSrc.textContent = f._sourceLabels.length ? f._sourceLabels.join(', ') : '—';
+      tr.append(tdSrc);
+    }
+
+    const tdObj = makeEl('td', 'col-num mono');
+    tdObj.append(document.createTextNode(fmtNum(f.count)));
+    if (f.orbits > 0) tdObj.append(makeEl('div', 'table-sub', `${fmtNum(f.orbits)} orbit${f.orbits === 1 ? '' : 's'}`));
+    tr.append(tdObj);
+
+    const tdStatus = makeEl('td', 'col-hide-sm');
+    const bwrap = makeEl('div', 'table-badges');
+    if (f.skydex) bwrap.append(makeBadge('Skydex', 'ok'));
+    if (f.orbits > 0) bwrap.append(makeBadge('Orbits', 'find'));
+    if (f.known) bwrap.append(makeBadge('Known', 'known'));
+    if (!bwrap.childNodes.length) bwrap.append(makeEl('span', '', 'Candidate'));
+    tdStatus.append(bwrap);
+    tr.append(tdStatus);
+
+    const tdDate = makeEl('td', 'col-date mono', f.updated_short);
+    tr.append(tdDate);
+    tbody.append(tr);
+  }
+
+  table.append(thead, tbody);
+  wrap.replaceChildren(table);
+}
+
+// =========================================================================
+// All-Sky Equal-Area Overview Map (Mollweide projection, east left, RA 0h center)
+// =========================================================================
+const RAD = Math.PI / 180;
+const DEG = 180 / Math.PI;
+const A_NGP = 192.85948 * RAD;
+const D_NGP = 27.12825 * RAD;
+const L_NCP = 122.93192 * RAD;
+const EPS_ECL = 23.4392911 * RAD;
+
+function gal2eq(lDeg, bDeg) {
+  const l = lDeg * RAD, b = bDeg * RAD;
+  const sinD = Math.sin(D_NGP) * Math.sin(b) + Math.cos(D_NGP) * Math.cos(b) * Math.cos(L_NCP - l);
+  const dec = Math.asin(Math.max(-1, Math.min(1, sinD)));
+  const y = Math.cos(b) * Math.sin(L_NCP - l);
+  const x = Math.cos(D_NGP) * Math.sin(b) - Math.sin(D_NGP) * Math.cos(b) * Math.cos(L_NCP - l);
+  const ra = ((A_NGP + Math.atan2(y, x)) * DEG + 360) % 360;
+  return [ra, dec * DEG];
+}
+
+function ecl2eq(lamDeg) {
+  const lam = lamDeg * RAD;
+  const dec = Math.asin(Math.sin(EPS_ECL) * Math.sin(lam));
+  const ra = (Math.atan2(Math.cos(EPS_ECL) * Math.sin(lam), Math.cos(lam)) * DEG + 360) % 360;
+  return [ra, dec * DEG];
+}
+
+function mollweideNorm(raDeg, decDeg) {
+  // Centered at RA = 0h (0 deg). East (+RA) goes LEFT (-x); North (+Dec) goes UP (+y).
+  let dRa = ((raDeg + 540) % 360) - 180;
+  const lam = dRa * RAD;
+  const phi = Math.max(-89.999, Math.min(89.999, decDeg)) * RAD;
+  const target = Math.PI * Math.sin(phi);
+  let theta = phi;
+  if (Math.abs(phi) < Math.PI / 2 - 1e-6) {
+    for (let i = 0; i < 14; i++) {
+      const denom = 2 + 2 * Math.cos(2 * theta);
+      if (Math.abs(denom) < 1e-10) break;
+      const step = (2 * theta + Math.sin(2 * theta) - target) / denom;
+      theta -= step;
+      if (Math.abs(step) < 1e-9) break;
+    }
+  }
+  const nx = -(lam / Math.PI) * Math.cos(theta); // [-1, 1]
+  const ny = Math.sin(theta);                    // [-1, 1]
+  return [nx, ny];
+}
+
+function fmtRa(raDeg) {
+  const totalMin = Math.round((((raDeg % 360) + 360) % 360) * 4);
+  const h = Math.floor(totalMin / 60) % 24;
+  const m = totalMin % 60;
+  return `${h}h ${String(m).padStart(2, '0')}m`;
+}
+
+function fmtDec(decDeg) {
+  const sign = decDeg < 0 ? '−' : '+';
+  return `${sign}${Math.abs(decDeg).toFixed(1)}°`;
+}
+
+const sky = {
+  W: 0,
+  H: 0,
+  dpr: 1,
+  rx: 0,
+  ry: 0,
+  cx: 0,
+  cy: 0,
+  bgCanvas: document.createElement('canvas'),
+  clusters: [],
+  hitNodes: [],
+  hoveredIdx: -1,
+  selectedIdx: -1,
+  matchedSet: new Set(),
+};
+
+function skyProject(raDeg, decDeg) {
+  const [nx, ny] = mollweideNorm(raDeg, decDeg);
+  return [sky.cx + nx * sky.rx, sky.cy - ny * sky.ry];
+}
+
+function traceSkyPath(ctx, pts) {
+  let prevDRa = null;
+  for (const [ra, dec] of pts) {
+    const dRa = ((ra + 540) % 360) - 180;
+    const p = skyProject(ra, dec);
+    if (prevDRa === null || Math.abs(dRa - prevDRa) > 180) ctx.moveTo(p[0], p[1]);
+    else ctx.lineTo(p[0], p[1]);
+    prevDRa = dRa;
+  }
+}
+
+function buildSkyBackground() {
+  const stage = $('sky-stage');
+  const rect = stage.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  sky.W = Math.round(rect.width);
+  sky.H = Math.round(rect.height);
+  sky.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  const padX = sky.W < 520 ? 22 : 48;
+  const padY = sky.W < 520 ? 22 : 28;
+  const maxRx = (sky.W - padX * 2) / 2;
+  const maxRy = (sky.H - padY * 2) / 2;
+  sky.ry = Math.min(maxRy, maxRx / 2);
+  sky.rx = sky.ry * 2;
+  sky.cx = sky.W / 2;
+  sky.cy = sky.H / 2 + 2;
+
+  const canvas = $('sky-canvas');
+  canvas.width = Math.round(sky.W * sky.dpr);
+  canvas.height = Math.round(sky.H * sky.dpr);
+
+  const bg = sky.bgCanvas;
+  bg.width = canvas.width;
+  bg.height = canvas.height;
+  const ctx = bg.getContext('2d');
+  ctx.setTransform(sky.dpr, 0, 0, sky.dpr, 0, 0);
+  ctx.clearRect(0, 0, sky.W, sky.H);
+
+  // Subtle dark planetarium sky interior clipped to the Mollweide oval.
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(sky.cx, sky.cy, sky.rx, sky.ry, 0, 0, Math.PI * 2);
+  const grad = ctx.createRadialGradient(sky.cx, sky.cy, sky.ry * 0.1, sky.cx, sky.cy, sky.rx);
+  grad.addColorStop(0, '#10131b');
+  grad.addColorStop(1, '#07080c');
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.clip();
+
+  // Milky Way galactic plane soft band + center curve.
+  const galPts = [];
+  for (let l = 0; l <= 360; l += 1) galPts.push(gal2eq(l, 0));
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const [wFrac, alpha] of [[0.23, 0.045], [0.13, 0.055], [0.055, 0.065]]) {
+    ctx.beginPath();
+    traceSkyPath(ctx, galPts);
+    ctx.strokeStyle = `rgba(155, 188, 240, ${alpha})`;
+    ctx.lineWidth = Math.max(4, sky.ry * wFrac);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  traceSkyPath(ctx, galPts);
+  ctx.strokeStyle = 'rgba(185, 210, 248, 0.22)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Coordinate graticule: Dec parallels (-60, -30, 0, +30, +60) and RA meridians every 3h.
+  ctx.strokeStyle = 'rgba(140, 145, 158, 0.15)';
+  ctx.lineWidth = 1;
+  for (const dec of [-60, -30, 0, 30, 60]) {
+    const [, py] = skyProject(0, dec);
+    const [lx] = skyProject(179.99, dec);
+    const [rx] = skyProject(180.01, dec);
+    ctx.beginPath();
+    ctx.moveTo(lx, py);
+    ctx.lineTo(rx, py);
+    ctx.strokeStyle = dec === 0 ? 'rgba(165, 168, 176, 0.26)' : 'rgba(140, 145, 158, 0.13)';
+    ctx.stroke();
+  }
+  for (let h = 0; h < 24; h += 3) {
+    const ra = h * 15;
+    if (h === 12) continue; // boundary
+    ctx.beginPath();
+    for (let dec = -88; dec <= 88; dec += 4) {
+      const p = skyProject(ra, dec);
+      if (dec === -88) ctx.moveTo(p[0], p[1]);
+      else ctx.lineTo(p[0], p[1]);
+    }
+    ctx.strokeStyle = h === 0 ? 'rgba(165, 168, 176, 0.24)' : 'rgba(140, 145, 158, 0.13)';
+    ctx.stroke();
+  }
+
+  // Faint constellation stick lines from window.SKY.
+  if (SKY.constellations && SKY.constellations.length) {
+    ctx.beginPath();
+    for (const c of SKY.constellations) {
+      for (const line of c.lines) traceSkyPath(ctx, line);
+    }
+    ctx.strokeStyle = 'rgba(160, 168, 184, 0.13)';
+    ctx.lineWidth = 0.85;
+    ctx.stroke();
+  }
+
+  // Faint background stars from window.SKY.
+  if (SKY.stars && SKY.stars.length) {
+    for (const s of SKY.stars) {
+      const mag = s[2];
+      if (mag > 5.0 && sky.W < 520) continue;
+      const p = skyProject(s[0], s[1]);
+      const r = Math.max(0.45, (5.5 - mag) * (sky.W < 520 ? 0.22 : 0.28));
+      const a = Math.max(0.14, Math.min(0.75, (5.8 - mag) * 0.13));
+      ctx.fillStyle = `rgba(236, 239, 248, ${a.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Ecliptic (plane of the planets).
+  const eclPts = [];
+  for (let lam = 0; lam <= 360; lam += 1) eclPts.push(ecl2eq(lam));
+  ctx.save();
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  traceSkyPath(ctx, eclPts);
+  ctx.strokeStyle = 'rgba(233, 185, 90, 0.56)';
+  ctx.lineWidth = 1.35;
+  ctx.stroke();
+  ctx.restore();
+
+  // Subtle Galactic Center diamond & inline feature labels.
+  const gc = skyProject(...gal2eq(0, 0));
+  ctx.strokeStyle = 'rgba(190, 214, 250, 0.55)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(gc[0], gc[1] - 4);
+  ctx.lineTo(gc[0] + 4, gc[1]);
+  ctx.lineTo(gc[0], gc[1] + 4);
+  ctx.lineTo(gc[0] - 4, gc[1]);
+  ctx.closePath();
+  ctx.stroke();
+
+  const fontSize = sky.W < 520 ? 10 : 11;
+  ctx.font = `500 ${fontSize}px "Schibsted Grotesk", system-ui, sans-serif`;
+  ctx.textBaseline = 'middle';
+  if (sky.W >= 440) {
+    ctx.fillStyle = 'rgba(190, 214, 250, 0.58)';
+    ctx.textAlign = 'center';
+    ctx.fillText('Galactic center', gc[0], gc[1] + 13);
+
+    const mwLbl = skyProject(305, 42);
+    ctx.fillText('Milky Way', mwLbl[0], mwLbl[1] - 12);
+
+    const eclLbl = skyProject(115, 22);
+    ctx.fillStyle = 'rgba(233, 185, 90, 0.72)';
+    ctx.fillText('Ecliptic', eclLbl[0], eclLbl[1] - 10);
+  }
+
+  ctx.restore(); // end ellipse clip
+
+  // Outer Mollweide border.
+  ctx.beginPath();
+  ctx.ellipse(sky.cx, sky.cy, sky.rx, sky.ry, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(77, 83, 100, 0.85)';
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+
+  // Coordinate axis labels: RA along celestial equator, E/W at edges, Dec along poles & left edge.
+  ctx.font = `500 ${sky.W < 520 ? 10 : 11}px ui-monospace, "SFMono-Regular", Menlo, monospace`;
+  ctx.fillStyle = 'rgba(165, 168, 176, 0.78)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const raTicks = sky.W < 520 ? [6, 0, 18] : [9, 6, 3, 0, 21, 18, 15];
+  for (const h of raTicks) {
+    const p = skyProject(h * 15, 0);
+    ctx.fillText(`${h}h`, p[0], p[1] - 9);
+  }
+  ctx.fillStyle = 'rgba(140, 145, 158, 0.82)';
+  ctx.textAlign = 'right';
+  ctx.fillText(sky.W < 520 ? 'E' : '12h E', sky.cx - sky.rx - 5, sky.cy);
+  ctx.textAlign = 'left';
+  ctx.fillText(sky.W < 520 ? 'W' : '12h W', sky.cx + sky.rx + 5, sky.cy);
+
+  ctx.textAlign = 'center';
+  ctx.fillText('+90° N', sky.cx, sky.cy - sky.ry - 11);
+  ctx.fillText('−90° S', sky.cx, sky.cy + sky.ry + 12);
+
+  if (sky.W >= 540) {
+    ctx.textAlign = 'right';
+    for (const dec of [60, 30, -30, -60]) {
+      const [lx, py] = skyProject(179.99, dec);
+      ctx.fillText(`${dec > 0 ? '+' : '−'}${Math.abs(dec)}°`, lx - 6, py);
+    }
+  }
+}
+
+function buildSkyClusters() {
+  // Cluster findings whose projected positions lie within threshold pixels so crowded fields are always reachable.
+  const dense = FINDINGS.length > 80;
+  const thresh = sky.W < 520 ? (dense ? 22 : 16) : (dense ? 28 : 20);
+  const pts = FINDINGS.filter(f => typeof f.ra === 'number' && typeof f.dec === 'number')
+    .map(f => {
+      const [x, y] = skyProject(f.ra, f.dec);
+      return { f, x, y };
+    });
+  // Sort by object count descending so major fields seed cluster centers cleanly.
+  pts.sort((a, b) => b.f.count - a.f.count || a.f.id.localeCompare(b.f.id));
+  const clusters = [];
+  for (const p of pts) {
+    let best = null, bestD = thresh;
+    for (const c of clusters) {
+      const d = Math.hypot(c.x - p.x, c.y - p.y);
+      if (d < bestD) { best = c; bestD = d; }
+    }
+    if (best) {
+      best.items.push(p.f);
+      const n = best.items.length;
+      best.x = best.x + (p.x - best.x) / n;
+      best.y = best.y + (p.y - best.y) / n;
+      best.totalObjects += p.f.count;
+    } else {
+      clusters.push({
+        x: p.x,
+        y: p.y,
+        items: [p.f],
+        totalObjects: p.f.count,
+      });
+    }
+  }
+  for (const c of clusters) {
+    // Representative coordinate (circular mean for RA across 0/360 deg wrap) & place label.
+    const places = [...new Set(c.items.map(f => f.place).filter(Boolean))];
+    const fields = [...new Set(c.items.map(f => f.field).filter(Boolean))];
+    const sumSin = c.items.reduce((s, f) => s + Math.sin(f.ra * RAD), 0);
+    const sumCos = c.items.reduce((s, f) => s + Math.cos(f.ra * RAD), 0);
+    c.ra = (Math.atan2(sumSin, sumCos) * DEG + 360) % 360;
+    c.dec = c.items.reduce((s, f) => s + f.dec, 0) / c.items.length;
+    c.label = places.length === 1 ? places[0] : (fields.length === 1 ? fields[0] : (places[0] || `RA ${fmtRa(c.ra)}`));
+    c.topics = [...new Set(c.items.map(f => f.topic))];
+  }
+  sky.clusters = clusters;
+  buildSkyHitButtons();
+}
+
+function markerRadius(objCount, isCluster) {
+  const nClus = sky.clusters.length;
+  const scale = nClus > 24 ? Math.max(0.58, Math.min(1, 22 / Math.sqrt(nClus * 12))) : 1;
+  const base = Math.min(15.5, 4.5 + 2.0 * Math.log2(1 + objCount)) * scale;
+  return isCluster ? Math.max(nClus > 24 ? 7.5 : 10.5, base) : Math.max(nClus > 24 ? 4.5 : 6, base);
+}
+
+function buildSkyHitButtons() {
+  const host = $('sky-hits');
+  host.replaceChildren();
+  sky.hitNodes = [];
+
+  sky.clusters.forEach((c, idx) => {
+    const isSingle = c.items.length === 1;
+    const el = document.createElement(isSingle ? 'a' : 'button');
+    el.className = 'sky-hit';
+    el.style.left = `${(c.x / sky.W * 100).toFixed(3)}%`;
+    el.style.top = `${(c.y / sky.H * 100).toFixed(3)}%`;
+    if (isSingle) {
+      el.href = `${c.items[0].id}/index.html`;
+    } else {
+      el.type = 'button';
+      el.setAttribute('aria-expanded', String(sky.selectedIdx === idx));
+      el.onclick = () => {
+        const opening = sky.selectedIdx !== idx;
+        sky.selectedIdx = opening ? idx : -1;
+        hideSkyTip();
+        renderSkyDrawer(opening);
+        drawSkyMarkers();
+      };
+    }
+    el.onmouseenter = () => { sky.hoveredIdx = idx; if (sky.selectedIdx !== idx) showSkyTip(idx); drawSkyMarkers(); };
+    el.onmouseleave = () => { sky.hoveredIdx = -1; hideSkyTip(); drawSkyMarkers(); };
+    el.onfocus = () => { sky.hoveredIdx = idx; if (sky.selectedIdx !== idx) showSkyTip(idx); drawSkyMarkers(); };
+    el.onblur = () => { sky.hoveredIdx = -1; hideSkyTip(); drawSkyMarkers(); };
+    host.append(el);
+    sky.hitNodes.push(el);
+  });
+  syncSkyHitLabels();
+}
+
+function syncSkyHitLabels() {
+  sky.clusters.forEach((c, idx) => {
+    const el = sky.hitNodes[idx];
+    if (!el) return;
+    const active = c.items.filter(f => sky.matchedSet.has(f.id));
+    if (c.items.length === 1) {
+      const f = c.items[0];
+      el.setAttribute('aria-label', `${f.title}. ${f._loc || fmtRa(f.ra)}. ${fmtNum(f.count)} object${f.count === 1 ? '' : 's'}, ${f._topicLabel}.${active.length ? '' : ' Currently filtered out.'}`);
+    } else {
+      el.setAttribute('aria-label', `${c.label}: ${c.items.length} findings (${active.length} matching filters), ${fmtNum(c.totalObjects)} objects. Activate to inspect findings in this region.`);
+      el.setAttribute('aria-expanded', String(sky.selectedIdx === idx));
+    }
+  });
+}
+
+function showSkyTip(idx) {
+  const c = sky.clusters[idx];
+  const tip = $('sky-tip');
+  if (!c) { tip.hidden = true; return; }
+  const active = c.items.filter(f => sky.matchedSet.has(f.id));
+  tip.replaceChildren();
+  if (c.items.length === 1) {
+    const f = c.items[0];
+    tip.append(makeEl('div', 'sky-tip-title', f.title));
+    tip.append(makeEl('div', 'sky-tip-meta', `${f._loc || `${fmtRa(f.ra)}, ${fmtDec(f.dec)}`} · ${fmtNum(f.count)} object${f.count === 1 ? '' : 's'} · ${f._topicLabel}`));
+    if (!active.length) tip.append(makeEl('div', 'sky-tip-meta', 'Dimmed by active filters'));
+    tip.append(makeEl('div', 'sky-tip-hint', 'Click or press Enter to open finding'));
+  } else {
+    const actObj = active.reduce((s, f) => s + f.count, 0);
+    const topics = [...new Set((active.length ? active : c.items).map(f => f._topicLabel))].join(', ');
+    tip.append(makeEl('div', 'sky-tip-title', `${c.label} (${c.items.length} overlapping findings)`));
+    tip.append(makeEl('div', 'sky-tip-meta',
+      active.length === c.items.length
+        ? `${fmtNum(c.totalObjects)} objects · ${topics} · ${fmtRa(c.ra)}, ${fmtDec(c.dec)}`
+        : `${active.length} of ${c.items.length} match filters (${fmtNum(actObj)} objects) · ${topics}`
+    ));
+    tip.append(makeEl('div', 'sky-tip-hint', 'Click or press Enter to inspect all findings here'));
+  }
+  tip.hidden = false;
+  // Position cleanly inside sky-stage bounds without overflow.
+  const tw = tip.offsetWidth || 240;
+  const th = tip.offsetHeight || 72;
+  let left = c.x + 16;
+  if (left + tw > sky.W - 8) left = c.x - tw - 16;
+  left = Math.max(8, Math.min(sky.W - tw - 8, left));
+  let top = c.y - th / 2;
+  top = Math.max(8, Math.min(sky.H - th - 8, top));
+  tip.style.left = `${left}px`;
+  tip.style.top = `${top}px`;
+}
+
+function hideSkyTip() {
+  $('sky-tip').hidden = true;
+}
+
+function drawSkyMarkers() {
+  const canvas = $('sky-canvas');
+  if (!sky.W || !sky.H) return;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(sky.dpr, 0, 0, sky.dpr, 0, 0);
+  ctx.clearRect(0, 0, sky.W, sky.H);
+  ctx.drawImage(sky.bgCanvas, 0, 0, sky.W, sky.H);
+
+  // Draw filtered-out markers first, active markers on top, hovered/selected last.
+  const order = sky.clusters.map((c, idx) => {
+    const active = c.items.filter(f => sky.matchedSet.has(f.id));
+    return { c, idx, active, prio: idx === sky.hoveredIdx || idx === sky.selectedIdx ? 2 : (active.length ? 1 : 0) };
+  }).sort((a, b) => a.prio - b.prio);
+
+  const showRegionLabels = (sky.clusters.length <= 12 && sky.W >= 420) || (sky.clusters.length <= 6 && sky.W >= 260);
+
+  for (const { c, idx, active } of order) {
+    const isActive = active.length > 0;
+    const isCluster = c.items.length > 1;
+    const objCount = isActive ? active.reduce((s, f) => s + f.count, 0) : c.totalObjects;
+    const r = markerRadius(objCount, isCluster);
+    const activeTopics = [...new Set((isActive ? active : c.items).map(f => f.topic))];
+    const mainColor = topicColor(activeTopics[0]);
+    const isHi = idx === sky.hoveredIdx || idx === sky.selectedIdx;
+
+    ctx.save();
+    if (!isActive) ctx.globalAlpha = 0.24;
+
+    // Soft outer halo for active markers.
+    if (isActive) {
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, r + (isHi ? 6 : 4), 0, Math.PI * 2);
+      ctx.fillStyle = mainColor + (isHi ? '44' : '26');
+      ctx.fill();
+    }
+
+    // Marker body.
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = isActive ? mainColor : '#7e8390';
+    ctx.fill();
+
+    // Multi-topic segmented ring when a cluster mixes topics.
+    if (isCluster && activeTopics.length > 1 && isActive) {
+      const step = (Math.PI * 2) / activeTopics.length;
+      activeTopics.forEach((t, ti) => {
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, r + 1.5, ti * step - Math.PI / 2, (ti + 1) * step - Math.PI / 2);
+        ctx.strokeStyle = topicColor(t);
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+      });
+    } else {
+      ctx.lineWidth = isHi ? 2.4 : 1.5;
+      ctx.strokeStyle = isHi ? '#f2f1ec' : '#0c0d10';
+      ctx.stroke();
+    }
+
+    // Cluster count badge inside marker.
+    if (isCluster) {
+      ctx.fillStyle = '#0c0d10';
+      const label = String(isActive ? active.length : c.items.length);
+      const fs = r >= 12 ? 12 : (label.length > 1 ? 9 : 10);
+      ctx.font = `700 ${fs}px "Schibsted Grotesk", system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, c.x, c.y + 0.5);
+    }
+
+    // Clean inline region callout when map has few distinct sky regions.
+    if (showRegionLabels && (isActive || isHi)) {
+      const labelText = c.label;
+      ctx.font = `600 ${sky.W < 420 ? 11 : 12}px "Schibsted Grotesk", system-ui, sans-serif`;
+      const rightSide = c.x < sky.W * 0.72;
+      const lx = rightSide ? c.x + r + 8 : c.x - r - 8;
+      const ly = c.y;
+      ctx.textAlign = rightSide ? 'left' : 'right';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(12, 13, 16, 0.92)';
+      ctx.strokeText(labelText, lx, ly);
+      ctx.fillStyle = isHi ? '#ffffff' : '#f2f1ec';
+      ctx.fillText(labelText, lx, ly);
+    }
+    ctx.restore();
+  }
+}
+
+function renderSkyDrawer(focusHeading = false) {
+  const drawer = $('sky-drawer');
+  const c = sky.clusters[sky.selectedIdx];
+  if (!c) {
+    drawer.hidden = true;
+    drawer.replaceChildren();
+    syncSkyHitLabels();
+    return;
+  }
+  const active = c.items.filter(f => sky.matchedSet.has(f.id));
+  const head = makeEl('div', 'sky-drawer-head');
+  const left = document.createElement('div');
+  const h3 = makeEl('h3', '', `${c.label} · ${c.items.length} findings in this sky field`);
+  h3.tabIndex = -1;
+  left.append(h3);
+  const filterNote = active.length < c.items.length
+    ? ` · ${active.length} of ${c.items.length} findings match active filters`
+    : '';
+  left.append(makeEl('p', 'sky-drawer-sub', `${fmtRa(c.ra)}, ${fmtDec(c.dec)} · ${fmtNum(c.totalObjects)} total object${c.totalObjects === 1 ? '' : 's'}${filterNote}`));
+
+  const actions = makeEl('div', 'sky-drawer-actions');
+  const isFilteredToHere = state.regionIds && c.items.every(f => state.regionIds.has(f.id)) && state.regionIds.size === c.items.length;
+  const filterBtn = makeEl('button', 'btn btn-ghost', isFilteredToHere ? 'Showing this field' : 'Filter list to this field');
+  filterBtn.type = 'button';
+  filterBtn.onclick = () => {
+    if (isFilteredToHere) {
+      state.regionIds = null;
+      state.regionLabel = '';
+    } else {
+      state.regionIds = new Set(c.items.map(f => f.id));
+      state.regionLabel = c.label;
+    }
+    state.page = 1;
+    update();
+  };
+  const closeBtn = makeEl('button', 'btn btn-ghost', 'Close');
+  closeBtn.type = 'button';
+  closeBtn.onclick = () => {
+    const prevBtn = sky.hitNodes[sky.selectedIdx];
+    sky.selectedIdx = -1;
+    renderSkyDrawer();
+    drawSkyMarkers();
+    if (prevBtn) prevBtn.focus();
+  };
+  actions.append(filterBtn, closeBtn);
+  head.append(left, actions);
+
+  const ul = makeEl('ul', 'sky-drawer-list');
+  const sorted = [...c.items].sort((a, b) => Number(sky.matchedSet.has(b.id)) - Number(sky.matchedSet.has(a.id)) || b.count - a.count);
+  for (const f of sorted) {
+    const match = sky.matchedSet.has(f.id);
+    const li = makeEl('li', `sky-drawer-item${match ? '' : ' is-dim'}`);
+    const main = makeEl('div', 'sky-drawer-item-main');
+    const dot = makeEl('span', 'chip-dot');
+    dot.style.background = f._topicColor;
+    dot.setAttribute('aria-hidden', 'true');
+    const a = makeEl('a', '', f.title);
+    a.href = `${f.id}/index.html`;
+    main.append(dot, a);
+    const meta = makeEl('div', 'sky-drawer-item-meta');
+    meta.append(makeEl('span', 'mono', `${fmtNum(f.count)} obj`));
+    if (f.skydex) meta.append(makeBadge('Skydex', 'ok'));
+    if (f.orbits > 0) meta.append(makeBadge(`${f.orbits} orbit${f.orbits === 1 ? '' : 's'}`, 'find'));
+    if (f.known) meta.append(makeBadge('Known', 'known'));
+    if (!match) meta.append(makeBadge('Filtered out', 'neutral'));
+    li.append(main, meta);
+    ul.append(li);
+  }
+
+  drawer.replaceChildren(head, ul);
+  drawer.hidden = false;
+  syncSkyHitLabels();
+  if (focusHeading) h3.focus();
+}
+
+function renderSkyLegend(hasFilter) {
+  const leg = $('sky-legend');
+  leg.replaceChildren();
+  for (const t of ALL_TOPICS) {
+    const item = makeEl('span', 'legend-item');
+    const dot = makeEl('span', 'legend-dot');
+    dot.style.background = topicColor(t);
+    item.append(dot, document.createTextNode(topicLabel(t)));
+    leg.append(item);
+  }
+  const mw = makeEl('span', 'legend-item');
+  mw.append(makeEl('span', 'legend-band'), document.createTextNode('Milky Way'));
+  const ecl = makeEl('span', 'legend-item');
+  ecl.append(makeEl('span', 'legend-ecliptic'), document.createTextNode('Ecliptic (plane of planets)'));
+  leg.append(mw, ecl);
+  if (hasFilter) {
+    const dim = makeEl('span', 'legend-item');
+    dim.append(makeEl('span', 'legend-dim'), document.createTextNode('Filtered out'));
+    leg.append(dim);
+  }
+  leg.append(makeEl('span', 'legend-note', 'Larger circles hold more objects'));
+}
+
+// =========================================================================
+// Main reactive update
+// =========================================================================
+function update() {
+  const q = state.q;
+  const searchCache = new Map();
+  for (const f of FINDINGS) searchCache.set(f.id, matchSearch(f, q));
+
+  // Cross-faceted live counts for every chip.
+  for (const fb of facetButtons) {
+    let n = 0;
+    for (const f of FINDINGS) {
+      if (!searchCache.get(f.id).ok) continue;
+      if (!matchesFacets(f, fb.key)) continue;
+      if (!fb.val) { n++; continue; }
+      if (fb.key === 'topic' && f.topic === fb.val) n++;
+      else if (fb.key === 'source' && f.sources.includes(fb.val)) n++;
+      else if (fb.key === 'status') {
+        const def = STATUS_DEFS.find(d => d.id === fb.val);
+        if (def && def.test(f)) n++;
+      }
+    }
+    fb.cnt.textContent = fmtNum(n);
+    const pressed = state[fb.key] === fb.val;
+    fb.btn.setAttribute('aria-pressed', String(pressed));
+    fb.btn.classList.toggle('is-empty', n === 0 && !pressed);
+  }
+
+  // Filter & sort findings.
+  const hitMap = new Map();
+  const matched = [];
+  for (const f of FINDINGS) {
+    const m = searchCache.get(f.id);
+    if (!m.ok) continue;
+    if (!matchesFacets(f)) continue;
+    matched.push(f);
+    if (m.hits.length) hitMap.set(f.id, m.hits);
+  }
+  matched.sort(COMPARATORS[state.sort] || COMPARATORS.updated);
+
+  const hasFilter = Boolean(state.topic || state.source || state.status || q.trim() || state.regionIds);
+  const totalObj = matched.reduce((s, f) => s + f.count, 0);
+  const visibleLimit = state.page * PAGE_SIZE;
+  const slice = matched.slice(0, visibleLimit);
+
+  // Sync controls UI.
+  if ($('find').value !== state.q) $('find').value = state.q;
+  $('clear-find').hidden = !state.q.length;
+  $('sort').value = state.sort;
+  for (const btn of document.querySelectorAll('.view-toggle button')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.view === state.view));
+  }
+  $('reset-bar').hidden = !hasFilter;
+  if (state.regionIds) {
+    $('region-pill-text').textContent = `Sky field: ${state.regionLabel}`;
+    $('region-pill').hidden = false;
+  } else {
+    $('region-pill').hidden = true;
+  }
+
+  // Result counter.
+  const sum = $('summary-line');
+  sum.replaceChildren();
+  const strong = document.createElement('strong');
+  if (matched.length === FINDINGS.length) {
+    strong.textContent = `Showing ${fmtNum(slice.length)} of ${fmtNum(FINDINGS.length)} finding${FINDINGS.length === 1 ? '' : 's'}`;
+  } else if (slice.length < matched.length) {
+    strong.textContent = `Showing ${fmtNum(slice.length)} of ${fmtNum(matched.length)} matching finding${matched.length === 1 ? '' : 's'}`;
+  } else {
+    strong.textContent = `Showing ${fmtNum(matched.length)} of ${fmtNum(FINDINGS.length)} finding${FINDINGS.length === 1 ? '' : 's'}`;
+  }
+  sum.append(strong, document.createTextNode(` · ${fmtNum(totalObj)} object${totalObj === 1 ? '' : 's'}`));
+  if (slice.length < matched.length && matched.length !== FINDINGS.length) {
+    sum.append(document.createTextNode(` (${fmtNum(FINDINGS.length)} total)`));
+  }
+
+  // Render Grid or Table view.
+  const list = $('list');
+  const tableWrap = $('table-wrap');
+  const empty = $('none');
+  if (!matched.length) {
+    list.hidden = true;
+    tableWrap.hidden = true;
+    empty.hidden = false;
+    $('pager').hidden = true;
+    const activeBits = [];
+    if (state.topic) activeBits.push(`topic "${topicLabel(state.topic)}"`);
+    if (state.source) activeBits.push(`telescope "${sourceLabel(state.source)}"`);
+    if (state.status) {
+      const def = STATUS_DEFS.find(d => d.id === state.status);
+      if (def) activeBits.push(def.label.toLowerCase());
+    }
+    if (q.trim()) activeBits.push(`search "${q.trim()}"`);
+    if (state.regionLabel) activeBits.push(`sky field "${state.regionLabel}"`);
+    $('none-detail').textContent = activeBits.length
+      ? `Active filters: ${activeBits.join(', ')}. Reset filters to browse all ${fmtNum(FINDINGS.length)} findings.`
+      : 'No findings are published yet.';
+  } else {
+    empty.hidden = true;
+    if (state.view === 'table') {
+      list.hidden = true;
+      tableWrap.hidden = false;
+      renderTable(slice, hitMap);
+    } else {
+      tableWrap.hidden = true;
+      list.hidden = false;
+      const frag = document.createDocumentFragment();
+      for (const f of slice) frag.append(renderCard(f, hitMap.get(f.id) || []));
+      list.replaceChildren(frag);
+    }
+    const rem = matched.length - slice.length;
+    if (rem > 0) {
+      const step = Math.min(PAGE_SIZE, rem);
+      $('more').textContent = `Show ${fmtNum(step)} more (${fmtNum(rem)} remaining)`;
+      $('pager').hidden = false;
+    } else {
+      $('pager').hidden = true;
+    }
+  }
+
+  // Sync All-Sky Map.
+  sky.matchedSet = new Set(matched.map(f => f.id));
+  const activeRegions = sky.clusters.filter(c => c.items.some(f => sky.matchedSet.has(f.id))).length;
+  $('sky-status').textContent = `${fmtNum(matched.length)} of ${fmtNum(FINDINGS.length)} finding${FINDINGS.length === 1 ? '' : 's'} · ${fmtNum(activeRegions)} sky region${activeRegions === 1 ? '' : 's'}`;
+  renderSkyLegend(hasFilter);
+  syncSkyHitLabels();
+  drawSkyMarkers();
+  if (sky.selectedIdx >= 0) renderSkyDrawer(false);
+
+  writeUrlState();
+}
+
+function resetAll() {
+  state.topic = '';
+  state.source = '';
+  state.status = '';
+  state.q = '';
+  state.regionIds = null;
+  state.regionLabel = '';
+  state.page = 1;
+  update();
+}
+
+// Wire controls.
+$('find').addEventListener('input', e => { state.q = e.target.value; state.page = 1; update(); });
+$('find').addEventListener('keydown', e => {
+  if (e.key === 'Escape' && state.q) { state.q = ''; state.page = 1; update(); }
+});
+$('clear-find').onclick = () => { state.q = ''; state.page = 1; update(); $('find').focus(); };
+$('sort').onchange = e => { state.sort = e.target.value; state.page = 1; update(); };
+for (const btn of document.querySelectorAll('.view-toggle button')) {
+  btn.onclick = () => { state.view = btn.dataset.view; update(); };
+}
+$('more').onclick = () => { state.page += 1; update(); };
+$('reset').onclick = resetAll;
+$('reset-bar').onclick = resetAll;
+$('clear-region').onclick = () => { state.regionIds = null; state.regionLabel = ''; state.page = 1; update(); };
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && sky.selectedIdx >= 0) {
+    const prevBtn = sky.hitNodes[sky.selectedIdx];
+    sky.selectedIdx = -1;
+    renderSkyDrawer();
+    drawSkyMarkers();
+    if (prevBtn) prevBtn.focus();
+  }
+});
+
+// Boot interactive features.
+readUrlState();
+buildFacets();
+$('tools').hidden = false;
+if (FINDINGS.some(f => typeof f.ra === 'number' && typeof f.dec === 'number')) {
+  $('sky-section').hidden = false;
+  buildSkyBackground();
+  buildSkyClusters();
+  let resizeTimer = 0;
+  const onStageResize = () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      const r = $('sky-stage').getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      if (Math.round(r.width) === sky.W && Math.round(r.height) === sky.H) return;
+      sky.selectedIdx = -1;
+      renderSkyDrawer();
+      buildSkyBackground();
+      buildSkyClusters();
+      drawSkyMarkers();
+    }, 120);
+  };
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(onStageResize).observe($('sky-stage'));
+  } else {
+    window.addEventListener('resize', onStageResize);
+  }
+}
+update();
 }
 </script>
 <script src="glossary.js"></script>
-</body></html>
+</body>
+</html>
