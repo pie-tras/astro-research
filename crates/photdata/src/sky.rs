@@ -1,10 +1,28 @@
 //! Places on the sky and HEALPix cells. Angles are ICRS degrees.
 
+use anyhow::{Result, ensure};
 use cdshealpix::nested;
+
+/// Nested HEALPix pixel of order 29, validating coordinates.
+pub fn try_healpix29(ra: f64, dec: f64) -> Result<i64> {
+    ensure!(ra.is_finite() && dec.is_finite(), "non-finite sky coordinate ({ra}, {dec})");
+    ensure!(dec.abs() <= 90.0, "declination {dec} out of [-90, 90]");
+    let mut lon = ra.rem_euclid(360.0);
+    if lon >= 360.0 {
+        lon = 0.0;
+    }
+    let mut lon_rad = lon.to_radians();
+    if lon_rad >= std::f64::consts::TAU {
+        lon_rad = 0.0;
+    }
+    // Keep exact poles inside cdshealpix's domain so it never panics from rounding.
+    let lat_rad = dec.to_radians().clamp(-std::f64::consts::FRAC_PI_2, std::f64::consts::FRAC_PI_2);
+    Ok(nested::hash(29, lon_rad, lat_rad) as i64)
+}
 
 /// Nested HEALPix pixel of order 29.
 pub fn healpix29(ra: f64, dec: f64) -> i64 {
-    nested::hash(29, ra.rem_euclid(360.0).to_radians(), dec.to_radians()) as i64
+    try_healpix29(ra, dec).expect("invalid sky coordinates for healpix29")
 }
 
 /// Centre of a pixel.
@@ -30,16 +48,31 @@ pub fn nuniq(order: u8, pixel: i64) -> i64 {
     (4 << (2 * order)) + pixel
 }
 
-/// Order and pixel of a NUNIQ number.
-pub fn from_nuniq(n: i64) -> (u8, i64) {
-    let order = ((63 - n.leading_zeros()) / 2 - 1) as u8;
-    (order, n - (4 << (2 * order)))
+/// Order and pixel of a NUNIQ number, validating order <= 29 and pixel bounds.
+pub fn try_from_nuniq(n: i64) -> Result<(u8, i64)> {
+    ensure!(n >= 4, "invalid NUNIQ {n}: must be >= 4");
+    let order = (63 - n.leading_zeros()) / 2 - 1;
+    ensure!(order <= 29, "invalid NUNIQ {n}: order {order} > 29");
+    let order = order as u8;
+    let pixel = n - (4i64 << (2 * order));
+    ensure!(pixel >= 0 && pixel < (12i64 << (2 * order)), "invalid NUNIQ {n}: pixel {pixel} out of range for order {order}");
+    Ok((order, pixel))
 }
 
-/// Whether a set of cells holds an order-29 pixel.
+/// Order and pixel of a NUNIQ number.
+pub fn from_nuniq(n: i64) -> (u8, i64) {
+    try_from_nuniq(n).expect("invalid NUNIQ value")
+}
+
+/// Whether a set of cells holds an order-29 pixel. Invalid NUNIQ entries are skipped.
 pub fn in_cells(cells: &[i64], healpix29: i64) -> bool {
+    if healpix29 < 0 {
+        return false;
+    }
     cells.iter().any(|&c| {
-        let (order, pixel) = from_nuniq(c);
+        let Ok((order, pixel)) = try_from_nuniq(c) else {
+            return false;
+        };
         healpix29 >> (2 * (29 - order)) == pixel
     })
 }
@@ -83,6 +116,9 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 pub fn offset(ra0: f64, dec0: f64, ra: f64, dec: f64) -> (f64, f64) {
     let ((s0, c0), (s, c), (sa, ca)) = (dec0.to_radians().sin_cos(), dec.to_radians().sin_cos(), (ra - ra0).to_radians().sin_cos());
     let d = s * s0 + c * c0 * ca;
+    if !d.is_finite() || d <= 1e-12 {
+        return (f64::NAN, f64::NAN);
+    }
     ((c * sa / d).to_degrees(), ((s * c0 - c * s0 * ca) / d).to_degrees())
 }
 
@@ -121,5 +157,32 @@ mod tests {
         }
         assert_eq!(from_nuniq(nuniq(0, 11)), (0, 11));
         assert_eq!(from_nuniq(nuniq(29, (12i64 << 58) - 1)), (29, (12i64 << 58) - 1));
+    }
+
+    #[test]
+    fn validates_coords_nuniq_and_antipodal_offset() {
+        assert!(try_healpix29(f64::NAN, 0.0).is_err());
+        assert!(try_healpix29(0.0, f64::NAN).is_err());
+        assert!(try_healpix29(f64::INFINITY, 0.0).is_err());
+        assert!(try_healpix29(0.0, f64::NEG_INFINITY).is_err());
+        assert!(try_healpix29(0.0, 90.001).is_err());
+        assert!(try_healpix29(0.0, -90.001).is_err());
+        assert_eq!(try_healpix29(360.0, 0.0).unwrap(), try_healpix29(0.0, 0.0).unwrap());
+        assert_eq!(healpix29(360.0, 0.0), healpix29(0.0, 0.0));
+        assert_eq!(healpix29(-1e-17, 0.0), healpix29(0.0, 0.0));
+        assert!(try_healpix29(0.0, 90.0).is_ok());
+        assert!(try_healpix29(123.4, -90.0).is_ok());
+
+        for bad in [i64::MIN, -1, 0, 1, 2, 3, 1i64 << 62, i64::MAX] {
+            assert!(try_from_nuniq(bad).is_err(), "expected err for {bad}");
+        }
+        assert!(!in_cells(&[-1, 0, 3, i64::MAX], healpix29(10.0, 20.0)));
+        assert!(!in_cells(&[nuniq(0, 0)], -5));
+        assert!(in_cells(&[0, -1, nuniq(0, 0)], 1));
+
+        let (e, n) = offset(10.0, 20.0, 190.0, -20.0);
+        assert!(e.is_nan() && n.is_nan());
+        let (e90, n90) = offset(0.0, 0.0, 90.0, 0.0);
+        assert!(e90.is_nan() && n90.is_nan());
     }
 }

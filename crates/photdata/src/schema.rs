@@ -57,9 +57,12 @@ impl Table {
     pub fn sort_key(self) -> &'static [&'static str] {
         match self {
             Table::Bands => &["band"],
-            Table::Exposures | Table::Sources | Table::Detections | Table::Events => &["healpix29"],
+            Table::Exposures => &["healpix29", "time", "exposure_id"],
+            Table::Sources => &["healpix29", "source_id", "band"],
             Table::Measurements => &["source_id", "band", "time"],
-            Table::Objects => &["object_id"],
+            Table::Detections => &["healpix29", "time", "exposure_id"],
+            Table::Events => &["healpix29", "time_peak", "event_id"],
+            Table::Objects => &["object_id", "dataset", "source_id"],
             Table::Links => &["link_id"],
             Table::LinkMembers => &["link_id", "time"],
         }
@@ -183,7 +186,8 @@ impl Table {
         Ok(b)
     }
 
-    /// Whether a batch follows the layout: every column there, of the right type, null only where allowed, never NaN.
+    /// Whether a batch follows the layout: every column there, of the right type, null only where allowed, never NaN,
+    /// and within physical domain bounds.
     pub fn check(self, b: &RecordBatch) -> Result<()> {
         for f in self.fields() {
             let c = b.column_by_name(f.name()).with_context(|| format!("{}: column {} is missing", self.name(), f.name()))?;
@@ -191,9 +195,62 @@ impl Table {
             ensure!(f.is_nullable() || c.null_count() == 0, "{}: column {} has nulls", self.name(), f.name());
             if let Some(c) = c.as_primitive_opt::<Float64Type>() {
                 ensure!(c.iter().flatten().all(f64::is_finite), "{}: column {} has NaN or infinity; missing values are null", self.name(), f.name());
+            } else if let Some(list) = c.as_list_opt::<i32>() {
+                for row in list.iter().flatten() {
+                    if let Some(vals) = row.as_primitive_opt::<Float64Type>() {
+                        ensure!(
+                            vals.iter().flatten().all(f64::is_finite),
+                            "{}: column {} has NaN or infinity in list elements; missing values are null",
+                            self.name(),
+                            f.name()
+                        );
+                    }
+                }
             }
         }
+        if let Some(dec) = b.column_by_name("dec").and_then(|c| c.as_primitive_opt::<Float64Type>()) {
+            ensure!(dec.iter().flatten().all(|d| (-90.0..=90.0).contains(&d)), "{}: column dec out of [-90, 90]", self.name());
+        }
+        if self == Table::Events {
+            let start = b.column_by_name("time_start").context("events: column time_start is missing")?.as_primitive_opt::<Float64Type>().context("events: time_start is not float64")?;
+            let end = b.column_by_name("time_end").context("events: column time_end is missing")?.as_primitive_opt::<Float64Type>().context("events: time_end is not float64")?;
+            for (s, e) in start.iter().zip(end.iter()) {
+                if let (Some(s), Some(e)) = (s, e) {
+                    ensure!(s <= e, "events: time_start ({s}) > time_end ({e})");
+                }
+            }
+        }
+        if self == Table::Objects {
+            let prob = b.column_by_name("probability").context("objects: column probability is missing")?.as_primitive_opt::<Float64Type>().context("objects: probability is not float64")?;
+            ensure!(prob.iter().flatten().all(|p| (0.0..=1.0).contains(&p)), "objects: probability out of [0, 1]");
+        }
         Ok(())
+    }
+
+    /// Whether the batch is already in non-decreasing `sort_key` order.
+    pub fn is_sorted(self, b: &RecordBatch) -> Result<bool> {
+        if b.num_rows() <= 1 {
+            return Ok(true);
+        }
+        let key = self.sort_key().iter().map(|n| Ok(SortColumn { values: b.column_by_name(n).with_context(|| format!("no column {n}"))?.clone(), options: None }));
+        let order = lexsort_to_indices(&key.collect::<Result<Vec<_>>>()?, None)?;
+        Ok(order.values().windows(2).all(|w| w[0] < w[1]))
+    }
+
+    /// Whether the first row of `curr` sorts at or after the last row of `prev` by `sort_key`.
+    pub fn is_sorted_after(self, prev: &RecordBatch, curr: &RecordBatch) -> Result<bool> {
+        if prev.num_rows() == 0 || curr.num_rows() == 0 {
+            return Ok(true);
+        }
+        let mut cols = Vec::with_capacity(self.sort_key().len());
+        for n in self.sort_key() {
+            let a = prev.column_by_name(n).with_context(|| format!("no column {n}"))?.slice(prev.num_rows() - 1, 1);
+            let b = curr.column_by_name(n).with_context(|| format!("no column {n}"))?.slice(0, 1);
+            let joined = arrow::compute::concat(&[a.as_ref(), b.as_ref()])?;
+            cols.push(SortColumn { values: joined, options: None });
+        }
+        let order = lexsort_to_indices(&cols, None)?;
+        Ok(order.value(0) == 0)
     }
 
     /// The rows in the table's order.
@@ -212,6 +269,7 @@ impl Table {
 mod tests {
     use super::*;
     use crate::column::*;
+    use arrow::array::{Float64Builder, Int64Builder, ListBuilder};
 
     fn rows(time: Vec<f64>) -> Vec<(&'static str, ArrayRef)> {
         let n = time.len();
@@ -243,6 +301,102 @@ mod tests {
         let mut extra = rows(vec![1.0]);
         extra.push(("mine", i32s([5])));
         assert_eq!(flags(&t.batch(extra).unwrap(), "mine").unwrap(), [5]);
+    }
+
+    #[test]
+    fn validates_lists_domains_and_deterministic_sort_keys() {
+        // List<Float64> inner NaN rejected; null inner element allowed and decoded as NaN.
+        let mut bad_corners = ListBuilder::new(Float64Builder::new());
+        bad_corners.values().append_value(1.0);
+        bad_corners.values().append_value(f64::NAN);
+        bad_corners.append(true);
+        let exp = |dec: f64, corners: ArrayRef| {
+            Table::Exposures.batch(vec![
+                ("exposure_id", i64s([1])),
+                ("healpix29", i64s([10])),
+                ("dataset", same("t", 1)),
+                ("band", same("r", 1)),
+                ("name", same("n", 1)),
+                ("ra", f64s([10.0])),
+                ("dec", f64s([dec])),
+                ("time", f64s([1.0])),
+                ("corners", corners),
+                ("cells", i64_lists([&[4i64][..]])),
+                ("used", bools([true])),
+            ])
+        };
+        assert!(exp(0.0, Arc::new(bad_corners.finish())).is_err());
+        assert!(exp(90.5, f64_lists([&[1.0, 2.0][..]])).is_err());
+        assert!(exp(-90.5, f64_lists([&[1.0, 2.0][..]])).is_err());
+        let ok_exp = exp(0.0, f64_lists([&[1.0, f64::NAN, 3.0][..]])).unwrap();
+        let corners = f64_rows(&ok_exp, "corners").unwrap();
+        assert_eq!(corners[0][0], 1.0);
+        assert!(corners[0][1].is_nan());
+        assert_eq!(corners[0][2], 3.0);
+
+        // i64_rows rejects inner nulls.
+        let mut bad_cells = ListBuilder::new(Int64Builder::new());
+        bad_cells.values().append_value(4);
+        bad_cells.values().append_null();
+        bad_cells.append(true);
+        let cell_batch = RecordBatch::try_from_iter([("cells", Arc::new(bad_cells.finish()) as ArrayRef)]).unwrap();
+        assert!(i64_rows(&cell_batch, "cells").is_err());
+
+        // Events: time_start <= time_end enforced, negative snr allowed (dips).
+        let ev = |ts: f64, te: f64, snr: f64| {
+            Table::Events.batch(vec![
+                ("event_id", i64s([1])),
+                ("healpix29", i64s([1])),
+                ("dataset", same("t", 1)),
+                ("band", same("G", 1)),
+                ("search", same("s", 1)),
+                ("kind", same("dip", 1)),
+                ("ra", f64s([1.0])),
+                ("dec", f64s([1.0])),
+                ("time_start", f64s([ts])),
+                ("time_peak", f64s([ts])),
+                ("time_end", f64s([te])),
+                ("snr", f64s([snr])),
+                ("n_points", i32s([3])),
+            ])
+        };
+        assert!(ev(2.0, 3.0, -7.5).is_ok());
+        assert!(ev(5.0, 4.0, 7.5).is_err());
+
+        // Objects: probability in [0, 1].
+        let obj = |p: f64| {
+            Table::Objects.batch(vec![
+                ("object_id", i64s([1])),
+                ("source_id", i64s([10])),
+                ("dataset", same("t", 1)),
+                ("band", same("G", 1)),
+                ("relation", same("match", 1)),
+                ("probability", f64s([p])),
+            ])
+        };
+        assert!(obj(0.0).is_ok() && obj(1.0).is_ok());
+        assert!(obj(-0.01).is_err() && obj(1.01).is_err());
+
+        // Deterministic tie-breaker sorting for Sources with equal healpix29.
+        let src = Table::Sources.batch(vec![
+            ("dataset", same("t", 3)),
+            ("band", strings(["r", "g", "r"])),
+            ("source_id", i64s([2, 2, 1])),
+            ("healpix29", i64s([100, 100, 100])),
+            ("ra", f64s([1.0, 1.0, 1.0])),
+            ("dec", f64s([1.0, 1.0, 1.0])),
+            ("epoch", f64s([2016.0, 2016.0, 2016.0])),
+        ]).unwrap();
+        assert!(!Table::Sources.is_sorted(&src).unwrap());
+        let sorted = Table::Sources.sorted(&src).unwrap();
+        assert!(Table::Sources.is_sorted(&sorted).unwrap());
+        assert_eq!(ids(&sorted, "source_id").unwrap(), [1, 2, 2]);
+        assert_eq!(
+            texts(&sorted, "band").unwrap(),
+            [Some("r".into()), Some("g".into()), Some("r".into())]
+        );
+        assert!(Table::Sources.is_sorted_after(&sorted.slice(0, 2), &sorted.slice(2, 1)).unwrap());
+        assert!(!Table::Sources.is_sorted_after(&sorted.slice(2, 1), &sorted.slice(0, 1)).unwrap());
     }
 
     /// The document is what other people build on, so it has to name every column.
