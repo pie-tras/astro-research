@@ -14,7 +14,7 @@ from pathlib import Path
 import flow
 import page
 import repo
-from spec import Spec
+from spec import Spec, slug
 
 HERE = Path(__file__).parent
 
@@ -27,20 +27,36 @@ def one(folder, spec_file):
     old = load(folder / "finding.js")
     spec = Spec(spec_file, HERE)
     spec.path = spec_file.resolve().relative_to(HERE.resolve().parents[1])  # as the README names it
-    data = {**old, **page.from_spec(spec)}
+    base = {k: v for k, v in old.items() if k not in page.PLAIN}
+    data = {**base, **page.from_spec(spec)}
     # The counts of a step can come from tables that are not here. Then the counts already on the page stay.
     try:
         data["flow"] = flow.steps(spec) if spec.raw.get("flow") else []
-    except (FileNotFoundError, OSError):
+    except FileNotFoundError:
         counted = {s["step"]: s for s in old.get("flow", [])}
         data["flow"] = []
         for s in spec.raw.get("flow", []):
             was = counted.get(s["step"], {})
             s = {**s, "methods": flow.methods.named(s.get("methods", []))}
             if "count" in s:
-                s["count"] = flow.number(s["count"]) if not isinstance(s["count"], dict) else was.get("count", "")
-            s["out"] = [{**o, "count": flow.number(o["count"]) if not isinstance(o.get("count"), dict) else next((x["count"] for x in was.get("out", []) if x["why"] == o["why"]), "")}
-                        if "count" in o else {**o, "count": ""} for o in s.get("out", [])]
+                if isinstance(s["count"], dict):
+                    if "count" not in was:
+                        raise SystemExit(f"{folder.name}: step {s['step']!r} has a table-backed count not in existing finding.js; run with --data")
+                    s["count"] = was["count"]
+                else:
+                    s["count"] = flow.number(s["count"])
+            out = []
+            for o in s.get("out", []):
+                if "count" not in o:
+                    out.append({**o, "count": ""})
+                elif isinstance(o["count"], dict):
+                    hit = [x["count"] for x in was.get("out", []) if x["why"] == o["why"] and x.get("count")]
+                    if not hit:
+                        raise SystemExit(f"{folder.name}: step {s['step']!r} out {o['why']!r} has a table-backed count not in existing finding.js; run with --data")
+                    out.append({**o, "count": hit[0]})
+                else:
+                    out.append({**o, "count": flow.number(o["count"])})
+            s["out"] = out
             data["flow"].append(s)
     data["methods"] = "../methods.html"
     page.script("FINDING", data, folder / "finding.js")
@@ -52,7 +68,7 @@ def one(folder, spec_file):
 
 
 def run(site):
-    specs = {json.loads(f.read_text())["id"]: f for f in sorted((HERE / "specs").glob("*.json"))}
+    specs = {slug(json.loads(f.read_text())["id"]): f for f in sorted((HERE / "specs").glob("*.json"))}
     for f in sorted(site.glob("*/finding.js")):
         if f.parent.name not in specs:
             print(f"{f.parent.name}: no description in specs/, left as it is")

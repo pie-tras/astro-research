@@ -3,7 +3,6 @@ import json
 import shutil
 from pathlib import Path
 
-import flow
 from spec import slug
 
 HERE = Path(__file__).parent
@@ -58,6 +57,8 @@ def shared_files(to):
 
 def write(spec, out, to, media, shared=None):
     """The page in `to`, from the scene in `out`. Pages side by side can share their script and stars, in the folder above them."""
+    import flow
+
     data = {**from_spec(spec), "scene": json.loads((out / "scene.json").read_text()), "media": media, "flow": flow.steps(spec) if spec.raw.get("flow") else [],
             "methods": "../methods.html" if shared else SITE + "methods.html"}
     script("FINDING", data, to / "finding.js")
