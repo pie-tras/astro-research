@@ -35,7 +35,7 @@ Two of the other three pulsate in two modes, and Hubble picked the other mode.
 * **Scatter is 1.4 to 1.9%** for bright steady stars in 47 Tucanae, against catalogue errors of 0.05 to 0.3%. The extra scatter is measured
   in each filter and added to the errors.
 * **Brightness** is within a small circle, without the light outside it. Do not compare it with other telescopes directly.
-* **Saturated stars** are flagged 16. In 47 Tucanae, stars brighter than magnitude 19 are unreliable in long exposures.
+* **Doubtful detections** (HAP flag bits 2, 4, 16, 32, 64, 128: saturated, hot pixel, near a saturated star or edge, bleeding, or cosmic ray; `hubble.rs:183-184,385`) are flagged 16. In 47 Tucanae, stars brighter than magnitude 19 are unreliable in long exposures.
 * **At least five common stars** are needed to line up a visit. A lone star in an empty field fails; try a larger `--radius`.
 * **Fast stars are lost.** Detections more than 0.08 arcsec apart count as two stars.
 * **Outlines are circles** the size of the whole detector around the pointing. "Looked there" can be wrong near the edge, and when only
@@ -64,5 +64,5 @@ as the drop against a straight line through the points before and after:
 * The depth differs a little with wavelength, so a ratio near 1 is what to expect, not exactly 1.
 * **Do not trust NIRSpec G395 on detector 1.** The archive's sum there is around zero. Curves at or below zero are left out, but some slip through.
 * PRISM curves of bright stars are saturated in part and come out too shallow.
-* 147 files are left out, because the archive gives only instrument counts or no positive sum.
+* 147 files are left out, because the archive gives only instrument counts, no positive sum, or a missing pointing header (`jwst.rs:125-129`). Program scanning covers prefixes `jw00`–`jw19` (`00000–19999`; `jwst.rs:112`).
 * Image catalogues of JWST are not used, because they carry no time.

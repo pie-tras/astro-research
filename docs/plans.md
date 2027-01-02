@@ -51,7 +51,7 @@ corrected by brightness and region.
   or 840 GB. **Done (PR #29):** `diffphot build-ref` and `diffphot subtract` (`streaming.rs`) build the reference once and stream images with bounded RAM.
 * The transit search on dense light curves was where we only matched astropy on one core. **CPU done (PR #28):** fused SIMD dense `bls` and AVX-512/AVX2 Fast Folding Algorithm (`ffa.rs`) are merged; Rust detrending and GPU FFA remain open.
 * Science operations [start on 1 January 2027](https://roman-docs.stsci.edu/roman-news-hub/roman-data-access-faq).
-  Until the first bulge season, the commissioning series are the test data: the LMC (5 of 18 detectors searched) and six bulge fields of program 1054 (not used yet).
+  Until the first bulge season, the commissioning series are the test data: the LMC (5 of 18 detectors searched) and six bulge fields of program 1054 (two detectors in two fields rehearsed in [roman-bulge.md](roman-bulge.md)).
 
 ### Hubble and JWST
 
@@ -111,7 +111,7 @@ Agreed on 1 January 2027. Two dates set the order: the end of the Gaia run and t
 | | Work | When |
 | --- | --- | --- |
 | 1 | Let the [Gaia run](gcp-gaia.md) finish. Change nothing in `survey` | To about 10 January; its time limit ends on 18 January |
-| 2 | **Roman bulge rehearsal: [first results](roman-bulge.md).** `diffphot` and the lens searches hold up in crowded fields. `diffphot follow` measures new images as they appear. Still to build: comparing with known variable stars, and a faster lens search | Now to 12 February |
+| 2 | **Roman bulge rehearsal: [first results](roman-bulge.md).** `diffphot align` + `follow` (PR #89), `--phot psf` (PR #90), `lens_events` vetting (PR #88), and `microlens --only-events` prefilter (PR #92: `160 s -> 8 s` on 35-image `wfi05`) have landed. Still to build: known-variable rejection (OGLE/VIRAC2) and the Galactic Center field rehearsal | Now to 12 February |
 | 3 | After Gaia: export, bright-star step, rank the events. Then the [`changes`](changes.md) pass: eclipses that stop, stars that vanish | Mid-January |
 | 4 | Merge PR #77 (binary lenses) when the Gaia run has ended and step 2 gives a believable false-alarm rate. Use it on Roman first | Before 12 February |
 | 5 | Follow Roman's first bulge season as its images appear, starting with a few detectors | From 12 February |
@@ -121,7 +121,23 @@ Agreed on 1 January 2027. Two dates set the order: the end of the Gaia run and t
 
 Why Roman's bulge comes before transits: short lensing events and lenses made of two bodies are what this project is after, and the bulge is where they are. Many teams already search for transits.
 
-A full season is about 190 TB, so it will not be searched whole. One detector in one field takes an estimated 0.9 TB of downloads and 13 hours on 4 cores ([measured on 35 images](roman-bulge.md#what-a-season-costs)).
+A full season is about 190 TB, so it will not be searched whole. One detector in one field takes an estimated 0.9 TB of downloads and ~5.1 h on 4 cores (`build-ref`+`subtract` `2 h` + `microlens` `3.1 h`, or `~2.3 h` with `--only-events` if few stars drift; [measured on 35 images](roman-bulge.md#what-a-season-costs)).
+
+### Follow-on investigations (2 January 2027)
+
+Ranked external updates and original follow-on checks surveyed after `dff31fc`:
+
+| Priority | Investigation | Status |
+| ---: | --- | --- |
+| 1 | Field 6 Galactic Center rehearsal (`P1054`, `--phot psf` + `align` + `--only-events`) + OGLE/VIRAC2/`#6503`/`roman-1054-bulge-ir-variables-wfi02-05` variable-star rejection ahead of 12 Feb GBTDS | **GO** |
+| 2 | Chromatic ePSF (`P1` color term) + `DATA + DUMO` + `romancal` issue 2635 weight-mask guard to reduce the `0.8%` bright-star floor | **GO** |
+| 3 | Independent audit of Rubin & Szapudi's 8 `arXiv:2612.34368` LMC PBH candidates (incl. `WFI06 47526` = `slow-events.csv #36` Program 1006 3rd visit) + full-`WFI01` `--phot psf` blended-EB sweep calibrated on Skydex `#6556` | **GO** |
+| 4 | `precovery.py joint` two-season DECam orbits for Bolin+ (`arXiv:2612.51135`) `91–100 au` candidates (`RM000437`, `RM000477`, `RM000546`) & `R1400-E2` | **GO** |
+| 5 | Full-sky PR #77 `anomalous_lens` + `lens_events` rescreen vs `arXiv:2612.04044` (1,360 DR4 events) & `arXiv:2612.06217` dark lenses | **WAIT** (~Jan 10 GCP completion) |
+| 6 | Fresh Dec 31 Roman P1098 audit (`#6614` distant-mover excess & `#6186` 8 stare-field shallow dips) | **GO** |
+| 7 | Gaia DR4 `changes` + HST/JWST `followup` + epoch-image nuclear-offset triage extending `arXiv:2612.51160` (`AT 2019ppm`) | **WAIT** (~Jan 10 GCP completion) |
+| 8 | Real-data multi-observer parallax benchmark (K2 C9) + `followup` archival check on `roman-j174700`/`j175114` | **GO** |
+| — | LIGO / vacuum collapse / naked singularities (no observable templates in `dexes-org/skydex` or arXiv; O4c/GWTC-6.0 is CBC-only) | **PARK** |
 
 ## State of the earlier steps
 
@@ -132,7 +148,7 @@ The order of 29 December 2026, with what has been done. Each step is useful by i
 3. **A 1% Gaia run — Done:** `335` files searched by both `survey` and `changes` ([rare-events.md](rare-events.md), [changes.md](changes.md)), and northern dips cross-checked against ZTF DR24 ([ztf.md](ztf.md)).
 4. **Full Gaia run — Active (Spot GCP):** Running on GCP Spot VM via [gcp-gaia.md](gcp-gaia.md); the binary lens search (PR #77) waits for it to end.
 5. **TESS or Kepler light curves — Partial:** Fast CPU dense BLS + FFA kernels landed (`PR #28`); Rust detrending and TESS/Kepler planet recovery benchmark remain open.
-6. **Roman at scale — In progress (`5 / 18` LMC SCAs done):** Streaming references and unbounded star catalogs landed (`PR #29`); `1.62M` LMC stars searched across `WFI01`/`WFI13`/`WFI04`/`WFI06`/`WFI08` (`116` Skydex variables posted). Open: crowded bulge fields, and Rust ePSF/roll-drift handling. Others have searched all 18 LMC detectors, so at most `wfi05` and `wfi09` are worth adding.
+6. **Roman at scale — In progress (`5 / 18` LMC SCAs done; 2 bulge SCAs rehearsed):** Streaming references and unbounded star catalogs landed (`PR #29`); `1.62M` LMC stars searched across `WFI01`/`WFI13`/`WFI04`/`WFI06`/`WFI08` (`116` Skydex variables posted); bulge alignment + `diffphot follow` (`PR #89`) and Rust empirical ePSF `--phot psf` (`PR #90`) landed. Open: native roll-drift handling, multi-season joining, Galactic Center crowding, and known-variable rejection. Others have searched all 18 LMC detectors, so at most `wfi05` and `wfi09` are worth adding.
 7. **Object matching, then correlation — Built & active:** Real TNOs recovered (`232` XMM-LSS movers, [slow-movers.md](slow-movers.md)) and multi-year DECam orbits solved (`RXL0182`, `RXL0204`, and `RXL0158`; [precovery.md](precovery.md)). Gaia+ground FFP parallax yielded an honest null (`~0.02` expected).
 8. **Hubble and JWST — Built & applied ([followup.md](followup.md)):** Validated against `44/44` M15 RR Lyrae, `61` JWST transits, and legacy Roman LMC leads. Next: Rubin alert precovery adapter.
 

@@ -48,7 +48,7 @@ python python/quiet_dips.py data/gaia -o dips.csv
 python python/quiet_dips.py data/gaia -o gentle.csv --min-visits 3 --max-days 1500 --quiet 4 --max-strays 0.2 --max-change 1 --max-drift 1
 ```
 
-The first command wants a flat star with one dip of 8% or more in all colours, over within 200 days. The second also takes slow, uneven dips of stars that vary a little.
+The first command wants a flat star with one dip of 8% or more in BP and RP where measured (at least one must confirm at >3σ, with neither contradicting the depth), over within 200 days. The second also takes slow, uneven dips of stars that vary a little.
 
 **Result for 1% of the sky** (the 335 files of `./survey test`, made again without the period search; 4.1 million stars brighter than G = 18.5 with 20 or more measurements):
 

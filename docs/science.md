@@ -88,10 +88,12 @@ before the search, and nothing here does that yet.
 * **Roman:** each pixel's brightness is fitted against the sub-pixel shift between exposures. Images are not
   resampled, because Roman's pixels are too coarse for its stars. The positions in the image headers are off by up
   to 0.2 pixels, so the shift is measured from the stars ([why it matters](roman-bulge.md#the-repair-where-each-image-points)).
+  `diffphot follow` (PR #89) measures new exposures as they arrive (currently aperture mode only), and `--phot psf` (PR #90) fits an empirical ePSF in crowded fields.
+  **Stay on L2 single exposures:** negative or near-zero L3 coadd weights can produce spurious `>1–2 mag` brightenings with clean flags (`romancal` issue 2635; `dexes-org/skydex#5884`).
 * **ZTF:** the reference is blurred to match each image and subtracted.
 * **Recovery:** 82% or more of artificial Roman stars above 0.26 µJy, with fluxes 1 to 5% low.
 * **Known objects:** five moving objects match known asteroids, and the outburst AT2019qiz
-  appears at the right time. Four slow movers are [candidates only](correlation.md#slow-movers-in-real-roman-images).
+  appears at the right time. In program 1400 (XMM-LSS), 232 slow movers are tracked ([slow-movers.md](slow-movers.md)), with 3 solved 12–13 year DECam orbits (`RXL0158`, `RXL0182`, `RXL0204`; [precovery.md](precovery.md)).
 * **Watch for:** paired positive and negative residuals on bright stars, which pass as variables.
 
 ## One-time events

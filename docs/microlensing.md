@@ -58,7 +58,7 @@ This fits every star in a dataset's `measurements` and writes those called `lens
 * `params` holds `t0`, `te`, `u0`, `cov` (rows in that order), and `rho` when measured, as its fourth row. Here `cov` is
   already multiplied by `noise` where that is above 1.
 * `duration` is twice `te`. Fluxes are those of the first band given that the star has.
-* `vet_status` is `unconfirmed`: the shape is right, but nothing independent supports it.
+* `vet_status` is set by `lens_events` vetting (PR #88), which checks cross-star simultaneous brightening, baseline activity, and two additional filters: failing events are written with `vet_status = "reject"` and `vet_reasons`, while passing events remain `unconfirmed` (nothing independent supports them).
 * Each section is fitted on its own, so an event split between two sections is not joined.
 * Without `rho`, `u0` can be off by more than its error, because a small disc looks like a slightly different `u0`.
   In a simulated pair with `u0` = 0.1 and a disc of 0.035, the parallax came out 2% too high, 6 times its error.
@@ -122,8 +122,8 @@ Both free-floating planet candidates in these fields, MOA-9y-5919 and MOA-9y-770
 
 * **Something that brightens many stars at once.** 304 of the 308 `j` stars called lens peak in the same
   month, nearly all in neighbouring parts of the camera. One star at a time they look like lensing. The cure is to
-  ask whether other stars did the same at the same time, which this fit does not do.
-* **Slow variable stars.** 6 of 196 pass and 51 are `unclear`. Events longer than a few days need a check for repeats and colour.
+  ask whether other stars did the same at the same time: `lens_events` now performs this vetting (PR #88), while the single-star `gaiaphot microlens` CLI does not.
+* **Slow variable stars.** 6 of 196 pass and 51 are `unclear`. Events longer than a few days need a check for repeats and colour; `lens_events` now flags baseline activity (PR #88).
 * **Asteroids passing a star.** In 2 to 4 hours of Roman images near the ecliptic, 1 of 21,001 light curves was called
   lens. It was an asteroid that `diffphot` had already found, 0.2 arcsec from the star. Lens events should be compared
   with the `moving` events of the same field; nothing does that yet.

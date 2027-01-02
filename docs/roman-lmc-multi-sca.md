@@ -20,7 +20,9 @@ Before running new detectors, we indexed all **15,570** Program 1018 L2 exposure
 | `wfi12` | 79.630, -69.551 | 0.483° | 74.5% | 77.7% | **63.6%** | 1/8 | 0 | 0 |
 | `wfi05` | 80.281, -69.336 | 0.470° | 72.4% | 74.6% | **58.1%** | 5/8 | 0 | 0 |
 | `wfi10` | 80.389, -69.630 | 0.215° | 79.0% | 38.4% | **37.6%** | 1/8 | 0 | 0 |
-| `wfi01` (live entry) | 80.499, -69.500 | 0.290° | 90.6% | 42.1% | **35.9%** | 4/8 | 89657 | 5304 |
+| `wfi01` (live entry) | 80.499, -69.500 | 0.290° | 90.6% | 42.1% | **35.9%** | 4/8 | 758 | 5304 |
+
+*(For `wfi01`, `758` is the HCV `tableb2` variable count and `5,304` is the full VizieR `J/ApJS/279/56` catalog, which contains `304` periodic variables.)*
 
 We selected **`wfi13`** and **`wfi04`** because:
 1. Both sit in the top three of all 18 SCAs for joint three-visit overlap (**71.4%** on `wfi13`, **73.1%** on `wfi04`, vs 35.9% on `wfi01`), with **93.5%** and **89.0%** Program 1006 `F146` coverage.
@@ -152,7 +154,7 @@ Applying our gold criteria—`r_nov17 >= 0.85`, `Δχ²_nov17 >= 75`, `r_p1006_f
 | `Roman J052242.62-692138.6` | `wfi04` | `161355162063927` | `80.677581, -69.360730` | 23.12 | +0.46 | 0.441243 | 28.2% | 0.909 / 98 | 13 / 0.830 / 28.7 | 96.6 | 0.17 | 6.02" | Detached narrow eclipse (P or 2P) |
 
 ### Held-back candidates (23 stars)
-Twenty-three additional unlisted three-visit candidates (`161260302057668`, `161107182059173`, `161015022059378`, `161129702068553`, `161205742063155`, `161507662060749`, `160428482025245`, `161115262067398`, `160986842021642`, `160822582025559`, `160975022060491`, `161447302064969`, `161214862062347`, `160765862019891`, `160911062026671`, `160378822024055`, `161222942065798`, `161375842061998`, `160428062021371`, `161373822062309`, `160879162025704`, `161470262057052`, `161172282061714`) are preserved with full metrics and exact hold reasons in [findings/roman_lmc_wfi13_wfi04_three_visit.csv](../findings/roman_lmc_wfi13_wfi04_three_visit.csv) (`tier = held_back_23`), held back from the Skydex entry because Program 1006 sampled mainly their baseline (`Δχ²_09 < 28`), `alias_dchi2_gap < 30`, `DIFF Δr` fell between `0.27–0.40 px`, or `min_prior_sep` fell between `1.53"–1.75"`.
+Twenty-three additional unlisted three-visit candidates (`161260302057668`, `161107182059173`, `161015022059378`, `161129702068553`, `161205742063155`, `161507662060749`, `160428482025245`, `161115262067398`, `160986842021642`, `160822582025559`, `160975022060491`, `161447302064969`, `161214862062347`, `160765862019891`, `160911062026671`, `160378822024055`, `161222942065798`, `161375842061998`, `160428062021371`, `161373822062309`, `160879162025704`, `161470262057052`, `161172282061714`) are preserved with full metrics and exact hold reasons in [findings/roman_lmc_wfi13_wfi04_three_visit.csv](../findings/roman_lmc_wfi13_wfi04_three_visit.csv) (`tier = held_back_23`), held back from the Skydex entry because Program 1006 sampled mainly their baseline (`Δχ²_09 < 28`; one star, `Roman J052220.68-692258.3`, fails to repeat with `r09 = 0.22`, `Δχ²_09 = -8.2` and is rated `weak` in `findings/ranked.csv`), `alias_dchi2_gap < 30`, `DIFF Δr` fell between `0.25–0.40 px` (`Roman J052244.86-692236.9` at `0.251 px`), or `min_prior_sep` fell between `1.53"–1.75"`.
 
 ## 5. Skydex Entry and Reproduction
 
