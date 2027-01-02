@@ -25,48 +25,51 @@
     style.textContent = [
       'button.gloss-term{',
       '  display:inline;font:inherit;color:inherit;background:transparent;border:0;',
-      '  border-bottom:1.5px dotted var(--known,#5fa8e8);border-radius:0;',
+      '  border-bottom:1px dotted rgba(76,195,255,.72);border-radius:0;',
       '  padding:0 0 1px 0;margin:0;min-height:0;min-width:0;line-height:inherit;',
       '  cursor:help;text-align:inherit;vertical-align:baseline;',
       '  text-decoration:none;box-shadow:none;',
       '  transition:color .12s ease,border-color .12s ease,background-color .12s ease;',
       '}',
+      '.gloss-wrap{white-space:nowrap;}',
       'button.gloss-term:hover,button.gloss-term[aria-expanded="true"]{',
-      '  color:var(--ink,#f2f1ec);background:rgba(95,168,232,.15);',
-      '  border-bottom-style:solid;border-bottom-color:var(--find,#ff7a52);border-radius:3px 3px 0 0;',
+      '  color:var(--ink,#ffffff);background:rgba(76,195,255,.14);',
+      '  border-bottom-style:solid;border-bottom-color:var(--find,#ff5c28);',
       '}',
-      'button.gloss-term:focus-visible{outline:3px solid var(--known,#5fa8e8);outline-offset:2px;border-radius:2px;}',
+      'button.gloss-term:focus-visible{outline:2px solid var(--known,#4cc3ff);outline-offset:2px;border-radius:1px;}',
       '#gloss-popover{',
-      '  position:fixed;z-index:9999;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 24px);',
-      '  overflow-y:auto;background:#141720;color:var(--ink,#f2f1ec);',
-      '  border:1px solid #484e5c;border-radius:10px;padding:14px 16px 14px;',
-      '  box-shadow:0 16px 40px rgba(0,0,0,.68);font:15px/1.5 "Schibsted Grotesk",system-ui,sans-serif;',
+      '  position:fixed;z-index:9999;width:min(368px,calc(100vw - 24px));max-height:calc(100vh - 24px);',
+      '  overflow-y:auto;background:#07090e;color:var(--ink,#ffffff);',
+      '  border:1px solid rgba(255,255,255,.32);box-shadow:inset 0 2px 0 var(--find,#ff5c28),0 20px 48px rgba(0,0,0,.84);',
+      '  border-radius:2px;padding:15px 17px 14px;',
+      '  font:14.5px/1.52 var(--font,"Space Grotesk",system-ui,sans-serif);',
       '  box-sizing:border-box;',
       '}',
       '#gloss-popover[hidden]{display:none;}',
-      '#gloss-popover .gp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:6px;}',
+      '#gloss-popover .gp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:7px;}',
       '#gloss-popover .gp-cat{',
-      '  font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;',
-      '  color:var(--find,#ff7a52);margin:0 0 3px;',
+      '  font-family:var(--mono,"IBM Plex Mono",ui-monospace,monospace);',
+      '  font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;',
+      '  color:var(--find,#ff5c28);margin:0 0 4px;',
       '}',
-      '#gloss-popover h4{margin:0;font-size:18px;line-height:1.2;color:var(--ink,#f2f1ec);}',
+      '#gloss-popover h4{margin:0;font-size:18px;font-weight:600;letter-spacing:-.015em;line-height:1.2;color:var(--ink,#ffffff);}',
       '#gloss-popover button.gp-close{',
-      '  flex:0 0 auto;display:grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;',
+      '  flex:0 0 auto;display:grid;place-items:center;width:40px;height:40px;min-width:40px;min-height:40px;',
       '  margin:-8px -10px -8px 0;padding:0;background:transparent;border:1px solid transparent;',
-      '  border-radius:8px;color:var(--soft,#a5a8b0);font-size:22px;line-height:1;cursor:pointer;',
+      '  border-radius:2px;color:var(--soft,#929eb0);font-size:21px;line-height:1;cursor:pointer;',
       '}',
-      '#gloss-popover button.gp-close:hover{color:var(--ink,#f2f1ec);background:rgba(255,255,255,.07);border-color:var(--line,#3a3e48);}',
-      '#gloss-popover button.gp-close:focus-visible{outline:3px solid var(--known,#5fa8e8);outline-offset:2px;}',
-      '#gloss-popover p{margin:0 0 10px;max-width:none;font-size:15px;line-height:1.5;}',
-      '#gloss-popover .gp-short{color:var(--ink,#f2f1ec);}',
-      '#gloss-popover .gp-detail{color:#b9bdc6;font-size:14px;}',
+      '#gloss-popover button.gp-close:hover{color:var(--ink,#ffffff);background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.24);}',
+      '#gloss-popover button.gp-close:focus-visible{outline:2px solid var(--known,#4cc3ff);outline-offset:2px;}',
+      '#gloss-popover p{margin:0 0 10px;max-width:none;font-size:14.5px;line-height:1.52;}',
+      '#gloss-popover .gp-short{color:var(--ink,#ffffff);}',
+      '#gloss-popover .gp-detail{color:var(--soft,#929eb0);font-size:13.5px;}',
       '#gloss-popover .gp-links{',
       '  display:flex;flex-wrap:wrap;gap:8px 16px;padding-top:10px;',
-      '  border-top:1px solid var(--line,#3a3e48);font-size:14px;',
+      '  border-top:1px solid rgba(255,255,255,.12);font-family:var(--mono,"IBM Plex Mono",ui-monospace,monospace);font-size:12px;',
       '}',
-      '#gloss-popover .gp-links a{color:#78baf4;text-decoration:none;font-weight:500;padding:4px 0;}',
-      '#gloss-popover .gp-links a:hover{text-decoration:underline;color:#a5d2fa;}',
-      '#gloss-popover .gp-links a:focus-visible{outline:3px solid var(--known,#5fa8e8);outline-offset:2px;}',
+      '#gloss-popover .gp-links a{color:var(--known,#4cc3ff);text-decoration:none;font-weight:500;padding:4px 0;}',
+      '#gloss-popover .gp-links a:hover{text-decoration:underline;color:var(--ink,#ffffff);}',
+      '#gloss-popover .gp-links a:focus-visible{outline:2px solid var(--known,#4cc3ff);outline-offset:2px;}',
       '@media(prefers-reduced-motion:reduce){button.gloss-term{transition:none;}}'
     ].join('\n');
     document.head.appendChild(style);
@@ -279,9 +282,18 @@
       btn.setAttribute('data-gloss', hit.id);
       btn.setAttribute('aria-expanded', 'false');
       btn.textContent = hit.text;
-      frag.appendChild(btn);
       activeIds.add(hit.id);
       cursor = hit.index + hit.length;
+      if (cursor < text.length && /^[.,;:!?)\]]/.test(text[cursor])) {
+        const wrap = document.createElement('span');
+        wrap.className = 'gloss-wrap';
+        wrap.appendChild(btn);
+        wrap.appendChild(document.createTextNode(text[cursor]));
+        frag.appendChild(wrap);
+        cursor += 1;
+      } else {
+        frag.appendChild(btn);
+      }
     }
     if (frag) {
       if (cursor < text.length) frag.appendChild(document.createTextNode(text.slice(cursor)));

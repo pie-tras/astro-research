@@ -1,8 +1,8 @@
 // Interactive 3D solar system and night sky maps, object picker, images, and flow steps. Data comes from finding.js and sky.js.
 {
 const F = window.FINDING, SKY = window.SKY, S = F.scene, $ = id => document.getElementById(id);
-const FIND = '#ff7a52', KNOWN = '#5fa8e8', INK = '#f2f1ec', SOFT = '#a5a8b0', ECLIPTIC = '#d6c182';
-const FONT = '"Schibsted Grotesk",system-ui,sans-serif';
+const FIND = '#ff5c28', KNOWN = '#4cc3ff', INK = '#ffffff', SOFT = '#929eb0', ECLIPTIC = '#f2c14e';
+const FONT = '"Space Grotesk",system-ui,sans-serif';
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
 const rad = Math.PI / 180, clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -517,7 +517,7 @@ function drawSolar() {
           c.beginPath(); c.ellipse(0, 0, st.r * 2.4, st.r * 2.4 * clamp(Math.abs(Math.sin(cam3d.h * rad)), 0.24, 0.72), 0, 0, Math.PI * 2);
           c.strokeStyle = 'rgba(234,210,146,0.75)'; c.lineWidth = 1.6; c.stroke(); c.restore();
         }
-        disc(q, st.r, st.color, '#0c0d10', 1.3);
+        disc(q, st.r, st.color, '#030406', 1.3);
       },
     });
     const showName = mode === 'orbits' ? (pl.name === 'Neptune' || k > 3.5) : true;
@@ -537,11 +537,11 @@ function drawSolar() {
   if (selObj?.orbit && (mode === 'orbits' || cam3d.orbitMix > 0.55)) {
     const periP = to(selObj.orbit[0]), aphP = to(selObj.orbit[180]);
     if (periP) {
-      drawList.push({ d: periP[2], fn: () => disc(periP, 4.2, '#0c0d10', KNOWN, 2.2) });
+      drawList.push({ d: periP[2], fn: () => disc(periP, 4.2, '#030406', KNOWN, 2.2) });
       apsisLabels.push({ p: periP, text: `Closest: ${selObj.reach[0].toFixed(0)} au`, dy: -22 });
     }
     if (aphP) {
-      drawList.push({ d: aphP[2], fn: () => disc(aphP, 4.2, '#0c0d10', KNOWN, 2.2) });
+      drawList.push({ d: aphP[2], fn: () => disc(aphP, 4.2, '#030406', KNOWN, 2.2) });
       apsisLabels.push({ p: aphP, text: `Farthest: ${selObj.reach[1].toFixed(0)} au`, dy: 20 });
     }
   }
@@ -566,7 +566,7 @@ function drawSolar() {
           disc(p, 7, FIND, INK, 2.2);
         } else {
           if (hov) { c.strokeStyle = 'rgba(242,241,236,0.75)'; c.lineWidth = 1.5; c.beginPath(); c.arc(p[0], p[1], 9, 0, Math.PI * 2); c.stroke(); }
-          disc(p, hov ? 5.8 : 4.6, FIND, '#0c0d10', 1.6);
+          disc(p, hov ? 5.8 : 4.6, FIND, '#030406', 1.6);
         }
       },
     });
@@ -818,7 +818,7 @@ function drawSky() {
     const on = o.name === chosen, hov = hovered && hovered.name === o.name;
     if (on) { chosenPt = [o, p]; continue; }
     if (hov) { c.strokeStyle = 'rgba(242,241,236,0.8)'; c.lineWidth = 1.5; c.beginPath(); c.arc(p[0], p[1], 8.5, 0, Math.PI * 2); c.stroke(); }
-    disc(p, close ? (hov ? 5.8 : 4.5) : 2.2, FIND, close ? '#0c0d10' : null, 1.5);
+    disc(p, close ? (hov ? 5.8 : 4.5) : 2.2, FIND, close ? '#030406' : null, 1.5);
   }
   if (chosenPt) {
     const [o, p] = chosenPt;
@@ -897,7 +897,7 @@ function certain(o) {
   for (const t of g.images) add('line', { x1: x(t), x2: x(t), y1: 136, y2: 146, stroke: INK, 'stroke-width': 1.2, 'stroke-opacity': 0.8 });
   const first = g.span ? g.span[0] : g.images[0];
   if (first != null) add('text', { x: x(first) - 6, y: 145, 'text-anchor': 'end' }, 'Images');
-  add('circle', { cx: x(today), cy: y(0), r: 4.5, fill: FIND, stroke: '#0c0d10', 'stroke-width': 2 });
+  add('circle', { cx: x(today), cy: y(0), r: 4.5, fill: FIND, stroke: '#030406', 'stroke-width': 2 });
   const hair = add('line', { y1: T, y2: 132, stroke: SOFT, visibility: 'hidden' }), say = box.querySelector('.cert-read');
   const tell = t => {
     say.textContent = t
