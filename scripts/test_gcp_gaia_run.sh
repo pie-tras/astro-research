@@ -588,6 +588,7 @@ gpu_boot() {
 gpu_boot
 log="$(cat "$sb/calls.log")"
 assert_contains "$log" "libnvidia-gl-580-server" "the driver comes with its Vulkan part"
+assert_contains "$log" "libegl1" "and with libegl1, without which Vulkan finds no GPU"
 assert_contains "$log" "systemctl reboot" "the machine restarts into the driver's kernel"
 assert_not_contains "$log" "setup-" "the restart is no setup failure, and setup waits for it"
 gpu_boot
