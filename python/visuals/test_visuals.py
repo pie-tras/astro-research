@@ -1,3 +1,4 @@
+import html
 """Checks that need no download: python python/visuals/test_visuals.py"""
 import json
 import re
@@ -325,5 +326,13 @@ new_source_files = [
 ]
 for f in new_source_files:
     assert not (m := british.search(f.read_text())), f"{f}: {m[0]} should have the US spelling"
+
+# Cross-workstream integration: unified 4-item nav and favicon.svg on every generated HTML page.
+assert [label for label, _ in page.NAV] == ["Findings", "Telescopes & data", "How we search", "Glossary"]
+for html_file in [site_dir / "index.html", site_dir / "methods.html", site_dir / "glossary.html", *site_dir.glob("*/index.html"), *sources_out.glob("*.html")]:
+    txt = html_file.read_text()
+    assert "favicon.svg" in txt, f"{html_file} missing unified favicon.svg link"
+    for label, _ in page.NAV:
+        assert html.escape(label) in txt, f"{html_file} missing nav link {label}"
 
 print("all checks pass")

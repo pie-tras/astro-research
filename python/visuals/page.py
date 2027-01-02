@@ -1,4 +1,5 @@
 """One page that shows everything about a finding. It opens from disk, and publishes as it is."""
+import html
 import json
 import shutil
 from pathlib import Path
@@ -35,7 +36,7 @@ NAV = [("Findings", "index.html"), ("Telescopes & data", "sources/index.html"), 
 
 def nav(root, here=None):
     """The menu, with links that start at `root` ("" or "../"). `here` is the path of the page it is on."""
-    links = "".join(f'<a href="{root}{path}"' + (' aria-current="page"' if path == here else "") + f">{label}</a>" for label, path in NAV)
+    links = "".join(f'<a href="{root}{path}"' + (' aria-current="page"' if path == here else "") + f">{html.escape(label)}</a>" for label, path in NAV)
     return f'<nav class="site" aria-label="Site">{links}</nav>'
 
 

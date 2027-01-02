@@ -1311,7 +1311,7 @@ function buildFacets() {
     ]);
   }
   if (ALL_SOURCES.length) {
-    addGroup('source', 'Telescope', [
+    addGroup('source', 'Source', [
       { val: '', label: 'All' },
       ...ALL_SOURCES.map(s => ({ val: s, label: sourceLabel(s) })),
     ]);
@@ -1382,7 +1382,14 @@ function renderCard(f, hits) {
   if (f.skydex) meta.append(makeBadge('On Skydex', 'ok'));
   if (f.orbits > 0) meta.append(makeBadge(`${fmtNum(f.orbits)} orbit${f.orbits === 1 ? '' : 's'}`, 'find'));
   if (f.known) meta.append(makeBadge('Known benchmark', 'known'));
-  for (const s of f._sourceLabels) meta.append(makeBadge(s, 'neutral'));
+  if (f._sourceLabels.length <= 3) {
+    for (const s of f._sourceLabels) meta.append(makeBadge(s, 'neutral'));
+  } else {
+    for (const s of f._sourceLabels.slice(0, 2)) meta.append(makeBadge(s, 'neutral'));
+    const more = makeBadge(`+${f._sourceLabels.length - 2}`, 'neutral');
+    more.title = f._sourceLabels.join(', ');
+    meta.append(more);
+  }
   body.append(meta);
 
   const h3 = document.createElement('h3');
@@ -1416,7 +1423,7 @@ function renderTable(slice, hitMap) {
   const cols = [
     { label: 'Finding', cls: '' },
     { label: 'Topic', cls: 'col-hide-sm' },
-    ...(ALL_SOURCES.length ? [{ label: 'Telescope', cls: 'col-hide-sm' }] : []),
+    ...(ALL_SOURCES.length ? [{ label: 'Sources', cls: 'col-hide-sm' }] : []),
     { label: 'Objects', cls: 'col-num' },
     { label: 'Status', cls: 'col-hide-sm' },
     { label: 'Updated', cls: 'col-date' },
@@ -1443,7 +1450,14 @@ function renderTable(slice, hitMap) {
     if (f.skydex) mobMeta.append(makeBadge('Skydex', 'ok'));
     if (f.orbits > 0) mobMeta.append(makeBadge('Orbits', 'find'));
     if (f.known) mobMeta.append(makeBadge('Known', 'known'));
-    for (const s of f._sourceLabels) mobMeta.append(makeBadge(s, 'neutral'));
+    if (f._sourceLabels.length <= 2) {
+      for (const s of f._sourceLabels) mobMeta.append(makeBadge(s, 'neutral'));
+    } else {
+      mobMeta.append(makeBadge(f._sourceLabels[0], 'neutral'));
+      const more = makeBadge(`+${f._sourceLabels.length - 1}`, 'neutral');
+      more.title = f._sourceLabels.join(', ');
+      mobMeta.append(more);
+    }
     tdTitle.append(mobMeta);
     const hits = hitMap.get(f.id) || [];
     if (hits.length) tdTitle.append(renderHitLinks(hits, href));
@@ -1460,7 +1474,12 @@ function renderTable(slice, hitMap) {
 
     if (ALL_SOURCES.length) {
       const tdSrc = makeEl('td', 'col-hide-sm');
-      tdSrc.textContent = f._sourceLabels.length ? f._sourceLabels.join(', ') : '—';
+      if (f._sourceLabels.length <= 3) {
+        tdSrc.textContent = f._sourceLabels.length ? f._sourceLabels.join(', ') : '—';
+      } else {
+        tdSrc.textContent = `${f._sourceLabels.slice(0, 2).join(', ')} +${f._sourceLabels.length - 2}`;
+        tdSrc.title = f._sourceLabels.join(', ');
+      }
       tr.append(tdSrc);
     }
 

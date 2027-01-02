@@ -137,7 +137,7 @@
     'svg', 'canvas', 'script', 'style', 'nav', 'input', 'select', 'textarea',
     'option', 'label', '.gloss-term', '#gloss-popover', '#links', '#updated',
     '#names', '#says', '#stage', '#map-hud', '#certain', '#meta-card', '#map-legend',
-    '.demo-title', '.demo-stats', '.stat-strip', '.card-meta', '.card-loc',
+    '.demo-title', '.demo-stats', '.eyebrow', '.stat-strip', '.card-meta', '.card-loc',
     '.card-date', '.start-here', '#sky-drawer', '#sky-tip', '#sky-stage',
     '.facet-group', '.site-footer', '.spot-stats', '.spec-card', '.vis-head',
     '.vis-controls', '.obs-pills', '#obs-vis', '[aria-live]', '.more', '.methods',
