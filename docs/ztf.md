@@ -52,7 +52,7 @@ so these are not average numbers for the sky.
 | Search | Time, 18,755 light curves, 4 cores | Result |
 | --- | --- | --- |
 | Dips and brightenings | 1.5 s | 3,280 in r and 1,385 in g. Only 69 stars show one in both filters at once, mostly known eclipsing pairs |
-| Periods | 88 s | Of 1,708 per-tile Gaia pairs (4 overlapping-tile stars counted in two tiles), 997 are found in r, 832 of them at Gaia's period or a simple multiple |
+| Periods | 88 s | Of 1,708 Gaia pairs (note: line 49 lists 1,704; difference not reconciled from local artifacts), 997 are found in r, 832 of them at Gaia's period or a simple multiple |
 | Lensing | 38 s | 20 single-filter candidates, **none in both filters** |
 | Changes | 19 s | **0** lasting changes, **0** vanished stars, 5 changed eclipses in one filter only, so none confirmed |
 

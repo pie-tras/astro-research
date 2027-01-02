@@ -58,7 +58,7 @@ This fits every star in a dataset's `measurements` and writes those called `lens
 * `params` holds `t0`, `te`, `u0`, `cov` (rows in that order), and `rho` when measured, as its fourth row. Here `cov` is
   already multiplied by `noise` where that is above 1.
 * `duration` is twice `te`. Fluxes are those of the first band given that the star has.
-* `vet_status` is set by `lens_events` vetting (PR #88), which checks cross-star simultaneous brightening, baseline activity, and two additional filters: failing events are written with `vet_status = "reject"` and `vet_reasons`, while passing events remain `unconfirmed` (nothing independent supports them).
+* `vet_status` is set by `lens_events` vetting (PR #88), which checks `coincident_peak`, `correlated_neighbor`, `periodic_baseline`, and `active_baseline`: failing events are written with `vet_status = "reject"` and `vet_reasons`, while passing events remain `unconfirmed` (nothing independent supports them).
 * Each section is fitted on its own, so an event split between two sections is not joined.
 * Without `rho`, `u0` can be off by more than its error, because a small disc looks like a slightly different `u0`.
   In a simulated pair with `u0` = 0.1 and a disc of 0.035, the parallax came out 2% too high, 6 times its error.
