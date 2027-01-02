@@ -136,7 +136,8 @@
     'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'a', 'button', 'code', 'pre',
     'svg', 'canvas', 'script', 'style', 'nav', 'input', 'select', 'textarea',
     'option', 'label', '.gloss-term', '#gloss-popover', '#links', '#updated',
-    '#names', '#certain', '.demo-title', '.more', '.methods', '.from-where', '[data-no-gloss]'
+    '#names', '#says', '#stage', '#map-hud', '#certain', '.demo-title',
+    '.demo-stats', '[aria-live]', '.more', '.methods', '.from-where', '[data-no-gloss]'
   ].join(',');
 
   const CONTAINER_SELECTOR = 'p, dd, figcaption, .step p, #summary, #facts';
@@ -291,6 +292,9 @@
     if (document.body.hasAttribute('data-glossary-page') || /(?:^|\/)glossary\.html$/i.test(location.pathname)) {
       return;
     }
+    if (activeTrigger && !document.body.contains(activeTrigger)) {
+      closePopover(false);
+    }
     if (observer) observer.disconnect();
     try {
       const activeIds = new Set();
@@ -365,7 +369,9 @@
       observer = new MutationObserver(function (mutations) {
         for (const m of mutations) {
           if (popover && (m.target === popover || popover.contains(m.target))) continue;
-          if (m.addedNodes && m.addedNodes.length) {
+          const el = m.target && m.target.nodeType === 1 ? m.target : (m.target && m.target.parentElement);
+          if (el && el.closest && el.closest(EXCLUDED_SELECTOR)) continue;
+          if ((m.addedNodes && m.addedNodes.length) || (m.removedNodes && m.removedNodes.length)) {
             scheduleAnnotate();
             return;
           }

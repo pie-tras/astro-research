@@ -137,7 +137,12 @@ footer p{max-width:64ch;margin:0}
 
   // If the URL deep-links to a specific term (#id), ensure it is visible even if filters were cached by the browser.
   function ensureTargetVisible() {
-    const id = decodeURIComponent(location.hash.slice(1));
+    let id;
+    try {
+      id = decodeURIComponent(location.hash.slice(1));
+    } catch (_) {
+      return;
+    }
     if (!id) return;
     const target = document.getElementById(id);
     if (target && target.classList.contains('term-card') && target.hidden) {

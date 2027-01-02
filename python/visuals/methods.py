@@ -64,20 +64,6 @@ def lens():
     return picture(420, 154, s, "Light from a distant star passes on both sides of a planet, which bends it toward the telescope")
 
 
-def curves():
-    t = np.linspace(0, 1, 141)
-    u = np.hypot((t - 0.5) / 0.13, 0.4)
-    bump = (u**2 + 2) / (u * np.sqrt(u**2 + 4)) - 1
-    flare = np.where(t < 0.3, np.exp(-(((t - 0.3) / 0.025) ** 2)), 0.6 * np.exp(-(t - 0.3) / 0.06) + 0.4 * np.exp(-(t - 0.3) / 0.25))
-    dips = -sum(np.exp(-(((t - m) / 0.035) ** 4)) for m in (0.18, 0.5, 0.82))
-    s = ""
-    for i, (name, says, v, base) in enumerate((("Passing planet", "once, even", bump / bump.max(), 110), ("Flare", "sudden, then slow", flare, 110), ("Pair of stars", "dims, repeats", dips, 60))):
-        x = 14 + i * 136
-        s += f'<line x1="{x}" x2="{x + 120}" y1="{base}" y2="{base}" stroke="{FAINT}"/><polyline points="{trail(zip(x + t * 120, base - v * (75 if i < 2 else 45)))}" fill="none" stroke="{KNOWN if i else FIND}" stroke-width="2"/>'
-        s += f'<text class="ink" x="{x}" y="138">{name}</text><text x="{x}" y="155">{says}</text>'
-    return picture(420, 168, s, "Three light curves. A passing planet: one even bump. A flare: a sudden rise and slow fade. A pair of stars: dips that repeat")
-
-
 def orbit_error_data():
     """Real 1980-2060 distance error curves (3x formal error) for our three precovered movers."""
     raw = json.loads((HERE / "specs/orbit-errors/roman-xmm-lss-unlisted.json").read_text())["bodies"]
@@ -165,8 +151,8 @@ def glossary_html_text():
     )
 
 
-def write(repo):
-    """Write methods.html, methods_demos.js, glossary.js, and glossary.html beside the findings."""
+def methods_html_text(repo):
+    """Render methods.html beside the findings, with the findings that used each section."""
     text, used = (HERE / "methods.html").read_text(), {}
     for f in sorted(repo.glob("*/finding.js")):
         d = json.loads(f.read_text().removeprefix("window.FINDING=").replace("<\\/", "</"))
@@ -182,18 +168,21 @@ def write(repo):
             line = f'<p class="more">Used for: {"".join(f"<span>{x}</span>" for x in used[here])}</p>' if here in used else '<p class="more">No finding on this site uses this yet.</p>'
         lines.append(line)
     err_script = "<script>window.ORBIT_ERRORS_DEMO=" + json.dumps(orbit_error_data(), separators=(",", ":")).replace("</", "<\\/") + ";</script>"
-    text = (
+    return (
         "\n".join(lines)
         .replace("DOCS/", DOCS + "/")
         .replace("MENU", menu)
         .replace("<!--NAV-->", page.nav("", "methods.html"))
         .replace("<!--LENS-->", lens())
-        .replace("LENS<", lens() + "<")
-        .replace("CURVES<", curves() + "<")
         .replace("<!--ORBIT_ERROR_DATA-->", err_script)
         .replace("SCATTER", scatter(repo.parent / "input"))
+        + "\n"
     )
-    (repo / "methods.html").write_text(text + "\n")
+
+
+def write(repo):
+    """Write methods.html, methods_demos.js, glossary.js, and glossary.html beside the findings."""
+    (repo / "methods.html").write_text(methods_html_text(repo))
     shutil.copy(HERE / "methods_demos.js", repo / "methods_demos.js")
 
     g_js = glossary_js_text()

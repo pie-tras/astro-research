@@ -185,12 +185,11 @@
       return 'Outer scattered disk';
     }
 
-    function updateReadout() {
+    function updateStats() {
       const s5 = shiftArcsec(distAu, 5);
       const sDay = s5 / 5;
       const moons = s5 / 1900;
       distOut.textContent = distAu.toFixed(distAu < 10 ? 1 : 0) + ' au';
-      dayOut.textContent = 'Day ' + day.toFixed(1) + ' of 5';
       for (const b of presets) {
         const v = Number(b.dataset.parAu);
         b.setAttribute('aria-pressed', Math.abs(v - distAu) < 0.6 ? 'true' : 'false');
@@ -200,6 +199,10 @@
         '<div><span>5-day shift (opposition)</span><b>' + Math.round(s5).toLocaleString('en-US') + ' arcsec</b></div>' +
         '<div><span>Shift per day</span><b>' + Math.round(sDay).toLocaleString('en-US') + ' arcsec/day</b></div>' +
         '<div><span>Compared to full Moon</span><b>' + (moons >= 1 ? moons.toFixed(1) + '\u00d7' : moons.toFixed(2) + '\u00d7') + '</b></div>';
+    }
+
+    function updateDay() {
+      dayOut.textContent = 'Day ' + day.toFixed(1) + ' of 5';
     }
 
     const render = setupCanvas(canvas, function (ctx, w, h) {
@@ -260,10 +263,10 @@
       ctx.fillStyle = C.soft;
       ctx.fillText('Sun', midX + 10, sunY + 4);
 
-      // Earth + Roman 5-day baseline arc
+      // Earth + Roman 5-day baseline arc (0 to 5 elapsed days = ~13 million km)
       const baseHalf = Math.min(54, p1.w * 0.22);
       const ex1 = midX - baseHalf;
-      const exNow = ex1 + (2 * baseHalf) * ((day - 1) / 4);
+      const exNow = ex1 + (2 * baseHalf) * (day / 5);
       ctx.strokeStyle = C.known;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -284,7 +287,7 @@
       const proj1 = Math.max(p1.x + 14, Math.min(p1.x + p1.w - 14, projectSky(ex1)));
       const projNow = Math.max(p1.x + 14, Math.min(p1.x + p1.w - 14, projectSky(exNow)));
 
-      // Day 1 sightline
+      // Day 0 sightline
       ctx.strokeStyle = 'rgba(95,168,232,0.45)';
       ctx.lineWidth = 1.3;
       ctx.setLineDash([4, 4]);
@@ -293,7 +296,7 @@
       ctx.lineTo(proj1, skyY);
       ctx.stroke();
 
-      // Current day sightline
+      // Current elapsed-day sightline
       ctx.strokeStyle = C.find;
       ctx.lineWidth = 1.6;
       ctx.setLineDash([]);
@@ -324,7 +327,7 @@
       ctx.stroke();
       ctx.font = '400 11px ' + FONT;
       ctx.fillStyle = C.soft;
-      ctx.fillText('Day 1', ex1 - 14, earthY + 15);
+      ctx.fillText('Day 0', ex1 - 14, earthY + 15);
       ctx.fillText('Day 5 (13M km)', midX + baseHalf - 34, earthY + 15);
 
       // Object dot
@@ -352,7 +355,7 @@
         ctx.fill();
       }
 
-      // Camera field spans 1,200 arcsec (capped visually with an explicit indicator for 3 au asteroids)
+      // Camera field spans 900 arcsec (capped visually with an explicit indicator for 3 au asteroids)
       const fovArcsec = 900;
       const totalShift = shiftArcsec(distAu, 5);
       const pxPerArcsec = (p2.w - 48) / fovArcsec;
@@ -371,9 +374,9 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // 5 daily positions
-      for (let d = 1; d <= 5; d++) {
-        const f = (d - 1) / 4;
+      // 6 daily positions (Day 0 through Day 5: 5 full 24-hour intervals)
+      for (let d = 0; d <= 5; d++) {
+        const f = d / 5;
         const dx = startX - clampedTotalPx * f;
         const dy = cy - tiltDy * 0.5 + tiltDy * f;
         const reached = d <= day + 0.02;
@@ -383,8 +386,8 @@
         ctx.fill();
       }
 
-      // Moving body at current day
-      const fNow = (day - 1) / 4;
+      // Moving body at current elapsed day
+      const fNow = day / 5;
       const bx = startX - clampedTotalPx * fNow;
       const by = cy - tiltDy * 0.5 + tiltDy * fNow;
       const glow = ctx.createRadialGradient(bx, by, 1, bx, by, 14);
@@ -425,50 +428,61 @@
       ctx.fillText('200 arcsec', barX + barPx + 6, barY + 4);
     }, w => (w < 540 ? 410 : 250));
 
-    function sync() {
-      updateReadout();
+    let rafId = 0;
+    function stopAnim() {
+      playing = false;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      playBtn.textContent = 'Play 5 days';
+      playBtn.setAttribute('aria-pressed', 'false');
+    }
+
+    function tick(ts) {
+      if (!playing) { rafId = 0; return; }
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      day += dt * 1.25;
+      if (day > 5) day = 0;
+      daySlider.value = day.toFixed(2);
+      updateDay();
       if (render) render();
+      rafId = requestAnimationFrame(tick);
     }
 
     distSlider.addEventListener('input', () => {
       distAu = Number(distSlider.value);
-      sync();
+      updateStats();
+      if (render) render();
     });
     daySlider.addEventListener('input', () => {
-      playing = false;
-      playBtn.textContent = 'Play 5 days';
-      playBtn.setAttribute('aria-pressed', 'false');
+      stopAnim();
       day = Number(daySlider.value);
-      sync();
+      updateDay();
+      if (render) render();
     });
     for (const b of presets) {
       b.addEventListener('click', () => {
         distAu = Number(b.dataset.parAu);
         distSlider.value = String(distAu);
-        sync();
+        updateStats();
+        if (render) render();
       });
     }
     playBtn.addEventListener('click', () => {
-      playing = !playing;
-      playBtn.textContent = playing ? 'Pause' : 'Play 5 days';
-      playBtn.setAttribute('aria-pressed', String(playing));
-      if (playing && day >= 4.95) day = 1;
+      if (playing) {
+        stopAnim();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = 'Pause';
+      playBtn.setAttribute('aria-pressed', 'true');
+      if (day >= 4.95) day = 0;
       lastTs = performance.now();
+      rafId = requestAnimationFrame(tick);
     });
 
-    function tick(ts) {
-      if (playing) {
-        const dt = Math.min(0.05, (ts - lastTs) / 1000);
-        day += dt * 1.1;
-        if (day > 5) day = 1;
-        daySlider.value = day.toFixed(2);
-        sync();
-      }
-      lastTs = ts;
-      requestAnimationFrame(tick);
-    }
-    sync();
-    requestAnimationFrame(tick);
+    updateStats();
+    updateDay();
+    if (render) render();
   })();
 
   // ---------------------------------------------------------------------------
@@ -723,7 +737,8 @@
       const d2 = Math.min(Math.abs(phase - 0.75), 1 - Math.abs(phase - 0.75));
       const p1 = -34 * Math.exp(-Math.pow(d1 / 0.085, 2.3));
       const p2 = -18 * Math.exp(-Math.pow(d2 / 0.085, 2.3));
-      const ell = -4 * (1 - Math.cos(4 * Math.PI * (phase - 0.25))) * 0.5;
+      // Deepest end-on at eclipses (phase 0.25, 0.75), brightest broadside at quadrature (0.0, 0.5)
+      const ell = -4 * (1 + Math.cos(4 * Math.PI * (phase - 0.25))) * 0.5;
       return p1 + p2 + ell;
     }
 
@@ -872,8 +887,8 @@
         says.textContent = 'Simulation. At half the orbital period (3.700 h), the deep and shallow dips stack on top of each other — splitting into two layers. When both stars are identical, those two layers overlap cleanly, which is why single-dip cycles can hide a 2\u00d7 longer orbit.';
       } else if (Math.abs(trialP - 7.360) < 0.015) {
         says.textContent = mode === 'one'
-          ? 'Simulation. Off by 2.4 minutes (7.360 h), yet with 1 night only (2.8 orbits) the curve STILL looks almost clean! Switch to "All 3 visits (20 days)" to see why 20 days breaks the tie.'
-          : 'Simulation. Off by just 2.4 minutes (7.360 h), 65 orbits over 20 days smear Visit 1 (green), Visit 2 (blue), and Visit 3 (orange) completely out of phase.';
+          ? 'Simulation. Off by 2.4 minutes (7.360 h), yet with 1 night only (' + cycles.toFixed(1) + ' orbits) the curve STILL looks almost clean! Switch to "All 3 visits (20 days)" to see why 20 days breaks the tie.'
+          : 'Simulation. Off by just 2.4 minutes (7.360 h), ' + cycles.toFixed(1) + ' orbits over 20 days smear Visit 1 (green), Visit 2 (blue), and Visit 3 (orange) completely out of phase.';
       } else {
         says.textContent = 'Simulation. Off-period: folding at ' + trialP.toFixed(3) + ' h scrambles the dips across random phases. Slide toward 7.400 h to watch the curve snap into focus.';
       }
@@ -956,7 +971,7 @@
       // Ellipsoidal tidal distortion (strongest when s -> 1, vanishes rapidly as 1/s^3)
       const tidal = 0.14 * Math.pow(1.05 / s, 3.0) * Math.sin(incRad) ** 2;
       const ellFactor = 1 - tidal * (0.5 * (1 + Math.cos(2 * theta)));
-      const flux = (baseFlux * ellFactor - blocked) / baseFlux;
+      const flux = ((baseFlux - blocked) * ellFactor) / baseFlux;
       return (flux - 1) * 100;
     }
 
@@ -1166,18 +1181,42 @@
       if (render) render();
     }
 
+    let rafId = 0;
+    let inView = false;
+
+    function stopLoop() {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    }
+
+    function startLoop() {
+      if (!playing || !inView || rafId) return;
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function tick(ts) {
+      if (!playing || !inView) { rafId = 0; return; }
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      phase = (phase + dt * 0.14) % 1;
+      phaseSlider.value = phase.toFixed(3);
+      if (render) render();
+      rafId = requestAnimationFrame(tick);
+    }
+
     sepSlider.addEventListener('input', () => { sep = Number(sepSlider.value); sync(); });
     tempSlider.addEventListener('input', () => { temp = Number(tempSlider.value); sync(); });
     incSlider.addEventListener('input', () => { inc = Number(incSlider.value); sync(); });
     phaseSlider.addEventListener('input', () => {
       playing = false;
+      stopLoop();
       phase = Number(phaseSlider.value);
       sync();
     });
     playBtn.addEventListener('click', () => {
       playing = !playing;
-      lastTs = performance.now();
       sync();
+      if (playing) startLoop(); else stopLoop();
     });
     for (const b of presetBtns) {
       b.addEventListener('click', () => {
@@ -1190,18 +1229,16 @@
       });
     }
 
-    function tick(ts) {
-      if (playing) {
-        const dt = Math.min(0.05, (ts - lastTs) / 1000);
-        phase = (phase + dt * 0.14) % 1;
-        phaseSlider.value = phase.toFixed(3);
-        if (render) render();
-      }
-      lastTs = ts;
-      requestAnimationFrame(tick);
+    if (typeof IntersectionObserver === 'function') {
+      new IntersectionObserver(entries => {
+        inView = entries.some(e => e.isIntersecting);
+        if (inView) startLoop(); else stopLoop();
+      }, { threshold: 0.05 }).observe(canvas);
+    } else {
+      inView = true;
+      startLoop();
     }
     sync();
-    requestAnimationFrame(tick);
   })();
 
   // ---------------------------------------------------------------------------
@@ -1233,11 +1270,9 @@
 
     // Davenport-style flare template: fast Gaussian rise + double-exponential slow fade, matched to peak height
     function flareCurve(t, peakExtra) {
-      const tp = -0.35; // peak slightly left for clear visual comparison or aligned at t=0
-      const dt = t - 0.0;
-      const shape = dt < 0
-        ? Math.exp(-Math.pow(dt / 0.16, 2))
-        : 0.58 * Math.exp(-dt / 0.38) + 0.42 * Math.exp(-dt / 1.45);
+      const shape = t < 0
+        ? Math.exp(-Math.pow(t / 0.16, 2))
+        : 0.58 * Math.exp(-t / 0.38) + 0.42 * Math.exp(-t / 1.45);
       return 1 + peakExtra * shape;
     }
 
@@ -1261,10 +1296,11 @@
         ctx.stroke();
       }
 
-      // --- Left panel: Sky plane Einstein ring & split lensed images ---
-      ctx.font = '600 12px ' + FONT;
-      ctx.fillStyle = C.ink;
-      ctx.fillText('Lensed starlight around planet', left.x + 10, left.y + 18);
+      // --- Left panel: Sky plane Einstein ring & split lensed images (clipped strictly inside panel) ---
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(left.x + 1, left.y + 1, left.w - 2, left.h - 2, 5);
+      ctx.clip();
 
       const cx = left.x + left.w * 0.5;
       const cy = left.y + left.h * 0.55;
@@ -1347,6 +1383,12 @@
       ctx.font = '400 11px ' + FONT;
       ctx.fillStyle = C.gold;
       ctx.fillText('Einstein ring', cx + rE + 6, cy + 4);
+      ctx.restore();
+
+      ctx.font = '600 12px ' + FONT;
+      ctx.fillStyle = C.ink;
+      ctx.fillText('Lensed starlight around planet', left.x + 10, left.y + 18);
+      ctx.font = '400 11px ' + FONT;
       ctx.fillStyle = C.soft;
       ctx.fillText('Planet (lens) at center', left.x + 10, left.y + left.h - 10);
 
@@ -1460,47 +1502,77 @@
       ctx.textAlign = 'left';
     }, w => (w < 540 ? 430 : 260));
 
+    // Build stats cells once and update persistent Text nodes so playback creates zero childList mutations.
+    stats.innerHTML =
+      '<div><span>Peak magnification</span><b id="lens-peak-a"></b></div>' +
+      '<div><span>Peak magnitude jump</span><b id="lens-peak-m"></b></div>' +
+      '<div><span>At current time</span><b id="lens-cur-a"></b></div>';
+    const peakAText = document.createTextNode('');
+    const peakMText = document.createTextNode('');
+    const curAText = document.createTextNode('');
+    $('lens-peak-a').appendChild(peakAText);
+    $('lens-peak-m').appendChild(peakMText);
+    $('lens-cur-a').appendChild(curAText);
+
+    function updateTimeReadout() {
+      const curA = paczynski(Math.hypot(tCur, u0));
+      tOut.textContent = (tCur >= 0 ? '+' : '') + tCur.toFixed(2) + ' t\u2091';
+      curAText.nodeValue = curA.toFixed(2) + '\u00d7 normal';
+    }
+
     function update() {
       const peakA = paczynski(u0);
-      const curA = paczynski(Math.hypot(tCur, u0));
       const dMag = -2.5 * Math.log10(peakA);
       u0Out.textContent = 'u\u2080 = ' + u0.toFixed(2) + ' \u03b8\u2091';
-      tOut.textContent = (tCur >= 0 ? '+' : '') + tCur.toFixed(2) + ' t\u2091';
       flareBtn.setAttribute('aria-pressed', String(showFlare));
       paraBtn.setAttribute('aria-pressed', String(showPara));
       playBtn.textContent = playing ? 'Pause pass' : 'Play pass';
       playBtn.setAttribute('aria-pressed', String(playing));
-      stats.innerHTML =
-        '<div><span>Peak magnification</span><b>' + peakA.toFixed(2) + '\u00d7 brighter</b></div>' +
-        '<div><span>Peak magnitude jump</span><b>' + dMag.toFixed(2) + ' mag</b></div>' +
-        '<div><span>At current time</span><b>' + curA.toFixed(2) + '\u00d7 normal</b></div>';
+      stats.setAttribute('aria-live', playing ? 'off' : 'polite');
+      peakAText.nodeValue = peakA.toFixed(2) + '\u00d7 brighter';
+      peakMText.nodeValue = dMag.toFixed(2) + ' mag';
+      updateTimeReadout();
       if (render) render();
     }
 
+    let rafId = 0;
+    function stopAnim() {
+      playing = false;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      stats.setAttribute('aria-live', 'polite');
+      playBtn.textContent = 'Play pass';
+      playBtn.setAttribute('aria-pressed', 'false');
+    }
+
+    function tick(ts) {
+      if (!playing) { rafId = 0; return; }
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      tCur += dt * 1.15;
+      if (tCur > 2.5) tCur = -2.5;
+      tSlider.value = tCur.toFixed(2);
+      updateTimeReadout();
+      if (render) render();
+      rafId = requestAnimationFrame(tick);
+    }
+
     u0Slider.addEventListener('input', () => { u0 = Number(u0Slider.value); update(); });
-    tSlider.addEventListener('input', () => { playing = false; tCur = Number(tSlider.value); update(); });
+    tSlider.addEventListener('input', () => { stopAnim(); tCur = Number(tSlider.value); update(); });
     flareBtn.addEventListener('click', () => { showFlare = !showFlare; update(); });
     paraBtn.addEventListener('click', () => { showPara = !showPara; update(); });
     playBtn.addEventListener('click', () => {
-      playing = !playing;
-      if (playing && tCur >= 2.4) tCur = -2.5;
+      if (playing) {
+        stopAnim();
+        return;
+      }
+      playing = true;
+      if (tCur >= 2.45) tCur = -2.5;
       lastTs = performance.now();
       update();
+      rafId = requestAnimationFrame(tick);
     });
 
-    function tick(ts) {
-      if (playing) {
-        const dt = Math.min(0.05, (ts - lastTs) / 1000);
-        tCur += dt * 1.15;
-        if (tCur > 2.5) tCur = -2.5;
-        tSlider.value = tCur.toFixed(2);
-        update();
-      }
-      lastTs = ts;
-      requestAnimationFrame(tick);
-    }
     update();
-    requestAnimationFrame(tick);
   })();
 
   // ---------------------------------------------------------------------------
@@ -1634,10 +1706,11 @@
       const rem = 1 - dip / 100;
       const dMag = -2.5 * Math.log10(rem);
       const factor = 1 / rem;
+      const magStr = dMag < 0.1 ? dMag.toFixed(3) : dMag.toFixed(2);
       dipOut.textContent = dip + '% dip';
       dipStats.innerHTML =
         '<div><span>Light remaining</span><b>' + Math.round(rem * 100) + '%</b></div>' +
-        '<div><span>Magnitude shift (\u0394m)</span><b>+' + dMag.toFixed(2) + ' mag</b></div>' +
+        '<div><span>Magnitude shift (\u0394m)</span><b>+' + magStr + ' mag</b></div>' +
         '<div><span>Brightness ratio</span><b>' + factor.toFixed(2) + '\u00d7 fainter</b></div>';
       if (dipStarNormal) dipStarNormal.style.opacity = '1';
       if (dipStarDim) dipStarDim.style.opacity = String(Math.max(0.18, rem));
@@ -1811,8 +1884,8 @@
         ctx.fillStyle = C.ink;
         ctx.fillText(
           w < 460
-            ? 'Real data: ' + body + ' error (3\u00d7, 1980\u20132060)'
-            : 'Real data: ' + body + ' distance uncertainty (3\u00d7 formal error, 1980\u20132060)',
+            ? 'Real data: ' + body + ' (\u00b1 au, 3\u00d7, 1980\u20132060)'
+            : 'Real data: ' + body + ' distance uncertainty (\u00b1 au, 3\u00d7 formal error, 1980\u20132060)',
           12, 19
         );
 
@@ -1986,37 +2059,78 @@
       const yearOut = $('prec-year-out');
       const says = $('prec-orbit-says');
 
-      // Generate 21 realistic Keplerian orbits passing through the SAME point in Dec 2026:
-      // (x0 = 39.9 au, y0 = 0), with closely matching sky velocity but varying radial speed / eccentricity!
+      // Generate 21 realistic Keplerian orbits all passing through the SAME Dec 2026 position
+      // (x0 = 39.9 au, y0 = 0), spanning unconstrained line-of-sight radial velocities (inbound to outbound).
+      // Index 15 matches RXL0182 exactly: a = 89.2 au, e = 0.575 (perihelion 37.9 au, aphelion 140.5 au).
       const R0 = 39.9;
-      const TRUE_IDX = 12; // matches RXL0182 (a ~ 89 au, e ~ 0.57, perihelion ~ 38 au, aphelion ~ 140 au)
+      const TRUE_IDX = 15;
+      const aTrue = 89.2, eTrue = 0.575;
+      const nuTrue = -Math.acos((aTrue * (1 - eTrue * eTrue) / R0 - 1) / eTrue);
+      const exTrue = eTrue * Math.cos(nuTrue);
+      const eyTrue = eTrue * Math.sin(nuTrue);
       const ORBITS = [];
       for (let k = 0; k < 21; k++) {
-        // Eccentricity spanning 0.04 (nearly circular) to 0.72 (strongly stretched)
-        const frac = k / 20;
-        const e = 0.04 + frac * 0.68;
-        // True anomaly nu0 in Dec 2026 slightly varies so all share near-identical sky rate at R0 = 39.9 au
-        const nu0 = -0.26 + (frac - 0.6) * 0.25;
-        const a = R0 * (1 + e * Math.cos(nu0)) / (1 - e * e);
+        const t = k / 20;
+        let ex, ey;
+        if (t <= 0.75) {
+          const f = t / 0.75;
+          ex = -0.18 + f * (exTrue - (-0.18));
+          ey = 0.52 + f * (eyTrue - 0.52);
+        } else {
+          const f = (t - 0.75) / 0.25;
+          ex = exTrue + f * (0.58 - exTrue);
+          ey = eyTrue + f * (-0.36 - eyTrue);
+        }
+        const e = Math.hypot(ex, ey);
+        const nu0 = Math.atan2(ey, ex);
+        const a = R0 * (1 + ex) / (1 - e * e);
         const omega = -nu0; // orient so Dec 2026 lies at angle 0 (to the right of the Sun)
-        // Compute mean anomaly M0 at epoch 2026.98
         const E0 = 2 * Math.atan2(Math.sqrt(1 - e) * Math.sin(nu0 / 2), Math.sqrt(1 + e) * Math.cos(nu0 / 2));
         const M0 = E0 - e * Math.sin(E0);
         const nRadYr = (2 * Math.PI) / Math.pow(a, 1.5);
         ORBITS.push({ a, e, omega, M0, nRadYr, isTrue: k === TRUE_IDX });
       }
 
+      // Precompute exact world bounding box across all 21 ellipses so nothing clips at any viewport width.
+      let minX = -35, maxX = 48, minY = -35, maxY = 35;
+      for (const orb of ORBITS) {
+        const c = Math.cos(orb.omega), s = Math.sin(orb.omega);
+        for (let i = 0; i < 64; i++) {
+          const E = (i / 64) * 2 * Math.PI;
+          const xp = orb.a * (Math.cos(E) - orb.e);
+          const yp = orb.a * Math.sqrt(1 - orb.e * orb.e) * Math.sin(E);
+          const gx = xp * c - yp * s;
+          const gy = xp * s + yp * c;
+          if (gx < minX) minX = gx;
+          if (gx > maxX) maxX = gx;
+          if (gy < minY) minY = gy;
+          if (gy > maxY) maxY = gy;
+        }
+      }
+
       function posAt(orb, yr) {
         const dt = yr - 2026.98;
         const M = orb.M0 + orb.nRadYr * dt;
         let E = M + orb.e * Math.sin(M);
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < 14; i++) {
           E -= (E - orb.e * Math.sin(E) - M) / (1 - orb.e * Math.cos(E));
         }
         const xp = orb.a * (Math.cos(E) - orb.e);
         const yp = orb.a * Math.sqrt(1 - orb.e * orb.e) * Math.sin(E);
         const c = Math.cos(orb.omega), s = Math.sin(orb.omega);
         return [xp * c - yp * s, xp * s + yp * c];
+      }
+
+      function spreadAt(yearVal) {
+        const pts = ORBITS.map(o => posAt(o, yearVal));
+        let maxD = 0;
+        for (let i = 0; i < pts.length; i++) {
+          for (let j = i + 1; j < pts.length; j++) {
+            const d = Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]);
+            if (d > maxD) maxD = d;
+          }
+        }
+        return maxD;
       }
 
       let precovered = false;
@@ -2026,11 +2140,17 @@
         ctx.fillStyle = C.inset;
         ctx.beginPath(); ctx.roundRect(0, 0, w, h, 6); ctx.fill();
 
-        // Map solar system so every candidate ellipse stays comfortably inside the canvas at all widths
-        const sunX = w * 0.72;
-        const sunY = h * 0.56;
-        const scale = Math.min((sunX - 18) / 215, (w - sunX - 18) / 48, (h - 68) * 0.44 / 96);
-        const toPx = ([x, y]) => [sunX + x * scale, sunY - y * scale];
+        // Auto-fit world bounding box cleanly below the canvas header
+        const padL = 16, padR = 16, padT = 44, padB = 18;
+        const availW = w - padL - padR;
+        const availH = h - padT - padB;
+        const spanX = maxX - minX;
+        const spanY = maxY - minY;
+        const scale = Math.min(availW / spanX, availH / spanY);
+        const offX = padL + (availW - spanX * scale) * 0.5 - minX * scale;
+        const offY = padT + (availH - spanY * scale) * 0.5 + maxY * scale;
+        const toPx = ([x, y]) => [offX + x * scale, offY - y * scale];
+        const [sunX, sunY] = toPx([0, 0]);
 
         // Neptune's 30 au orbit
         ctx.strokeStyle = 'rgba(165,168,176,0.35)';
@@ -2042,7 +2162,7 @@
         ctx.setLineDash([]);
         ctx.font = '400 10.5px ' + FONT;
         ctx.fillStyle = C.soft;
-        ctx.fillText('Neptune (30 au)', sunX - 28 * scale, sunY + 30 * scale + 13);
+        ctx.fillText('Neptune (30 au)', Math.min(w - 92, sunX - 28 * scale), Math.min(h - 6, sunY + 30 * scale + 13));
 
         // Draw all 21 candidate orbits
         for (const orb of ORBITS) {
@@ -2072,7 +2192,7 @@
         ctx.fillStyle = C.soft;
         ctx.fillText('Sun', sunX + 7, sunY + 4);
 
-        // Dec 2026 Roman sighting (where ALL orbits overlap!)
+        // Dec 2026 Roman sighting (where ALL 21 orbits overlap)
         const p26 = toPx([R0, 0]);
         ctx.fillStyle = C.find;
         ctx.strokeStyle = C.ink;
@@ -2080,7 +2200,9 @@
         ctx.beginPath(); ctx.arc(p26[0], p26[1], 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.font = '600 11px ' + FONT;
         ctx.fillStyle = C.ink;
-        ctx.fillText('2026 Roman (4 days)', Math.min(w - 118, p26[0] - 40), p26[1] - 10);
+        const lbl26 = '2026 Roman (4 days)';
+        const w26 = ctx.measureText(lbl26).width;
+        ctx.fillText(lbl26, Math.max(10, Math.min(w - w26 - 10, p26[0] - w26 * 0.6)), Math.max(54, p26[1] - 10));
 
         // Positions at selected year on every active orbit
         for (const orb of ORBITS) {
@@ -2088,7 +2210,7 @@
           const [px, py] = toPx(posAt(orb, yr));
           ctx.fillStyle = orb.isTrue && precovered ? C.known : C.find;
           ctx.beginPath();
-          ctx.arc(px, py, orb.isTrue && precovered ? 5.5 : 3.2, 0, Math.PI * 2);
+          ctx.arc(px, py, orb.isTrue && precovered ? 5.5 : 3.0, 0, Math.PI * 2);
           ctx.fill();
           if (orb.isTrue && precovered) {
             ctx.strokeStyle = C.ink;
@@ -2097,7 +2219,7 @@
           }
         }
 
-        // 2014 DECam precovery marker when enabled
+        // 2014 DECam precovery marker when enabled (clamped/left-aligned so it never clips on 390px mobile)
         if (precovered) {
           const p14 = toPx(posAt(ORBITS[TRUE_IDX], 2014.7));
           ctx.strokeStyle = C.green;
@@ -2105,7 +2227,13 @@
           ctx.beginPath(); ctx.arc(p14[0], p14[1], 8.5, 0, Math.PI * 2); ctx.stroke();
           ctx.font = '600 11px ' + FONT;
           ctx.fillStyle = C.green;
-          ctx.fillText('2014 DECam precovery', p14[0] + 12, p14[1] + 4);
+          const lbl14 = '2014 DECam precovery';
+          const w14 = ctx.measureText(lbl14).width;
+          if (p14[0] + 12 + w14 <= w - 10) {
+            ctx.fillText(lbl14, p14[0] + 12, p14[1] + 4);
+          } else {
+            ctx.fillText(lbl14, Math.max(10, p14[0] - 12 - w14), p14[1] + 4);
+          }
         }
 
         // Header badge inside canvas
@@ -2120,7 +2248,7 @@
         ctx.font = '400 11px ' + FONT;
         ctx.fillStyle = C.soft;
         ctx.fillText('Year shown: ' + yr, 12, 36);
-      }, w => (w < 460 ? 250 : 280));
+      }, w => (w < 460 ? 255 : 285));
 
       function updateOrbit() {
         yearOut.textContent = String(yr);
@@ -2128,11 +2256,12 @@
           b.setAttribute('aria-pressed', (b.dataset.precMode === 'precovered') === precovered ? 'true' : 'false');
         }
         const dt = Math.abs(yr - 2026);
+        const sp = spreadAt(yr);
         says.textContent = precovered
-          ? 'Simulation modeled on RXL0182. Pinning down the body in 2014 DECam images rules out every circular and overly stretched path, collapsing the fan onto one 38\u2013140 au orbit.'
+          ? 'Simulation modeled on RXL0182 (a = 89.2 au, e = 0.575). Pinning down the body in 2014 DECam images rules out every other path, collapsing the fan onto one 38\u2013140 au orbit.'
           : dt <= 1
-            ? 'Simulation. Right near December 2026, all 21 orbits (from nearly circular 40 au rings to 180 au ellipses) sit almost on top of each other. Drag the year slider back to 2014 or forward to 2040!'
-            : 'Simulation. By ' + yr + ', orbits that looked identical over 4 days in 2026 fan out across tens of au. Toggle "+ 2014 DECam precovery" to collapse the fan.';
+            ? 'Simulation. Right near December 2026, all 21 orbits (reaching from ~45 to ~200 au around the Sun) overlap tightly. Drag the year slider back to 2014 or forward to 2040!'
+            : 'Simulation. By ' + yr + ', the 21 orbits that looked identical over 4 days in 2026 separate by ~' + sp.toFixed(0) + ' au (while their full ellipses span ~45 to ~200 au). Toggle "+ 2014 DECam precovery" to collapse the fan.';
         if (renderOrbit) renderOrbit();
       }
       for (const b of modeBtns) {
@@ -2253,16 +2382,16 @@
         ctx.fillText(nFrames + ' frame' + (nFrames > 1 ? 's' : '') + ' stacked', x2 + boxSz / 2, 19);
 
         const snrNow = align === 'orbit' ? (1.4 * Math.sqrt(nFrames)) : 1.4;
-        ctx.font = '500 11.5px ' + FONT;
+        ctx.font = '500 11px ' + FONT;
         ctx.fillStyle = C.soft;
         ctx.fillText('SNR 1.4\u03c3 (invisible)', x1 + boxSz / 2, y0 + boxSz + 18);
         ctx.fillStyle = align === 'orbit' && snrNow >= 5 ? C.find : C.soft;
-        ctx.fillText(
-          align === 'orbit'
+        const rightLbl = nFrames === 1
+          ? 'SNR 1.4\u03c3 (single frame)'
+          : align === 'orbit'
             ? 'SNR ' + snrNow.toFixed(1) + '\u03c3 (' + (snrNow >= 5 ? 'clear detection!' : 'building up') + ')'
-            : 'Stars crisp, mover smeared out',
-          x2 + boxSz / 2, y0 + boxSz + 18
-        );
+            : (w < 460 ? 'Stars crisp, mover smeared' : 'Stars crisp, mover smeared out');
+        ctx.fillText(rightLbl, x2 + boxSz / 2, y0 + boxSz + 18);
         ctx.textAlign = 'left';
       }, w => (w < 460 ? 205 : 220));
 
@@ -2272,9 +2401,11 @@
           b.setAttribute('aria-pressed', b.dataset.precAlign === align ? 'true' : 'false');
         }
         const snrNow = 1.4 * Math.sqrt(nFrames);
-        stackSays.textContent = align === 'orbit'
-          ? 'Simulation. Stacking ' + nFrames + ' frames shifted along the trial orbit multiplies signal-to-noise by \u221a' + nFrames + ' (from 1.4\u03c3 to ' + snrNow.toFixed(1) + '\u03c3), while stationary stars smear into streaks.'
-          : 'Simulation. Stacking on the fixed stars makes the background stars sharp, but the faint moving body smears out and vanishes into the noise.';
+        stackSays.textContent = nFrames === 1
+          ? 'Simulation. With only 1 frame, the moving body sits at SNR 1.4\u03c3 — completely buried in random noise. Drag the slider right to stack more exposures.'
+          : align === 'orbit'
+            ? 'Simulation. Stacking ' + nFrames + ' frames shifted along the trial orbit multiplies signal-to-noise by \u221a' + nFrames + ' (from 1.4\u03c3 to ' + snrNow.toFixed(1) + '\u03c3), while stationary stars smear into streaks.'
+            : 'Simulation. Stacking ' + nFrames + ' frames on the fixed stars makes the background stars sharp, but the faint moving body smears out and vanishes into the noise.';
         stackedStamp = buildStamp(nFrames, align);
         if (renderStack) renderStack();
       }

@@ -119,6 +119,7 @@ for item in glossary_items:
         assert m_id in known_methods, f"glossary {item['id']} links to unknown method #{m_id}"
 
 site_dir = methods.HERE.parents[1] / "findings/visuals"
+assert (site_dir / "methods.html").read_text() == methods.methods_html_text(site_dir), "methods.html is out of date: python python/visuals/rebuild.py"
 assert (site_dir / "glossary.js").read_text() == methods.glossary_js_text(), "glossary.js is out of date: python python/visuals/rebuild.py"
 assert (methods.HERE / "glossary.js").read_text() == methods.glossary_js_text(), "python/visuals/glossary.js is out of date: python python/visuals/rebuild.py"
 assert (site_dir / "glossary.html").read_text() == methods.glossary_html_text(), "glossary.html is out of date: python python/visuals/rebuild.py"
