@@ -76,6 +76,8 @@ impl Target {
 }
 
 pub struct Synthetic {
+    width: usize,
+    height: usize,
     events: Vec<Event>,
     targets: Vec<Target>,
     stars: [Vec<(f64, f64, f64)>; 3],
@@ -89,10 +91,18 @@ impl Default for Synthetic {
 
 impl Synthetic {
     pub fn new() -> Self {
+        Self::with_size(SIZE, SIZE)
+    }
+
+    /// Creates a synthetic sample with custom frame dimensions (minimum 384×384 so moving targets stay inside).
+    pub fn with_size(width: usize, height: usize) -> Self {
+        let width = width.max(384);
+        let height = height.max(384);
         let mut rng = Rng::new(7);
         let mut targets = Vec::new();
+        let (x_hi, y_hi) = ((width as f64 - 188.0).max(160.0), (height as f64 - 188.0).max(160.0));
         for i in 0..24 {
-            let (x, y) = (rng.between(150.0, 3900.0), rng.between(150.0, 3900.0));
+            let (x, y) = (rng.between(150.0, x_hi), rng.between(150.0, y_hi));
             targets.push(match i % 4 {
                 0 => {
                     let shape = Shape::Lens { peak: rng.between(0.8, 1.7), width: rng.between(0.08, 0.3), u0: rng.between(0.15, 0.6) };
@@ -110,16 +120,18 @@ impl Synthetic {
                 }
             });
         }
+        let area_scale = (width as f64 * height as f64) / (SIZE as f64 * SIZE as f64);
         let stars = [0, 1, 2].map(|c| {
-            let mut stars: Vec<_> = (0..[9000, 2500, 2500][c])
-                .map(|_| (rng.between(0.0, SIZE as f64), rng.between(0.0, SIZE as f64), 150.0 * rng.uniform().max(1e-4).powf(-0.8)))
+            let count = (([9000, 2500, 2500][c] as f64 * area_scale).round() as usize).max(100);
+            let mut stars: Vec<_> = (0..count)
+                .map(|_| (rng.between(0.0, width as f64), rng.between(0.0, height as f64), 150.0 * rng.uniform().max(1e-4).powf(-0.8)))
                 .collect();
             // Stars that vary are in the reference too.
             let varying = targets.iter().filter(|t| t.campaign == c && matches!(t.shape, Shape::Lens { .. } | Shape::Transit { .. }));
             stars.extend(varying.map(|t| (t.x, t.y, t.flux)));
             stars
         });
-        let mut made = Self { events: Vec::new(), targets, stars };
+        let mut made = Self { width, height, events: Vec::new(), targets, stars };
         made.events = (0..made.targets.len()).into_par_iter().map(|i| made.describe(i)).collect();
         made
     }
@@ -134,12 +146,20 @@ impl Synthetic {
             Shape::Moving { .. } => ("Moving object", "Difference flux (counts)"),
         };
         let scale = 0.11 / 3600.0;
-        let dec = -29.0 + (t.y - 2043.5) * scale;
+        let cx = (self.width as f64 - 1.0) * 0.5;
+        let cy = (self.height as f64 - 1.0) * 0.5;
+        let dec = -29.0 + (t.y - cy) * scale;
+        let campaign = &CAMPAIGNS[t.campaign];
+        let band = (campaign.bands.len() == 1).then(|| campaign.bands[0].to_string());
         Event {
             id: format!("SYN-{:03}", i + 1),
             kind: kind.into(),
             dataset: "Simulated".into(),
-            ra: 267.0 - (t.x - 2043.5) * scale / dec.to_radians().cos(),
+            band,
+            store_event_id: None,
+            store_dataset: None,
+            vet_status: None,
+            ra: 267.0 - (t.x - cx) * scale / dec.to_radians().cos(),
             dec,
             significance: peak,
             flux_label: flux_label.into(),
@@ -265,7 +285,7 @@ impl EventSource for Synthetic {
         let mut next = || parts.next().context("bad image key");
         let (campaign, epoch, plane) = (next()?.parse()?, next()?.parse()?, next()?);
         let plane = Plane::ALL.into_iter().find(|p| p.name() == plane).context("bad image key")?;
-        Image::from_vec(SIZE, SIZE, self.render(campaign, epoch, plane, 0, 0, SIZE, SIZE))
+        Image::from_vec(self.width, self.height, self.render(campaign, epoch, plane, 0, 0, self.width, self.height))
     }
 }
 
@@ -334,11 +354,13 @@ mod tests {
 
     #[test]
     fn a_cutout_equals_the_same_part_of_the_frame() {
-        let s = Synthetic::new();
+        let s = Synthetic::with_size(1024, 1024);
         let target = &s.targets[0];
         let (x, y) = (target.x as usize - 20, target.y as usize - 20);
         let key = s.epochs(0).unwrap()[5].images[2].clone().unwrap();
-        let (_, _, frame) = s.image(&key).unwrap().read_rect(x, y, 41, 41);
+        let img = s.image(&key).unwrap();
+        assert_eq!((img.width, img.height), (1024, 1024));
+        let (_, _, frame) = img.read_rect(x, y, 41, 41);
         let cutout = s.render(target.campaign, 5, Plane::Difference, x, y, 41, 41);
         assert!(frame.iter().zip(&cutout).all(|(a, b)| a.to_bits() == b.to_bits()));
     }

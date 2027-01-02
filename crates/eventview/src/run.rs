@@ -28,6 +28,7 @@ pub struct Runs {
 struct Run {
     dir: PathBuf,
     band: String,
+    has_reference: bool,
     epochs: File,
     epochs_meta: ArrowReaderMetadata,
     rows: HashMap<i64, Range<usize>>,
@@ -122,7 +123,9 @@ impl Runs {
         let band = table.note("filter");
         let unit = table.note("flux_unit");
         let dataset = [table.note("instrument"), band.clone(), table.note("dataset")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
-        let reference = fits::find(&dir.join("reference.fits"), "");
+        let ref_path = dir.join("reference.fits");
+        let has_reference = ref_path.exists();
+        let reference = fits::find(&ref_path, "");
         let sky: Option<SkyFrame> = reference.ok().and_then(|(_, h)| h.sky_frame());
 
         for batch in table.rows(&["event_id", "kind", "ra", "dec", "snr", "ref_flux", "cutout_path"])? {
@@ -139,6 +142,10 @@ impl Runs {
                     id: id.to_string(),
                     kind: kinds[i].clone().unwrap_or_else(|| "unknown".into()),
                     dataset: dataset.clone(),
+                    band: (!band.is_empty()).then(|| band.clone()),
+                    store_event_id: None,
+                    store_dataset: None,
+                    vet_status: None,
                     ra: ra[i],
                     dec: dec[i],
                     significance: snr[i],
@@ -162,7 +169,7 @@ impl Runs {
                 frames.insert(epoch.context("an image has no epoch")?, [science, diff]);
             }
         }
-        self.runs.push(Run { dir: dir.into(), band, epochs: table.file, epochs_meta: table.meta, rows, frames });
+        self.runs.push(Run { dir: dir.into(), band, has_reference, epochs: table.file, epochs_meta: table.meta, rows, frames });
         Ok(())
     }
 }
@@ -210,6 +217,11 @@ impl EventSource for Runs {
         let relative = self.events[event].baseline == 1.0;
         let Some(rows) = run.rows.get(id) else { return Ok(Vec::new()) };
         let key = |path: &str, hdu: &str, plane: usize| Some(ImageKey { file: run.dir.join(path), hdu: hdu.into(), plane });
+        let reference = if run.has_reference {
+            key("reference.fits", "", 0)
+        } else {
+            cutout.as_deref().and_then(|path| key(path, "REF", 0))
+        };
 
         let mut out = Vec::with_capacity(rows.len());
         for batch in read_rows(&run.epochs, &run.epochs_meta, &EPOCH_COLUMNS, Some(rows))? {
@@ -222,11 +234,19 @@ impl EventSource for Runs {
             let detected = column(&b, "detected", &DataType::Boolean)?;
             for i in 0..b.num_rows() {
                 let full = epoch[i].and_then(|e| run.frames.get(&e));
-                // Full frames show more of the surroundings, so they come before the cutout.
-                let image = |which: usize, hdu: &str| match (full.and_then(|f| f[which].as_ref()), cutout, plane[i]) {
-                    (Some(path), _, _) => key(path, "", 0),
-                    (None, Some(path), Some(p)) => key(path, hdu, usize::try_from(p).ok()?),
-                    _ => None,
+                // Full frames show more of the surroundings, so they come before the cutout;
+                // if full frames were pruned, fall back to the cutout cube when present.
+                let image = |which: usize, hdu: &str| {
+                    let cutout_key = || -> Option<ImageKey> {
+                        let path = cutout.as_deref()?;
+                        let p = usize::try_from(plane[i]?).ok()?;
+                        key(path, hdu, p)
+                    };
+                    match full.and_then(|f| f[which].as_ref()) {
+                        Some(path) if run.dir.join(path).exists() => key(path, "", 0),
+                        Some(path) => cutout_key().or_else(|| key(path, "", 0)),
+                        None => cutout_key(),
+                    }
                 };
                 out.push(Epoch {
                     mjd: mjd[i],
@@ -239,16 +259,32 @@ impl EventSource for Runs {
                     x: x[i],
                     y: y[i],
                     rings: Rings { aperture: ap[i], annulus_in: inner[i], annulus_out: outer[i] },
-                    images: [key("reference.fits", "", 0), image(0, "SCI"), image(1, "DIFF")],
+                    images: [reference.clone(), image(0, "SCI"), image(1, "DIFF")],
                 });
             }
         }
         // Without a time, there is no place for a point on the graph.
         out.retain(|e| e.mjd.is_finite());
+        out.sort_by(|a, b| a.mjd.total_cmp(&b.mjd));
         Ok(out)
     }
 
     fn image(&self, key: &ImageKey) -> Result<Image> {
         fits::open(&key.file, &key.hdu, key.plane)
+    }
+
+    fn labels_path(&self, event: usize) -> Option<PathBuf> {
+        self.place.get(event).map(|(run, _, _)| self.runs[*run].dir.join("labels.jsonl"))
+    }
+
+    fn all_labels_paths(&self) -> Vec<PathBuf> {
+        let mut paths = Vec::new();
+        for run in &self.runs {
+            let p = run.dir.join("labels.jsonl");
+            if !paths.contains(&p) {
+                paths.push(p);
+            }
+        }
+        paths
     }
 }

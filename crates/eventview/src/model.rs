@@ -13,6 +13,14 @@ pub struct Event {
     pub id: String,
     pub kind: String,
     pub dataset: String,
+    /// Primary band in which the event was detected (e.g. "G", "F146"), if single-band.
+    pub band: Option<String>,
+    /// Store table `event_id` when opened via `--store`, so saved labels join back to `Table::Events`.
+    pub store_event_id: Option<i64>,
+    /// Store table `dataset` name (e.g. "gaia_dr4", "roman_1083") when opened via `--store`.
+    pub store_dataset: Option<String>,
+    /// Automated vetting verdict from the pipeline (e.g. "pass", "review", "reject"), if present.
+    pub vet_status: Option<String>,
     pub ra: f64,
     pub dec: f64,
     pub significance: f64,
@@ -103,4 +111,20 @@ pub trait EventSource: Send + Sync {
     fn epochs(&self, event: usize) -> Result<Vec<Epoch>>;
     /// Opens a frame. Called on a worker thread.
     fn image(&self, key: &ImageKey) -> Result<Image>;
+    /// Default sidecar path for persisting human vetting verdicts for `event`, if backed by a directory.
+    fn labels_path(&self, _event: usize) -> Option<PathBuf> {
+        None
+    }
+    /// All default sidecar paths that may hold existing verdicts for this source.
+    fn all_labels_paths(&self) -> Vec<PathBuf> {
+        let mut paths = Vec::new();
+        for i in 0..self.events().len() {
+            if let Some(p) = self.labels_path(i)
+                && !paths.contains(&p)
+            {
+                paths.push(p);
+            }
+        }
+        paths
+    }
 }

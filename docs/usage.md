@@ -68,11 +68,13 @@ command yet.
 ## 3. View events
 
 ```sh
-cargo run --release -p eventview -- --demo          # simulated events
-cargo run --release -p eventview -- path/to/run     # one or more run directories
+cargo run --release -p eventview -- --demo                   # simulated events
+cargo run --release -p eventview -- path/to/run              # one or more run directories
+cargo run --release -p eventview -- --store path/to/store    # common photometry tables (all bands & events)
+cargo run --release -p eventview -- --store path/to/store --include-rejected --limit 50000 --labels verdicts.jsonl
 ```
 
-Keys and controls are in the [main README](../README.md#viewing-events).
+Human vetting verdicts are assigned with `1`–`6` (`real`, `artifact`, `variable`, `flare`, `lens`, `mover`), cleared with `0`, undone with `Ctrl+Z`, and navigated with `U` (next unlabeled). Verdicts and notes append immediately to `labels.jsonl` in the store or each run directory (or `--labels PATH`). Other keys and controls are in the [main README](../README.md#viewing-events).
 
 ## 4. Images and one-time events
 

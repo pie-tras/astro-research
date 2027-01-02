@@ -68,8 +68,9 @@ are barycentric TCB days since JD 2455197.5, as in the archive.
 ## Viewing events
 
 ```sh
-cargo run --release -p eventview -- path/to/run      # or several runs, such as one per filter
-cargo run --release -p eventview -- --demo           # simulated events, no files needed
+cargo run --release -p eventview -- path/to/run              # or several runs, such as one per filter
+cargo run --release -p eventview -- --store path/to/store    # common photometry tables (multi-band curves & links)
+cargo run --release -p eventview -- --demo                   # simulated events, no files needed
 ```
 
 A run is a directory written by `diffphot run`, in its [format](docs/diffphot-format.md) version 1: Parquet tables
@@ -77,12 +78,14 @@ of events and light curves, a reference frame, and image cubes around each event
 4088 x 4088 frames, the size of a Roman detector. To read another format, implement `EventSource` in
 `crates/eventview/src/model.rs`.
 
-* The graph shows flux relative to the reference, or the difference flux if the event has none.
+* The graph shows flux relative to the reference, or the difference flux if the event has none (with per-band relative overlay and clickable band toggles for multi-band stores).
+* An arrow at the top or bottom edge of the graph is a point outside its scale, in the color of its band. Point at it for the value, or click it.
 * The reference, science and difference images share one view. Drag to pan and scroll to zoom.
 * The rings are drawn at the position and radii recorded for that epoch.
 * Click a point of the light curve, or a row of its table, to see the images of that epoch.
 * Masked pixels are striped. The brightness range stays fixed while stepping through the epochs of
   an event in one filter.
+* Human vetting verdicts and notes append immediately to `labels.jsonl` in the store or each run directory (override with `--labels PATH`).
 
 | Key | Action |
 | --- | --- |
@@ -91,6 +94,10 @@ of events and light curves, a reference frame, and image cubes around each event
 | Space | Play |
 | E, F | Fit the event or the whole frame |
 | R | Show or hide the rings |
+| 1–6 | Label event (`real`, `artifact`, `variable`, `flare`, `lens`, `mover`) |
+| 0 | Clear label |
+| Ctrl+Z | Undo last label change |
+| U | Jump to next unlabeled event |
 
 Frames are mapped from disk and drawn in tiles, so only the visible part is read.
 `cargo run --release -p eventview --example timing` measures that on your machine. The window

@@ -132,13 +132,13 @@ Gaia epoch test, the debug viewer test, **PR #28** (`Local::put` unique `(pid, s
   - Write section files under a section-versioned staging prefix or verify manifest-before-cleanup during `--redo`, and add a checksum (BLAKE3/CRC32) to `manifest/<section>.json` alongside byte size.
   - Configure shorter HTTP read/connect timeouts with retry loop checking `stop: &AtomicBool` so Ctrl-C exits within seconds instead of waiting up to 600 s.
 
-### 3. `crates/eventview`
-- **Fix mapped-file VMA leak (`image.rs`, `frames.rs`):** Track an explicit mapped-slot cap (e.g., `MAX_MAPPED_SLOTS = 64`) or estimate mapped footprint in `Frames::begin` and evict LRU `Pixels::Mapped` and `Slot::Failed` entries; allow retrying failed loads when re-selecting an event.
-- **Fix rendering, FITS & UI bugs (`gpu.rs`, `shader.wgsl`, `fits.rs`, `run.rs`, `panels.rs`, `app.rs`):**
-  - Guard `panel_w <= 0 || panel_h <= 0` in `gpu.rs:130` and `abs(limits.y - limits.x) < 1e-30` in `shader.wgsl:52`; reuse persistent uniform buffers instead of recreating per repaint.
-  - In `fits.rs:76-99`, detect CD matrix via any of `CD1_1|CD1_2|CD2_1|CD2_2`, check `XTENSION == "IMAGE"` on named HDUs, and guard `plane` multiplication overflow.
-  - Sort `Runs::epochs` by `mjd`, fall back to cutout `REF` HDU / cutouts if full `frames/` are absent, guard `NaN` in `Fit::Event`/`follow`/`compass`, and add a "Reset stretch" button for `shared_limits`.
-- **Fix flaky debug test (`tests/window.rs:17-68`):** Make `Synthetic::with_size(nx, ny)` configurable so `keys_table_and_whole_frame` uses a 1024x1024 (or 512x512) frame in debug tests (still testing multi-tile mipmaps deterministically in <2 s) while keeping 4088x4088 for `--demo` and `examples/timing.rs`.
+### 3. `crates/eventview` *(done)*
+- **Mapped-file VMA leak fixed (`image.rs`, `frames.rs`):** Tracks `MAX_MAPPED_SLOTS = 64` and `MAX_FAILED_SLOTS = 64` with LRU eviction in `Frames::begin`, and clears failed slots when re-selecting an event so transient load failures retry.
+- **Rendering, FITS & UI bugs fixed (`gpu.rs`, `shader.wgsl`, `fits.rs`, `run.rs`, `panels.rs`, `app.rs`):**
+  - Guards degenerate `panel_w <= 0 || panel_h <= 0` in `gpu.rs` and `abs(limits.y - limits.x) < 1e-30` in `shader.wgsl`; reuses persistent instance vertex buffers across repaints.
+  - Detects CD matrix via any of `CD1_1|CD1_2|CD2_1|CD2_2`, checks `XTENSION == "IMAGE"` on named HDUs, and uses checked arithmetic for `plane` offsets in `fits.rs`.
+  - Sorts `Runs::epochs` by `mjd`, falls back to cutout `REF`/`SCI`/`DIFF` HDUs if `reference.fits` or full `frames/` are absent, guards `NaN` in `Fit::Event`/`follow`/`compass`/`rings`, and adds a "Reset stretch" button for `shared_limits`.
+- **Fast deterministic debug tests (`synthetic.rs`, `tests/window.rs`):** Added `Synthetic::with_size(nx, ny)` so `tests/window.rs` runs multi-tile `1024x1024` frames deterministically in debug builds while keeping `4088x4088` for `--demo` and `examples/timing.rs`.
 
 **Acceptance criteria (`P1.3`):**
 - `cargo test --workspace` passes 100% cleanly in both debug and release builds, including new tests for concurrent `--part` writes, `Store::read` nullable/unsorted keys, `photdata::sky` invalid inputs, and `eventview` LRU eviction of mapped frames.

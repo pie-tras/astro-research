@@ -74,7 +74,7 @@ impl Header {
 
     /// Pixel scale and sky directions from the CD matrix, or from PC and CDELT.
     pub fn sky_frame(&self) -> Option<crate::model::SkyFrame> {
-        let has_cd = self.cards.contains_key("CD1_1");
+        let has_cd = ["CD1_1", "CD1_2", "CD2_1", "CD2_2"].iter().any(|k| self.cards.contains_key(*k));
         let m = |i: usize, j: usize| {
             if has_cd {
                 Some(self.number(&format!("CD{i}_{j}")).unwrap_or(0.0))
@@ -123,9 +123,10 @@ pub fn find(path: &Path, name: &str) -> Result<(File, Header)> {
     let mut file = File::open(path).with_context(|| format!("cannot open {}", path.display()))?;
     while let Some(h) = Header::read(&mut file).with_context(|| format!("cannot read {}", path.display()))? {
         let bytes = h.data_bytes()?;
+        let is_image = h.cards.get("XTENSION").is_none_or(|x| x == "IMAGE");
         let wanted = match name {
-            "" => bytes > 0 && h.cards.get("XTENSION").is_none_or(|x| x == "IMAGE"),
-            _ => h.cards.get("EXTNAME").is_some_and(|n| n == name),
+            "" => bytes > 0 && is_image,
+            _ => is_image && h.cards.get("EXTNAME").is_some_and(|n| n == name),
         };
         if wanted {
             return Ok((file, h));
@@ -148,7 +149,11 @@ pub fn open(path: &Path, name: &str, plane: usize) -> Result<Image> {
     let plain = h.number("BSCALE").unwrap_or(1.0) == 1.0 && h.number("BZERO").unwrap_or(0.0) == 0.0;
     ensure!(plain, "scaled images cannot be shown");
     ensure!(plane < planes, "plane {plane} is missing, the image has {planes}");
-    let skip = width.checked_mul(height).and_then(|n| n.checked_mul(4 * plane)).and_then(|n| n.checked_add(h.data_start as usize));
+    let skip = width
+        .checked_mul(height)
+        .and_then(|n| n.checked_mul(4))
+        .and_then(|n| n.checked_mul(plane))
+        .and_then(|n| usize::try_from(h.data_start).ok().and_then(|s| n.checked_add(s)));
     let mut image = Image::from_file(&file, skip.context("image size overflows")?, width, height, true)?;
     if h.cards.get("PERPLANE").is_some_and(|v| v == "T")
         && let Ok((x0, y0)) = plane_offset(path, plane)
@@ -167,7 +172,8 @@ fn plane_offset(path: &Path, plane: usize) -> Result<(i64, i64)> {
     ensure!(h.integer("BITPIX") == Some(-32), "OFFSETS is not float32");
     let [cols, rows] = h.axes()?[..] else { bail!("OFFSETS is not 2-D") };
     ensure!(cols == 2 && plane < rows, "OFFSETS has no entry for plane {plane}");
-    file.seek(SeekFrom::Start(h.data_start + (plane * 8) as u64))?;
+    let off = (plane as u64).checked_mul(8).and_then(|o| h.data_start.checked_add(o)).context("OFFSETS offset overflows")?;
+    file.seek(SeekFrom::Start(off))?;
     let mut buf = [0u8; 8];
     file.read_exact(&mut buf)?;
     let x0 = f32::from_be_bytes(buf[0..4].try_into().unwrap()).round() as i64;
@@ -230,5 +236,66 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         assert_eq!((p0.x0, p0.y0), (100, 200));
         assert_eq!((p1.x0, p1.y0), (350, 425));
+    }
+
+    #[test]
+    fn detects_rotated_cd_matrix_without_cd1_1() {
+        let mut cards = HashMap::new();
+        cards.insert("CD1_2".into(), "-3.0555555E-05".into());
+        cards.insert("CD2_1".into(), "-3.0555555D-05".into());
+        let h = Header { cards, data_start: 0 };
+        let sky = h.sky_frame().expect("should detect CD matrix via CD1_2/CD2_1");
+        assert!((sky.arcsec_per_pixel - 0.11).abs() < 1e-6);
+        assert!((sky.north[0] + 1.0).abs() < 1e-9 && (sky.east[1] + 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn named_find_skips_non_image_extensions() {
+        let path = std::env::temp_dir().join(format!("eventview-bintable-{}.fits", std::process::id()));
+        let mut bytes = Vec::new();
+        hdu(&mut bytes, None, &[], &[], &[]);
+        // A BINTABLE extension also named SCI must be skipped in favour of the IMAGE HDU.
+        let start = bytes.len();
+        card(&mut bytes, "XTENSION", "'BINTABLE'");
+        card(&mut bytes, "BITPIX", "8");
+        card(&mut bytes, "NAXIS", "2");
+        card(&mut bytes, "NAXIS1", "4");
+        card(&mut bytes, "NAXIS2", "1");
+        card(&mut bytes, "PCOUNT", "0");
+        card(&mut bytes, "GCOUNT", "1");
+        card(&mut bytes, "EXTNAME", "'SCI     '");
+        bytes.extend(format!("{:<80}", "END").bytes());
+        bytes.resize(start + (bytes.len() - start).next_multiple_of(BLOCK), b' ');
+        bytes.extend_from_slice(&[0u8; 4]);
+        bytes.resize(start + (bytes.len() - start).next_multiple_of(BLOCK), 0);
+
+        hdu(&mut bytes, Some("SCI"), &[2, 2], &[1.0, 2.0, 3.0, 4.0], &[]);
+        File::create(&path).unwrap().write_all(&bytes).unwrap();
+        let img = open(&path, "SCI", 0).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!((img.width, img.height), (2, 2));
+        assert_eq!(img.pixel(1, 1), Some(4.0));
+    }
+
+    #[test]
+    fn huge_plane_index_errors_without_overflow() {
+        let path = std::env::temp_dir().join(format!("eventview-overflow-{}.fits", std::process::id()));
+        let mut bytes = Vec::new();
+        // NAXIS3 = u64::MAX / 4 fits in data_bytes(), while plane * 4 + data_start overflows usize in open().
+        let naxis3 = (u64::MAX / 4).to_string();
+        let start = bytes.len();
+        card(&mut bytes, "SIMPLE", "T");
+        card(&mut bytes, "BITPIX", "-32");
+        card(&mut bytes, "NAXIS", "3");
+        card(&mut bytes, "NAXIS1", "1");
+        card(&mut bytes, "NAXIS2", "1");
+        card(&mut bytes, "NAXIS3", &naxis3);
+        bytes.extend(format!("{:<80}", "END").bytes());
+        bytes.resize(start + (bytes.len() - start).next_multiple_of(BLOCK), b' ');
+        File::create(&path).unwrap().write_all(&bytes).unwrap();
+        let err = open(&path, "", (usize::MAX / 4) - 1).err().unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let msg = format!("{err:#}");
+        assert!(msg.contains("overflow"), "{msg}");
     }
 }

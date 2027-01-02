@@ -49,7 +49,11 @@ fn fragment(in: Fragment) -> @location(0) vec4f {
         let stripe = (u32(in.position.x + in.position.y) / 4u) % 2u;
         color = select(vec3f(0.30, 0.16, 0.36), vec3f(0.20, 0.11, 0.24), stripe == 0u);
     } else {
-        var t = clamp((v - in.limits.x) / (in.limits.y - in.limits.x), 0.0, 1.0);
+        let span = in.limits.y - in.limits.x;
+        var t = 0.5;
+        if abs(span) >= 1e-30 {
+            t = clamp((v - in.limits.x) / span, 0.0, 1.0);
+        }
         let diverging = in.mode.x >= 2u;
         if in.mode.y == 1u {
             if diverging {

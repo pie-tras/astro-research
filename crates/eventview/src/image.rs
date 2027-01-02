@@ -44,6 +44,19 @@ impl Image {
         }
     }
 
+    /// True if pixels are backed by a memory-mapped file.
+    pub fn is_mapped(&self) -> bool {
+        matches!(self.pixels, Pixels::Mapped { .. })
+    }
+
+    /// Size of the memory mapping in bytes, or 0 for heap-allocated images.
+    pub fn mapped_bytes(&self) -> usize {
+        match &self.pixels {
+            Pixels::Memory(_) => 0,
+            Pixels::Mapped { map, .. } => map.len(),
+        }
+    }
+
     /// Copies part of row `y`, starting at column `x`. The range must be inside the image.
     pub fn read_row(&self, x: usize, y: usize, out: &mut [f32]) {
         assert!(x + out.len() <= self.width && y < self.height);
