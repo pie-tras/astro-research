@@ -13,7 +13,7 @@ PLAIN = ("observations", "topic")
 # Scripts that pages side by side share, in the folder above them. Each is copied from here.
 SHARED_SCRIPTS = ("sky.js", "page.js", "observatory.js", "glossary.js")
 # Shared by every page of the site, also the list of findings and the methods page.
-SHARED_FILES = ("site.css", "glossary.js")
+SHARED_FILES = ("site.css", "glossary.js", "favicon.svg")
 
 
 def from_spec(spec):

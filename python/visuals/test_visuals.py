@@ -97,4 +97,86 @@ import page
 for f in (methods.HERE.parents[1] / "findings/visuals").glob("*/finding.js"):
     d = json.loads(f.read_text().removeprefix("window.FINDING=").replace("<\\/", "</"))
     assert (f.parent / "index.html").read_text() == page.render(d["title"], True), f"{f.parent.name}/index.html is out of date: python python/visuals/rebuild.py"
+
+# Shared design system, favicon, US spelling on site.css/index.html, and landing() scaling behavior.
+import tempfile
+from pathlib import Path
+import repo
+
+for f in (methods.HERE / "site.css", methods.HERE / "index.html"):
+    assert not (m := british.search(f.read_text())), f"{f.name}: {m[0]} should have the US spelling"
+
+assert "favicon.svg" in page.SHARED_FILES
+site_dir = methods.HERE.parents[1] / "findings/visuals"
+assert (site_dir / "favicon.svg").exists(), "favicon.svg must be copied to findings/visuals/"
+landing_html = (site_dir / "index.html").read_text()
+assert '<link rel="icon" type="image/svg+xml" href="favicon.svg">' in landing_html
+assert 'property="og:title"' in landing_html and 'property="og:image"' in landing_html
+assert "data-names=" not in landing_html, "landing static HTML must not bloat DOM with inline object name lists"
+assert 'href="sources/index.html"' not in landing_html or (site_dir / "sources/index.html").exists()
+assert 'href="glossary.html"' not in landing_html or (site_dir / "glossary.html").exists()
+
+data_m = re.search(r'<script id="findings-data" type="application/json">(.*?)</script>', landing_html, re.S)
+assert data_m, "index.html must embed findings-data JSON"
+idx = json.loads(data_m[1].replace("<\\/", "</"))
+assert len(idx) == 7 and sum(x["count"] for x in idx) == 135
+assert sum(x["skydex_count"] for x in idx) == 128 and sum(x["orbits"] for x in idx) == 7
+assert sum(1 for x in idx if x["known"]) == 2 and sum(1 for x in idx if x["skydex"]) == 5
+
+assert repo.topic_label("distant-bodies") == "Distant bodies"
+assert repo.topic_label("exoplanet-transits") == "Exoplanet Transits"
+assert repo.source_label("decam") == "DECam" and repo.source_label("ztf") == "ZTF" and repo.source_label("rubin") == "Rubin"
+
+with tempfile.TemporaryDirectory() as td:
+    tmp = Path(td)
+    f1 = tmp / "alpha-survey"
+    f1.mkdir()
+    (f1 / "finding.js").write_text("window.FINDING=" + json.dumps({
+        "title": "Alpha transit event",
+        "summary": "A synthetic candidate from two telescopes.",
+        "kind": "diffphot",
+        "topic": "exoplanet-transits",
+        "field": "Kepler field",
+        "lead": "ALP-1",
+        "links": [{"text": "On Skydex", "url": "https://skydex.org/alpha"}],
+        "observations": [{"telescope": "roman"}, {"telescope": "decam"}],
+        "media": {"ALP-1": {"blink": "where.webp"}},
+        "log": [{"when": "2027-01-02T00:00", "text": "Initial posting."}],
+        "flow": [],
+        "scene": {"center": [290.5, 44.2], "place": "Cygnus", "objects": [{"name": "ALP-1"}, {"name": "ALP-2"}]},
+    }))
+    f2 = tmp / "beta-known"
+    f2.mkdir()
+    (f2 / "finding.js").write_text("window.FINDING=" + json.dumps({
+        "title": "Known radio pulsar benchmark",
+        "summary": "A known star, not a discovery.",
+        "kind": "periodic",
+        "topic": "radio",
+        "field": "This star",
+        "lead": "PSR-1",
+        "links": [],
+        "observations": [{"telescope": "gaia"}],
+        "media": {"PSR-1": {}},
+        "log": [{"when": "2027-01-01T00:00", "text": "Benchmark added."}],
+        "flow": [{"step": "Check", "methods": [{"id": "known", "title": "Known"}]}],
+        "scene": {"center": [10.0, -20.0], "place": "Cetus", "objects": [{"name": "PSR-1", "orbit": []}]},
+    }))
+    repo.landing(tmp, write_methods=False)
+    out_plain = (tmp / "index.html").read_text()
+    assert 'href="sources/index.html"' not in out_plain and 'href="glossary.html"' not in out_plain
+    assert "Telescopes &amp; sources" in out_plain and "Roman, DECam, Gaia" in out_plain
+    assert "Exoplanet Transits" in out_plain and "Radio sources" in out_plain
+    sub_idx = json.loads(re.search(r'<script id="findings-data" type="application/json">(.*?)</script>', out_plain, re.S)[1].replace("<\\/", "</"))
+    by_id = {x["id"]: x for x in sub_idx}
+    assert by_id["alpha-survey"]["sources"] == ["roman", "decam"] and by_id["alpha-survey"]["skydex"] and not by_id["alpha-survey"]["known"]
+    assert by_id["beta-known"]["sources"] == ["gaia"] and by_id["beta-known"]["known"] and by_id["beta-known"]["orbits"] == 1
+    assert by_id["beta-known"]["field"] == "" and by_id["beta-known"]["place"] == "Cetus"
+
+    (tmp / "sources").mkdir()
+    (tmp / "sources" / "index.html").write_text("<!doctype html>")
+    (tmp / "glossary.html").write_text("<!doctype html>")
+    repo.landing(tmp, write_methods=False)
+    out_full = (tmp / "index.html").read_text()
+    assert 'href="sources/index.html"' in out_full and 'href="glossary.html"' in out_full
+
 print("all checks pass")
