@@ -33,6 +33,43 @@ pub struct Frame {
 /// no linearity correction, other bad pixel.
 pub const ROMAN_BAD: u32 = 0x1 | 0x2 | 0x20 | 0x400 | 0x800 | 0x8000 | 0x10_0000 | 0x4000_0000;
 
+/// Stricter Roman WFI pixel DQ bitmask extending [`ROMAN_BAD`] with:
+/// - `DROPOUT` (`1 << 3`, `0x8`): data lost in transmission
+/// - `AD_FLOOR` (`1 << 6`, `0x40`): below A/D floor
+/// - `OUTLIER` (`1 << 7`, `0x80`): detected as outlier in coadded image
+/// - `UNRELIABLE_ERROR` (`1 << 8`, `0x100`): uncertainty exceeds quoted error
+/// - `NONLINEAR` (`1 << 16`, `0x1_0000`): pixel highly nonlinear
+/// - `NO_FLAT_FIELD` (`1 << 18`, `0x4_0000`): flat field cannot be measured
+/// - `NO_GAIN_VALUE` (`1 << 19`, `0x8_0000`): gain cannot be measured
+/// - `NO_SAT_CHECK` (`1 << 21`, `0x20_0000`): saturation check not available
+/// - `UNRELIABLE_SLOPE` (`1 << 24`, `0x100_0000`): slope variance large (noisy pixel)
+/// - `REFERENCE_PIXEL` (`1 << 31`, `0x8000_0000`): pixel is a reference pixel
+pub const ROMAN_BAD_STRICT: u32 = ROMAN_BAD
+    | (1 << 3)
+    | (1 << 6)
+    | (1 << 7)
+    | (1 << 8)
+    | (1 << 16)
+    | (1 << 18)
+    | (1 << 19)
+    | (1 << 21)
+    | (1 << 24)
+    | (1 << 31);
+
+/// Maximum bytes scanned for an ASDF YAML header before giving up on a non-ASDF/corrupt file.
+const MAX_ASDF_HEADER: usize = 64 << 20;
+const ASDF_HEADER_CHUNK: usize = 1 << 20;
+
+/// Ratio of the actual pixel solid angle at `(x, y)` to the nominal solid angle `nominal_sr`.
+/// Returns `1.0` when either `nominal_sr` or the computed pixel area is not positive and finite.
+pub fn pixel_area_scale(wcs: &Wcs, x: f64, y: f64, nominal_sr: f64) -> f64 {
+    if !(nominal_sr > 0.0 && nominal_sr.is_finite()) {
+        return 1.0;
+    }
+    let area = wcs.pixel_area_sr(x, y);
+    if area > 0.0 && area.is_finite() { area / nominal_sr } else { 1.0 }
+}
+
 fn file_name(p: &Path) -> String {
     p.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
 }
@@ -90,21 +127,51 @@ pub(crate) fn roman_meta_from_tree(tree: &asdf::Node, name: String) -> Result<Ro
 fn roman_from(bytes: &[u8], name: String) -> Result<Frame> {
     let f = asdf::File::parse(bytes)?;
     let meta = roman_meta_from_tree(&f.tree, name)?;
-    let ((data, nx, ny), (dq, _, _)) = (f.array("roman.data", "float32")?, f.array("roman.dq", "uint32")?);
-    let (err, _, _) = f.array("roman.err", "float16")?;
-    ensure!(data.len() == dq.len() && err.len() * 2 == data.len(), "planes differ in size");
+    let (data, nx, ny) = f.array("roman.data", "float32")?;
+    let (dq, qnx, qny) = f.array("roman.dq", "uint32")?;
+    let err_dt = f.tree.at("roman.err.datatype")?.str()?;
+    let (err, enx, eny, err_is_f32) = match err_dt {
+        "float16" => {
+            let (e, x, y) = f.array("roman.err", "float16")?;
+            (e, x, y, false)
+        }
+        "float32" => {
+            let (e, x, y) = f.array("roman.err", "float32")?;
+            (e, x, y, true)
+        }
+        other => anyhow::bail!("roman.err has unsupported datatype {other}"),
+    };
+    ensure!(
+        nx == meta.nx && ny == meta.ny && qnx == nx && qny == ny && enx == nx && eny == ny,
+        "planes differ in shape: data=({nx},{ny}), dq=({qnx},{qny}), err=({enx},{eny}), meta=({},{})",
+        meta.nx,
+        meta.ny
+    );
     let mut image = Image::new(nx, ny, f32::NAN);
     let mut sigma = vec![0f32; nx * ny];
+    let err_row_bytes = nx * if err_is_f32 { 4 } else { 2 };
     let rows = image.data.par_chunks_mut(nx).zip(sigma.par_chunks_mut(nx));
-    rows.zip(data.par_chunks(nx * 4).zip(dq.par_chunks(nx * 4)).zip(err.par_chunks(nx * 2))).for_each_init(
+    rows.zip(data.par_chunks(nx * 4).zip(dq.par_chunks(nx * 4)).zip(err.par_chunks(err_row_bytes))).for_each_init(
         Vec::new,
         |half: &mut Vec<f16>, ((o, s), ((d, q), e))| {
-            half.clear();
-            half.extend(e.as_chunks::<2>().0.iter().map(|b| f16::from_le_bytes(*b)));
-            half.convert_to_f32_slice(s);
-            for ((o, s), (d, q)) in o.iter_mut().zip(s.iter()).zip(d.as_chunks::<4>().0.iter().zip(q.as_chunks::<4>().0)) {
-                if u32::from_le_bytes(*q) & ROMAN_BAD == 0 && *s > 0.0 && s.is_finite() {
-                    *o = f32::from_le_bytes(*d);
+            if err_is_f32 {
+                for (dst, eb) in s.iter_mut().zip(e.as_chunks::<4>().0) {
+                    *dst = f32::from_le_bytes(*eb);
+                }
+            } else {
+                half.clear();
+                half.extend(e.as_chunks::<2>().0.iter().map(|b| f16::from_le_bytes(*b)));
+                half.convert_to_f32_slice(s);
+            }
+            for ((o, s), (d, q)) in o.iter_mut().zip(s.iter_mut()).zip(d.as_chunks::<4>().0.iter().zip(q.as_chunks::<4>().0)) {
+                let dv = f32::from_le_bytes(*d);
+                let sv = *s;
+                if u32::from_le_bytes(*q) & ROMAN_BAD == 0 && sv > 0.0 && sv.is_finite() && dv.is_finite() {
+                    *o = dv;
+                    *s = sv;
+                } else {
+                    *o = f32::NAN;
+                    *s = 0.0;
                 }
             }
         },
@@ -126,15 +193,25 @@ fn roman_from(bytes: &[u8], name: String) -> Result<Frame> {
 }
 
 fn read_asdf_tree(path: &Path) -> Result<std::sync::Arc<asdf::Node>> {
+    let mut file = std::fs::File::open(path).with_context(|| path.display().to_string())?;
     let mut head = Vec::new();
-    std::fs::File::open(path).and_then(|f| f.take(1 << 20).read_to_end(&mut head)).with_context(|| path.display().to_string())?;
-    let end = match asdf::tree_end(&head) {
-        Ok(end) => end,
-        Err(_) => {
-            // Fall back to reading a larger header if a file's YAML tree exceeds 1 MiB.
-            head.clear();
-            std::fs::File::open(path).and_then(|f| f.take(8 << 20).read_to_end(&mut head)).with_context(|| path.display().to_string())?;
-            asdf::tree_end(&head).with_context(|| path.display().to_string())?
+    let mut chunk = vec![0u8; ASDF_HEADER_CHUNK];
+    let end = loop {
+        let prev_len = head.len();
+        let remaining = MAX_ASDF_HEADER.saturating_sub(prev_len);
+        ensure!(remaining > 0, "ASDF YAML header in {} exceeds {} MiB", path.display(), MAX_ASDF_HEADER >> 20);
+        let to_read = chunk.len().min(remaining);
+        let n = file.read(&mut chunk[..to_read]).with_context(|| path.display().to_string())?;
+        if n == 0 {
+            anyhow::bail!("no binary blocks in ASDF file {}", path.display());
+        }
+        head.extend_from_slice(&chunk[..n]);
+        if prev_len == 0 {
+            ensure!(head.starts_with(b"#ASDF"), "not an ASDF file: {}", path.display());
+        }
+        let search_from = prev_len.saturating_sub(asdf::MAGIC.len() - 1);
+        if let Some(rel) = head[search_from..].windows(asdf::MAGIC.len()).position(|w| w == asdf::MAGIC) {
+            break search_from + rel;
         }
     };
     asdf::parse_yaml(std::str::from_utf8(&head[..end])?).with_context(|| path.display().to_string())
@@ -202,4 +279,91 @@ pub fn ztf_reference(path: &Path) -> Result<(Image, Tan, f64, f64)> {
         }
     });
     Ok((image, Tan::from_header(&h)?, 10f64.powf(-0.4 * (f("MAGZP")? - 23.9)), f("MEDFWHM")?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn push_block(out: &mut Vec<u8>, payload: &[u8]) {
+        out.extend_from_slice(asdf::MAGIC);
+        out.extend_from_slice(&48u16.to_be_bytes());
+        out.extend_from_slice(&0u32.to_be_bytes());
+        out.extend_from_slice(b"\0\0\0\0");
+        let len = payload.len() as u64;
+        out.extend_from_slice(&len.to_be_bytes());
+        out.extend_from_slice(&len.to_be_bytes());
+        out.extend_from_slice(&len.to_be_bytes());
+        out.extend_from_slice(&[0u8; 16]);
+        out.extend_from_slice(payload);
+    }
+
+    #[test]
+    fn roman_supports_float32_err_and_zeros_masked_sigma() {
+        let yaml = r#"#ASDF 1.0.0
+%YAML 1.1
+---
+roman:
+  meta:
+    instrument:
+      detector: WFI01
+      optical_element: F146
+    exposure:
+      start_time: '2026-11-29T12:00:00Z'
+      end_time: '2026-11-29T12:01:00Z'
+      exposure_time: 60.0
+    ephemeris:
+      ephemeris_reference_frame: ICRS/BCRS
+      spatial_x: 0.0
+      spatial_y: 0.0
+      spatial_z: 0.0
+    photometry:
+      conversion_megajanskys: 1.0
+      pixel_area: 1.0e-12
+    wcs:
+      steps:
+        - transform: !<tag:stsci.edu:asdf/transform/affine-1.3.0>
+            matrix: [[1.0e-5, 0.0], [0.0, 1.0e-5]]
+            translation: [10.0, -20.0]
+  data:
+    source: 0
+    datatype: float32
+    byteorder: little
+    shape: [2, 2]
+  dq:
+    source: 1
+    datatype: uint32
+    byteorder: little
+    shape: [2, 2]
+  err:
+    source: 2
+    datatype: float32
+    byteorder: little
+    shape: [2, 2]
+...
+"#;
+        let data: [f32; 4] = [10.0, f32::INFINITY, 30.0, 40.0];
+        let dq: [u32; 4] = [0, 0, ROMAN_BAD & 1, 0];
+        let err: [f32; 4] = [1.5, 2.0, 3.0, -1.0];
+
+        let mut bytes = yaml.as_bytes().to_vec();
+        push_block(&mut bytes, &data.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<_>>());
+        push_block(&mut bytes, &dq.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<_>>());
+        push_block(&mut bytes, &err.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<_>>());
+
+        let frame = roman_from(&bytes, "test.asdf".into()).unwrap();
+        assert_eq!(frame.image.data[0], 10.0);
+        assert_eq!(frame.sigma[0], 1.5);
+        // Inf data, bad DQ, and negative sigma are all masked with sigma == 0.0.
+        for idx in [1, 2, 3] {
+            assert!(frame.image.data[idx].is_nan(), "idx={idx} should be NaN");
+            assert_eq!(frame.sigma[idx], 0.0, "idx={idx} sigma should be 0.0");
+        }
+    }
+
+    #[test]
+    fn roman_bad_strict_is_superset_of_roman_bad() {
+        assert_eq!(ROMAN_BAD_STRICT & ROMAN_BAD, ROMAN_BAD);
+        assert_ne!(ROMAN_BAD_STRICT, ROMAN_BAD);
+    }
 }

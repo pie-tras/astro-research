@@ -135,20 +135,53 @@ pub fn ztf(ra: f64, dec: f64, filter: &str, max_seeing: f64, every: usize, dense
         }
         Ok(out)
     };
-    let reference = one(format!(
-        "{ZTF}/data/ztf/products/ref/{:03}/field{field:06}/{filter}/ccd{ccd:02}/q{quad}/ztf_{field:06}_{filter}_c{ccd:02}_q{quad}_refimg.fits",
-        field / 1000
-    ))?;
+    let reference = one(ztf_ref_url(field, filter, ccd, quad))?;
     let urls: Vec<String> = images
         .iter()
         .enumerate()
         .filter(|(i, (t, _))| i % every.max(1) == 0 || dense.is_some_and(|(a, b)| *t >= a && *t <= b))
-        .map(|(_, (_, d))| {
-            format!("{ZTF}/data/ztf/products/sci/{}/{}/{}/ztf_{d}_{field:06}_{filter}_c{ccd:02}_o_q{quad}_sciimg.fits", &d[..4], &d[4..8], &d[8..])
-        })
-        .collect();
+        .map(|(_, (_, d))| ztf_sci_url(d, field, filter, ccd, quad))
+        .collect::<Result<_>>()?;
     // IRSA is one public server, so go easy on it.
     let pool = rayon::ThreadPoolBuilder::new().num_threads(6).build()?;
     let files = pool.install(|| urls.into_par_iter().map(one).collect::<Result<Vec<_>>>())?;
     Ok((reference, files))
+}
+
+pub(crate) fn ztf_ref_url(field: u32, filter: &str, ccd: u32, quad: u32) -> String {
+    format!(
+        "{ZTF}/data/ztf/products/ref/{:03}/field{field:06}/{filter}/ccd{ccd:02}/q{quad}/ztf_{field:06}_{filter}_c{ccd:02}_q{quad}_refimg.fits",
+        field / 1000
+    )
+}
+
+pub(crate) fn ztf_sci_url(filefracday: &str, field: u32, filter: &str, ccd: u32, quad: u32) -> Result<String> {
+    ensure!(
+        filefracday.len() >= 9 && filefracday.is_ascii() && filefracday.bytes().all(|b| b.is_ascii_digit()),
+        "malformed ZTF filefracday {filefracday:?}"
+    );
+    Ok(format!(
+        "{ZTF}/data/ztf/products/sci/{}/{}/{}/ztf_{filefracday}_{field:06}_{filter}_c{ccd:02}_o_q{quad}_sciimg.fits",
+        &filefracday[..4],
+        &filefracday[4..8],
+        &filefracday[8..],
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ztf_url_formatting_and_date_guard() {
+        let r1500 = ztf_ref_url(1500, "zr", 3, 2);
+        assert!(r1500.contains("/ref/001/field001500/zr/ccd03/q2/ztf_001500_zr_c03_q2_refimg.fits"), "{r1500}");
+        let r500 = ztf_ref_url(500, "zg", 1, 1);
+        assert!(r500.contains("/ref/000/field000500/"), "{r500}");
+
+        let sci = ztf_sci_url("20201025123456", 1500, "zr", 3, 2).unwrap();
+        assert!(sci.contains("/sci/2020/1025/123456/ztf_20201025123456_001500_zr_c03_o_q2_sciimg.fits"), "{sci}");
+        assert!(ztf_sci_url("202010", 1500, "zr", 3, 2).is_err());
+        assert!(ztf_sci_url("20201025", 1500, "zr", 3, 2).is_err());
+    }
 }

@@ -241,6 +241,7 @@ pub fn follow(c: &FollowConfig) -> Result<usize> {
             rate: None,
             max_events: Some(c.max_events),
             save_frames: false,
+            max_opposite_share: None,
             cutout_half: 20,
             phot_mode: PhotMode::Aperture,
             inject: Vec::new(),

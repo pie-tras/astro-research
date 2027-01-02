@@ -766,6 +766,34 @@ mod tests {
     }
 
     #[test]
+    fn heavy_outlier_clipping_matches_direct_fit() {
+        let off: Vec<(f64, f64)> = (0..120).map(|i| ((i as f64 * 0.618).fract() - 0.5, (i as f64 * 0.414).fract() - 0.5)).collect();
+        let deg = 2;
+        let f = Fit::new(&off, deg);
+        let mut y: Vec<f32> = off.iter().map(|(x, y)| (30.0 + 7.5 * x - 4.2 * y + 2.1 * x * x - 1.3 * x * y + 0.9 * y * y) as f32).collect();
+        // Force `kept < n / 2` via a mix of NaNs and extreme outliers that round-0 clips out.
+        y[..50].fill(f32::NAN);
+        for v in &mut y[50..65] {
+            *v += 5000.0;
+        }
+        let mut out = vec![0.0; 120];
+        let mut coefs = vec![0.0; terms(deg)];
+        let c = f.pixel_coefs(&y, 0.05, &mut Work::default(), &mut out, &mut coefs);
+
+        let direct_off: Vec<(f64, f64)> = off[65..].to_vec();
+        let direct_y: Vec<f32> = y[65..].to_vec();
+        let direct_fit = Fit::new(&direct_off, deg);
+        let mut direct_out = vec![0.0; direct_y.len()];
+        let mut direct_coefs = vec![0.0; terms(deg)];
+        let dc = direct_fit.pixel_coefs(&direct_y, 0.05, &mut Work::default(), &mut direct_out, &mut direct_coefs);
+
+        assert!((c - dc).abs() < 1e-4, "c={c} dc={dc}");
+        for (a, b) in coefs.iter().zip(&direct_coefs) {
+            assert!((a - b).abs() < 1e-4, "coef mismatch: {coefs:?} vs {direct_coefs:?}");
+        }
+    }
+
+    #[test]
     fn eval_frame_and_eval_box_match_fit_batch_coefs() {
         let (nx, ny) = (24, 20);
         let npix = nx * ny;

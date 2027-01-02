@@ -8,7 +8,7 @@ use crate::fits::{self, Image};
 use crate::frame::{self, Frame};
 use crate::output::{self, ROW_GROUP_ROWS, TableWriter, bools, f64s, i32_opt, i32s, i64_opt, i64s, strings};
 use crate::wcs::{Tan, Wcs};
-use crate::{kernel, phase, resample};
+use crate::{kernel, phase, resample, vet};
 use anyhow::{Context, Result, bail, ensure};
 use arrow::datatypes::DataType;
 use half::f16;
@@ -65,6 +65,8 @@ pub struct Config {
     /// Speeds of moving objects to look for, pixels per hour.
     pub rate: Option<(f64, f64)>,
     pub save_frames: bool,
+    /// Optional maximum median opposite-sign residual share allowed for fixed events.
+    pub max_opposite_share: Option<f64>,
     /// Artificial stars to add to the images, to test what the pipeline recovers.
     pub inject: Vec<Fake>,
 }
@@ -250,8 +252,18 @@ struct Epoch {
 struct Planes {
     science: Plane,
     sigma: Plane,
-    diff: Plane,
+    diff: Option<Plane>,
     diff_path: PathBuf,
+}
+
+impl Planes {
+    fn diff(&self) -> &Plane {
+        self.diff.as_ref().expect("diff plane is not mapped yet")
+    }
+
+    fn diff_mut(&mut self) -> &mut Plane {
+        self.diff.as_mut().expect("diff plane is not mapped yet")
+    }
 }
 
 struct Stack {
@@ -355,7 +367,7 @@ fn roman_stack(c: &Config) -> Result<Stack> {
         let sigma = shifted(&f.sigma, nx, shift, 0.0);
         let at = |k: &str| c.work.join(format!("{i:05}.{k}"));
         std::fs::File::create(at("diff"))?.set_len((nx * ny * 2) as u64)?;
-        e.planes = Some(Planes { science: Plane::save(&at("sci"), &science)?, sigma: Plane::save(&at("err"), &sigma)?, diff: Plane::open(&at("diff"))?, diff_path: at("diff") });
+        e.planes = Some(Planes { science: Plane::save(&at("sci"), &science)?, sigma: Plane::save(&at("err"), &sigma)?, diff: None, diff_path: at("diff") });
         Ok(e)
     };
     let mut epochs = c.inputs.par_iter().enumerate().map(load).collect::<Result<Vec<_>>>()?;
@@ -473,10 +485,13 @@ fn roman_stack(c: &Config) -> Result<Stack> {
         },
     );
     drop(out);
+    for m in &maps {
+        m.flush()?;
+    }
     drop(maps);
     // Map the finished planes again: whether an older private map shows what was written since is not specified.
     for p in epochs.iter_mut().filter_map(|e| e.planes.as_mut()) {
-        p.diff = Plane::open(&p.diff_path)?;
+        p.diff = Some(Plane::open(&p.diff_path)?);
     }
     // A single defect near the frame's edge can lack a scatter; treat its neighbours normally.
     excess.iter_mut().filter(|v| !v.is_finite()).for_each(|v| *v = 1.0);
@@ -670,7 +685,7 @@ fn ground_stack(c: &Config) -> Result<Stack> {
             let bg = k.kernel(nx as f64 / 2.0, ny as f64 / 2.0).1 as f32;
             let science: Vec<f32> = science.data.iter().zip(&bg_map).map(|(v, r)| (v - bg) / scale - r).collect();
             let at = |k: &str| c.work.join(format!("{i:05}.{k}"));
-            e.planes = Some(Planes { science: Plane::save(&at("sci"), &science)?, sigma: Plane::save(&at("err"), &err)?, diff: Plane::save(&at("diff"), &diff.data)?, diff_path: at("diff") });
+            e.planes = Some(Planes { science: Plane::save(&at("sci"), &science)?, sigma: Plane::save(&at("err"), &err)?, diff: Some(Plane::save(&at("diff"), &diff.data)?), diff_path: at("diff") });
             Ok((e, f.filter))
         })
         .collect::<Result<_>>()?;
@@ -680,7 +695,7 @@ fn ground_stack(c: &Config) -> Result<Stack> {
     epochs.sort_by(|a, b| a.time.total_cmp(&b.time));
     let mut excess = vec![1f32; nx * ny];
     {
-        let p: Vec<(&[f16], &[f16])> = epochs.iter().filter_map(|e| e.planes.as_ref()).map(|p| (p.diff.half(), p.sigma.half())).collect();
+        let p: Vec<(&[f16], &[f16])> = epochs.iter().filter_map(|e| e.planes.as_ref()).map(|p| (p.diff().half(), p.sigma.half())).collect();
         let n = p.len();
         excess.par_chunks_mut(nx).enumerate().for_each_init(
             || (vec![0f32; nx * n], vec![0f32; nx * n], vec![0f32; nx], Vec::new()),
@@ -736,7 +751,7 @@ fn find(s: &mut Stack, c: &Config) -> Vec<Hit> {
         .enumerate()
         .map(|(i, e)| {
             let Some(p) = &e.planes else { return Vec::new() };
-            let (d, err) = (&p.diff.full()[..], p.sigma.full());
+            let (d, err) = (&p.diff().full()[..], p.sigma.full());
             let mut snr = detect::snr_map(d, |i| (err[i] * excess[i]).hypot(residue[i]), nx, e.fwhm.unwrap_or(ref_fwhm));
             e.noise = detect::scatter(&snr);
             snr.iter_mut().for_each(|v| *v /= e.noise as f32);
@@ -808,7 +823,7 @@ fn light_curves(s: &Stack, r: Radii, n: usize, place: impl Fn(usize, usize) -> (
             let Some(p) = &ep.planes else {
                 return vec![Phot { flux: f64::NAN, err: f64::NAN, background: f64::NAN, flag: aperture::REJECTED }; n];
             };
-            let (d, sig) = (p.diff.half(), p.sigma.half());
+            let (d, sig) = (p.diff().half(), p.sigma.half());
             let one = |w: &mut aperture::Scratch, i: usize| {
                 let (x, y) = place(i, e);
                 let mut q = aperture::measure(s.nx, s.ny, |i| d[i].to_f32(), |i| sig[i].to_f32(), x, y, r, w);
@@ -959,7 +974,7 @@ fn without_movers(s: &mut Stack, tracks: &[Track], degree: usize, reach: f64) {
     let mut diffs_planes: Vec<(usize, &mut Plane)> = s
         .epochs
         .iter_mut()
-        .filter_map(|e| e.planes.as_mut().map(|p| &mut p.diff))
+        .filter_map(|e| e.planes.as_mut().map(|p| p.diff_mut()))
         .enumerate()
         .collect();
     diffs_planes.par_iter_mut().for_each(|(k, plane)| {
@@ -1010,7 +1025,7 @@ fn keep_star_shaped(s: &Stack, found: Vec<Event>, curves: &[Phot], radii: Radii)
                 count += 1.0;
                 for (i, (a, b)) in sum.iter_mut().zip(&mut plain).enumerate() {
                     let at = (cy - R + (i / W) as i64) as usize * s.nx + (cx - R + (i % W) as i64) as usize;
-                    let d = p.diff.half()[at].to_f64();
+                    let d = p.diff().half()[at].to_f64();
                     if d.is_finite() {
                         *a += w * d;
                         *b += d;
@@ -1167,6 +1182,54 @@ fn measure_and_save(s: &mut Stack, hits: Vec<Hit>, c: &Config, roman: bool) -> R
     let moving = |e: &Event| matches!(e.path, Place::Moving(_));
     let mut order: Vec<usize> = (0..found.len()).filter(|&i| moving(&found[i]) || enough(i)).collect();
     order.sort_by(|&a, &b| found[b].snr.total_cmp(&found[a].snr));
+    let mut opp_all = vec![f64::NAN; found.len()];
+    {
+        const MARGIN: usize = 20;
+        let computed: Vec<(usize, f64)> = order
+            .par_iter()
+            .copied()
+            .filter(|&i| !moving(&found[i]))
+            .map(|i| {
+                let c_row = &ev_curves[i * m..][..m];
+                let mut strongest: Vec<(usize, f64, f64)> = (0..m)
+                    .filter(|&k| detected[i][k] && s.epochs[k].planes.is_some() && c_row[k].err > 0.0 && c_row[k].err.is_finite() && c_row[k].flux.is_finite())
+                    .map(|k| (k, (c_row[k].flux / c_row[k].err).abs(), c_row[k].flux))
+                    .collect();
+                strongest.sort_by(|a, b| b.1.total_cmp(&a.1));
+                strongest.truncate(vet::TOP_EPOCHS);
+                let mut samples = Vec::with_capacity(strongest.len());
+                let mut stamp = Vec::new();
+                for (k, abs_snr, flux) in strongest {
+                    let (cx, cy) = spot(&found[i], k);
+                    let x0 = (cx.round() - MARGIN as f64).max(0.0) as usize;
+                    let y0 = (cy.round() - MARGIN as f64).max(0.0) as usize;
+                    let x1 = ((cx.round() + MARGIN as f64).max(0.0) as usize + 1).min(nx);
+                    let y1 = ((cy.round() + MARGIN as f64).max(0.0) as usize + 1).min(ny);
+                    if x0 >= x1 || y0 >= y1 {
+                        continue;
+                    }
+                    let (w, h) = (x1 - x0, y1 - y0);
+                    stamp.clear();
+                    let diff_half = s.epochs[k].planes.as_ref().unwrap().diff().half();
+                    for y in y0..y1 {
+                        stamp.extend(diff_half[y * nx + x0..][..w].iter().map(|v| v.to_f32()));
+                    }
+                    let share = vet::opposite_share(&stamp, w, h, cx - x0 as f64, cy - y0 as f64, radii.ap, flux);
+                    samples.push((abs_snr, share));
+                }
+                (i, vet::median_opposite_share(&samples))
+            })
+            .collect();
+        for (i, share) in computed {
+            opp_all[i] = share;
+        }
+    }
+    if let Some(limit) = c.max_opposite_share {
+        let before = order.len();
+        order.retain(|&i| moving(&found[i]) || !(opp_all[i].is_finite() && opp_all[i] > limit));
+        let rejected = before - order.len();
+        eprintln!("rejected {rejected} fixed events with opposite_share > {limit}");
+    }
     let total = order.len();
     let mut fixed = 0;
     order.retain(|&i| {
@@ -1179,6 +1242,7 @@ fn measure_and_save(s: &mut Stack, hits: Vec<Hit>, c: &Config, roman: bool) -> R
     let ev_curves: Vec<Phot> = order.iter().flat_map(|&i| ev_curves[i * m..][..m].to_vec()).collect();
     let ev_ref: Vec<(f64, f64)> = order.iter().map(|&i| ev_ref[i]).collect();
     let detected: Vec<Vec<bool>> = order.iter().map(|&i| detected[i].clone()).collect();
+    let opp_shares: Vec<f64> = order.iter().map(|&i| opp_all[i]).collect();
     let mut old: Vec<Option<Event>> = found.into_iter().map(Some).collect();
     let found: Vec<Event> = order.iter().map(|&i| old[i].take().unwrap()).collect();
     eprintln!("{} events saved", found.len());
@@ -1210,7 +1274,7 @@ fn measure_and_save(s: &mut Stack, hits: Vec<Hit>, c: &Config, roman: bool) -> R
                 fits::write(&at(&name), &b)?;
                 Ok(Some(name))
             };
-            frames[i] = (save("sci", &p.science.full())?, save("diff", &p.diff.full())?);
+            frames[i] = (save("sci", &p.science.full())?, save("diff", &p.diff().full())?);
         }
     }
     let ep = &s.epochs;
@@ -1238,7 +1302,7 @@ fn measure_and_save(s: &mut Stack, hits: Vec<Hit>, c: &Config, roman: bool) -> R
     )?;
     write_detections_stream(&at("detections.parquet"), &meta, &hits, &wcs, |e| ep[e].offset)?;
     save_stars(&at("sources.parquet"), &at("flux.parquet"), &meta, &stars, &curves, &times, radii, s.ujy)?;
-    save_events(s, &found, &detected, &ev_curves, &ev_ref, &stars, &times, radii, &wcs, c, &meta, &spot)?;
+    save_events(s, &found, &detected, &ev_curves, &ev_ref, &opp_shares, &stars, &times, radii, &wcs, c, &meta, &spot)?;
     eprintln!("saved to {} in {:.1?}", c.out.display(), t.elapsed());
     Ok(())
 }
@@ -1446,7 +1510,7 @@ fn save_stars(sources: &Path, flux: &Path, meta: &[(&str, String)], stars: &[Sta
 
 #[allow(clippy::too_many_arguments)]
 fn save_events(
-    s: &Stack, found: &[Event], detected: &[Vec<bool>], curves: &[Phot], refs: &[(f64, f64)], stars: &[Star], times: &[f64], r: Radii, wcs: &Wcs,
+    s: &Stack, found: &[Event], detected: &[Vec<bool>], curves: &[Phot], refs: &[(f64, f64)], opp_shares: &[f64], stars: &[Star], times: &[f64], r: Radii, wcs: &Wcs,
     c: &Config, meta: &[(&str, String)], spot: &(dyn Fn(&Event, usize) -> (f64, f64) + Sync),
 ) -> Result<()> {
     let m = times.len();
@@ -1498,6 +1562,7 @@ fn save_events(
             ("rate_y", f64s(found.iter().map(|e| rate(e, |t| t.vy)))),
             ("source_id", i64_opt(found.iter().map(|e| e.star.map(|i| output::position_id(stars[i].ra, stars[i].dec))))),
             ("cutout_path", strings(id.iter().map(|i| Some(format!("cutouts/{i}.fits"))))),
+            ("opposite_share", f64s(opp_shares.iter().copied())),
         ],
     )?;
     // Rows sorted by event_id, then epoch, streamed in bounded row groups.
@@ -1579,7 +1644,7 @@ fn save_events(
                 offsets.push(ox as f32);
                 offsets.push(oy as f32);
                 let p = s.epochs[k].planes.as_ref().unwrap();
-                for (plane_ref, out) in [(&p.science, &mut sci), (&p.diff, &mut diff)] {
+                for (plane_ref, out) in [(&p.science, &mut sci), (p.diff(), &mut diff)] {
                     (oy..oy + h).for_each(|y| out.extend(plane_ref.half()[y * s.nx + ox..][..w].iter().map(|v| v.to_f32())));
                 }
             }
@@ -1599,7 +1664,7 @@ fn save_events(
             let (mut r, mut sci, mut diff) = (Vec::new(), Vec::new(), Vec::new());
             cut(&s.reference.data, &mut r);
             for p in s.epochs.iter().filter_map(|e| e.planes.as_ref()) {
-                for (p, out) in [(&p.science, &mut sci), (&p.diff, &mut diff)] {
+                for (p, out) in [(&p.science, &mut sci), (p.diff(), &mut diff)] {
                     (y0..y1).for_each(|y| out.extend(p.half()[y * s.nx + x0..][..w].iter().map(|v| v.to_f32())));
                 }
             }

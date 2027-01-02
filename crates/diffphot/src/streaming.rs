@@ -23,7 +23,7 @@ use crate::pipeline::{
 };
 use crate::psf::{self, BackgroundMode, BuildOptions, ForcedOptions, PsfGrid};
 use crate::wcs::{Distortion, Tan, Wcs};
-use crate::phase;
+use crate::{phase, vet};
 use anyhow::{Context, Result, bail, ensure};
 use arrow::array::{Array, AsArray};
 use arrow::datatypes::{Float64Type, Int64Type};
@@ -98,6 +98,8 @@ pub struct SubtractConfig {
     /// Optional explicit cap on stationary events (`None` = unbounded).
     pub max_events: Option<usize>,
     pub save_frames: bool,
+    /// Optional maximum median opposite-sign residual share allowed for fixed events.
+    pub max_opposite_share: Option<f64>,
     /// Half-width in pixels of event cutouts (`20` produces `41 x 41` stamps).
     pub cutout_half: usize,
     pub phot_mode: PhotMode,
@@ -1869,6 +1871,87 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
         .filter(|&i| shape_ok[i] && (is_moving(&found[i]) || found[i].slow || detected_all[i].iter().filter(|v| **v).count() >= c.min_detections))
         .collect();
     order.sort_by(|&a, &b| found[b].snr.total_cmp(&found[a].snr));
+
+    // Pre-vet fixed candidates when `--max-opposite-share` is set so rejected dipoles do not occupy `--max-events` slots or write cutouts.
+    let mut pre_opp_shares = vec![f64::NAN; found.len()];
+    if let Some(limit) = c.max_opposite_share {
+        struct OppProbe {
+            ci: usize,
+            cx: f64,
+            cy: f64,
+            abs_snr: f64,
+            flux: f64,
+        }
+        let mut by_epoch: std::collections::BTreeMap<usize, Vec<OppProbe>> = std::collections::BTreeMap::new();
+        for &ci in &order {
+            if is_moving(&found[ci]) {
+                continue;
+            }
+            let c_row = &ev_curves[ci * m..(ci + 1) * m];
+            let mut strongest: Vec<(usize, f64, f64)> = live_epochs
+                .iter()
+                .copied()
+                .filter(|&e| detected_all[ci][e] && c_row[e].err > 0.0 && c_row[e].err.is_finite() && c_row[e].flux.is_finite())
+                .map(|e| (e, (c_row[e].flux / c_row[e].err).abs(), c_row[e].flux))
+                .collect();
+            strongest.sort_by(|a, b| b.1.total_cmp(&a.1));
+            strongest.truncate(vet::TOP_EPOCHS);
+            for (e, abs_snr, flux) in strongest {
+                let (cx, cy) = spot(&found[ci], e);
+                by_epoch.entry(e).or_default().push(OppProbe { ci, cx, cy, abs_snr, flux });
+            }
+        }
+        let needed_epochs: Vec<usize> = by_epoch.keys().copied().collect();
+        let mut samples_by_cand: Vec<Vec<(f64, f64)>> = vec![Vec::new(); found.len()];
+        let margin = c.cutout_half;
+        for ep_chunk in needed_epochs.chunks(batch_size) {
+            let chunk_samples: Vec<Vec<(usize, f64, f64)>> = ep_chunk
+                .par_iter()
+                .map(|&e| -> Result<_> {
+                    let ep = &epochs[e];
+                    let f = load_frame(ep, &model, &c.inject, &wcs)?;
+                    let (mut bsci, mut bdiff, mut bsig) = (Vec::new(), Vec::new(), Vec::new());
+                    let mut out = Vec::new();
+                    for probe in &by_epoch[&e] {
+                        let (ci, cx, cy, abs_snr, flux) = (probe.ci, probe.cx, probe.cy, probe.abs_snr, probe.flux);
+                        let x0 = (cx.round() - margin as f64).max(0.0) as usize;
+                        let y0 = (cy.round() - margin as f64).max(0.0) as usize;
+                        let x1 = ((cx.round() + margin as f64).max(0.0) as usize + 1).min(nx);
+                        let y1 = ((cy.round() + margin as f64).max(0.0) as usize + 1).min(ny);
+                        if x0 >= x1 || y0 >= y1 {
+                            continue;
+                        }
+                        let (w, h) = (x1 - x0, y1 - y0);
+                        let np = w * h;
+                        bsci.resize(np, 0.0);
+                        bdiff.resize(np, 0.0);
+                        bsig.resize(np, 0.0);
+                        let basis = ep.offset.basis((x0 + w / 2) as f64, (y0 + h / 2) as f64, model.degree);
+                        phase::eval_box(coefs, nx, ny, ep.shift, &basis, &f.image.data, &f.sigma, x0, y0, w, h, &mut bsci, &mut bdiff, &mut bsig);
+                        coef_overrides.apply_box((x0, y0), (w, h), &basis, &bsci, &mut bdiff);
+                        let share = vet::opposite_share(&bdiff, w, h, cx - x0 as f64, cy - y0 as f64, radii.ap, flux);
+                        out.push((ci, abs_snr, share));
+                    }
+                    Ok(out)
+                })
+                .collect::<Result<_>>()?;
+            for items in chunk_samples {
+                for (ci, abs_snr, share) in items {
+                    samples_by_cand[ci].push((abs_snr, share));
+                }
+            }
+        }
+        for &ci in &order {
+            if !is_moving(&found[ci]) {
+                pre_opp_shares[ci] = vet::median_opposite_share(&samples_by_cand[ci]);
+            }
+        }
+        let before = order.len();
+        order.retain(|&ci| is_moving(&found[ci]) || !(pre_opp_shares[ci].is_finite() && pre_opp_shares[ci] > limit));
+        let rejected = before - order.len();
+        eprintln!("rejected {rejected} fixed events with opposite_share > {limit}");
+    }
+
     let total_kept = order.len();
     if let Some(cap) = c.max_events {
         let mut fixed = 0usize;
@@ -1883,6 +1966,7 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
     let kept_curves: Vec<Phot> = order.iter().flat_map(|&i| ev_curves[i * m..(i + 1) * m].iter().copied()).collect();
     let kept_refs: Vec<(f64, f64)> = order.iter().map(|&i| ev_ref[i]).collect();
     let kept_det: Vec<Vec<bool>> = order.iter().map(|&i| detected_all[i].clone()).collect();
+    let mut opp_shares: Vec<f64> = order.iter().map(|&i| pre_opp_shares[i]).collect();
     let mut old: Vec<Option<Event>> = found.into_iter().map(Some).collect();
     let found: Vec<Event> = order.iter().map(|&i| old[i].take().unwrap()).collect();
     eprintln!("{} events saved", found.len());
@@ -1918,33 +2002,6 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
         Place::Moving(t) => f(t) / 24.0,
         _ => f64::NAN,
     };
-    output::table(
-        &at("events.parquet"),
-        &pq_meta,
-        vec![
-            ("event_id", i64s(id.iter().copied())),
-            ("kind", strings(found.iter().map(|e| {
-                Some(match (&e.path, e.star) {
-                    (Place::Moving(_), _) => "moving",
-                    (_, Some(_)) => "variable",
-                    _ => "transient",
-                }.to_string())
-            }))),
-            ("ra", f64s(sky.iter().map(|p| p.0))),
-            ("dec", f64s(sky.iter().map(|p| p.1))),
-            ("x", f64s(found.iter().map(|e| home(e).0))),
-            ("y", f64s(found.iter().map(|e| home(e).1))),
-            ("snr", f64s(found.iter().map(|e| e.snr))),
-            ("n_detections", i32s(kept_det.iter().map(|d| d.iter().filter(|v| **v).count() as i32))),
-            ("peak_epoch", i32s(found.iter().map(|e| e.peak as i32))),
-            ("ref_flux", f64s(kept_refs.iter().map(|r| r.0 * u))),
-            ("ref_flux_err", f64s(kept_refs.iter().map(|r| r.1 * u))),
-            ("rate_x", f64s(found.iter().map(|e| rate(e, |t| t.vx)))),
-            ("rate_y", f64s(found.iter().map(|e| rate(e, |t| t.vy)))),
-            ("source_id", i64_opt(found.iter().map(|e| e.star.map(|i| star_ids[i])))),
-            ("cutout_path", strings(id.iter().map(|i| Some(format!("cutouts/{i}.fits"))))),
-        ],
-    )?;
 
     let mut ev_order: Vec<usize> = (0..found.len()).collect();
     ev_order.sort_by_key(|&i| id[i]);
@@ -1982,6 +2039,30 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
     }
     ew.finish()?;
 
+    // Track top-7 strongest detected live planes per fixed event so Pass 2b computes opposite_share with zero extra I/O when not pre-vetted.
+    let compute_opp_in_pass2b = c.max_opposite_share.is_none();
+    let top_by_event: Vec<Vec<(usize, f64, f64)>> = if compute_opp_in_pass2b {
+        (0..found.len())
+            .map(|i| {
+                if is_moving(&found[i]) {
+                    return Vec::new();
+                }
+                let mut v: Vec<(usize, f64, f64)> = live_epochs
+                    .iter()
+                    .enumerate()
+                    .filter(|&(_, &e)| kept_det[i][e] && p(i, e).err > 0.0 && p(i, e).err.is_finite() && p(i, e).flux.is_finite())
+                    .map(|(pidx, &e)| (pidx, (p(i, e).flux / p(i, e).err).abs(), p(i, e).flux))
+                    .collect();
+                v.sort_by(|a, b| b.1.total_cmp(&a.1));
+                v.truncate(vet::TOP_EPOCHS);
+                v
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let mut opp_samples: Vec<Vec<(f64, f64)>> = vec![Vec::new(); found.len()];
+
     // Pass 2b: stream compact cutouts directly into pre-allocated FITS cubes (bounded RAM for unlimited epochs).
     let specs: Vec<CutoutSpec> = found
         .par_iter()
@@ -2011,42 +2092,98 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
             })
             .collect::<Result<_>>()?;
 
+        let mut offset = 0usize;
         for spec_chunk in specs.chunks(CUTOUT_EVENT_CHUNK) {
-            spec_chunk.par_iter().try_for_each(|spec| -> Result<()> {
-                let np = spec.w * spec.h;
-                let mut sci_buf = vec![0f32; np * bcount];
-                let mut diff_buf = vec![0f32; np * bcount];
-                let mut sig_tmp = vec![0f32; np];
-                for (bi, (pidx, f)) in loaded.iter().enumerate() {
-                    let e = live_epochs[*pidx];
-                    let (ox, oy) = spec.origin(*pidx);
-                    let basis = epochs[e].offset.basis((ox + spec.w / 2) as f64, (oy + spec.h / 2) as f64, model.degree);
-                    phase::eval_box(
-                        coefs, nx, ny, epochs[e].shift, &basis, &f.image.data, &f.sigma,
-                        ox, oy, spec.w, spec.h,
-                        &mut sci_buf[bi * np..(bi + 1) * np],
-                        &mut diff_buf[bi * np..(bi + 1) * np],
-                        &mut sig_tmp,
-                    );
-                    coef_overrides.apply_box(
-                        (ox, oy), (spec.w, spec.h), &basis,
-                        &sci_buf[bi * np..(bi + 1) * np],
-                        &mut diff_buf[bi * np..(bi + 1) * np],
-                    );
-                }
-                let mut sci_be = Vec::with_capacity(sci_buf.len() * 4);
-                let mut diff_be = Vec::with_capacity(diff_buf.len() * 4);
-                fits::be_bytes(&sci_buf, &mut sci_be);
-                fits::be_bytes(&diff_buf, &mut diff_be);
-                let mut file = OpenOptions::new().write(true).open(&spec.path)?;
-                file.seek(SeekFrom::Start(spec.sci_data_off + batch_start as u64 * spec.plane_bytes))?;
-                file.write_all(&sci_be)?;
-                file.seek(SeekFrom::Start(spec.diff_data_off + batch_start as u64 * spec.plane_bytes))?;
-                file.write_all(&diff_be)?;
-                Ok(())
-            })?;
+            let chunk_opp: Vec<(usize, Vec<(f64, f64)>)> = spec_chunk
+                .par_iter()
+                .enumerate()
+                .map(|(local_i, spec)| -> Result<_> {
+                    let ev_i = offset + local_i;
+                    let np = spec.w * spec.h;
+                    let mut sci_buf = vec![0f32; np * bcount];
+                    let mut diff_buf = vec![0f32; np * bcount];
+                    let mut sig_tmp = vec![0f32; np];
+                    let mut local_samples = Vec::new();
+                    for (bi, (pidx, f)) in loaded.iter().enumerate() {
+                        let e = live_epochs[*pidx];
+                        let (ox, oy) = spec.origin(*pidx);
+                        let basis = epochs[e].offset.basis((ox + spec.w / 2) as f64, (oy + spec.h / 2) as f64, model.degree);
+                        let diff_plane = &mut diff_buf[bi * np..(bi + 1) * np];
+                        phase::eval_box(
+                            coefs, nx, ny, epochs[e].shift, &basis, &f.image.data, &f.sigma,
+                            ox, oy, spec.w, spec.h,
+                            &mut sci_buf[bi * np..(bi + 1) * np],
+                            diff_plane,
+                            &mut sig_tmp,
+                        );
+                        coef_overrides.apply_box(
+                            (ox, oy), (spec.w, spec.h), &basis,
+                            &sci_buf[bi * np..(bi + 1) * np],
+                            diff_plane,
+                        );
+                        if compute_opp_in_pass2b
+                            && let Some(&(_, abs_snr, flux)) = top_by_event[ev_i].iter().find(|&&(tp, _, _)| tp == *pidx)
+                        {
+                            let (cx, cy) = spot(&found[ev_i], e);
+                            let share = vet::opposite_share(diff_plane, spec.w, spec.h, cx - ox as f64, cy - oy as f64, radii.ap, flux);
+                            local_samples.push((abs_snr, share));
+                        }
+                    }
+                    let mut sci_be = Vec::with_capacity(sci_buf.len() * 4);
+                    let mut diff_be = Vec::with_capacity(diff_buf.len() * 4);
+                    fits::be_bytes(&sci_buf, &mut sci_be);
+                    fits::be_bytes(&diff_buf, &mut diff_be);
+                    let mut file = OpenOptions::new().write(true).open(&spec.path)?;
+                    file.seek(SeekFrom::Start(spec.sci_data_off + batch_start as u64 * spec.plane_bytes))?;
+                    file.write_all(&sci_be)?;
+                    file.seek(SeekFrom::Start(spec.diff_data_off + batch_start as u64 * spec.plane_bytes))?;
+                    file.write_all(&diff_be)?;
+                    Ok((ev_i, local_samples))
+                })
+                .collect::<Result<_>>()?;
+            for (ev_i, items) in chunk_opp {
+                opp_samples[ev_i].extend(items);
+            }
+            offset += spec_chunk.len();
         }
     }
+
+    if compute_opp_in_pass2b {
+        for (i, samples) in opp_samples.iter().enumerate() {
+            if !is_moving(&found[i]) {
+                opp_shares[i] = vet::median_opposite_share(samples);
+            }
+        }
+    }
+
+    output::table(
+        &at("events.parquet"),
+        &pq_meta,
+        vec![
+            ("event_id", i64s(id.iter().copied())),
+            ("kind", strings(found.iter().map(|e| {
+                Some(match (&e.path, e.star) {
+                    (Place::Moving(_), _) => "moving",
+                    (_, Some(_)) => "variable",
+                    _ => "transient",
+                }.to_string())
+            }))),
+            ("ra", f64s(sky.iter().map(|p| p.0))),
+            ("dec", f64s(sky.iter().map(|p| p.1))),
+            ("x", f64s(found.iter().map(|e| home(e).0))),
+            ("y", f64s(found.iter().map(|e| home(e).1))),
+            ("snr", f64s(found.iter().map(|e| e.snr))),
+            ("n_detections", i32s(kept_det.iter().map(|d| d.iter().filter(|v| **v).count() as i32))),
+            ("peak_epoch", i32s(found.iter().map(|e| e.peak as i32))),
+            ("ref_flux", f64s(kept_refs.iter().map(|r| r.0 * u))),
+            ("ref_flux_err", f64s(kept_refs.iter().map(|r| r.1 * u))),
+            ("rate_x", f64s(found.iter().map(|e| rate(e, |t| t.vx)))),
+            ("rate_y", f64s(found.iter().map(|e| rate(e, |t| t.vy)))),
+            ("source_id", i64_opt(found.iter().map(|e| e.star.map(|i| star_ids[i])))),
+            ("cutout_path", strings(id.iter().map(|i| Some(format!("cutouts/{i}.fits"))))),
+            ("opposite_share", f64s(opp_shares.iter().copied())),
+        ],
+    )?;
 
     eprintln!("subtract finished in {:.1?}, saved to {}", start.elapsed(), c.out.display());
     Ok(())
@@ -2099,6 +2236,7 @@ fn write_empty_event_tables(out: &Path, meta: &[(&str, String)]) -> Result<()> {
             ("rate_y", f64s(std::iter::empty())),
             ("source_id", i64_opt(std::iter::empty())),
             ("cutout_path", strings(std::iter::empty())),
+            ("opposite_share", f64s(std::iter::empty())),
         ],
     )?;
     let ew = TableWriter::create(&out.join("event_epochs.parquet"), meta, crate::pipeline::event_epochs_schema())?;
@@ -2359,6 +2497,7 @@ mod tests {
             rate: None,
             max_events: None,
             save_frames: false,
+            max_opposite_share: None,
             cutout_half: 20,
             phot_mode: PhotMode::Aperture,
             inject: vec![fake],
@@ -2383,6 +2522,7 @@ mod tests {
             min_detections: 3,
             rate: None,
             save_frames: false,
+            max_opposite_share: None,
             inject: vec![fake],
         })
         .unwrap();
@@ -2528,6 +2668,7 @@ mod tests {
             rate: Some((10.0, 40.0)),
             max_events: None,
             save_frames: false,
+            max_opposite_share: None,
             cutout_half: 20,
             phot_mode: PhotMode::Aperture,
             inject: Vec::new(),
@@ -2662,6 +2803,7 @@ mod tests {
             rate: Some((3.0, 20.0)),
             max_events: Some(500),
             save_frames: true,
+            max_opposite_share: None,
             cutout_half: 20,
             phot_mode: PhotMode::Aperture,
             inject: Vec::new(),
@@ -2686,6 +2828,7 @@ mod tests {
             min_detections: 3,
             rate: Some((3.0, 20.0)),
             save_frames: true,
+            max_opposite_share: None,
             inject: Vec::new(),
         })
         .unwrap();
@@ -2820,6 +2963,7 @@ mod tests {
                 rate: None,
                 max_events: Some(500),
                 save_frames: false,
+                max_opposite_share: None,
                 cutout_half: 20,
                 phot_mode: PhotMode::Aperture,
                 inject: Vec::new(),
@@ -2918,6 +3062,7 @@ mod tests {
             rate: Some((8.0, 30.0)),
             max_events: Some(1),
             save_frames: false,
+            max_opposite_share: None,
             cutout_half: 20,
             phot_mode: PhotMode::Aperture,
             inject: fakes,
@@ -3033,6 +3178,7 @@ mod tests {
             rate: None,
             max_events: Some(500),
             save_frames: false,
+            max_opposite_share: None,
             cutout_half: 20,
             phot_mode: PhotMode::Psf,
             inject: Vec::new(),
@@ -3052,6 +3198,7 @@ mod tests {
             rate: None,
             max_events: Some(500),
             save_frames: false,
+            max_opposite_share: None,
             cutout_half: 20,
             phot_mode: PhotMode::Aperture,
             inject: Vec::new(),
