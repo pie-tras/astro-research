@@ -16,10 +16,13 @@
 //! Rejected events are still written with `vet_status = "reject"` and comma-separated `vet_reasons`
 //! so downstream consumers (`correlate`, `eventview`) skip them while keeping full audit provenance.
 
+use crate::ffp_filter::{self, FfpFilterOptions};
 use crate::lens::{self, Band, Fit, Options, Report, Verdict};
 use crate::ls;
 use anyhow::{Context, Result, ensure};
 use arrow::array::RecordBatch;
+use parquet::arrow::ProjectionMask;
+use parquet::arrow::arrow_reader::{ArrowReaderMetadata, ArrowReaderOptions, ParquetRecordBatchReader, ParquetRecordBatchReaderBuilder};
 use photdata::column::{f64s, flags, i32s, i64s, ids, numbers, same, string_opt, strings, texts};
 use photdata::schema::Table;
 use photdata::store::{self, Origin, Store};
@@ -27,6 +30,8 @@ use photdata::{gaia, id, sky};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::f64::consts::TAU;
+use std::fs::File;
+use std::path::Path;
 
 /// Rejection reason bits written into `vet_reasons`.
 pub const COINCIDENT_PEAK: u32 = 1;
@@ -94,6 +99,14 @@ pub struct VetOptions {
     pub min_corr_scatter_ratio: f64,
     pub min_corr_amp_ratio: f64,
     pub min_active_noise: f64,
+
+    /// Target maximum valid measurements held in RAM per Pass-1 streaming chunk (complete stars are
+    /// never split across chunks; `usize::MAX` loads the whole section as a single chunk).
+    pub chunk_points: usize,
+    /// When true, gate `lens::classify` in Pass 1 with [`ffp_filter::scan_ffp`] across bands.
+    pub use_ffp_prefilter: bool,
+    /// Matched-filter options used when `use_ffp_prefilter` is true.
+    pub ffp_options: FfpFilterOptions,
 }
 
 impl Default for VetOptions {
@@ -127,6 +140,10 @@ impl Default for VetOptions {
             min_corr_scatter_ratio: 2.0,
             min_corr_amp_ratio: 0.10,
             min_active_noise: 2.0,
+
+            chunk_points: 4_000_000,
+            use_ffp_prefilter: false,
+            ffp_options: FfpFilterOptions::default(),
         }
     }
 }
@@ -204,6 +221,52 @@ struct Found<'a> {
     report: Report,
 }
 
+struct FoundOwned {
+    star: Star,
+    report: Report,
+}
+
+/// Compact per-star record of which bands contain at least 13 valid points (neighbor eligibility).
+struct EligibleStars {
+    stride: usize,
+    ids: Vec<i64>,
+    bits: Vec<u64>,
+}
+
+impl EligibleStars {
+    fn new(n_bands: usize) -> Self {
+        Self { stride: n_bands.div_ceil(64).max(1), ids: Vec::new(), bits: Vec::new() }
+    }
+
+    fn record(&mut self, star: &Star) {
+        let mut any = false;
+        let base = self.bits.len();
+        self.bits.resize(base + self.stride, 0);
+        for (k, b) in star.bands.iter().enumerate() {
+            if b.time.len() >= 13 {
+                self.bits[base + (k / 64)] |= 1u64 << (k % 64);
+                any = true;
+            }
+        }
+        if any {
+            self.ids.push(star.id);
+        } else {
+            self.bits.truncate(base);
+        }
+    }
+
+    #[inline]
+    fn id(&self, idx: usize) -> i64 {
+        self.ids[idx]
+    }
+
+    #[inline]
+    fn has_band(&self, idx: usize, band_idx: usize) -> bool {
+        let word = self.bits[idx * self.stride + (band_idx / 64)];
+        (word & (1u64 << (band_idx % 64))) != 0
+    }
+}
+
 /// Fit every star of a dataset and save those that look like lensing, one file per section. Sections without any of
 /// the `bands` are skipped. `section` picks one.
 ///
@@ -212,7 +275,8 @@ pub fn save(store: &Store, dataset: &str, section: Option<&str>, bands: &[String
     save_with(store, dataset, section, bands, opt, VetOptions::default())
 }
 
-/// As [`save`], with explicit [`VetOptions`] for cross-star coincidence and baseline-activity vetting.
+/// As [`save`], with explicit [`VetOptions`] for cross-star coincidence, baseline-activity vetting,
+/// bounded-RAM chunked streaming, and optional FFP matched-filter pre-filtering.
 pub fn save_with(store: &Store, dataset: &str, section: Option<&str>, bands: &[String], opt: Options, vet_opt: VetOptions) -> Result<Vec<Done>> {
     ensure!(!bands.is_empty() && bands.iter().enumerate().all(|(i, b)| !bands[..i].contains(b)), "bands must be given once each");
     let opt = Options { only_events: true, ..opt };
@@ -222,21 +286,21 @@ pub fn save_with(store: &Store, dataset: &str, section: Option<&str>, bands: &[S
         if section.is_some_and(|s| s != name) {
             continue;
         }
-        let stars = read(&path, bands)?;
-        if stars.is_empty() {
+        let (t_min, t_max, time_total, valid_rows) = prescan_time_bounds(&path, bands)?;
+        if valid_rows == 0 {
             continue;
         }
-        let found: Vec<Found> = stars
-            .par_iter()
+        let (star_count, found_owned, hist, eligible) = stream_pass1(&path, bands, opt, &vet_opt, t_min, t_max, time_total)?;
+        if star_count == 0 {
+            continue;
+        }
+        let found: Vec<Found<'_>> = found_owned
+            .iter()
             .enumerate()
-            .filter_map(|(star_idx, star)| {
-                let curves: Vec<Band> = star.bands.iter().map(|b| Band { time: &b.time, flux: &b.flux, err: &b.err }).collect();
-                let report = lens::classify(&curves, opt)?;
-                (report.verdict == Verdict::Lens).then_some(Found { star_idx, star, report })
-            })
+            .map(|(star_idx, f)| Found { star_idx, star: &f.star, report: f.report.clone() })
             .collect();
-        let places = load_places(store, dataset, &name, &stars, &found)?;
-        let vets = vet_section(&stars, &places.all_sky, &found, opt.gamma, &vet_opt);
+        let fp = load_found_places(store, dataset, &name, &found)?;
+        let vets = vet_section_streamed(&path, dataset, bands, &found, &fp.known, &hist, &eligible, opt.gamma, &vet_opt)?;
         let rejected = vets.iter().filter(|v| v.reasons != 0).count();
         let kept = found.len() - rejected;
         let origin = Origin {
@@ -246,16 +310,116 @@ pub fn save_with(store: &Store, dataset: &str, section: Option<&str>, bands: &[S
             more: vec![("settings".into(), serde_json::json!({ "bands": bands, "limb_darkening": opt.gamma, "min_improvement": opt.min_improvement }).to_string())],
         };
         // Also when nothing was found, to replace the file of an earlier run.
-        store.write(Table::Events, &origin, &table(dataset, bands, opt.gamma, &found, &places.found, &vets)?)?;
-        done.push(Done { section: name, stars: stars.len(), lenses: kept, rejected });
+        store.write(Table::Events, &origin, &table(dataset, bands, opt.gamma, &found, &fp.places, &vets)?)?;
+        done.push(Done { section: name, stars: star_count, lenses: kept, rejected });
     }
     ensure!(!done.is_empty(), "no measurements of {dataset} in {} in {}", bands.join(", "), store.root.display());
     Ok(done)
 }
 
-fn read(path: &std::path::Path, bands: &[String]) -> Result<Vec<Star>> {
-    let mut out: Vec<Star> = Vec::new();
-    for b in store::read(path, Table::Measurements, &["source_id", "band", "time", "flux", "flux_err", "flag"], None)? {
+fn open_measurement_reader(path: &Path, columns: &[&str]) -> Result<ParquetRecordBatchReader> {
+    let go = || -> Result<ParquetRecordBatchReader> {
+        let file = File::open(path)?;
+        let meta = ArrowReaderMetadata::load(&file, ArrowReaderOptions::default())?;
+        let notes = meta.metadata().file_metadata().key_value_metadata();
+        let note = |k: &str| notes.into_iter().flatten().find(|n| n.key == k).and_then(|n| n.value.clone()).unwrap_or_default();
+        ensure!(
+            note("format_version") == photdata::FORMAT_VERSION,
+            "format version is '{}', not {}",
+            note("format_version"),
+            photdata::FORMAT_VERSION
+        );
+        ensure!(note("table") == Table::Measurements.name(), "this is table '{}', not {}", note("table"), Table::Measurements.name());
+        let schema = meta.metadata().file_metadata().schema_descr_ptr();
+        let roots = columns.iter().map(|n| meta.schema().index_of(n).with_context(|| format!("no column {n}"))).collect::<Result<Vec<_>>>()?;
+        let mask = ProjectionMask::roots(&schema, roots);
+        Ok(ParquetRecordBatchReaderBuilder::new_with_metadata(file, meta).with_projection(mask).with_batch_size(1 << 16).build()?)
+    };
+    go().with_context(|| path.display().to_string())
+}
+
+/// Fast O(1)-RAM pre-scan over filtered measurement rows to establish exact `TimeHistogram` bounds.
+fn prescan_time_bounds(path: &Path, bands: &[String]) -> Result<(f64, f64, u64, u64)> {
+    let (mut t_min, mut t_max, mut time_total, mut valid_rows) = (f64::INFINITY, f64::NEG_INFINITY, 0u64, 0u64);
+    for b in open_measurement_reader(path, &["band", "time", "flux", "flux_err", "flag"])? {
+        let b = b?;
+        let (band, flag) = (texts(&b, "band")?, flags(&b, "flag")?);
+        let (t, f, e) = (numbers(&b, "time")?, numbers(&b, "flux")?, numbers(&b, "flux_err")?);
+        for i in 0..b.num_rows() {
+            if bands.iter().any(|x| band[i].as_ref() == Some(x)) && flag[i] == 0 && f[i].is_finite() && e[i] > 0.0 {
+                valid_rows += 1;
+                if t[i].is_finite() {
+                    t_min = t_min.min(t[i]);
+                    t_max = t_max.max(t[i]);
+                    time_total += 1;
+                }
+            }
+        }
+    }
+    Ok((t_min, t_max, time_total, valid_rows))
+}
+
+fn flush_chunk(
+    chunk: Vec<Star>,
+    opt: Options,
+    vet_opt: &VetOptions,
+    hist: &mut TimeHistogramBuilder,
+    eligible: &mut EligibleStars,
+    star_count: &mut usize,
+    found: &mut Vec<FoundOwned>,
+) {
+    if chunk.is_empty() {
+        return;
+    }
+    for s in &chunk {
+        for b in &s.bands {
+            for &t in &b.time {
+                hist.add(t);
+            }
+        }
+        eligible.record(s);
+    }
+    *star_count += chunk.len();
+    let hits: Vec<FoundOwned> = chunk
+        .into_par_iter()
+        .filter_map(|star| {
+            if vet_opt.use_ffp_prefilter {
+                let passes = star.bands.iter().any(|b| {
+                    !b.time.is_empty() && ffp_filter::scan_ffp(&b.time, &b.flux, &b.err, &vet_opt.ffp_options).passes_prefilter
+                });
+                if !passes {
+                    return None;
+                }
+            }
+            let curves: Vec<Band> = star.bands.iter().map(|b| Band { time: &b.time, flux: &b.flux, err: &b.err }).collect();
+            let report = lens::classify(&curves, opt)?;
+            (report.verdict == Verdict::Lens).then_some(FoundOwned { star, report })
+        })
+        .collect();
+    found.extend(hits);
+}
+
+/// Stream `Table::Measurements` in bounded chunks without ever splitting a `source_id`.
+fn stream_pass1(
+    path: &Path,
+    bands: &[String],
+    opt: Options,
+    vet_opt: &VetOptions,
+    t_min: f64,
+    t_max: f64,
+    time_total: u64,
+) -> Result<(usize, Vec<FoundOwned>, TimeHistogram, EligibleStars)> {
+    let mut hist = TimeHistogramBuilder::new(t_min, t_max, time_total);
+    let mut eligible = EligibleStars::new(bands.len());
+    let mut star_count = 0usize;
+    let mut found = Vec::new();
+    let mut chunk: Vec<Star> = Vec::new();
+    let mut chunk_pts = 0usize;
+    let mut current: Option<Star> = None;
+    let mut current_pts = 0usize;
+
+    for b in open_measurement_reader(path, &["source_id", "band", "time", "flux", "flux_err", "flag"])? {
+        let b = b?;
         let (id, band, flag) = (ids(&b, "source_id")?, texts(&b, "band")?, flags(&b, "flag")?);
         let (t, f, e) = (numbers(&b, "time")?, numbers(&b, "flux")?, numbers(&b, "flux_err")?);
         for i in 0..b.num_rows() {
@@ -263,28 +427,66 @@ fn read(path: &std::path::Path, bands: &[String]) -> Result<Vec<Star>> {
             if flag[i] != 0 || !(f[i].is_finite() && e[i] > 0.0) {
                 continue;
             }
-            // The table is sorted by source.
-            if out.last().is_none_or(|s| s.id != id[i]) {
-                out.push(Star { id: id[i], bands: bands.iter().map(|_| Points::default()).collect() });
+            // The table is sorted by source; finish the previous star before starting the next.
+            if current.as_ref().is_some_and(|s| s.id != id[i]) {
+                let prev = current.take().unwrap();
+                chunk.push(prev);
+                chunk_pts += current_pts;
+                current_pts = 0;
+                if chunk_pts >= vet_opt.chunk_points {
+                    flush_chunk(std::mem::take(&mut chunk), opt, vet_opt, &mut hist, &mut eligible, &mut star_count, &mut found);
+                    chunk_pts = 0;
+                }
             }
-            let p = &mut out.last_mut().unwrap().bands[k];
+            let star = current.get_or_insert_with(|| Star { id: id[i], bands: bands.iter().map(|_| Points::default()).collect() });
+            let p = &mut star.bands[k];
+            p.time.push(t[i]);
+            p.flux.push(f[i]);
+            p.err.push(e[i]);
+            current_pts += 1;
+        }
+    }
+    if let Some(last) = current.take() {
+        chunk.push(last);
+    }
+    flush_chunk(chunk, opt, vet_opt, &mut hist, &mut eligible, &mut star_count, &mut found);
+    Ok((star_count, found, hist.finish(), eligible))
+}
+
+fn load_neighbors(path: &Path, bands: &[String], need_ids: &[i64]) -> Result<HashMap<i64, Star>> {
+    let mut stars: HashMap<i64, Star> = HashMap::with_capacity(need_ids.len());
+    if need_ids.is_empty() {
+        return Ok(stars);
+    }
+    for b in store::read(path, Table::Measurements, &["source_id", "band", "time", "flux", "flux_err", "flag"], Some(("source_id", need_ids)))? {
+        let (id, band, flag) = (ids(&b, "source_id")?, texts(&b, "band")?, flags(&b, "flag")?);
+        let (t, f, e) = (numbers(&b, "time")?, numbers(&b, "flux")?, numbers(&b, "flux_err")?);
+        for i in 0..b.num_rows() {
+            let Some(k) = bands.iter().position(|x| band[i].as_ref() == Some(x)) else { continue };
+            if flag[i] != 0 || !(f[i].is_finite() && e[i] > 0.0) {
+                continue;
+            }
+            let star = stars
+                .entry(id[i])
+                .or_insert_with(|| Star { id: id[i], bands: bands.iter().map(|_| Points::default()).collect() });
+            let p = &mut star.bands[k];
             p.time.push(t[i]);
             p.flux.push(f[i]);
             p.err.push(e[i]);
         }
     }
-    Ok(out)
+    Ok(stars)
 }
 
-struct Places {
-    found: Vec<[f64; 4]>,
-    all_sky: Vec<Option<[f64; 2]>>,
+struct FoundPlaces {
+    places: Vec<[f64; 4]>,
+    known: HashMap<i64, [f64; 4]>,
 }
 
-/// Position of each candidate (with error) plus sky positions `(ra, dec)` of all section stars for neighbor vetting.
-fn load_places(store: &Store, dataset: &str, section: &str, stars: &[Star], found: &[Found]) -> Result<Places> {
+/// Position of each candidate (with error) plus the loaded `Sources` table lookup map for Pass-2 neighbor queries.
+fn load_found_places(store: &Store, dataset: &str, section: &str, found: &[Found<'_>]) -> Result<FoundPlaces> {
     if found.is_empty() {
-        return Ok(Places { found: Vec::new(), all_sky: Vec::new() });
+        return Ok(FoundPlaces { places: Vec::new(), known: HashMap::new() });
     }
     let mut known: HashMap<i64, [f64; 4]> = HashMap::new();
     let path = store.path(Table::Sources, dataset, section)?;
@@ -295,7 +497,7 @@ fn load_places(store: &Store, dataset: &str, section: &str, stars: &[Star], foun
             known.extend((0..id.len()).map(|i| (id[i], [ra[i], dec[i], ra_err[i], dec_err[i]])));
         }
     }
-    let found_places: Vec<[f64; 4]> = found
+    let places: Vec<[f64; 4]> = found
         .iter()
         .map(|f| match known.get(&f.star.id) {
             Some(p) => Ok(*p),
@@ -306,18 +508,49 @@ fn load_places(store: &Store, dataset: &str, section: &str, stars: &[Star], foun
             None => anyhow::bail!("source {} is not in {}", f.star.id, path.display()),
         })
         .collect::<Result<_>>()?;
-    let all_sky: Vec<Option<[f64; 2]>> = stars
-        .iter()
-        .map(|s| match known.get(&s.id) {
-            Some(p) if p[0].is_finite() && p[1].is_finite() => Some([p[0], p[1]]),
-            _ if dataset == gaia::DR4 => {
-                let (ra, dec) = gaia::cell_position(s.id);
-                Some([ra, dec])
-            }
-            _ => None,
-        })
-        .collect();
-    Ok(Places { found: found_places, all_sky })
+    Ok(FoundPlaces { places, known })
+}
+
+struct TimeHistogramBuilder {
+    t_min: f64,
+    t_max: f64,
+    bin_dt: f64,
+    inv: f64,
+    counts: Vec<u64>,
+    total: u64,
+}
+
+impl TimeHistogramBuilder {
+    fn new(t_min: f64, t_max: f64, total: u64) -> Self {
+        if total == 0 || !(t_max > t_min) {
+            Self { t_min: 0.0, t_max: 0.0, bin_dt: 0.0, inv: 0.0, counts: Vec::new(), total }
+        } else {
+            let bin_dt = (t_max - t_min) / TimeHistogram::BINS as f64;
+            Self { t_min, t_max, bin_dt, inv: 1.0 / bin_dt, counts: vec![0u64; TimeHistogram::BINS], total }
+        }
+    }
+
+    #[inline]
+    fn add(&mut self, t: f64) {
+        if !self.counts.is_empty() && t.is_finite() {
+            let idx = (((t - self.t_min) * self.inv) as usize).min(TimeHistogram::BINS - 1);
+            self.counts[idx] += 1;
+        }
+    }
+
+    fn finish(self) -> TimeHistogram {
+        if self.counts.is_empty() {
+            return TimeHistogram { t_min: 0.0, t_max: 0.0, bin_dt: 0.0, prefix: vec![0, self.total], total: self.total };
+        }
+        let mut prefix = Vec::with_capacity(TimeHistogram::BINS + 1);
+        let mut acc = 0u64;
+        prefix.push(0);
+        for c in self.counts {
+            acc += c;
+            prefix.push(acc);
+        }
+        TimeHistogram { t_min: self.t_min, t_max: self.t_max, bin_dt: self.bin_dt, prefix, total: self.total }
+    }
 }
 
 /// Compact fixed-memory empirical observation density histogram across a section's time span.
@@ -332,6 +565,7 @@ struct TimeHistogram {
 impl TimeHistogram {
     const BINS: usize = 8192;
 
+    #[cfg(test)]
     fn build(stars: &[Star]) -> Self {
         let (mut t_min, mut t_max, mut total) = (f64::INFINITY, f64::NEG_INFINITY, 0u64);
         for s in stars {
@@ -345,30 +579,15 @@ impl TimeHistogram {
                 }
             }
         }
-        if total == 0 || !(t_max > t_min) {
-            return Self { t_min: 0.0, t_max: 0.0, bin_dt: 0.0, prefix: vec![0, total], total };
-        }
-        let mut counts = vec![0u64; Self::BINS];
-        let bin_dt = (t_max - t_min) / Self::BINS as f64;
-        let inv = 1.0 / bin_dt;
+        let mut builder = TimeHistogramBuilder::new(t_min, t_max, total);
         for s in stars {
             for b in &s.bands {
                 for &t in &b.time {
-                    if t.is_finite() {
-                        let idx = (((t - t_min) * inv) as usize).min(Self::BINS - 1);
-                        counts[idx] += 1;
-                    }
+                    builder.add(t);
                 }
             }
         }
-        let mut prefix = Vec::with_capacity(Self::BINS + 1);
-        let mut acc = 0u64;
-        prefix.push(0);
-        for c in counts {
-            acc += c;
-            prefix.push(acc);
-        }
-        Self { t_min, t_max, bin_dt, prefix, total }
+        builder.finish()
     }
 
     /// Fraction of all section observations falling inside `[center - half_width, center + half_width]`.
@@ -580,21 +799,100 @@ fn solve3(mut a: [[f64; 3]; 3], mut b: [f64; 3]) -> Option<[f64; 3]> {
     x.iter().all(|v| v.is_finite()).then_some(x)
 }
 
-/// Evaluate all four section/baseline vetting rules across every `Verdict::Lens` candidate in a section.
-fn vet_section(stars: &[Star], all_sky: &[Option<[f64; 2]>], found: &[Found], gamma: f64, opt: &VetOptions) -> Vec<VetReport> {
+/// Streamed section vetting: select spatial neighbors from `EligibleStars` + `Sources`, load only the
+/// union of uncached neighbor light curves via `store::read(..., only)`, then run all four checks in parallel.
+#[allow(clippy::too_many_arguments)]
+fn vet_section_streamed(
+    path: &Path,
+    dataset: &str,
+    bands: &[String],
+    found: &[Found<'_>],
+    known: &HashMap<i64, [f64; 4]>,
+    hist: &TimeHistogram,
+    eligible: &EligibleStars,
+    gamma: f64,
+    opt: &VetOptions,
+) -> Result<Vec<VetReport>> {
+    if found.is_empty() {
+        return Ok(Vec::new());
+    }
+    let sky_of = |sid: i64| -> Option<[f64; 2]> {
+        match known.get(&sid) {
+            Some(p) if p[0].is_finite() && p[1].is_finite() => Some([p[0], p[1]]),
+            _ if dataset == gaia::DR4 => {
+                let (ra, dec) = gaia::cell_position(sid);
+                Some([ra, dec])
+            }
+            _ => None,
+        }
+    };
+
+    // Build a dec-sorted index of eligible stars (`>= 13` valid points in at least one band).
+    let mut by_dec: Vec<(f64, f64, usize)> = (0..eligible.ids.len())
+        .filter_map(|i| sky_of(eligible.id(i)).map(|[ra, dec]| (dec, ra, i)))
+        .collect();
+    by_dec.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.2.cmp(&b.2)));
+
+    let found_map: HashMap<i64, &Star> = found.iter().map(|f| (f.star.id, f.star)).collect();
+    let selected: Vec<Option<(usize, Vec<i64>)>> = found
+        .iter()
+        .map(|cand| select_neighbors(cand, sky_of(cand.star.id), eligible, &by_dec, gamma, opt))
+        .collect();
+
+    let mut need_ids: Vec<i64> = selected
+        .iter()
+        .flatten()
+        .flat_map(|(_, ids)| ids.iter().copied())
+        .filter(|sid| !found_map.contains_key(sid))
+        .collect();
+    need_ids.sort_unstable();
+    need_ids.dedup();
+    let neighbor_stars = load_neighbors(path, bands, &need_ids)?;
+
+    Ok(vet_candidates(found, &selected, hist, gamma, opt, |sid| {
+        found_map.get(&sid).copied().or_else(|| neighbor_stars.get(&sid))
+    }))
+}
+
+/// Evaluate all four section/baseline vetting rules across every `Verdict::Lens` candidate in memory (tests).
+#[cfg(test)]
+fn vet_section(stars: &[Star], all_sky: &[Option<[f64; 2]>], found: &[Found<'_>], gamma: f64, opt: &VetOptions) -> Vec<VetReport> {
     if found.is_empty() {
         return Vec::new();
     }
     let hist = TimeHistogram::build(stars);
-
-    // Build a dec-sorted index of all stars with known sky coordinates for fast spatial neighbor queries.
-    let mut by_dec: Vec<(f64, f64, usize)> = all_sky
-        .iter()
-        .enumerate()
-        .filter_map(|(i, p)| p.map(|[ra, dec]| (dec, ra, i)))
+    let n_bands = stars.first().map_or(0, |s| s.bands.len());
+    let mut eligible = EligibleStars::new(n_bands);
+    let mut by_id: HashMap<i64, &Star> = HashMap::with_capacity(stars.len());
+    let mut sky_by_id: HashMap<i64, [f64; 2]> = HashMap::with_capacity(stars.len());
+    for (i, s) in stars.iter().enumerate() {
+        eligible.record(s);
+        by_id.insert(s.id, s);
+        if let Some(p) = all_sky.get(i).copied().flatten() {
+            sky_by_id.insert(s.id, p);
+        }
+    }
+    let mut by_dec: Vec<(f64, f64, usize)> = (0..eligible.ids.len())
+        .filter_map(|i| sky_by_id.get(&eligible.id(i)).map(|&[ra, dec]| (dec, ra, i)))
         .collect();
     by_dec.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.2.cmp(&b.2)));
 
+    let selected: Vec<Option<(usize, Vec<i64>)>> = found
+        .iter()
+        .map(|cand| select_neighbors(cand, all_sky.get(cand.star_idx).copied().flatten(), &eligible, &by_dec, gamma, opt))
+        .collect();
+
+    vet_candidates(found, &selected, &hist, gamma, opt, |sid| by_id.get(&sid).copied())
+}
+
+fn vet_candidates<'a>(
+    found: &[Found<'_>],
+    selected: &[Option<(usize, Vec<i64>)>],
+    hist: &TimeHistogram,
+    gamma: f64,
+    opt: &VetOptions,
+    lookup: impl Fn(i64) -> Option<&'a Star> + Sync,
+) -> Vec<VetReport> {
     // Sorted candidate peak times for O(log M) temporal coincidence counts.
     let mut peak_times: Vec<f64> = found.iter().map(|f| f.report.best().t0).filter(|t| t.is_finite()).collect();
     peak_times.sort_unstable_by(f64::total_cmp);
@@ -603,8 +901,10 @@ fn vet_section(stars: &[Star], all_sky: &[Option<[f64; 2]>], found: &[Found], ga
         .par_iter()
         .map(|cand| {
             let mut vr = VetReport::default();
-            check_coincident_peaks(cand, &peak_times, &hist, opt, &mut vr);
-            check_correlated_neighbors(cand, stars, all_sky, &by_dec, gamma, opt, &mut vr);
+            check_coincident_peaks(cand, &peak_times, hist, opt, &mut vr);
+            if let Some((band_idx, ref neighbor_ids)) = selected[cand.star_idx] {
+                check_correlated_neighbors(cand, band_idx, neighbor_ids, &lookup, gamma, opt, &mut vr);
+            }
             check_baseline_activity(cand, gamma, opt, &mut vr);
             vr
         })
@@ -682,62 +982,73 @@ fn observed_peak_excess(star: &Star, fit: &Fit, gamma: f64) -> f64 {
     peak
 }
 
-fn check_correlated_neighbors(
-    cand: &Found,
-    stars: &[Star],
-    all_sky: &[Option<[f64; 2]>],
+fn select_neighbors(
+    cand: &Found<'_>,
+    cand_sky: Option<[f64; 2]>,
+    eligible: &EligibleStars,
     by_dec: &[(f64, f64, usize)],
     gamma: f64,
     opt: &VetOptions,
-    vr: &mut VetReport,
-) {
-    let Some([ra0, dec0]) = all_sky.get(cand.star_idx).copied().flatten() else { return };
+) -> Option<(usize, Vec<i64>)> {
+    let [ra0, dec0] = cand_sky?;
     let fit = cand.report.best();
     let band_idx = primary_band(cand.star, fit);
-    let rho = fit.rho.unwrap_or(0.0);
-    if !(fit.te > 0.0) {
-        return;
+    if !(fit.te > 0.0) || !(observed_peak_excess(cand.star, fit, gamma) > 0.0) {
+        return None;
     }
-    let peak_excess = observed_peak_excess(cand.star, fit, gamma);
-    if !(peak_excess > 0.0) {
-        return;
-    }
-
     let r_min = opt.min_neighbor_sep_arcsec / 3600.0;
     let r_max = opt.neighbor_radius_arcsec / 3600.0;
     if !(r_max > r_min) || opt.max_neighbors == 0 {
-        return;
+        return None;
     }
-
     let lo = by_dec.partition_point(|x| x.0 < dec0 - r_max);
     let hi = by_dec.partition_point(|x| x.0 <= dec0 + r_max);
-    let mut nearby: Vec<(f64, usize)> = Vec::new();
-    for &(dec, ra, idx) in &by_dec[lo..hi] {
-        if idx == cand.star_idx || stars[idx].bands[band_idx].time.len() < 13 {
+    let mut nearby: Vec<(f64, i64)> = Vec::new();
+    for &(dec, ra, e_idx) in &by_dec[lo..hi] {
+        let sid = eligible.id(e_idx);
+        if sid == cand.star.id || !eligible.has_band(e_idx, band_idx) {
             continue;
         }
         let sep = sky::separation(ra0, dec0, ra, dec);
         if sep >= r_min && sep <= r_max {
-            nearby.push((sep, idx));
+            nearby.push((sep, sid));
         }
     }
     if nearby.is_empty() {
+        return None;
+    }
+    nearby.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    let selected = sample_neighbors(&nearby, opt.max_neighbors, 30.0 / 3600.0);
+    Some((band_idx, selected))
+}
+
+fn check_correlated_neighbors<'a>(
+    cand: &Found<'_>,
+    band_idx: usize,
+    neighbor_ids: &[i64],
+    lookup: &impl Fn(i64) -> Option<&'a Star>,
+    gamma: f64,
+    opt: &VetOptions,
+    vr: &mut VetReport,
+) {
+    let fit = cand.report.best();
+    let rho = fit.rho.unwrap_or(0.0);
+    let peak_excess = observed_peak_excess(cand.star, fit, gamma);
+    if !(fit.te > 0.0) || !(peak_excess > 0.0) {
         return;
     }
-    nearby.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then_with(|| stars[a.1].id.cmp(&stars[b.1].id)));
-    let selected = sample_neighbors(&nearby, opt.max_neighbors, 30.0 / 3600.0);
-
     let te_eff = fit.te * rho.max(1.0);
     let local_half = 5.0 * te_eff;
     let template = |t: f64| (mag_excess(fit, gamma, t) / peak_excess).clamp(0.0, 1.0);
 
-    let mut snrs: Vec<f64> = Vec::with_capacity(selected.len());
+    let mut snrs: Vec<f64> = Vec::with_capacity(neighbor_ids.len());
     let mut single_hit = false;
     let mut multi_hits = 0usize;
     let mut best_tier = 0u8;
 
-    for idx in selected {
-        let pts = &stars[idx].bands[band_idx];
+    for &sid in neighbor_ids {
+        let Some(star) = lookup(sid) else { continue };
+        let Some(pts) = star.bands.get(band_idx) else { continue };
         let Some((snr, corr)) = neighbor_template_match(pts, fit.t0, local_half, template) else { continue };
         snrs.push(snr);
         let is_single = snr >= opt.neighbor_single_snr && corr >= opt.neighbor_single_corr;
@@ -771,13 +1082,13 @@ fn check_correlated_neighbors(
 
 /// Deterministic two-ring neighbor selection: up to half from the tightest ring (`<= inner_deg`)
 /// and the rest evenly strided across the wider local patch, capped at `limit`.
-fn sample_neighbors(sorted: &[(f64, usize)], limit: usize, inner_deg: f64) -> Vec<usize> {
+fn sample_neighbors<T: Copy>(sorted: &[(f64, T)], limit: usize, inner_deg: f64) -> Vec<T> {
     if sorted.len() <= limit {
         return sorted.iter().map(|x| x.1).collect();
     }
     let split = sorted.partition_point(|x| x.0 <= inner_deg);
     let inner_take = (limit / 2).min(split);
-    let mut out: Vec<usize> = sorted[..inner_take].iter().map(|x| x.1).collect();
+    let mut out: Vec<T> = sorted[..inner_take].iter().map(|x| x.1).collect();
     let rest = &sorted[inner_take..];
     let need = limit - out.len();
     if need > 0 && !rest.is_empty() {

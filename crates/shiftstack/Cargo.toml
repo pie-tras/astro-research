@@ -1,0 +1,21 @@
+[package]
+name = "shiftstack"
+version = "0.1.0"
+edition = "2024"
+description = "GPU/CPU KBMOD-style shift-and-stack engine for faint TNO discovery"
+
+[features]
+default = ["gpu"]
+gpu = ["dep:bytemuck", "dep:pollster", "dep:wgpu"]
+
+[dependencies]
+anyhow = "1"
+bytemuck = { version = "1", features = ["derive"], optional = true }
+clap = { version = "4", features = ["derive"] }
+diffphot = { path = "../diffphot" }
+photdata = { path = "../photdata" }
+pollster = { version = "1", optional = true }
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan", "metal", "dx12"], optional = true }

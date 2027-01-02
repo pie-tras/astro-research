@@ -6,6 +6,7 @@ pub mod clip;
 pub mod detrend;
 pub mod events;
 pub mod ffa;
+pub mod ffp_filter;
 pub mod lens;
 pub mod lens_events;
 pub mod lightcurve;
@@ -13,7 +14,9 @@ pub mod ls;
 #[cfg(feature = "gpu")]
 pub mod ls_gpu;
 pub mod mag;
+pub mod multiband;
 pub mod nufft;
 pub mod remote;
 pub mod simd;
+pub mod transit;
 pub mod vet;

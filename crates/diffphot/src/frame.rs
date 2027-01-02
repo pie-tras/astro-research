@@ -108,6 +108,17 @@ pub(crate) fn roman_meta_from_tree(tree: &asdf::Node, name: String) -> Result<Ro
     // The times of all images are moved to the centre of the solar system, which takes the position from there.
     let origin = text("ephemeris.ephemeris_reference_frame").unwrap_or("ICRS/BCRS");
     ensure!(origin.contains("BCRS"), "telescope position is given in {origin}, not from the solar system's barycentre");
+    let mjd_utc = (iso("exposure.start_time")? + iso("exposure.end_time")?) / 2.0;
+    let mut observer = [num("ephemeris.spatial_x")?, num("ephemeris.spatial_y")?, num("ephemeris.spatial_z")?];
+    // The position is for `ephemeris.time`, up to minutes from the middle of the exposure. At 30 km/s that moves a body at 40 au by
+    // up to 0.1 arcsec.
+    if let (Ok(at), Ok(vx), Ok(vy), Ok(vz)) = (num("ephemeris.time"), num("ephemeris.velocity_x"), num("ephemeris.velocity_y"), num("ephemeris.velocity_z")) {
+        let late = (mjd_utc - at) * 86400.0;
+        ensure!(late.abs() < 86400.0, "telescope position is for MJD {at}, the image for {mjd_utc}");
+        for (p, v) in observer.iter_mut().zip([vx, vy, vz]) {
+            *p += late * v;
+        }
+    }
     Ok(RomanMeta {
         name,
         instrument: text("instrument.detector").map(|d| format!("Roman {d}"))?,
@@ -115,9 +126,9 @@ pub(crate) fn roman_meta_from_tree(tree: &asdf::Node, name: String) -> Result<Ro
         nx,
         ny,
         wcs: Wcs::Gwcs(asdf::gwcs(m.at("wcs")?)?),
-        mjd_utc: (iso("exposure.start_time")? + iso("exposure.end_time")?) / 2.0,
+        mjd_utc,
         exposure: num("exposure.exposure_time")?,
-        observer: [num("ephemeris.spatial_x")?, num("ephemeris.spatial_y")?, num("ephemeris.spatial_z")?],
+        observer,
         // MJy/sr per (DN/s), times the pixel's solid angle.
         ujy: num("photometry.conversion_megajanskys")? * num("photometry.pixel_area")? * 1e12,
         version: text("calibration_software_version").ok().map(String::from),
@@ -296,6 +307,33 @@ mod tests {
         out.extend_from_slice(&len.to_be_bytes());
         out.extend_from_slice(&[0u8; 16]);
         out.extend_from_slice(payload);
+    }
+
+    #[test]
+    fn telescope_position_is_moved_to_mid_exposure() {
+        // Header values of r0108301001001001001_0001_wfi01_f146 (program 1083). Against JPL Horizons the
+        // position is 1,674 km off as given and 116 km off once moved.
+        let yaml = |ephemeris: &str| {
+            format!(
+                "#ASDF 1.0.0\n%YAML 1.1\n---\nroman:\n  data:\n    shape: [2, 2]\n  meta:\n    instrument: {{detector: WFI01, optical_element: F146}}\n    \
+                 exposure: {{start_time: '2026-09-30T16:20:28.491', end_time: '2026-09-30T16:25:25.763', exposure_time: 294.1}}\n    \
+                 ephemeris: {{ephemeris_reference_frame: ICRS/BCRS, spatial_x: 149785854.98, spatial_y: 16112233.51, spatial_z: 6786006.56{ephemeris}}}\n    \
+                 photometry: {{conversion_megajanskys: 1.0, pixel_area: 1.0e-12}}\n    wcs:\n      steps:\n        - transform: \
+                 !<tag:stsci.edu:asdf/transform/affine-1.3.0>\n            matrix: [[1.0e-5, 0.0], [0.0, 1.0e-5]]\n            translation: [10.0, -20.0]\n...\n"
+            )
+        };
+        let observer = |ephemeris: &str| {
+            let mut file = yaml(ephemeris).into_bytes();
+            push_block(&mut file, &[0; 4]);
+            roman_meta_from_tree(&asdf::File::parse(&file).unwrap().tree, "test".into()).unwrap().observer
+        };
+        let old = observer("");
+        assert_eq!(old, [149785854.98, 16112233.51, 6786006.56]);
+        let new = observer(", time: 61313.68194444444, velocity_x: -4.013860983646355, velocity_y: 27.080957826620086, velocity_z: 11.765610993373077");
+        // 57.127 s later.
+        for (k, v) in [-4.013860983646355, 27.080957826620086, 11.765610993373077].into_iter().enumerate() {
+            assert!((new[k] - old[k] - 57.127 * v).abs() < 0.1, "{k}: {} km", new[k] - old[k]);
+        }
     }
 
     #[test]

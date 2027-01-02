@@ -1,35 +1,73 @@
 /* Shared design system for every page of the findings site.
-   Copied to findings/visuals/ by page.py. Keep rules additive so each page's own <style> stays intact. */
+   Copied to findings/visuals/ by page.py. Clean, high-contrast dark observatory & space-age instrumentation aesthetic. */
 
 :root {
   color-scheme: dark;
-  --bg: #0c0d10;
-  --bg-elev: #12141a;
-  --panel: #171920;
-  --panel-hover: #1e212b;
-  --ink: #f2f1ec;
-  --body: #d3d4d6;
-  --soft: #a5a8b0;
-  --muted: #8c919e;
-  --line: #323642;
-  --line-strong: #4d5364;
-  --find: #ff7a52;
-  --find-soft: rgba(255, 122, 82, 0.16);
-  --known: #5fa8e8;
-  --known-soft: rgba(95, 168, 232, 0.15);
-  --ok: #5bc489;
-  --ok-soft: rgba(91, 196, 137, 0.15);
-  --amber: #e9b95a;
-  --violet: #b68df5;
-  --teal: #4ec5c1;
-  --radius: 10px;
-  --radius-sm: 6px;
-  --font: "Schibsted Grotesk", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --bg: #030406;
+  --bg-elev: #080b11;
+  --panel: #0c1018;
+  --panel-2: #07090e;
+  --panel-hover: #141a26;
+  --inset: #05070b;
+  --ink: #ffffff;
+  --body: #d4dbe6;
+  --soft: #929eb0;
+  --muted: #6e7b90;
+  --line: rgba(255, 255, 255, 0.14);
+  --line-subtle: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.30);
+  --line-bright: rgba(255, 255, 255, 0.56);
+  --find: #ff5c28;
+  --find-bright: #ff7a4d;
+  --find-soft: rgba(255, 92, 40, 0.14);
+  --known: #4cc3ff;
+  --known-soft: rgba(76, 195, 255, 0.12);
+  --ok: #38e08d;
+  --ok-soft: rgba(56, 224, 141, 0.12);
+  --amber: #f2c14e;
+  --teal: #2ce0d2;
+  --violet: #ff6b9d;
+  --green: #38e08d;
+  --radius: 2px;
+  --radius-sm: 2px;
+  --font: "Space Grotesk", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 
 *, *::before, *::after {
   box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  scrollbar-width: thin;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.20);
+  border-radius: 1px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.36);
+}
+
+::selection {
+  background: var(--find);
+  color: var(--bg);
 }
 
 [hidden] {
@@ -37,7 +75,7 @@
 }
 
 :focus-visible {
-  outline: 3px solid var(--known);
+  outline: 2px solid var(--known);
   outline-offset: 2px;
 }
 
@@ -65,7 +103,11 @@
   border-radius: var(--radius-sm);
   background: var(--ink);
   color: var(--bg);
-  font-weight: 700;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   text-decoration: none;
 }
 
@@ -78,6 +120,36 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Precision optical corner-reticle framing for instrument viewports */
+.reticle {
+  position: relative;
+}
+
+.reticle::before,
+.reticle::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.reticle::before {
+  background:
+    linear-gradient(to right, var(--line-bright) 10px, transparent 10px) 0 0 / 12px 1px no-repeat,
+    linear-gradient(to bottom, var(--line-bright) 10px, transparent 10px) 0 0 / 1px 12px no-repeat,
+    linear-gradient(to left, var(--line-bright) 10px, transparent 10px) 100% 0 / 12px 1px no-repeat,
+    linear-gradient(to bottom, var(--line-bright) 10px, transparent 10px) 100% 0 / 1px 12px no-repeat;
+}
+
+.reticle::after {
+  background:
+    linear-gradient(to right, var(--line-bright) 10px, transparent 10px) 0 100% / 12px 1px no-repeat,
+    linear-gradient(to top, var(--line-bright) 10px, transparent 10px) 0 100% / 1px 12px no-repeat,
+    linear-gradient(to left, var(--line-bright) 10px, transparent 10px) 100% 100% / 12px 1px no-repeat,
+    linear-gradient(to top, var(--line-bright) 10px, transparent 10px) 100% 100% / 1px 12px no-repeat;
+}
+
 /* Top navigation bar — explicit resets prevent page-local `nav` styles (such as methods.html) from leaking in. */
 nav.site {
   position: static;
@@ -86,21 +158,26 @@ nav.site {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 24px;
-  font-size: 15px;
+  gap: 2px 28px;
+  font-family: var(--mono);
+  font-size: 12px;
   font-weight: 500;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
   line-height: 1.3;
-  margin: 0 0 24px;
-  padding: 0 0 6px;
+  margin: 0 0 28px;
+  padding: 0;
   border: 0;
   border-bottom: 1px solid var(--line);
 }
 
 nav.site a {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: 8px 0;
+  min-height: 46px;
+  padding: 10px 0;
+  margin-bottom: -1px;
   color: var(--soft);
   text-decoration: none;
   border-bottom: 2px solid transparent;
@@ -115,14 +192,15 @@ nav.site a:hover {
 
 nav.site a[aria-current="page"] {
   color: var(--ink);
+  font-weight: 600;
   text-decoration: none;
   border-bottom-color: var(--find);
 }
 
 nav.site a:focus-visible {
-  outline: 3px solid var(--known);
+  outline: 2px solid var(--known);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 1px;
 }
 
 /* Shared interactive controls */
@@ -131,35 +209,37 @@ nav.site a:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 42px;
   padding: 0 16px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line-strong);
   background: var(--panel);
   color: var(--ink);
-  font: inherit;
-  font-size: 15px;
+  font-family: var(--mono);
+  font-size: 12.5px;
   font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
 .btn:hover {
   background: var(--panel-hover);
-  border-color: var(--soft);
+  border-color: var(--ink);
 }
 
 .btn-primary {
   background: var(--find);
   border-color: var(--find);
   color: var(--bg);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .btn-primary:hover {
-  background: #ff9170;
-  border-color: #ff9170;
+  background: var(--find-bright);
+  border-color: var(--find-bright);
   color: var(--bg);
 }
 
@@ -175,156 +255,186 @@ nav.site a:focus-visible {
   color: var(--ink);
 }
 
-/* Filter chips */
+/* Filter toggles — crisp aerospace telemetry switches instead of rounded pill bubbles */
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 0 13px;
-  border-radius: 999px;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--line);
-  background: var(--panel);
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
+  background: var(--bg-elev);
+  color: var(--body);
+  font-family: var(--font);
+  font-size: 13.5px;
   font-weight: 500;
   line-height: 1.2;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
 }
 
 .chip:hover {
   background: var(--panel-hover);
   border-color: var(--line-strong);
+  color: var(--ink);
 }
 
 .chip[aria-pressed="true"] {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--bg);
+  font-weight: 600;
 }
 
 .chip.is-empty {
-  opacity: 0.45;
+  opacity: 0.38;
 }
 
 .chip-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
   flex: none;
 }
 
 .chip-count {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--soft);
+  padding-left: 7px;
+  margin-left: 1px;
+  border-left: 1px solid var(--line);
+  color: var(--muted);
 }
 
 .chip[aria-pressed="true"] .chip-count {
-  background: rgba(12, 13, 16, 0.16);
-  color: var(--bg);
+  border-left-color: rgba(3, 4, 6, 0.25);
+  color: rgba(3, 4, 6, 0.72);
 }
 
-/* Inline metadata badges */
+/* Inline metadata tags — disciplined monospaced technical designations */
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 12px;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  font-family: var(--mono);
+  font-size: 10.5px;
   font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   line-height: 1.5;
   white-space: nowrap;
   border: 1px solid var(--line);
-  background: var(--bg-elev);
+  background: var(--bg);
   color: var(--soft);
 }
 
 .badge-find {
-  border-color: rgba(255, 122, 82, 0.35);
+  border-color: rgba(255, 92, 40, 0.48);
   background: var(--find-soft);
-  color: #ffb199;
+  color: #ffa587;
 }
 
 .badge-known {
-  border-color: rgba(95, 168, 232, 0.35);
+  border-color: rgba(76, 195, 255, 0.42);
   background: var(--known-soft);
-  color: #a9d3f8;
+  color: #9be0ff;
 }
 
 .badge-ok {
-  border-color: rgba(91, 196, 137, 0.35);
+  border-color: rgba(56, 224, 141, 0.40);
   background: var(--ok-soft);
-  color: #9be4b9;
+  color: #8bf2be;
 }
 
 .badge-neutral {
   border-color: var(--line);
-  background: var(--panel);
+  background: var(--inset);
   color: var(--body);
 }
 
 /* Surface card */
 .card {
-  background: var(--panel);
+  background: var(--bg-elev);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
 .card:hover {
-  border-color: var(--line-strong);
+  border-color: var(--line-bright);
+  background: var(--panel);
 }
 
-/* Summary statistics strip */
+/* Summary telemetry strip — single unified hairline matrix */
 .stat-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
-  margin: 24px 0 0;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0;
+  margin: 28px 0 0;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
 }
 
 .stat-item {
   background: var(--bg-elev);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 14px 16px;
+  padding: 16px 18px 15px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -1px 0 0 var(--line), 0 -1px 0 var(--line);
+}
+
+@media (max-width: 920px) {
+  .stat-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stat-item:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 .stat-val {
   display: block;
-  font-size: clamp(24px, 3vw, 30px);
+  font-family: var(--font);
+  font-size: clamp(28px, 3.2vw, 38px);
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 
 .stat-label {
   display: block;
-  margin-top: 4px;
-  font-size: 14px;
-  color: var(--soft);
+  margin-top: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--body);
 }
 
 .stat-sub {
   display: block;
-  margin-top: 2px;
-  font-size: 12px;
+  margin-top: 3px;
+  font-family: var(--mono);
+  font-size: 11.5px;
   color: var(--muted);
 }
 
 /* Shared site footer */
 .site-footer {
-  margin-top: 56px;
-  padding: 32px 0 56px;
+  margin-top: 64px;
+  padding: 36px 0 60px;
   border-top: 1px solid var(--line);
   color: var(--soft);
   font-size: 14px;
@@ -334,16 +444,17 @@ nav.site a:focus-visible {
 .site-footer-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 24px 36px;
+  gap: 28px 40px;
 }
 
 .site-footer h2 {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--ink);
-  margin: 0 0 8px;
+  margin: 0 0 10px;
 }
 
 .site-footer p {
@@ -355,6 +466,10 @@ nav.site a:focus-visible {
 .site-footer a {
   color: var(--known);
   text-underline-offset: 3px;
+}
+
+.site-footer a:hover {
+  color: var(--ink);
 }
 
 @media (prefers-reduced-motion: reduce) {
