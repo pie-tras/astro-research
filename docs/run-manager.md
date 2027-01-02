@@ -83,9 +83,10 @@ This searches the finished files for [single dips](rare-events.md) with the stri
 
 | In the archive | Contents |
 | --- | --- |
+| `store/bands/gaia_dr4/all.parquet` | Band conversion factors |
 | `store/events/` | Every event that passed the filter, and all events of the listed stars |
 | `store/measurements/` | G, BP and RP light curves of the listed stars, and of 2,000 other stars with a passing event, picked evenly |
-| `store/stars/` | Magnitudes, scatter and best period of every star with an event in the archive |
+| `store/stars/` | Magnitudes, scatter and best frequency/LS power of every star with an event in the archive |
 | `verdicts.tsv` | How many events the filter passed, could not confirm or rejected, by reason |
 | `files.tsv` | Counts, self-check and code version of each finished file |
 | `lists/` | The lists of stars that were given |
@@ -140,10 +141,10 @@ wrongly rejected: 15% in the first 30 files of the plan. In faint stars many mor
     store/bright/gaia_dr4/<section>.parquet        when and in which detector row each star brighter than G = 12.4 was read out
     store/exposures/gaia_dr4/<section>.parquet     when each piece of sky was scanned
     store/bands/gaia_dr4/all.parquet               conversion factors
-    store/stars/gaia_dr4/<section>.parquet         one row per star: magnitudes, scatter, best period
+    store/stars/gaia_dr4/<section>.parquet         one row per star: magnitudes, scatter, best frequency
 
-* All but `stars` and `bright` are [common tables](photometry-format.md): fluxes in microjansky and times in TDB. `stars` has the columns of
-  `gaiaphot lightcurves`, in 32 bits, with Vega magnitudes.
+* All but `stars` and `bright` are [common tables](photometry-format.md): fluxes in microjansky and times in TDB. `stars` has the summary columns of
+  `gaiaphot lightcurves` except `best_period` (`source_id` is 64-bit integer, `ls_fap` is 64-bit float, the remaining counts and floats are 32-bit), with Vega magnitudes.
 * `events.transit_ids` and, for G, `measurements.transit_id` tell where on the detectors and when on board Gaia saw the star.
 * After the run, `python python/bright_stars.py data/gaia -o bright-stars.csv` finishes one test of the filter, for which it needs the bright stars of
   [all sections](event-filter.md#bright-stars-read-out-at-the-same-moment).
@@ -157,7 +158,7 @@ wrongly rejected: 15% in the first 30 files of the plan. In faint stars many mor
 
 | Step | Place |
 | --- | --- |
-| Rejecting false events | `gaiaphot::vet`, called by `vet` in `steps.rs` |
+| Rejecting false events | `gaiaphot::vet`, called by `judged` in `steps.rs` |
 | Common tables | `tables.rs`, the only file that knows the layout |
 | Another search | `process` in `steps.rs` |
 | Correlation | Afterwards, over `store/events/`; `survey status` tells whether all sections are there |

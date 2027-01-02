@@ -52,7 +52,7 @@ All rates are indicative December 2026 GCP Spot/Standard rates; verify current r
 
 ## Progress page
 
-Add `--progress` to `create`, and the machine keeps a private web page up to date: files done, time left, events, self-check, disk space, pace, and
+Add `--progress` to `create` (supported for `--mode test` and `--mode full`, not `--mode changes`), and the machine keeps a private web page up to date: files done, time left, events, self-check, disk space, pace, and
 what to do when something is wrong. `create` prints its address, and `scripts/gcp_gaia_run.sh progress` prints it again, says whether the
 machine runs, and saves a copy of the page in `data/`, in case the address does not open.
 
@@ -171,24 +171,31 @@ First-boot setup pre-installs `numpy` and `pyarrow` into `/mnt/gaia/astro-resear
 
 ### 4. Optional `changes` run (~5-6 hours, `< $1`)
 
-After `survey full` completes (never simultaneously, since both saturate the ESA connection), you can run the 1.5 TB [changes](changes.md) search on the same persistent disk:
+After `survey full` completes (never simultaneously, since both saturate the ESA connection), you can run the 1.5 TB [changes](changes.md) search on the same persistent disk (`--progress` is not supported for `--mode changes`):
 
 ```sh
 scripts/gcp_gaia_run.sh delete
 scripts/gcp_gaia_run.sh create --mode changes --zone europe-north1-a --machine e2-highcpu-16 --disk-gb 800
 ```
 
+When it finishes, start the VM and pass `--mode changes` to `export` (omitting `--mode changes` defaults to `test` and exports the `survey` tar instead of `changes/*.csv`):
+
+```sh
+scripts/gcp_gaia_run.sh start
+scripts/gcp_gaia_run.sh export --mode changes --out data
+```
+
 ### 5. Fetch results after completion and tear down
 
-When the run finishes, the VM powers itself off with `/mnt/gaia/.runner-halt` set. Boot it back up to pull your export (add `--extend-hours 4` if `--termination-time` has passed); because `.runner-halt` is present, the VM stays up quietly instead of restarting `survey` or powering off:
+When a run finishes, the VM powers itself off with `/mnt/gaia/.runner-halt` set. Boot it back up to pull your export (add `--extend-hours 4` if `--termination-time` has passed); because `.runner-halt` is present, the VM stays up quietly instead of restarting the runner or powering off:
 
 ```sh
 scripts/gcp_gaia_run.sh start
 scripts/gcp_gaia_run.sh status
-scripts/gcp_gaia_run.sh export --out data
+scripts/gcp_gaia_run.sh export --out data            # or add --mode changes for a changes run
 ```
 
-`export` copies the compact `run-*.tar` archive and `bright-stars.csv` into `data/` (well inside the 200 GiB/mo free Standard Tier egress allowance) and records a verified export receipt.
+For `survey` runs, `export` copies the compact `run-*.tar` archive and `bright-stars.csv` into `data/` (well inside the 200 GiB/mo free Standard Tier egress allowance) and records a verified export receipt.
 
 If you also want to archive the full ~630 GB store in a **same-region** Cloud Storage bucket (`$0.00` transfer, `~$13/mo` Standard or `~$6.30/mo` Nearline) before deleting the VM and disk:
 

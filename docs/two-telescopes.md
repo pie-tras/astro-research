@@ -148,5 +148,5 @@ Nor did it during the five [Kepler candidates](https://arxiv.org/abs/2107.02746)
 ## Which pairs are better
 
 1. **Roman with telescopes on the ground.** Roman is also about 0.01 au away, and looks at the bulge every 12 minutes for weeks instead of
-   once a month. Nearly every planet that the ground sees in its fields would be covered twice. `correlate lenses` is made for this.
+   once a month. Nearly every planet that the ground sees in its fields would be covered twice. `correlate lenses` is made for this (supplying `exposures.obs_x/y/z` for both telescopes, or extending built-in `observers.csv` past January 2025).
 2. **Gaia DR5,** which will contain the years to 2025 and the one event known to have worked. `event_lists.py` then needs only new years.

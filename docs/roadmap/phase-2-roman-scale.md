@@ -1,15 +1,15 @@
 # Phase 2: Roman-Scale Image Photometry, Streaming Storage & Cloud Orchestration
 
-**Goal:** Remove every architectural bottleneck that prevents `diffphot`, `photdata`, `survey`, and `eventview` from running across full 72-day Roman Space Telescope seasons (~8,400 exposures x 18 SCAs, ~300k–500k bulge stars per SCA, ~1.4 TB/day total data rate).
+**Goal:** Remove every architectural bottleneck that prevents `diffphot`, `photdata`, `survey`, and `eventview` from running across full 72-day Roman Space Telescope seasons (~8,400 exposures x 18 SCAs = ~151,000 images / ~31 TB L2 per field, ~190 TB L2 across all 6 GBTDS fields, ~300k–500k bulge stars per SCA, ~1.4 TB/day overall).
 
 ---
 
 ## P2.1 — Streaming Reference-Then-Subtract Engine in `diffphot`
 
-> **Status (1 Jan 2027): Mostly done — merged in PR #29 (`crates/diffphot/src/streaming.rs`).** `diffphot build-ref` and `diffphot subtract` (unbounded catalog, tiled phase polynomial, bounded RAM batches, slow-mover refit, and `PERPLANE` moving cutouts) are live and proven across 5 Roman LMC detectors (`1.62M` stars). Still open from this package: root `[profile.release]` thin-LTO tuning.
+> **Status (2 Jan 2027): Mostly done — merged in PR #29 (`crates/diffphot/src/streaming.rs`).** `diffphot build-ref` and `diffphot subtract` (unbounded catalog, tiled phase polynomial, bounded RAM batches, slow-mover refit, and `PERPLANE` moving cutouts) are live and proven across 5 Roman LMC detectors (`1.62M` stars), and `mimalloc` is enabled as the global allocator in `crates/diffphot/src/main.rs`. Still open from this package: root `[profile.release]` thin-LTO tuning, workspace-wide allocator adoption, and SIMD vectorization of the remaining `phase`/`resample`/`linalg` hot loops.
 
 ### Problem Being Solved
-Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season, sweeps 4,088 rows across all `3N` files (severe page-cache thrashing), buffers `161 GB` of light curves in RAM (`pipeline.rs:579-604`), materializes a single `~100 GB` Arrow `RecordBatch` for `flux.parquet` (`output.rs:45-56`), and writes multi-GB full-track bounding-box cutouts for fast movers (`pipeline.rs:1186-1219`).
+Before streaming mode, `diffphot run` wrote `842 GB` of `f16` scratch per SCA per 8,400-image season, swept 4,088 rows across all `3N` files (severe page-cache thrashing), buffered `161 GB` of light curves in RAM (`pipeline.rs`), materialized a single `~100 GB` Arrow `RecordBatch` for `flux.parquet` (`output.rs`), and wrote multi-GB full-track bounding-box cutouts for fast movers.
 
 ### Architecture & Implementation Plan
 1. **Two-stage Roman pipeline (`build-ref` -> `subtract`):**
@@ -27,7 +27,7 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
 4. **Vectorize remaining hot loops & tune for 32–64+ vCPU AVX-512 Spot VMs:**
    - Wire `FMA` + runtime `dispatch!` (AVX-512 / AVX2+FMA) properly into `phase::predict_body`, `resample::sample_body`, and `linalg::{cholesky, solve_factored, dot}` so `x86_64` AVX-512 Spot VMs (`c3`/`c3d`/`c4`) see full vector throughput alongside `gaiaphot/src/simd.rs`.
    - Batch `phase::Fit::pixel` across 8/16 adjacent pixels in SoA layout for SIMD utilization; parallelize `without_movers`, `events::stationary`, and `detect::groups`.
-   - Add workspace `[profile.release]` tuning (`lto = "thin"`, `codegen-units = 1`) and a low-contention workspace allocator (`mimalloc`) to reduce cross-thread allocator contention on 32–64+ vCPU VMs.
+   - Add workspace `[profile.release]` tuning (`lto = "thin"`, `codegen-units = 1`) and extend `mimalloc` (already active in `crates/diffphot/src/main.rs`) workspace-wide to reduce cross-thread allocator contention on 32–64+ vCPU VMs.
    - Target `--work` at ephemeral Local NVMe SSD on cloud VMs whenever scratch storage is needed (until `P2.1` streaming eliminates full-stack scratch completely).
 
 **Acceptance criteria (`P2.1`):**
@@ -38,7 +38,7 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
 
 ## P2.2 — Joined Seasons, Multi-SCA & Crowded-Field Roman Photometry
 
-> **Status (1 Jan 2027):** Commissioning data showed **intra-visit smooth roll drift** (`0.233°` / `8–11 px` over 6.9 h on Nov 17), causing `diffphot build-ref` to reject `107/108` exposures. A working Python degree-5 GWCS forced-aperture scanner (`python/roman_wfi06_wfi08/scan_nov17_direct.py`, `< 0.0034 px`) bridges rolling visits today. **Spatially varying Anderson–King empirical ePSF construction and crowded-field simultaneous forced ePSF photometry** (`crates/diffphot/src/psf.rs`, `--phot psf` in `build-ref`/`subtract`, Level-1 `photutils.psf` parity in `diffphot_validate.py`) are now implemented. Roll-tolerant local patches, ZOGY proper image subtraction, and 18-SCA orchestration remain open.
+> **Status (2 Jan 2027):** Commissioning data showed **intra-visit smooth roll drift** (`0.233°` / `8–11 px` over 6.9 h on Nov 17), causing `diffphot build-ref` to reject `107/108` exposures. A working Python degree-5 GWCS forced-aperture scanner (`python/roman_wfi06_wfi08/scan_nov17_direct.py`, `< 0.0034 px`) bridges rolling visits today. **PR #89** added per-exposure 6-parameter affine star-offset alignment (`crates/diffphot/src/align.rs`) and the incremental `diffphot follow` / `diffphot join` runner (`crates/diffphot/src/follow.rs`), and **PR #90** implemented spatially varying Anderson–King empirical ePSF construction and crowded-field simultaneous forced ePSF photometry (`crates/diffphot/src/psf.rs`, `--phot psf` in `build-ref`/`subtract`, Level-1 `photutils.psf` parity in `diffphot_validate.py`). Roll-tolerant local patches, ZOGY proper image subtraction, and 18-SCA orchestration remain open.
 
 ### Problem Being Solved
 - `roman_stack` rejects any frame with `spread > 0.1 px` (`pipeline.rs:201`)—just ~10 arcsec of roll. The bulge survey keeps one orientation within a season and turns by 180 deg between spring and autumn, so this blocks joining seasons, not a season. Real frames of one season must still be checked for small roll errors.
@@ -47,7 +47,7 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
 
 ### Architecture & Implementation Plan
 1. **Per-exposure astrometric & photometric registration:**
-   - Fit a fast 6-parameter affine (plus optional low-order SIP/polynomial) tweak per exposure against Gaia DR4 (or a deep Roman F146 master catalog) to remove guide-star jitter, velocity aberration (~0.2 px), and per-pointing WCS offsets to `< 0.01 px` (~1 mas).
+   - **Per-exposure 6-parameter affine alignment — Implemented (`crates/diffphot/src/align.rs`, PR #89):** Measures star offsets against the reference catalog to absorb pointing/roll residuals; still open: direct absolute registration against Gaia DR4 (or a deep Roman F146 master catalog) with optional low-order SIP/polynomial terms.
    - Apply the spatially varying Pixel Area Map (computed from the WCS) and sky-background subtraction (zodiacal light drifts substantially across a 72-day season) *before* reference construction.
 2. **Subtraction across orientations (only for joining seasons and for other programs):**
    - **Mode 1 — Roll-angle-binned dither-phase references (fast, zero-resampling):** Use one reference per orientation, so one per season for the bulge survey (for programs that do roll: short ~1–3 day blocks where intra-bin rotation across the SCA is `< 0.05 px`, or fit local 512x512 patches where roll shear across a patch is 8x smaller than across the full 4088x4088 SCA!). Over a 512x512 patch, `0.05 px` allows ~8x larger roll tolerance, dramatically extending single-reference validity while keeping unresampled undersampled PSF fidelity.
@@ -85,7 +85,7 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
    - Upgrade moving-object support in `Detections` and `Links`:
      - Add `detection_id` (unique foreign key referenced by `LinkMembers`), make `snr` nullable (preserving masked forced-photometry upper limits), and add a time-partitioned / `(time_bin, healpix29)` secondary layout or sorted clustering for fast TNO tracklet queries.
      - Add `orbit_cov` (21-element packed upper-triangular 6x6 covariance `List<Float64>`), `arc_days`, `rms_mas`, and `abs_mag_h` to `Links`.
-   - Populate `Exposures.{obs_x, obs_y, obs_z}` for Gaia passes (using Gaia's L2 orbit ephemeris / JPL Horizons table), unblocking PR #12's `correlate lenses` on real Gaia + Roman/ground pairs.
+   - Populate `Exposures.{obs_x, obs_y, obs_z}` for Roman exposures and any post-January-2025 Gaia/ground passes (built-in `correlate::observer` / `observers.csv` already covers Gaia and 6 ground surveys from July 2014 to January 2025), enabling `correlate lenses` on real Roman + Gaia/ground pairs.
 3. **Indexed `coverage` queries (`coverage.rs`):**
    - Replace full-RAM loading of all `Exposures` with a 2-level query: prune exposure files using `_index.parquet` MOC/time bounds -> scan only matching files -> test `in_cells` + `inside`.
 
@@ -115,7 +115,7 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
 
 ## P2.5 — Cloud-Ready Generic `survey` Orchestrator
 
-> **Status (1 Jan 2027): Gaia GCP Spot orchestration live; generic Rust `SectionPipeline` open.** `scripts/gcp_gaia_run.sh`, private GCS progress page (`scripts/gcp_progress.py`), and Cloud Workflows preemption auto-restart (`scripts/gcp_auto_restart.yaml`) landed in PRs #51, #58, #69, #70 and #72 ([gcp-gaia.md](../gcp-gaia.md)).
+> **Status (2 Jan 2027): Gaia GCP Spot orchestration live; generic Rust `SectionPipeline` open.** `scripts/gcp_gaia_run.sh`, private GCS progress page (`scripts/gcp_progress.py`), and Cloud Workflows preemption auto-restart (`scripts/gcp_auto_restart.yaml`) landed in PRs #51, #58, #69, #70 and #72 ([gcp-gaia.md](../gcp-gaia.md)).
 
 ### Problem Being Solved
 `crates/survey` is currently tightly coupled to Gaia DR4 light-curve files on local disk with static modulo `--part k/N` sharding and `O(5N)` startup stat calls.
@@ -142,8 +142,10 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
 
 ## P2.6 — `eventview` Scale, Roman ASDF & Interactive Vetting
 
+> **Status (2 Jan 2027): Mostly done — merged in PR #91.** Interactive human vetting persistence (`labels.jsonl`, `crates/eventview/src/labels.rs`, keys `1`–`6`, `0`, `Ctrl+Z`, `U`), multi-band overlaid light curves on a shared TDB axis (`stored.rs`), `>20k`-event table filtering and loading caps (`--limit` / `--include-rejected`), and off-scale plot edge arrows are live. Direct Roman `.asdf` / `.fits.fz` / scaled FITS viewing, remote range-fetched cutouts, and async `>100k` table indexing remain open.
+
 Building on PR #12's `eventview --store DIR` (`stored.rs` + `link_view.rs`):
-- **First-class `photdata` v2/v3 inspection:** Browse image-less light curves (Gaia DR4, TESS, Kepler, Roman `measurements` without cutouts) smoothly alongside cutout-backed `diffphot` events, showing multi-band overlaid light curves on a shared TDB axis (`F146` + `F087` + `Gaia G/BP/RP`).
-- **Format & remote support:** Reuse the unified FITS + Roman ASDF reader (from `P1.6`) so `eventview` can directly inspect Roman L2 `.asdf` frames, tile-compressed `.fits.fz`, and scaled integer FITS, plus lazy HTTP/GCS/S3 range-fetched cutouts for cloud-resident Roman runs.
-- **Interactive vetting workflow:** Add keyboard-driven human labels (`real`, `artifact`, `variable`, `flare`, `lens`, `mover`, free-text note) saved to an append-only `labels.parquet` / JSONL sidecar so visual inspection directly trains and audits automated vetting thresholds.
-- **Pagination & async indexing:** Stream/index large event tables (`> 100k` events) with server-side/DuckDB-like filter predicates (`vet_status == "pass"`, `kind`, `snr`, `dataset`) instead of loading every row synchronously at startup.
+- **First-class `photdata` v2/v3 inspection *(done in PR #91)*:** Browse image-less light curves (Gaia DR4, TESS, Kepler, Roman `measurements` without cutouts) smoothly alongside cutout-backed `diffphot` events, showing multi-band overlaid light curves on a shared TDB axis (`F146` + `F087` + `Gaia G/BP/RP`).
+- **Format & remote support *(open)*:** Reuse the unified FITS + Roman ASDF reader (from `P1.6`) so `eventview` can directly inspect Roman L2 `.asdf` frames, tile-compressed `.fits.fz`, and scaled integer FITS, plus lazy HTTP/GCS/S3 range-fetched cutouts for cloud-resident Roman runs.
+- **Interactive vetting workflow *(done in PR #91)*:** Keyboard-driven human labels (`real`, `artifact`, `variable`, `flare`, `lens`, `mover`, free-text note) saved to an append-only `labels.jsonl` sidecar (`--labels PATH`) so visual inspection directly trains and audits automated vetting thresholds.
+- **Pagination & async indexing *(partially done)*:** `--limit` and `--include-rejected` (PR #91) cap and pre-filter `>20k`-event stores; streaming/async indexing for `>100k` event tables with server-side/DuckDB-like filter predicates remains open.

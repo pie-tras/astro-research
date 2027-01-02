@@ -22,6 +22,8 @@ Before running new detectors, we indexed all **15,570** Program 1018 L2 exposure
 | `wfi10` | 80.389, -69.630 | 0.215° | 79.0% | 38.4% | **37.6%** | 1/8 | 0 | 0 |
 | `wfi01` (live entry) | 80.499, -69.500 | 0.290° | 90.6% | 42.1% | **35.9%** | 4/8 | 89657 | 5304 |
 
+*(Table counts for HCV and JWST are full-catalog rows in `wfi01`; the variable subsets are `758` HCV variables in `tableb2` and `304` JWST periodic variables in Wang et al. 2025.)*
+
 We selected **`wfi13`** and **`wfi04`** because:
 1. Both sit in the top three of all 18 SCAs for joint three-visit overlap (**71.4%** on `wfi13`, **73.1%** on `wfi04`, vs 35.9% on `wfi01`), with **93.5%** and **89.0%** Program 1006 `F146` coverage.
 2. **`wfi13`** is the single closest detector to the LMC bar center (`0.187°`) and is confirmed in Program 1006 on **100% independent detectors** (`wfi14`, `wfi15`).
@@ -150,6 +152,8 @@ Applying our gold criteria—`r_nov17 >= 0.85`, `Δχ²_nov17 >= 75`, `r_p1006_f
 | `Roman J052042.81-694723.0` | `wfi13` | `160356702021028` | `80.178357, -69.789718` | 23.34 | -0.56 | 0.277255 | 38.0% | 0.979 / 819 | 7 / 0.964 / 30.3 | 119.1 | 0.05 | 1.86" | Contact binary (W UMa) |
 | `Roman J052143.08-694255.9` | `wfi13` | `160858962028446` | `80.429488, -69.715534` | 23.20 | +0.22 | 0.586339 | 30.8% | 0.881 / 75 | 11 / 0.956 / 29.6 | 42.9 | 0.02 | 3.65" | Unequal-minima detached/Beta Lyrae EB |
 | `Roman J052242.62-692138.6` | `wfi04` | `161355162063927` | `80.677581, -69.360730` | 23.12 | +0.46 | 0.441243 | 28.2% | 0.909 / 98 | 13 / 0.830 / 28.7 | 96.6 | 0.17 | 6.02" | Detached narrow eclipse (P or 2P) |
+
+*(Note: `Δχ²_17` and `Δχ²_09` values above match the published Skydex verification bundle [`targets.csv`](../findings/skydex/findings/code/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries/targets.csv), which differ by up to `2.8` in `Δχ²_17` and `0.8` in `Δχ²_09` from [`findings/roman_lmc_wfi13_wfi04_three_visit.csv`](../findings/roman_lmc_wfi13_wfi04_three_visit.csv) due to light-curve CSV export rounding.)*
 
 ### Held-back candidates (23 stars)
 Twenty-three additional unlisted three-visit candidates (`161260302057668`, `161107182059173`, `161015022059378`, `161129702068553`, `161205742063155`, `161507662060749`, `160428482025245`, `161115262067398`, `160986842021642`, `160822582025559`, `160975022060491`, `161447302064969`, `161214862062347`, `160765862019891`, `160911062026671`, `160378822024055`, `161222942065798`, `161375842061998`, `160428062021371`, `161373822062309`, `160879162025704`, `161470262057052`, `161172282061714`) are preserved with full metrics and exact hold reasons in [findings/roman_lmc_wfi13_wfi04_three_visit.csv](../findings/roman_lmc_wfi13_wfi04_three_visit.csv) (`tier = held_back_23`), held back from the Skydex entry because Program 1006 sampled mainly their baseline (`Δχ²_09 < 28`), `alias_dchi2_gap < 30`, `DIFF Δr` fell between `0.27–0.40 px`, or `min_prior_sep` fell between `1.53"–1.75"`.

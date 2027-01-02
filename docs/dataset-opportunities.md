@@ -2,9 +2,9 @@
 
 **Research note · 2026-12-29 · proposed for review**
 
-Baseline: [main at 76ad7614](https://github.com/pie-tras/astro-research/tree/76ad7614a9d38da6bebdd54d0086755d8de852af). Companion to [PR #30: discovery techniques](https://github.com/pie-tras/astro-research/pull/30) (merged since) and [PR #31: rare Gaia events](https://github.com/pie-tras/astro-research/pull/31) (still open). This note is about **data products**, not another detector architecture plan. It inventories the products the repository actually consumes, identifies underused products from the same missions, and recommends new surveys for independent discovery and validation. Public documentation and published release papers were checked; no archive credentials, API queries, downloads, throughput measurements or candidate searches were performed for the first draft. A review on the same day probed some archives; its results are marked as such. Release and access status must be reconfirmed before execution.
+Baseline: [main at 76ad7614](https://github.com/pie-tras/astro-research/tree/76ad7614a9d38da6bebdd54d0086755d8de852af). Companion to [PR #30: discovery techniques](https://github.com/pie-tras/astro-research/pull/30) and [PR #31: rare Gaia events](https://github.com/pie-tras/astro-research/pull/31) (both merged since). This note is about **data products**, not another detector architecture plan. It inventories the products the repository actually consumes, identifies underused products from the same missions, and recommends new surveys for independent discovery and validation. Public documentation and published release papers were checked; no archive credentials, API queries, downloads, throughput measurements or candidate searches were performed for the first draft. A review on the same day probed some archives; its results are marked as such. Release and access status must be reconfirmed before execution.
 
-**Update (2027-01-01):** PRs #29 (streaming Roman `diffphot`) and #31 (rare Gaia events) have since merged, the 19–23-catalogue LMC audits are complete across 5 detectors (`WFI01`, `WFI13`, `WFI04`, `WFI06`, `WFI08`), and [findings/](../findings/README.md) now tracks 746 ranked candidates (125 unique posted on Skydex across 5 entries plus `RXL0182`'s 12.4-yr and `RXL0158`'s 13.3-yr orbit follow-ups). Historical 29 December 2026 baseline text below is preserved.
+**Update (2027-01-02):** PRs #29 (streaming Roman `diffphot`), #31 (rare Gaia events / `quiet_dips`), and #35 (`changes`) have merged, ZTF DR24 bulk Parquet ingestion ([ztf.md](ztf.md)), DECam multi-year orbit precovery ([precovery.md](precovery.md)), Radio R0a/R1a pilots and stopped R1b-cat ([radio-telescope-opportunities.md](radio-telescope-opportunities.md)), and the Roman bulge rehearsal (`align.rs`, `follow`/`join`, `--phot psf`, [roman-bulge.md](roman-bulge.md)) have landed, the 19–23-catalogue LMC audits (including OGLE-III/IV and VMC DR7) are complete across 5 detectors (`WFI01`, `WFI13`, `WFI04`, `WFI06`, `WFI08`), and [findings/](../findings/README.md) tracks 746 ranked candidates (`84` unlisted; `125` unique posted on Skydex across 5 entries plus `RXL0182`'s 12.4-yr and `RXL0158`'s 13.3-yr orbit follow-ups). Historical 29 December 2026 baseline text below is preserved.
 
 ## 1. Recommended decisions
 
@@ -39,10 +39,10 @@ Status below describes the pinned main tree and documented experiments, not the 
 | ROME/REA | Pilot | `python/two_telescopes.py`, `rome_tables.py`; blind Gaia overlap test, 20 fields, null short-lens result. |
 | JPL Horizons, MPC orbit lists, Skydex | Reference | Ephemerides, known-body/novelty checks; not independent photometry or proof of novelty. |
 | NASA Exoplanet Archive | Reference / benchmark | Known planet depths and MOA contributed data. |
-| OGLE variable stars / VMC | Reachable; results not yet in findings | [findings/README.md](../findings/README.md) still counts 148 Roman LMC leads as not fully checked. In the review, 42 of them lay within 0.5 arcsec of an OGLE-IV variable. Positions only, periods and classes not compared. |
+| OGLE variable stars / VMC | *(Done since 29 Dec; see Update above)* | At `76ad7614`, [findings/README.md](../findings/README.md) had 148 unchecked Roman LMC leads (42 matching OGLE-IV within 0.5" in review); OGLE-III/IV and VMC DR7 checks have since been completed across all 5 LMC detectors. |
 | Kepler/K2, Rubin, Roman ramps, broader HST/JWST | Planned or discussed | See [plans.md](plans.md), [roadmap](roadmap/README.md) and [two-telescopes.md](two-telescopes.md). Do not count planned access as completed ingestion. |
 
-PR #28 (faster BLS/FFA) has merged since; PR #29 (streaming Roman processing) is open. Both could improve downstream compute, but this report does not depend on them. Audit evidence: [README](../README.md), [follow-up](followup.md), [microlensing](microlensing.md), [two telescopes](two-telescopes.md), [fetch.rs](../crates/diffphot/src/fetch.rs), [lens_known.py](../python/lens_known.py), and [event_lists.py](../python/event_lists.py).
+PR #28 (faster BLS/FFA) and PR #29 (streaming Roman processing) have both merged since `76ad7614`. Audit evidence: [README](../README.md), [follow-up](followup.md), [microlensing](microlensing.md), [two telescopes](two-telescopes.md), [fetch.rs](../crates/diffphot/src/fetch.rs), [lens_known.py](../python/lens_known.py), and [event_lists.py](../python/event_lists.py).
 
 ## 3. Prioritized catalogue of opportunities
 
@@ -161,7 +161,7 @@ D = potential primary discovery data, V = verification/context/benchmark, — = 
 
 | ID | Dataset package | First result | Owner/dependency | Initial cap |
 | --- | --- | --- | --- | --- |
-| D0 | OGLE + VMC | Verified Roman LMC candidate crossmatch, period/colour checks, unresolved list | Existing findings; OGLE lists are reachable, VMC through ESO | All saved candidates + matched controls |
+| D0 | OGLE + VMC | Verified Roman LMC candidate crossmatch, period/colour checks, unresolved list | *(Done across all 5 LMC detectors; see [roman-lmc-search.md](roman-lmc-search.md) and [roman-lmc-multi-sca.md](roman-lmc-multi-sca.md))* | All saved candidates + matched controls |
 | D1 | ZTF LC + ASAS-SN | Historical validation and detector comparison of Gaia events | ZTF: done, see [ztf.md](ztf.md). ASAS-SN: not started | 10k ZTF curves; 1k bright ASAS-SN |
 | D2 | TESS + Kepler | Transit/flare/asymmetric-dip recovery benchmark | FITS adapter, cadence/quality handling | 10k TESS, 2k Kepler |
 | D3 | Gaia extra products | XP/NSS/RV/scan-angle candidate features | Source flag/data product mapping | 1k sources first, then expand |
@@ -223,7 +223,7 @@ For all: a newly released catalogue is not itself an original scientific contrib
 
 ## 8. Reviewer decisions
 
-1. Who records the OGLE and VMC matches in `findings/`, with periods and classes compared?
+1. *(Done: OGLE-III/IV and VMC DR7 matches are recorded in `findings/`.)* Who records the OGLE and VMC matches in `findings/`, with periods and classes compared?
 2. Do we want the first additional wide discovery run to use ZTF, TESS or VIRAC2? Recommendation: ZTF for breadth, TESS for short phenomena, VIRAC2 for Roman synergy.
 3. Are there Rubin data rights or cloud computing allocations available? If not, keep to public alerts, the Prompt Products Database and documented archive access.
 4. Which pipeline owns spectral and SED data? Recommend sidecars first, shared schemas after the pilot.

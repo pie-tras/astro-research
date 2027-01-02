@@ -165,7 +165,7 @@ JSON fixture tables with native column names and arrays are also supported for o
 - Validate on isolated chromatic controls, scan/phase-group empirical nulls preserving time/scan dependence, and real-residual injections. The current nominal F statistic and scan holdouts do not provide those empirical calibrations.
 - Evaluate whether offsets are stable to colour model and scan-angle holds, and whether the spatial-resolution/contrast gate can actually verify each source. No quantitative position outside a validated small-separation LSF regime; no reliable wide-blend direction without forward modelling.
 - Report all errors, missing products, abstentions and reference disagreement, including control false flags. Pre-register tolerances using development controls; require reference agreement within justified combined uncertainty and no confident spurious offsets on isolated holdouts before proposing a new candidate selection. A small clean sample does not establish all-sky purity.
-- V1b epoch XP, a blind search of sources below Gaia publication cuts, full-survey joins and production integration are outside this PR. If reproduction fails, narrow or stop V1a rather than tuning thresholds on the holdout.
+- V1b epoch XP, a blind search of sources below Gaia publication cuts, full-survey joins and production integration remain out of scope until the gates above pass. If reproduction fails, narrow or stop V1a rather than tuning thresholds on the holdout.
 
 ## References
 

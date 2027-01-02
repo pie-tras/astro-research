@@ -17,7 +17,7 @@ photdata check
 M=data/store/measurements/ztf_dr24/f000600-c01-q1-r.parquet
 gaiaphot lightcurves $M --band r --out data/periods.csv             # periods
 gaiaphot events $M --band r --out data/events.csv                   # dips and brightenings
-gaiaphot microlens $M --bands r--out data/lens.csv                  # lensing
+gaiaphot microlens $M --bands r --out data/lens.csv                 # lensing
 changes tables --dataset ztf_dr24 --out data/ztf-changes            # changed eclipses, vanished stars, lasting changes
 ```
 

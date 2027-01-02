@@ -16,7 +16,7 @@ the processor free.
 | --- | --- | --- |
 | Download | 15 GB | 1.5 TB (nothing is kept) |
 | Time at 74 MB/s | 3 to 4 minutes | 5 to 6 hours |
-| Results on disk | 1.5 MB, and 0.2 GB for Gaia's table of eclipsing pairs | about 0.4 GB |
+| Results on disk | 1.5 MB, plus ~0.2 GB on disk for Gaia's eclipsing-pair table (0.4 GB download) | about 0.4 GB |
 
 The download sets the time: the computation takes 0.1 s per file on 4 cores. Do not run it at the same time as `survey full`, since both need the connection.
 

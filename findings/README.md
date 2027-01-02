@@ -13,14 +13,14 @@ what others had published by then. Most were already listed by someone else.
 | [roman_lmc_wfi06_wfi08_two_visit_ebs.csv](roman_lmc_wfi06_wfi08_two_visit_ebs.csv) | Bonus harvest of 68 unlisted, deduplicated, jointly-fitted two-visit eclipsing binary candidates (`37` on WFI06, `31` on WFI08; Nov 17 correlation `r17_oos = 0.817–0.986`, with the shape from Nov 29–30 alone but the period chosen using both dates, `F146 = 21.74–24.94` AB, cycle aliases listed; orbital period likely `2×` listed dip period for `57/68` below `4.9 h`; periods replaced by the three-visit table below; [report](../docs/roman-lmc-wfi06-wfi08-brightenings.md)) |
 | [roman_lmc_wfi06_wfi08_three_visit.csv](roman_lmc_wfi06_wfi08_three_visit.csv) | The same 68, checked in a third visit (Roman program 1006): 40 hold up and are [posted on Skydex](https://skydex.org/roman-lmc-wfi06-wfi08-faint-eclipsing-binaries), 28 are held back, with the reason ([report](../docs/roman-lmc-wfi06-wfi08-brightenings.md)) |
 | [skydex/](skydex/findings) | Our Skydex entries as posted: [nine movers](skydex/findings/roman-xmm-lss-nine-distant.md), 29 December 2026, [live](https://skydex.org/roman-xmm-lss-nine-distant), and [16 variable stars, and 3 known ones](skydex/findings/roman-lmc-nineteen-variable-stars.md), 30 December 2026 UTC, [live](https://skydex.org/roman-lmc-nineteen-variable-stars). And [18 more, seen in three visits](skydex/findings/roman-lmc-wfi01-faint-eclipsing-binaries.md), the same day, [live](https://skydex.org/roman-lmc-wfi01-faint-eclipsing-binaries), and [42 more on WFI13 and WFI04](skydex/findings/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries.md), also the same day, [live](https://skydex.org/roman-lmc-wfi13-wfi04-faint-eclipsing-binaries). Then [40 more on WFI06 and WFI08](skydex/findings/roman-lmc-wfi06-wfi08-faint-eclipsing-binaries.md), 31 December 2026 UTC, [live](https://skydex.org/roman-lmc-wfi06-wfi08-faint-eclipsing-binaries). The orbit of [RXL0182](skydex/findings/followups/roman-xmm-lss-nine-distant/rxl0182-12-year-orbit.md) is a follow-up to the first, 31 December 2026 UTC, [live](https://skydex.org/roman-xmm-lss-nine-distant#followup-rxl0182-12-year-orbit). The orbit of [RXL0158](skydex/findings/followups/roman-1400-xmm-lss-tnos/e1-rxl0158-13-year-orbit.md) is a follow-up to the entry of @lbillings-pixel, 1 January 2027 UTC, [live](https://skydex.org/roman-1400-xmm-lss-tnos#followup-e1-rxl0158-13-year-orbit). Changes go to Skydex by pull request, so change both |
-| [visuals/](visuals) | Our own page for each finding, with moving images, maps and how it was found. **[See them live](https://pie-tras.github.io/astro-research/findings/visuals/)**, or read them here: [the 11 movers](visuals/roman-xmm-lss-unlisted/README.md), [four known objects seen again](visuals/roman-xmm-lss-known/README.md) with their orbits, and [a variable star](visuals/roman-lmc-variable/README.md). Made by [python/visuals](../docs/visuals.md) |
+| [visuals/](visuals) | Our own page for each finding, with moving images, maps and how it was found. **[See them live](https://pie-tras.github.io/astro-research/findings/visuals/)**, or read them here: [the 11 movers](visuals/roman-xmm-lss-unlisted/README.md), [four known objects seen again](visuals/roman-xmm-lss-known/README.md) with their orbits, [a variable star](visuals/roman-lmc-variable/README.md), [19 LMC variables](visuals/roman-lmc-nineteen/README.md), [18 WFI01 three-visit EBs](visuals/roman-lmc-eighteen/README.md), [42 WFI13/WFI04 three-visit EBs](visuals/roman-lmc-fortytwo/README.md), and [40 WFI06/WFI08 three-visit EBs](visuals/roman-lmc-forty/README.md). Made by [python/visuals](../docs/visuals.md) |
 | [rank.py](rank.py), [input/](input) | The rules as code, and the measurements they use. `python3 findings/rank.py` rewrites both lists, and [match_ogle.py](match_ogle.py) repeats the comparison with OGLE |
 
 ## What came out
 
 | Search | Candidates | Known before | Published by others | In no list before we posted | Open: unvetted lists, or not fully checked |
 | --- | --- | --- | --- | --- | --- |
-| Distant movers, Roman program 1400 (XMM-LSS) | 232 | 7 | 214 | **11** | 0 |
+| Distant movers, Roman program 1400 (XMM-LSS) | 232 | 7 | 215 | **10** | 0 |
 | Distant movers, Roman program 1083 (ecliptic) | 4 | 0 | 4 | 0 | 0 |
 | Asteroids in the same ecliptic images | 13 | 5 | 8 | 0 | 0 |
 | Variable stars and brief events, Roman program 1018 (LMC) | 300 | 121 | 101 | **38** | 40 |
@@ -29,8 +29,7 @@ what others had published by then. Most were already listed by someone else.
 | Eclipsing binary candidates, all stars of WFI06 and WFI08; stars in other lists left out | 68 | 0 | 0 | **68** | 0 |
 | Variables, ZTF field 354 | 5 | 1 | 0 | 0 | 4 |
 
-* **Nine of the 11 XMM-LSS movers are on Skydex as candidates.** They also show in images that the search did not use. For RXL0214
-  that test settles nothing, so we have not posted it. RXL0158 had no such image outside F213; older images settled it later, see below.
+* **Nine of the 10 still-unlisted XMM-LSS movers are on Skydex as candidates** (a tenth, RXL0214, has no confirming off-search image and was not posted; an eleventh originally unlisted mover, RXL0158, was independently listed on 31 December as R1400-E1 and therefore now counts in the `215` published column, matching [ranked.csv](ranked.csv)).
 * **RXL0158 has an orbit too.** Public DECam images show it back to 2013 ([rule and results](rxl0158/rule.md)): 45.6 au on average, between 38.9 and 52.3 au, tilted by 23 degrees.
   @lbillings-pixel found the same body independently and [listed it on Skydex](https://skydex.org/roman-1400-xmm-lss-tnos#followup-edge-of-field) on December 31, 2026 as R1400-E1, without an orbit. So it counts as published, and our orbit is [a follow-up to their entry](https://skydex.org/roman-1400-xmm-lss-tnos#followup-e1-rxl0158-13-year-orbit).
 * **Two of the nine now have orbits.** We found RXL0182 in public DECam images back to 2014 ([how](../docs/precovery.md)). It circles the barycenter at 89.2 au on average, between 37.9 and 140 au.
@@ -41,7 +40,7 @@ what others had published by then. Most were already listed by someone else.
   The list holds only the 300 strongest events, from the version of `diffphot` before its fix for slow variables.
 * **JWST knew 13 of the variable stars that OGLE and Gaia do not name.** [Wang et al. (2025)](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=J/ApJS/279/56) list 304 periodic stars in part of this field, 25 of them among our 300. We compared with it only after posting, so three stars of our Skydex entry were not new.
 * **OGLE already knew 43 more of them.** 42 lie within 0.5 arcsec of a star in OGLE's lists; by chance 0.2 would. The other, RLMC-161012782054292, is 0.6 arcsec away and has the same period. For 16 the period is short enough to test
-  in our 21 hours of images, and 15 follow OGLE's period. The other 26 match in position only. Two of the 42, RLMC-161380402051326 and RLMC-161380282051325, are one star.
+  in our 21 hours of images, and 15 follow OGLE's period. The other 26 match in position only. Four sub-`0.25"` close/blend pairs sit in `ranked.csv` (including two of the 42, `RLMC-161380402051326`/`161380282051325` at `0.103"`, which are one star, plus `RLMC-161098982044117`/`161098922044118` at `0.052"`, `RLMC-161107602054293`/`161107742054290` at `0.124"`, and `Roman J052131.51-692917.1`/`.54-692917.2` at `0.219"`).
 * **We compared the 300 with 18 catalogs and public lists.** They are named below. The Hubble Catalog of Variables (Bonanos et al. 2019, `J/A+A/630/A92`) was added later: it has 21 of the 300, all of them already known or published. The comparison, a new search of 350,491 stars and a check in three visits
   are in [roman-lmc-search.md](../docs/roman-lmc-search.md). That new search found 84 variables. 25 of them are also among the 300, and the other 59 have their own line in the table above.
 * **18 of those 59 are on Skydex too.** Each repeats on 17 November and on 9 and 10 November 2026, the second time on other detectors. The 10 others in no list repeat on 17 November, but did not pass the stricter test on the third visit.
@@ -54,7 +53,7 @@ what others had published by then. Most were already listed by someone else.
 * **12 weak leads are probably artifacts.** They do not repeat in the unused images. They stay in the list, rated weak. RLMC-161282302054041 was weak as well, but repeats, and looks like two stars that eclipse each other every 11.5 hours.
 * **VMC, the infrared survey of this field, settles nothing.** None of the open leads is within 0.5 arcsec of one of its variable stars, but it has only 7 of the 121 known ones:
   most of these stars are too faint or too crowded for it. The lists of others who searched the same Roman images say more. They hold 32 of the 85 leads that OGLE left in no list.
-* **No Gaia or lensing candidates.** The Gaia pilots saved rates, not events, and the full Gaia search has not run.
+* **No Gaia or lensing candidates yet.** The Gaia pilots saved rates, not events, and the full Gaia DR4 run on GCP is still in progress.
 
 ## Two ratings, kept apart
 
@@ -90,7 +89,7 @@ that lasts for hours could repeat too. Periods in `evidence` come from 21 hours 
 | unvetted list | Only in a list that was not vetted, or that rejected it |
 | not checked | In no list we could read, but one that matters could not be reached: Gaia for the ZTF stars |
 | unlisted | Not in Skydex, JPL's distant orbits, or the Minor Planet Center's orbits and isolated tracklets (nine also passed MPChecker, which covers all asteroids). For the LMC stars: in none of the lists named below. **Not the same as new** |
-| posted by us | Unlisted until we posted it on Skydex, on 29 December (movers) or 30 December 2026 UTC (LMC stars) |
+| posted by us | Unlisted until we posted it on Skydex, on 29 December (movers) or 30–31 December 2026 UTC (LMC stars) |
 
 ## Before anything is published
 

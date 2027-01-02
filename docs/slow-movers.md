@@ -8,7 +8,7 @@ can be searched for distant solar system bodies on one computer. `python/roman_m
 | --- | --- | --- |
 | `list`, `fetch` | Finds the images of a program at MAST and downloads their lists | 65 GB in 13 minutes, 9 GB kept |
 | `filter` | Keeps point sources that no image more than 72 minutes away shows within 0.3 arcsec | 75 s, 138 million rows to 868,000 |
-| `link` | Finds groups of six or more on one orbit, with the linker of [`correlate`](correlation.md) | 11 s |
+| `link` | Finds groups of six or more on one orbit, invoking [`correlate`](correlation.md)'s `--example link_csv` binary | 11 s |
 | `check` | Looks up each mover in every list where it should be | under a minute |
 | `known` | Compares place and motion with all distant objects of JPL and the Minor Planet Center | seconds |
 | `images` | Measures each mover in three images, and the same places at another time | 4 minutes |

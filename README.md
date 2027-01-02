@@ -14,6 +14,8 @@ Fast science tools in Rust for high-volume survey data.
   [Hubble and JWST follow-up](docs/followup.md).
 * `eventview` shows detected events: the images around each one, the photometry rings that were used
   and the light curve. See [Viewing events](#viewing-events).
+* `survey` runs Gaia DR4 section-by-section with checkpoints, self-checks and Spot VM resume. See [docs/run-manager.md](docs/run-manager.md).
+* `changes` searches all of Gaia DR4 for vanished stars, stopped eclipses and lasting level changes. See [docs/changes.md](docs/changes.md).
 
 **What we found:** [the findings, with images and maps](https://pie-tras.github.io/astro-research/findings/visuals/), and [every candidate, ranked](findings/README.md).
 
@@ -122,8 +124,7 @@ gaiaphot lightcurves runs/lmc/flux.parquet --zero-point 0 --fmax 12 --out summar
 eventview runs/lmc
 ```
 
-`--moving 3,300` also looks for objects moving at 3 to 300 pixels per hour. The output is described
-in [docs/diffphot-format.md](docs/diffphot-format.md).
+`--moving 3,300` also looks for objects moving at 3 to 300 pixels per hour. For long Roman seasons or live fields, see [docs/usage.md](docs/usage.md#4-images-and-one-time-events) for two-stage streaming (`diffphot build-ref` / `subtract`, including `--phot psf` empirical ePSF photometry for crowded fields), incremental `diffphot follow` / `join`, and additional `gaiaphot` subcommands (`lens-events`, `ztf`, `ccd-events`). The output layout is described in [docs/diffphot-format.md](docs/diffphot-format.md).
 
 ### Images used
 
@@ -141,7 +142,9 @@ weeks, so Roman cannot test long-term photometry yet. ZTF does that part.
 
 * **Roman.** Images are shifted by whole pixels and never resampled, because Roman's pixels undersample
   its stars. Each pixel's brightness is fitted as a polynomial in the sub-pixel dither offset, with
-  outliers clipped, and that fit is the reference. This needs many images at one roll angle.
+  outliers clipped, and that fit is the reference. This needs many images at one roll angle. For crowded
+  fields, `build-ref` and `subtract` accept `--phot psf` to build an empirical Anderson–King ePSF and fit
+  crowded clusters simultaneously, ignoring masked pixels instead of dropping apertures.
 * **ZTF.** Images are resampled with a Lanczos-3 kernel and the reference is blurred to match each one
   with an 11 x 11 kernel that varies over the field (Alard and Lupton 1998, Bramich 2008).
 * **Events.** A matched filter finds changes in every image. They are grouped by position, or linked
@@ -152,7 +155,7 @@ weeks, so Roman cannot test long-term photometry yet. ZTF does that part.
 
 ### Correctness
 
-`python/diffphot_validate.py` compares each step with an independent implementation on the same arrays.
+`python/diffphot_validate.py` compares each step with an independent implementation on the same arrays (including forced ePSF photometry against `photutils.psf.PSFPhotometry`).
 
 | Step | Compared with | Largest difference |
 | --- | --- | --- |
@@ -223,8 +226,9 @@ Subtracting 130 Roman images of 4088 x 4088, finding events and measuring 50,133
 
 * Roman needs a run of dithered or steady exposures at one roll angle. Different angles are separate runs.
 * Fast-moving objects trail outside the round aperture, so their fluxes are too low.
-* About 20% of the Roman star measurements touch a masked pixel. They are flagged and have no flux in
-  `flux.parquet`; 4% of the stars are affected in every image.
+* With circular apertures, about 20% of Roman star measurements touch a masked pixel and have no flux in
+  `flux.parquet` (4% of stars are affected in every image); `--phot psf` in `build-ref`/`subtract` cuts
+  this masked-pixel dropout to ~0.4% on real bulge images ([docs/roman-bulge.md](docs/roman-bulge.md#fitting-the-shape-of-the-stars)).
 * Weak ZTF events on bright stars can be subtraction residuals. Look at the images before using one.
 * The brightness floor and the scatter come from the same stars, so scatter that matches the errors is
   partly by construction.
@@ -257,11 +261,12 @@ numbers and times within 0.013 s. [How to use it, and what a pilot of 10,000 sta
 | --- | --- |
 | Flux to Vega magnitude, with error | `astropy.units` magnitudes |
 | Sigma-clipped mean, median, standard deviation | `astropy.stats.sigma_clipped_stats` |
-| Lomb-Scargle period search and false-alarm probability | `astropy.timeseries.LombScargle` |
-| Box least squares transit search | `astropy.timeseries.BoxLeastSquares` |
+| Lomb-Scargle period search and false-alarm probability (CPU NUFFT and optional `wgpu` GPU `--gpu auto`) | `astropy.timeseries.LombScargle` |
+| Box least squares transit search (including fused SIMD dense mode) | `astropy.timeseries.BoxLeastSquares` |
+| Fast Folding Algorithm (`gaiaphot::ffa`) for regular/gapped cadences | Staelin / `riptide` box-car folding |
 | One-time dips and brightenings | `astropy.timeseries.BoxLeastSquares`, one box at a time |
 
-Gaia publishes fluxes, not images. Photometry on images is in `diffphot`, below.
+Gaia publishes fluxes, not images. Photometry on images is in `diffphot`, above.
 
 ## One-time events
 
@@ -365,8 +370,10 @@ best of several runs on identical arrays; the astropy pipeline rows are a single
 summary uses the default, so against `fasper` its gain would be several times smaller.
 
 The gain depends on the job. It is largest for period searches, which dominate the cost of a light
-curve survey. A plain flux conversion is about as fast as bare numpy on one core, and a dense transit
-search on one core only matches astropy, whose own kernel is already C.
+curve survey. A plain flux conversion is about as fast as bare numpy on one core. The dense BLS row above
+reflects the pre-PR #28 astropy-compat path; fused SIMD dense BLS, the Fast Folding Algorithm
+(`gaiaphot::ffa`, >50x `astropy` BLS on regular cadences), and optional `wgpu` GPU Lomb-Scargle
+(`--gpu auto`) have since landed.
 
 ## Checking it yourself
 

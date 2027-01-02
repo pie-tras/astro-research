@@ -2,6 +2,13 @@
 
 **Plan for review · 29 December 2026 · baseline [98567ec](https://github.com/pie-tras/astro-research/tree/98567ec6878991a5c22c5b46b5dfe63ae912ef2b)**
 
+> **Update (2027-01-02):** All five initial gates (`V1a`–`V5`) have since been executed as bounded research scripts (PRs #38, #41–#43); the original 29 December 2026 proposal text below is preserved for design context:
+> - **V1a (fixed VIM calibration):** Passed 24/24 real Gaia DR4 VIMF reference check + 18 RR Lyrae control check; remaining empirical null/injection gates open — see [v1a-calibration.md](v1a-calibration.md).
+> - **V2 (budgeted archive selection):** Parked with real-target gate closed after synthetic fixed-period and latent-period benchmarks — see [cross-survey-gates.md](cross-survey-gates.md#v2-synthetic-budgeted-archive-selection).
+> - **V3 (TNO occultation shadow rate):** Held after crossing-rate reconciliation; reflected-light precovery ([precovery.md](precovery.md)) prioritized instead — see [cross-survey-gates.md](cross-survey-gates.md#v3-tno-occultation-crossing-rate-reconciliation).
+> - **V4 (astrometric lens trails):** Stopped at Gate 0 for blind searches — see [cross-survey-gates.md](cross-survey-gates.md#v4-astrometric-lens-trail-screen).
+> - **V5 (event-seeded period search):** Rejected as exclusive search (loses weak dippers vs full-grid BLS/FFA) — see [cross-survey-gates.md](cross-survey-gates.md#v5-sparse-event-seeded-period-search-benchmark).
+
 This is a research plan, not a claim of new physics, a novel algorithm in the literature, or a discovery. It extends [discovery-techniques.md](discovery-techniques.md) rather than superseding its priorities. Literature searches covered recent Gaia DR4 documentation and papers on variability-induced motion, difference imaging, astrometric lensing, digital tracking, archival transit recovery and Bayesian observing design. The literature search is not exhaustive; related methods already exist. The original proposals are combinations and targeted experimental designs. Only small synthetic photocentre experiments were run; no astronomical data were retrieved, no archive access was assumed, and no production code or active Gaia run was changed.
 
 ## 1. Guiding principle: discovery as a prediction
@@ -159,7 +166,7 @@ PR #22 (batched GPU Lomb–Scargle) and #28 (dense BLS/FFA and shared-spread NUF
 
 ## 7. Approval and publication gates
 
-No production implementation in this PR. The only code is a standalone toy experiment, without network, dependencies beyond NumPy, or changes to Rust/survey config. Approve V1a calibration first, with V2 synthetic only as an optional independent benchmark; do not start V1b, a real V2 search or V3 joint implementation without passing the relevant gates. Assign a separate experimental run directory. Suggested aggregate initial budget: <=10 CPU minutes for any one pilot, <=1 GB downloaded data, no paid resources without explicit approval. Proposed limits are not measured needs.
+No production implementation is included here. The only code is a standalone toy experiment, without network, dependencies beyond NumPy, or changes to Rust/survey config. Approve V1a calibration first, with V2 synthetic only as an optional independent benchmark; do not start V1b, a real V2 search or V3 joint implementation without passing the relevant gates. Assign a separate experimental run directory. Suggested aggregate initial budget: <=10 CPU minutes for any one pilot, <=1 GB downloaded data, no paid resources without explicit approval. Proposed limits are not measured needs.
 
 - Freeze known positives, physical nulls, real instrument artifacts, development and holdout observations before threshold tuning. Record where detections could have been made (and where they could not).
 - Verify using established source-position fits, spectroscopy, conventional periodograms/lens/orbit models or independently observed repeats. Do not use the same pixels, processing products or fitted thresholds as independent evidence.
