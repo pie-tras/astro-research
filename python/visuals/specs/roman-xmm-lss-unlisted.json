@@ -323,6 +323,98 @@
    "url": "https://skydex.org/roman-xmm-lss-nine-distant#followup-rxl0204-12-year-orbit"
   }
  ],
+ "observations": [
+  {
+   "telescope": "roman",
+   "program": "1400",
+   "what": "Deep 12-square-degree XMM-LSS survey scanned 12 times in near-infrared light to spot slow-moving bodies",
+   "role": "search",
+   "start": "2026-12-23T01:06Z",
+   "end": "2026-12-27T20:29Z",
+   "filters": [
+    "F087",
+    "F106",
+    "F129",
+    "F146",
+    "F213"
+   ],
+   "detectors": [
+    "WFI01",
+    "WFI02",
+    "WFI03",
+    "WFI04",
+    "WFI05",
+    "WFI06",
+    "WFI07",
+    "WFI08",
+    "WFI09",
+    "WFI10",
+    "WFI11",
+    "WFI12",
+    "WFI13",
+    "WFI14",
+    "WFI15",
+    "WFI16",
+    "WFI17",
+    "WFI18"
+   ],
+   "exposures": 20778,
+   "pointing": [
+    35.28,
+    -5.29
+   ],
+   "note": "20,778 in-field images (from 30,924 program exposures, Dec 23-28, 2026) producing 138 million catalog measurements; candidate detections span Dec 23 01:06 to Dec 27 20:29 UTC.",
+   "source": "docs/slow-movers.md"
+  },
+  {
+   "telescope": "decam",
+   "what": "Archival optical images stacked along trial orbits to trace RXL0158 back to 2013 and RXL0182 back to 2014",
+   "role": "older-images",
+   "start": "2013-09-09",
+   "end": "2025-10-31",
+   "filters": [
+    "g",
+    "r",
+    "i",
+    "z"
+   ],
+   "exposures": 351,
+   "pointing": [
+    35.28,
+    -5.29
+   ],
+   "note": "183 exposures for RXL0158 (2013-2025, 13.3-year orbit) and 168 exposures for RXL0182 (2014-2025, 12.4-year orbit) via the NOIRLab Astro Data Archive.",
+   "source": "docs/precovery.md"
+  },
+  {
+   "telescope": "rubin",
+   "what": "Public Rubin alerts combined with archival DECam images by Devanshi Singh (@devanshi-s04) to solve the 12-year orbit of RXL0204",
+   "role": "older-images",
+   "pointing": [
+    35.28,
+    -5.29
+   ],
+   "source": "docs/precovery.md"
+  },
+  {
+   "telescope": "gaia",
+   "what": "Gaia DR3 star positions and magnitudes used to calibrate astrometry and zero points of the archival DECam images",
+   "role": "check",
+   "source": "docs/precovery.md"
+  },
+  {
+   "telescope": "mpc-jpl",
+   "what": "Checked against the full JPL and Minor Planet Center distant-object orbit tables, MPChecker, and the Isolated Tracklet File on December 29, 2026",
+   "role": "comparison",
+   "source": "findings/README.md"
+  },
+  {
+   "telescope": "skydex",
+   "what": "Compared against all public XMM-LSS candidate lists on December 29, 2026 (214 already listed); nine candidates and two orbit follow-ups posted on Skydex",
+   "role": "comparison",
+   "source": "findings/README.md"
+  }
+ ],
  "log": [
   {
    "when": "2026-12-29T10:44",
@@ -351,6 +443,10 @@
   {
    "when": "2027-01-01T03:57",
    "text": "For the three bodies with an orbit, a graph beside the map now shows how far off the distance could be in each year, and which years have images."
+  },
+  {
+   "when": "2027-01-02T03:00",
+   "text": "Added telescope and observation details, showing where Roman was during program 1400 and linking to the DECam, Rubin, Gaia, and orbit catalog pages."
   }
  ]
 }

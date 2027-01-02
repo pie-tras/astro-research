@@ -64,6 +64,14 @@ each section, the findings that used it.
 A step of a finding names the sections it used in `methods`, by their anchors, such as `["linking", "chance"]`. The page of the finding and its README then link there. A
 name without a section stops the run and fails the tests. For a new method, add a section first. The numbers in the text are typed by hand, so check them when a search is repeated.
 
+## Telescopes & data pages
+
+[Telescopes & data](https://pie-tras.github.io/astro-research/findings/visuals/sources/index.html) documents each observatory, ground survey, and public catalog behind our findings, starting with NASA's Nancy Grace Roman Space Telescope (`sources/roman.html`).
+
+* Each data source lives in `python/visuals/sources/<id>.json` (`id`, `name`, `short_name`, `kind`, `operator`, `location`, `mirror_m`, `instrument`, `detectors`, `pixel_scale_arcsec`, `fov_deg2`, `filters`, `orbit_note`, `pointing_limits`, `archive`, `official_links`, `summary`, `how_we_use_it`, and cited `facts`).
+* `python/visuals/sources.py` builds `findings/visuals/sources/index.html`, one `findings/visuals/sources/<id>.html` per registry file, and copies `sources_vis.js`. The list of findings using each source — as well as Roman's detector and filter highlights — is computed automatically from each finding's `observations`.
+* On every finding page, `observatory.js` reads `window.FINDING.observations` and fills `<section id="observed">` with where the telescope was in its orbit on those dates, its allowed Sun-angle viewing zone, and links to every telescope and catalog page used. Without `observations`, the section stays hidden.
+
 ## Describing a finding
 
 A JSON file. Paths are looked up beside it first, then under `--data`, then in the repository.
@@ -73,6 +81,7 @@ A JSON file. Paths are looked up beside it first, then under `--data`, then in t
 | `id`, `title`, `summary`, `field` | Name of the output folder, heading, opening lines, and the label on the sky map |
 | `topic` | What kind of thing was found, for the list of findings: `distant-bodies` or `variable-stars` so far. A new kind gets a new word |
 | `links` | Optional list of `text` and `url`, such as the Skydex entry |
+| `observations` | List of telescope observations and catalog checks behind the finding: `telescope` (matching `python/visuals/sources/<id>.json`), `role` (`search`, `check`, `older-images`, or `comparison`), `what`, and optional `program`, `start`, `end` (UTC ISO), `filters`, `detectors`, `exposures`, `pointing` (`[ra, dec]`), `note`, and `source` (repo file path). Omit unknown fields |
 | `objects`, `lead` | `id`, `name` and an optional `note` of each object, and which one the page opens with |
 | `source.kind` | `movers`, from `roman_movers.py`: give `exposures`, `places`, `movers`, `sightings` and `skip_bands`. `diffphot`, for a star that changed: give `run`, a [run directory](diffphot-format.md), and `frames`, the most images in each animation (60 by default). `periodic`, for stars that repeat over several nights: give `stars` (with `source_id, ra_deg, dec_deg, period_d`), `photometry` (with `source_id, visit, t_bary, rel_flux_pct`), `exposures` of one night, `frames`, and `visits` with the label of each night. If the stars lie on several detectors, `detector` names the column of `stars` that says which (`wfi13`). `columns` maps other column names to these, such as `{"day": "t_bary"}`. If each visit is measured against its own average, `level` names two columns, the period and the number of waves to fit, and the visits are then moved to one level. It fetches 82 MB for each frame and detector |
 | `orbits` | A CSV with `name, a, e, i, om, w, ma, epoch, a_error`, or null. Leave `a_error` empty for a rough orbit. `closest_au`, `farthest_au` and `years` are optional: what the page says of the orbit, if a better value than the one from `a` and `e` is known, such as one about the barycenter |

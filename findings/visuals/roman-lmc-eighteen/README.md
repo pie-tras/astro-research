@@ -216,6 +216,7 @@ Sources: [Periods of contact binaries (Rucinski 2007)](https://arxiv.org/abs/070
 
 ## Updates to this page
 
+* January 2, 2027: Added telescope and observation details, showing where Roman was across all three visits (programs 1006 and 1018) and linking to the comparison catalog pages.
 * December 30, 2026: Compared with the DECam list, which could not be read before. None of the 18 is in it.
 * December 30, 2026: First version, on the day the 18 were posted on Skydex.
 

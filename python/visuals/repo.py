@@ -10,6 +10,7 @@ from PIL import Image, ImageSequence
 
 import methods
 import page
+import sources
 from page import SITE
 from spec import slug
 
@@ -100,6 +101,7 @@ def landing(repo):
     # The latest update first, as the page's own menu does.
     (repo / "index.html").write_text((HERE / "index.html").read_text().replace("<!--NAV-->", page.nav("", "index.html")).replace("CARDS", "\n".join(c[-1] for c in sorted(cards, reverse=True))))
     methods.write(repo)
+    sources.write(repo)
 
 
 def run(spec, out, repo):

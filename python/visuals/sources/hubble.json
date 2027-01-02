@@ -1,0 +1,74 @@
+{
+ "id": "hubble",
+ "name": "Hubble Space Telescope (HST)",
+ "short_name": "Hubble",
+ "kind": "space-telescope",
+ "operator": "NASA and ESA (science operations by STScI)",
+ "location": "Low Earth orbit (~483–540 km altitude, ~95-minute period)",
+ "mirror_m": 2.4,
+ "mirror_note": "2.4 m primary mirror — the same diameter as Roman, with decades of archival optical and UV coverage",
+ "instrument": "Wide Field Camera 3 (WFC3) and Advanced Camera for Surveys (ACS)",
+ "detectors": "WFC3/UVIS: two 2k × 4k CCDs (0.04\"/pix); WFC3/IR: one 1014 × 1014 active HgCdTe array (0.13\"/pix); ACS/WFC: two 2k × 4k CCDs (0.05\"/pix)",
+ "pixel_scale_arcsec": 0.13,
+ "fov_deg2": 0.00129,
+ "fov_note": "WFC3/IR covers 136\" × 123\" (4.65 arcmin² = 0.00129 deg²), over 200× smaller than Roman WFI; ACS/WFC covers 202\" × 202\" (0.00315 deg²)",
+ "filters": [
+  {
+   "name": "WFC3 UVIS",
+   "min_um": 0.2,
+   "max_um": 1.0,
+   "center_um": 0.6,
+   "note": "62 ultraviolet and visible filters at 0.04\"/pixel over 162\" × 162\""
+  },
+  {
+   "name": "ACS WFC",
+   "min_um": 0.35,
+   "max_um": 1.1,
+   "center_um": 0.72,
+   "note": "Visible and far-red imaging at 0.05\"/pixel over 202\" × 202\""
+  },
+  {
+   "name": "WFC3 IR",
+   "min_um": 0.8,
+   "max_um": 1.7,
+   "center_um": 1.25,
+   "note": "15 near-infrared filters at 0.13\"/pixel over 136\" × 123\""
+  }
+ ],
+ "orbit_note": "Launched April 1990 into low Earth orbit (~300 miles / ~483–540 km altitude, 28.5° inclination), circling Earth roughly every 95 minutes.",
+ "pointing_limits": "Earth blocks roughly half the sky during each 95-minute orbit, with Sun avoidance near 50°; targets near the orbital poles get brief Continuous Viewing Zone windows.",
+ "archive": {
+  "name": "MAST (Mikulski Archive for Space Telescopes)",
+  "url": "https://mast.stsci.edu/"
+ },
+ "official_links": [
+  {
+   "text": "Hubble Space Telescope Overview (NASA)",
+   "url": "https://science.nasa.gov/mission/hubble/overview/faqs/"
+  },
+  {
+   "text": "WFC3 Key Features (STScI)",
+   "url": "https://hst-docs.stsci.edu/wfc3ihb/chapter-1-introduction-to-wfc3/1-3-key-features-of-wfc3"
+  },
+  {
+   "text": "WFC3 IR Field Geometry (STScI)",
+   "url": "https://hst-docs.stsci.edu/wfc3ihb/chapter-7-ir-imaging-with-wfc3/7-4-ir-field-geometry"
+  }
+ ],
+ "summary": "NASA and ESA's 2.4-meter optical, ultraviolet, and near-infrared space telescope in low Earth orbit. More than 35 years of sharp archival pointings make it an essential check on crowded star fields.",
+ "how_we_use_it": "We check every Roman Large Magellanic Cloud variable candidate against the Hubble Catalog of Variables (Bonanos et al. 2019, 758 variables on WFI01) — catching one star that was removed from our 18-star entry before posting. Our followup tool also indexes 113,138 public ACS and WFC3 visit catalogs in MAST to check historical brightness at the position of any candidate.",
+ "facts": [
+  {
+   "text": "Orbits Earth roughly every 95 minutes in low Earth orbit (~483–540 km altitude) with a 2.4 m primary mirror.",
+   "url": "https://science.nasa.gov/mission/hubble/overview/faqs/"
+  },
+  {
+   "text": "WFC3/IR has a 136\" × 123\" field of view (4.65 arcmin², 0.00129 deg²), about 218× smaller than Roman WFI's 0.281 deg² active area.",
+   "url": "https://hst-docs.stsci.edu/wfc3ihb/chapter-7-ir-imaging-with-wfc3/7-4-ir-field-geometry"
+  },
+  {
+   "text": "Our prior-art audit against the Hubble Catalog of Variables caught Roman J052143.62-692845.6 (0.017\" match) and kept it out of our unlisted 18-star LMC sample.",
+   "url": "https://github.com/pie-tras/astro-research/blob/main/docs/roman-lmc-search.md"
+  }
+ ]
+}
