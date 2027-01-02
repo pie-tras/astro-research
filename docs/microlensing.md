@@ -176,6 +176,7 @@ What it loses, compared with fitting every star:
 
 No binary lens in the MOA sample was lost. The stars that are left get exactly the same fit as before. The file is read in
 parts, about 1 GB at a time with one band, so a season of light curves does not have to fit in memory.
+`lens-events` still reads a whole section at once: fine for Gaia, too much for a whole Roman season of one detector (50 GB).
 
 ## Repeat it
 

@@ -492,7 +492,7 @@ fn max_source(difference_flux: bool) -> f64 {
 /// Rows of light curves to hold at a time, 32 bytes each.
 const ROWS_IN_MEMORY: usize = 1 << 25;
 
-/// Fit every star, given the curves of each band.
+/// Fit every star, given the curves of each band. With `only_events`, returns only those with an event.
 fn fit_lenses(curves: &[Curves], opt: lens::Options) -> Vec<(i64, lens::Report)> {
     // In the common tables each band has its own rows, and may lack some of the stars.
     let rows_of: Vec<std::collections::HashMap<i64, std::ops::Range<usize>>> =
@@ -512,7 +512,11 @@ fn fit_lenses(curves: &[Curves], opt: lens::Options) -> Vec<(i64, lens::Report)>
                 .collect()
         })
         .collect();
-    ids.into_iter().zip(lens::classify_all(&stars, opt)).filter_map(|(id, r)| Some((id, r?))).collect()
+    ids.into_iter()
+        .zip(lens::classify_all(&stars, opt))
+        .filter_map(|(id, r)| Some((id, r?)))
+        .filter(|r| !opt.only_events || r.1.verdict != lens::Verdict::Nothing)
+        .collect()
 }
 
 fn microlens(a: &Microlens) -> Result<()> {
@@ -544,7 +548,6 @@ fn microlens(a: &Microlens) -> Result<()> {
         stars = curves.iter().flat_map(|c| &c.sources).collect::<std::collections::HashSet<_>>().len();
         rows = fit_lenses(&curves, opt);
     }
-    rows.retain(|r| !a.only_events || r.1.verdict != lens::Verdict::Nothing);
     let col = |g: &dyn Fn(&lens::Report) -> f64| Arc::new(Float64Array::from_iter_values(rows.iter().map(|r| g(&r.1)))) as ArrayRef;
     let count = |g: &dyn Fn(&lens::Report) -> usize| Arc::new(UInt32Array::from_iter_values(rows.iter().map(|r| g(&r.1) as u32))) as ArrayRef;
     let mut table: Vec<(String, ArrayRef)> = vec![
@@ -748,5 +751,96 @@ fn main() -> Result<()> {
         Command::LensEvents(a) => lens_events_of(&a),
         Command::CcdEvents(a) => ccd_events(&a),
         Command::Ztf { tiles, bands, out } => ztf_files(&tiles, &bands, &out),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Source, band, time and flag.
+    type Row = (i64, &'static str, f64, i32);
+
+    /// A file in the common format, deleted when dropped. The flux is twice the time.
+    struct Table(std::path::PathBuf);
+
+    impl Table {
+        fn new(name: &str, rows: &[Row]) -> Table {
+            let path = std::env::temp_dir().join(format!("gaiaphot-{name}-{}.parquet", std::process::id()));
+            let column = |g: &dyn Fn(&Row) -> f64| Arc::new(Float64Array::from_iter_values(rows.iter().map(g))) as ArrayRef;
+            let table = RecordBatch::try_from_iter([
+                ("source_id", Arc::new(Int64Array::from_iter_values(rows.iter().map(|r| r.0))) as ArrayRef),
+                ("band", Arc::new(StringArray::from_iter_values(rows.iter().map(|r| r.1))) as ArrayRef),
+                ("time", column(&|r| r.2)),
+                ("flux", column(&|r| 2.0 * r.2)),
+                ("flux_err", column(&|_| 1.0)),
+                ("flag", Arc::new(UInt32Array::from_iter_values(rows.iter().map(|r| r.3 as u32))) as ArrayRef),
+            ]);
+            write(&path, &[table.unwrap()]).unwrap();
+            Table(path)
+        }
+
+        /// Read in parts of about `rows` rows.
+        fn parts(&self, rows: usize) -> Result<Vec<Curves>> {
+            let mut reader = CurveReader::open(&self.0, "g", &[])?;
+            let mut parts = Vec::new();
+            loop {
+                let c = reader.next(rows)?.0;
+                if c.sources.is_empty() {
+                    return Ok(parts);
+                }
+                parts.push(c);
+            }
+        }
+    }
+
+    impl Drop for Table {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    #[test]
+    fn parts_hold_whole_stars() {
+        // The file is read 65,536 rows at a time, so stars cross its batches, and the second is longer than two of them.
+        let lengths = [(5, 40_000), (3, 150_000), (9, 1), (4, 30_000), (8, 20_000)];
+        let mut rows = Vec::new();
+        for (id, n) in lengths {
+            for i in 0..n {
+                rows.push((id, "g", i as f64, i32::from(i % 7 == 0)));
+                if i % 5 == 0 {
+                    rows.push((id, "rp", -1.0, 0));
+                }
+            }
+        }
+        let file = Table::new("parts", &rows);
+        for (size, several) in [(1, true), (70_000, true), (usize::MAX, false)] {
+            let parts = file.parts(size).unwrap();
+            assert_eq!(parts.len() > 1, several, "{size}");
+            let mut stars = Vec::new();
+            for c in &parts {
+                assert!(c.offsets[0] == 0 && c.offsets.len() == c.sources.len() + 1);
+                assert!([&c.t, &c.f, &c.e].iter().all(|v| v.len() == c.offsets[c.sources.len()]));
+                for (&id, w) in c.sources.iter().zip(c.offsets.windows(2)) {
+                    stars.push((id, w[1] - w[0]));
+                    for (i, k) in (w[0]..w[1]).enumerate() {
+                        assert_eq!(c.t[k], i as f64);
+                        assert!(if i % 7 == 0 { c.f[k].is_nan() } else { c.f[k] == 2.0 * i as f64 }, "{id} {i}");
+                    }
+                }
+            }
+            assert_eq!(stars, lengths, "{size}");
+        }
+    }
+
+    #[test]
+    fn a_star_in_two_places_is_refused() {
+        let star = |id: i64| (0..70_000).map(move |i| (id, "g", i as f64, 0));
+        let rows: Vec<_> = star(1).chain(star(2)).chain(star(1)).collect();
+        let file = Table::new("twice", &rows);
+        for size in [1, usize::MAX] {
+            let error = file.parts(size).err().expect("accepted").to_string();
+            assert!(error.contains("next to each other"), "{error}");
+        }
     }
 }

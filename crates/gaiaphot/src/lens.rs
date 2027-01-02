@@ -659,9 +659,13 @@ const AWAY: f64 = 3.0;
 /// The noise is that between neighbouring points, which a slow change does not raise.
 fn brightens(d: &Data, best: &[Best], opt: &Options) -> bool {
     let Some((band, top)) = d.bands.windows(2).zip(best).max_by(|a, b| a.1.gain.total_cmp(&b.1.gain)) else { return true };
+    if top.gain <= 0.0 {
+        return opt.min_improvement <= 0.0;
+    }
+    let away = |i: usize| top.place(d.t[i]).abs() > AWAY;
     let steps = d.bands.windows(2).flat_map(|b| b[0] + 1..b[1]);
     let mut steps: Vec<(bool, f64)> = steps
-        .map(|i| (top.place(d.t[i]).abs() > AWAY, (d.f[i] - d.f[i - 1]).powi(2) / (d.w[i].powi(-2) + d.w[i - 1].powi(-2))))
+        .map(|i| (away(i - 1) && away(i), (d.f[i] - d.f[i - 1]).powi(2) / (d.w[i].powi(-2) + d.w[i - 1].powi(-2))))
         .collect();
     if steps.is_empty() {
         return true;
@@ -714,6 +718,8 @@ fn seeds(d: &Data, span: f64) -> (Vec<(f64, f64)>, Vec<Best>) {
     let mut best = Vec::new();
     for b in d.bands.windows(2) {
         let (t, f, w) = (&d.t[b[0]..b[1]], &d.f[b[0]..b[1]], &d.w[b[0]..b[1]]);
+        // One box per band, also for a band without points.
+        best.push(Best::default());
         if t.len() < 5 {
             continue;
         }
@@ -741,8 +747,9 @@ fn seeds(d: &Data, span: f64) -> (Vec<(f64, f64)>, Vec<Best>) {
                     let (inside, light) = (sums[hi + 1][0] - sums[lo][0], sums[hi + 1][1] - sums[lo][1]);
                     // Against the mean of the other points, since a long event moves the median.
                     let above = light - over * inside / total;
-                    let gain = above * above / (inside * (1.0 - inside / total));
-                    if above > 0.0 && inside < total && gain > most.gain {
+                    let gain = above * above * total / (inside * (total - inside));
+                    // Points at the same time do not show how long it lasts.
+                    if above > 0.0 && t[hi] > t[lo] && gain.is_finite() && gain > most.gain {
                         most = Best { gain, from: t[lo], to: t[hi] };
                     }
                     let q = light / inside.sqrt();
@@ -758,7 +765,7 @@ fn seeds(d: &Data, span: f64) -> (Vec<(f64, f64)>, Vec<Best>) {
             }
             width *= 1.6;
         }
-        best.push(most);
+        *best.last_mut().unwrap() = most;
     }
     all.sort_by(|a, b| b.0.total_cmp(&a.0));
     all.truncate(4);
@@ -1139,6 +1146,77 @@ mod tests {
         let d = Data::new(&[Band { time: &t, flux: &f, err: &vec![1.0; t.len()] }], 1.0);
         let gain = (20.0f64 * 100.0).powi(2) * 5.0;
         assert!(repeats(&d, 0..t.len(), &Best { gain, from: 200.0, to: 200.08 }, 1.0, 0.3) < REPEATS);
+    }
+
+    /// Noise of one error around `level`, with `height` more between `from` and `to`.
+    fn bump(t: &[f64], level: f64, height: f64, from: f64, to: f64) -> Vec<f64> {
+        let mut seed = 7u64;
+        let mut uniform01 = || {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((seed >> 33) as f64 + 0.5) / 2f64.powi(31)
+        };
+        t.iter()
+            .map(|&t| {
+                let noise = (-2.0 * uniform01().ln()).sqrt() * (std::f64::consts::TAU * uniform01()).cos();
+                level + noise + if t >= from && t <= to { height } else { 0.0 }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn best_boxes_stay_with_their_bands() {
+        let t: Vec<f64> = (0..1000).map(|i| i as f64 * 0.01).collect();
+        let (f, e) = (bump(&t, 100.0, 20.0, 4.0, 4.5), vec![1.0; 1000]);
+        let full = Band { time: &t, flux: &f, err: &e };
+        let few = Band { time: &t[..3], flux: &f[..3], err: &e[..3] };
+        let none = Band { time: &[], flux: &[], err: &[] };
+        let same = [3.0; 6];
+        let together = Band { time: &same, flux: &f[..6], err: &e[..6] };
+        let d = Data::new(&[none, few, together, full], 1.0);
+        let best = seeds(&d, 10.0).1;
+        assert_eq!(best.len(), 4);
+        assert!(best[..3].iter().all(|b| b.gain == 0.0));
+        assert!((best[3].from - 4.0).abs() < 0.1 && (best[3].to - 4.5).abs() < 0.1, "{} {}", best[3].from, best[3].to);
+        // A star that changes all the time is skipped also when another band has no points.
+        let wave: Vec<f64> = t.iter().zip(&f).map(|(t, _)| 100.0 + 20.0 * (t * 6.0).sin()).collect();
+        let (none, wave) = (Band { time: &[], flux: &[], err: &[] }, Band { time: &t, flux: &wave, err: &e });
+        assert!(classify(&[none, wave], Options { only_events: true, ..Options::default() }).is_none());
+    }
+
+    #[test]
+    fn boxes_have_a_width_and_a_finite_gain() {
+        // The two brightest points were taken at the same time, days after the one before.
+        let mut t: Vec<f64> = (0..100).map(|i| f64::from(i) + if i >= 50 { 9.0 } else { 0.0 }).collect();
+        let mut f = vec![10.0; 100];
+        t[51] = t[50];
+        (f[50], f[51]) = (90.0, 90.0);
+        let e = vec![1.0; 100];
+        let best = seeds(&Data::new(&[Band { time: &t, flux: &f, err: &e }], 1.0), 99.0).1;
+        assert!(best[0].to > best[0].from && best[0].gain > 0.0);
+        // All but one point of almost no weight is in the box.
+        let t: Vec<f64> = (0..50).map(f64::from).collect();
+        let (mut f, mut e) = (vec![10.0; 50], vec![1.0; 50]);
+        (f[49], e[49]) = (-10.0, 1e12);
+        let best = seeds(&Data::new(&[Band { time: &t, flux: &f, err: &e }], 1.0), 1000.0).1;
+        assert!(best[0].gain.is_finite());
+        // A flat star has no box.
+        let flat = vec![10.0; 50];
+        let d = Data::new(&[Band { time: &t, flux: &flat, err: &[1.0; 50] }], 1.0);
+        let best = seeds(&d, 49.0).1;
+        assert!(!brightens(&d, &best, &Options::default()));
+        assert!(brightens(&d, &best, &Options { min_improvement: 0.0, ..Options::default() }));
+    }
+
+    #[test]
+    fn a_gap_after_the_peak_is_no_noise() {
+        // The last bright point is followed by days without any, so that one step holds the whole height of the event.
+        let t: Vec<f64> = (0..400).map(|i| i as f64 * 0.01 + if i >= 210 { 5.0 } else { 0.0 }).collect();
+        let f = bump(&t, 100.0, 30.0, 2.0, 2.095);
+        let d = Data::new(&[Band { time: &t, flux: &f, err: &[1.0; 400] }], 1.0);
+        let best = seeds(&d, 9.0).1;
+        // Worth twice what is asked for, with the noise that the errors say.
+        let min_improvement = best[0].gain / WORTH_FITTING / 2.0;
+        assert!(brightens(&d, &best, &Options { min_improvement, ..Options::default() }));
     }
 
     #[test]
