@@ -416,7 +416,7 @@ def render_index(registry, by_source):
     spotlight = ""
     if roman:
         n_roman = len(by_source.get("roman", []))
-        spotlight = f'''<section class="spotlight" aria-label="Featured telescope">
+        spotlight = f'''<section class="spotlight reticle" aria-label="Featured telescope">
 <div>
   <p class="eyebrow">Featured observatory · Primary dataset</p>
   <h2><a href="roman.html">{escape(roman["name"])}</a></h2>

@@ -116,11 +116,11 @@ SOURCE_LABELS = {
 }
 
 TOPIC_COLORS = {
-    "distant-bodies": "#ff7a52",
-    "variable-stars": "#5fa8e8",
-    "microlensing": "#e9b95a",
-    "transients": "#b68df5",
-    "radio": "#4ec5c1",
+    "distant-bodies": "#ff5c28",
+    "variable-stars": "#4cc3ff",
+    "microlensing": "#f2c14e",
+    "transients": "#ff6b9d",
+    "radio": "#2ce0d2",
 }
 
 GENERIC_FIELDS = {"", "this star", "these stars"}

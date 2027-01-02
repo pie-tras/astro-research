@@ -8,11 +8,11 @@
   const RAD = Math.PI / 180;
   const DEG = 180 / Math.PI;
   const TILT = 23.4392911 * RAD;
-  const FIND = '#ff7a52';
-  const KNOWN = '#5fa8e8';
-  const INK = '#f2f1ec';
-  const SOFT = '#a5a8b0';
-  const LINE = '#3a3e48';
+  const FIND = '#ff5c28';
+  const KNOWN = '#4cc3ff';
+  const INK = '#ffffff';
+  const SOFT = '#929eb0';
+  const LINE = '#263042';
 
   const el = (tag, attrs, text) => {
     const n = document.createElementNS(NS, tag);
@@ -168,7 +168,7 @@
       svg.append(defs);
 
       // Background panels
-      svg.append(el('rect', { x: 0, y: 0, width: 760, height: 430, fill: '#0c0d10' }));
+      svg.append(el('rect', { x: 0, y: 0, width: 760, height: 430, fill: '#030406' }));
       svg.append(el('line', { x1: 505, y1: 18, x2: 505, y2: 412, stroke: '#232732', 'stroke-width': 1 }));
 
       // Panel headings inside SVG
@@ -176,7 +176,7 @@
       svg.append(el('text', { x: 522, y: 24, fill: INK, 'font-size': 13, 'font-weight': 700 }, 'Side view (angle off plane)'));
 
       const leftPane = el('g', { 'clip-path': 'url(#roman-orbit-left-clip)' });
-      const halo = 'paint-order:stroke;stroke:#0c0d10;stroke-width:3.5px;stroke-linejoin:round';
+      const halo = 'paint-order:stroke;stroke:#030406;stroke-width:3.5px;stroke-linejoin:round';
 
       // Month reference ticks neatly inside Earth's orbit ring (clear of Earth, Roman, and target rays)
       const marks = [
@@ -199,9 +199,9 @@
       // Keep-out toward Sun (<54 deg)
       leftPane.append(el('path', {
         d: sectorPath(rx, ry, coneR * 0.72, sunAng - 54 * RAD, sunAng + 54 * RAD),
-        fill: '#ff7a52',
+        fill: '#ff5c28',
         'fill-opacity': 0.11,
-        stroke: '#ff7a52',
+        stroke: '#ff5c28',
         'stroke-opacity': 0.30,
         'stroke-width': 1,
         'stroke-dasharray': '3 3',
@@ -287,7 +287,7 @@
       leftPane.append(el('text', { x: CX, y: CY + 23, fill: '#ffd97d', 'font-size': 12, 'font-weight': 700, 'text-anchor': 'middle', style: halo }, 'Sun'));
 
       // Earth & Roman markers (placed on opposite sides of the radial vector so labels never collide)
-      leftPane.append(el('circle', { cx: ex, cy: ey, r: 5, fill: '#5fa8e8', stroke: '#0c0d10', 'stroke-width': 1.4 }));
+      leftPane.append(el('circle', { cx: ex, cy: ey, r: 5, fill: '#4cc3ff', stroke: '#030406', 'stroke-width': 1.4 }));
       const eLabelAng = trueScale ? (eAng + Math.PI) : (eAng + Math.PI * 0.78);
       const eLabelDist = trueScale ? 18 : 16;
       leftPane.append(el('text', {
@@ -492,7 +492,7 @@
       svg.replaceChildren();
       // ViewBox in arcseconds with generous top/bottom margins for legend & overlays
       svg.setAttribute('viewBox', '-1720 -1260 3440 2640');
-      svg.append(el('rect', { x: -1720, y: -1260, width: 3440, height: 2640, fill: '#0c0d10' }));
+      svg.append(el('rect', { x: -1720, y: -1260, width: 3440, height: 2640, fill: '#030406' }));
 
       // Sky orientation indicator top-left & legend top-right
       svg.append(el('text', { x: -1560, y: -1118, fill: SOFT, 'font-size': 62 }, 'As seen on the sky'));
@@ -515,13 +515,13 @@
           const cy = -(ROW_Y[r] + RISE[c]); // invert so north/rise is up
           const { searched, checked } = scaUsage(name);
           const isSel = selectedSca === name;
-          let fill = '#171920';
+          let fill = '#0c1018';
           let stroke = '#484e5e';
           let txtColor = SOFT;
           if (searched.length > 0) {
-            fill = '#ff7a52';
+            fill = '#ff5c28';
             stroke = '#ffd4c5';
-            txtColor = '#0c0d10';
+            txtColor = '#030406';
           } else if (checked.length > 0) {
             fill = '#254463';
             stroke = KNOWN;
@@ -594,7 +594,7 @@
           'stroke-dasharray': '42 26',
           'pointer-events': 'none',
         }));
-        svg.append(el('rect', { x: -690, y: -1020, width: 1380, height: 112, rx: 24, fill: '#0c0d10', 'fill-opacity': 0.85, 'pointer-events': 'none' }));
+        svg.append(el('rect', { x: -690, y: -1020, width: 1380, height: 112, rx: 24, fill: '#030406', 'fill-opacity': 0.85, 'pointer-events': 'none' }));
         svg.append(el('text', {
           x: 0,
           y: -942,
@@ -781,7 +781,7 @@
       defs.append(grad);
       svg.append(defs);
 
-      svg.append(el('rect', { x: 0, y: 0, width: W, height: H, fill: '#0c0d10' }));
+      svg.append(el('rect', { x: 0, y: 0, width: W, height: H, fill: '#030406' }));
 
       const vx0 = mapX(0.38);
       const vx1 = mapX(0.75);
@@ -824,7 +824,7 @@
         const isSel = selected && selected.name === item.name;
         const fill = kind === 'disperser' ? '#323a4c' : (isUsed ? FIND : KNOWN);
         const opacity = kind === 'disperser' ? 0.9 : (isUsed ? 0.86 : 0.42);
-        const txtCol = isUsed && kind !== 'disperser' ? '#0c0d10' : INK;
+        const txtCol = isUsed && kind !== 'disperser' ? '#030406' : INK;
 
         const g = el('g', {
           class: 'flt-bar',
@@ -923,7 +923,7 @@
 
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.replaceChildren();
-    svg.append(el('rect', { x: 0, y: 0, width: W, height: H, fill: '#0c0d10' }));
+    svg.append(el('rect', { x: 0, y: 0, width: W, height: H, fill: '#030406' }));
 
     // Month dividers
     const months = [

@@ -3,66 +3,72 @@
 <title>Telescopes &amp; data</title>
 <meta name="description" content="The space telescopes, ground surveys, and public catalogs behind our astronomy findings, starting with NASA's Nancy Grace Roman Space Telescope.">
 <meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#030406">
 <link rel="icon" type="image/svg+xml" href="../favicon.svg">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="../site.css">
 <style>
-:root{color-scheme:dark;--bg:#0c0d10;--panel:#171920;--ink:#f2f1ec;--soft:#a5a8b0;--line:#3a3e48;--find:#ff7a52;--known:#5fa8e8}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
-header,main{max-width:1240px;margin:auto;padding:0 20px}
-header{padding-top:32px;padding-bottom:20px}
-main{padding-bottom:72px}
-h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 14px;text-wrap:balance}
-h2{font-size:24px;line-height:1.2;margin:0 0 8px;text-wrap:balance}
-h3{font-size:20px;line-height:1.25;margin:0 0 8px;text-wrap:balance}
-p{max-width:68ch;margin:0 0 14px;color:var(--soft)}
-a{color:var(--known)}
-a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--known);outline-offset:2px}
-.spotlight{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;background:linear-gradient(135deg,#181d29 0%,#15171e 60%,#1c1614 100%);border:1px solid var(--line);border-left:4px solid var(--find);border-radius:12px;padding:24px 26px;margin:12px 0 36px}
-.spotlight .eyebrow{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--find);margin:0 0 6px}
-.spotlight h2{font-size:clamp(24px,3vw,32px);margin:0 0 10px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.58 var(--font);overflow-x:clip}
+header,main{max-width:1240px;margin:auto;padding:0 24px}
+header{padding-top:20px;padding-bottom:22px}
+main{padding-bottom:76px}
+h1{font-size:clamp(38px,5.4vw,58px);font-weight:700;letter-spacing:-.035em;line-height:1.02;margin:0 0 14px;text-wrap:balance;color:var(--ink)}
+h2{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.18;margin:0 0 8px;text-wrap:balance;color:var(--ink)}
+h3{font-size:20px;font-weight:600;letter-spacing:-.015em;line-height:1.24;margin:0 0 8px;text-wrap:balance;color:var(--ink)}
+p{max-width:68ch;margin:0 0 14px;color:var(--body)}
+a{color:var(--known);text-underline-offset:3px}
+a:hover{color:var(--ink)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--known);outline-offset:2px}
+.spotlight{position:relative;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;background:var(--bg-elev);border:1px solid var(--line);box-shadow:inset 0 2px 0 var(--find);border-radius:var(--radius);padding:26px 28px;margin:10px 0 36px}
+.spotlight .eyebrow{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--find);margin:0 0 10px}
+.spotlight .eyebrow::before{content:"";width:7px;height:7px;background:var(--find);flex:none}
+.spotlight h2{font-size:clamp(26px,3.2vw,34px);letter-spacing:-.025em;margin:0 0 12px}
 .spotlight h2 a{color:var(--ink);text-decoration:none}
-.spotlight h2 a:hover{text-decoration:underline;text-decoration-color:var(--find);text-underline-offset:4px}
-.spotlight p{color:#d3d4d6;margin:0 0 14px}
-.spotlight .cta{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:8px;background:var(--find);color:#0c0d10;font-weight:700;text-decoration:none;margin-top:4px}
-.spotlight .cta:hover{filter:brightness(1.08)}
-.spot-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:center}
-.spot-stat{background:#0c0d1099;border:1px solid var(--line);border-radius:8px;padding:12px 14px}
-.spot-stat b{display:block;font-size:22px;line-height:1.15;color:var(--ink)}
-.spot-stat span{display:block;font-size:13px;color:var(--soft);margin-top:3px}
+.spotlight h2 a:hover{color:var(--find);text-decoration:underline;text-decoration-color:var(--find);text-underline-offset:4px}
+.spotlight p{color:var(--body);margin:0 0 14px}
+.spotlight .cta{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 18px;border-radius:var(--radius-sm);background:var(--find);color:var(--bg);font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;text-decoration:none;margin-top:6px;transition:background-color .14s ease}
+.spotlight .cta:hover{background:var(--find-bright);color:var(--bg)}
+.spot-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;align-content:stretch;background:var(--line);border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden;align-self:center}
+.spot-stat{background:var(--inset);padding:15px 16px}
+.spot-stat b{display:block;font-family:var(--font);font-size:24px;font-weight:700;letter-spacing:-.025em;line-height:1.12;color:var(--ink);font-variant-numeric:tabular-nums}
+.spot-stat span{display:block;font-family:var(--mono);font-size:11.5px;color:var(--soft);margin-top:5px;line-height:1.35}
 .controls{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:0 0 14px}
-.pills{display:flex;flex-wrap:wrap;gap:8px}
-button.pill{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 15px;cursor:pointer}
-button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:500}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+button.pill{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--body);background:var(--bg-elev);border:1px solid var(--line);border-radius:var(--radius-sm);min-height:40px;padding:0 14px;cursor:pointer;transition:background-color .14s,border-color .14s,color .14s}
+button.pill:hover{border-color:var(--line-strong);color:var(--ink);background:var(--panel-hover)}
+button.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
 .search-wrap{margin-left:auto;min-width:min(100%,260px);flex:0 1 320px}
-input[type=search]{width:100%;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:15px}
-input[type=search]::placeholder{color:var(--soft)}
-#shown{font-size:14px;color:var(--soft);margin:0 0 18px}
+input[type=search]{width:100%;min-height:40px;padding:0 13px;border-radius:var(--radius-sm);border:1px solid var(--line-strong);background:var(--bg);color:var(--ink);font:inherit;font-size:14.5px}
+input[type=search]:focus{border-color:var(--ink)}
+input[type=search]::placeholder{color:var(--muted)}
+#shown{max-width:none;font-family:var(--mono);font-size:12px;color:var(--muted);margin:0 0 18px;padding-bottom:12px;border-bottom:1px solid var(--line-subtle)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:18px}
-article.card{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px 22px;transition:border-color .15s ease}
-article.card:hover{border-color:#687082}
+article.card{position:relative;display:flex;flex-direction:column;background:var(--bg-elev);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;transition:border-color .16s ease,background-color .16s ease}
+article.card:hover{border-color:var(--line-bright);background:var(--panel)}
 article.card[hidden]{display:none}
-.card-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.kind{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--soft)}
-.kind.space-telescope{color:#9fd0ff;border-color:#3a5675;background:#132030}
-.kind.ground-survey{color:#ffb399;border-color:#6a3d2d;background:#261813}
-.kind.catalog{color:#c9d0dc;border-color:#4b5160;background:#1c202a}
-.usage{font-size:13px;color:var(--soft)}
+.card-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:11px}
+.kind{display:inline-block;font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;padding:2px 8px;border-radius:var(--radius-sm);border:1px solid var(--line);color:var(--soft)}
+.kind.space-telescope{color:#9be0ff;border-color:rgba(76,195,255,.42);background:var(--known-soft)}
+.kind.ground-survey{color:#ffa587;border-color:rgba(255,92,40,.45);background:var(--find-soft)}
+.kind.catalog{color:var(--body);border-color:var(--line);background:var(--inset)}
+.usage{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
 .usage.active{color:var(--find);font-weight:500}
 article.card h3 a{color:var(--ink);text-decoration:none}
-article.card h3 a:hover{text-decoration:underline;text-decoration-color:var(--find);text-underline-offset:4px}
-.op{font-size:14px;color:var(--soft);margin:0 0 10px}
-.card-sum{font-size:15px;color:#d3d4d6;margin:0 0 14px;flex:1}
-.specs{display:flex;flex-wrap:wrap;gap:6px 10px;margin:0 0 14px;padding:0;list-style:none}
-.specs li{font-size:13px;color:var(--soft);background:#0c0d10;border:1px solid #2b2f38;border-radius:6px;padding:3px 9px}
-.card-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-top:12px;border-top:1px solid #292d36;font-size:14px}
+article.card h3 a:hover{color:var(--find);text-decoration:underline;text-decoration-color:var(--find);text-underline-offset:4px}
+.op{font-family:var(--mono);font-size:12px;color:var(--muted);margin:0 0 11px}
+.card-sum{font-size:14.5px;color:var(--soft);margin:0 0 15px;flex:1;line-height:1.55}
+.specs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;padding:0;list-style:none}
+.specs li{font-family:var(--mono);font-size:11.5px;color:var(--body);background:var(--inset);border:1px solid var(--line);border-radius:var(--radius-sm);padding:3px 8px}
+.card-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-top:12px;border-top:1px solid var(--line-subtle);font-family:var(--mono);font-size:12px}
 .card-foot a.more{font-weight:500;text-decoration:none}
-.card-foot a.more:hover{text-decoration:underline}
-.empty{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px;color:var(--soft)}
+.card-foot a.more:hover{color:var(--ink);text-decoration:underline}
+.empty{background:var(--bg-elev);border:1px dashed var(--line-strong);border-radius:var(--radius);padding:24px;color:var(--soft)}
 .empty[hidden]{display:none}
 @media(max-width:860px){.spotlight{grid-template-columns:1fr;padding:20px}.search-wrap{margin-left:0;flex:1 1 100%}}
-@media(max-width:520px){.spot-stats{grid-template-columns:1fr}}
+@media(max-width:520px){.spot-stats{grid-template-columns:1fr}header,main{padding-inline:16px}}
 @media(prefers-reduced-motion:reduce){article.card{transition:none}}
 </style></head><body>
 <header>
@@ -71,7 +77,7 @@ article.card h3 a:hover{text-decoration:underline;text-decoration-color:var(--fi
 <p>Every finding on this site starts with public telescope data and is checked against other observatories and open catalogs. Browse the telescopes, cameras, orbits, and archives behind our work — and where each one fits in.</p>
 </header>
 <main>
-<section class="spotlight" aria-label="Featured telescope">
+<section class="spotlight reticle" aria-label="Featured telescope">
 <div>
   <p class="eyebrow">Featured observatory · Primary dataset</p>
   <h2><a href="roman.html">Nancy Grace Roman Space Telescope</a></h2>

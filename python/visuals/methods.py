@@ -12,7 +12,7 @@ import kepler
 
 HERE = Path(__file__).parent
 DOCS = "https://github.com/pie-tras/astro-research/blob/main/docs"
-FIND, KNOWN, INK, SOFT, FAINT, PANEL = "#ff7a52", "#5fa8e8", "#f2f1ec", "#a5a8b0", "#3a3e48", "#171920"
+FIND, KNOWN, INK, SOFT, FAINT, PANEL = "#ff5c28", "#4cc3ff", "#ffffff", "#929eb0", "#222938", "#05070b"
 SECTION = re.compile(r'<h2>(.+?)</h2>|<section id="([\w-]+)"><h3>(.+?)</h3>')
 
 

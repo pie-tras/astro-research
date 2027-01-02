@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Findings — Public Telescope Archive Searches</title>
 <meta name="description" content="Open-source searches of public telescope archives for distant solar-system bodies, variable stars, and other overlooked objects, with real images, interactive maps, and full provenance.">
-<meta name="theme-color" content="#0c0d10">
+<meta name="theme-color" content="#030406">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="canonical" href="https://pie-tras.github.io/astro-research/findings/visuals/">
 <meta property="og:type" content="website">
@@ -18,106 +18,161 @@
 <meta name="twitter:title" content="Findings — Public Telescope Archive Searches">
 <meta name="twitter:description" content="Real telescope images, interactive sky and solar-system maps, and step-by-step search records from public archives.">
 <meta name="twitter:image" content="<!--OG_IMAGE-->">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="site.css">
 <style>
 body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 16px/1.55 var(--font);
+  font: 16px/1.58 var(--font);
   overflow-x: clip;
 }
 
 .wrap {
   max-width: 1240px;
   margin: 0 auto;
-  padding: 0 20px;
+  padding: 0 24px;
 }
 
 .page-head {
-  padding-top: 24px;
-  padding-bottom: 24px;
+  padding-top: 20px;
+  padding-bottom: 28px;
 }
 
-.wrap.site-footer { margin-top: 56px; padding-top: 32px; padding-bottom: 56px; }
+.wrap.site-footer {
+  margin-top: 64px;
+  padding-top: 36px;
+  padding-bottom: 60px;
+}
+
 .eyebrow {
-  margin: 0 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
   font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.1em;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--find);
 }
 
+.eyebrow::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: var(--find);
+  flex: none;
+}
+
 .page-head h1 {
-  font-size: clamp(36px, 5vw, 54px);
-  line-height: 1.04;
-  letter-spacing: -0.02em;
-  margin: 0 0 12px;
+  font-size: clamp(42px, 6vw, 66px);
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  margin: 0 0 16px;
+  color: var(--ink);
 }
 
 .hero-lead {
-  max-width: 66ch;
+  max-width: 68ch;
   margin: 0;
-  font-size: 17px;
-  line-height: 1.55;
+  font-size: 16.5px;
+  line-height: 1.6;
   color: var(--body);
 }
 
+/* Mission rail navigation strip */
 .start-here {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 12px;
-  margin-top: 20px;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 1px;
+  margin-top: 26px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
 }
 
 .start-kicker {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding: 12px 18px;
+  background: var(--inset);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
-  margin-right: 4px;
+  white-space: nowrap;
 }
 
 .start-link {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-  min-height: 44px;
-  padding: 9px 14px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line);
-  background: var(--panel);
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-height: 54px;
+  padding: 12px 34px 12px 18px;
+  background: var(--bg-elev);
   color: var(--ink);
   text-decoration: none;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.start-link::after {
+  content: "→";
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--muted);
+  transition: transform 0.15s ease, color 0.15s ease;
 }
 
 .start-link:hover {
-  border-color: var(--known);
-  background: var(--panel-hover);
+  background: var(--panel);
+  box-shadow: inset 0 2px 0 var(--find);
+}
+
+.start-link:hover::after {
+  color: var(--ink);
+  transform: translate(3px, -50%);
 }
 
 .start-link strong {
-  color: var(--known);
-  font-size: 15px;
+  color: var(--ink);
+  font-size: 14.5px;
   font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.start-link:hover strong {
+  color: var(--known);
 }
 
 .start-link span {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--soft);
+  line-height: 1.35;
 }
 
-/* All-Sky Overview Map */
+/* All-Sky Overview Map — optical instrument viewport */
 .sky-panel {
-  margin: 8px 0 28px;
-  padding: 18px 20px 16px;
-  background: var(--bg-elev);
+  margin: 4px 0 28px;
+  padding: 20px 22px 18px;
+  background: var(--inset);
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
@@ -127,18 +182,26 @@ body {
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 6px 20px;
+  gap: 8px 20px;
+  padding-bottom: 12px;
   margin-bottom: 12px;
+  border-bottom: 1px solid var(--line-subtle);
 }
 
 .sky-head h2 {
-  font-size: 19px;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   line-height: 1.2;
   margin: 0;
+  color: var(--ink);
 }
 
 .sky-status {
-  font-size: 13px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
   color: var(--soft);
 }
 
@@ -146,13 +209,13 @@ body {
   margin: 0 0 14px;
   font-size: 14px;
   color: var(--soft);
-  max-width: 78ch;
+  max-width: 80ch;
 }
 
 .sky-stage {
   position: relative;
   width: 100%;
-  aspect-ratio: 2.05 / 1;
+  aspect-ratio: 2.08 / 1;
   min-height: 220px;
   max-height: 490px;
   user-select: none;
@@ -188,23 +251,23 @@ body {
 }
 
 .sky-hit:focus-visible {
-  outline: 3px solid var(--known);
+  outline: 2px solid var(--known);
   outline-offset: 0;
-  background: rgba(95, 168, 232, 0.14);
+  background: rgba(76, 195, 255, 0.14);
 }
 
 .sky-tip {
   position: absolute;
   z-index: 20;
   pointer-events: none;
-  max-width: min(300px, calc(100% - 16px));
-  padding: 10px 12px;
+  max-width: min(310px, calc(100% - 16px));
+  padding: 11px 13px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line-strong);
-  background: rgba(14, 16, 22, 0.96);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  background: rgba(5, 7, 11, 0.97);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 1.42;
   color: var(--ink);
 }
 
@@ -213,30 +276,35 @@ body {
 }
 
 .sky-tip-title {
-  font-weight: 700;
-  margin-bottom: 3px;
+  font-weight: 600;
+  margin-bottom: 4px;
 }
 
 .sky-tip-meta {
+  font-family: var(--mono);
   color: var(--soft);
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .sky-tip-hint {
-  margin-top: 5px;
+  margin-top: 6px;
+  font-family: var(--mono);
   color: var(--known);
-  font-size: 12px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .sky-legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 18px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-  font-size: 13px;
+  gap: 8px 20px;
+  margin-top: 14px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line-subtle);
+  font-family: var(--mono);
+  font-size: 11.5px;
   color: var(--soft);
 }
 
@@ -247,48 +315,48 @@ body {
 }
 
 .legend-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
   flex: none;
 }
 
 .legend-band {
   width: 18px;
-  height: 8px;
-  border-radius: 4px;
-  background: linear-gradient(180deg, rgba(160, 190, 238, 0.14), rgba(185, 208, 245, 0.42), rgba(160, 190, 238, 0.14));
-  border: 1px solid rgba(185, 208, 245, 0.25);
+  height: 7px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, rgba(160, 198, 255, 0.12), rgba(190, 218, 255, 0.48), rgba(160, 198, 255, 0.12));
+  border: 1px solid rgba(190, 218, 255, 0.28);
 }
 
 .legend-ecliptic {
   width: 18px;
   height: 0;
-  border-top: 2px dashed rgba(233, 185, 90, 0.72);
+  border-top: 2px dashed rgba(242, 193, 78, 0.78);
 }
 
 .legend-dim {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
   background: var(--muted);
-  opacity: 0.3;
+  opacity: 0.35;
   border: 1px solid var(--soft);
 }
 
 .legend-note {
   margin-left: auto;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--muted);
 }
 
 /* Cluster Drawer */
 .sky-drawer {
   margin-top: 14px;
-  padding: 14px 16px;
+  padding: 16px 18px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line-strong);
-  background: var(--panel);
+  background: var(--bg-elev);
 }
 
 .sky-drawer[hidden] {
@@ -301,19 +369,21 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px 14px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .sky-drawer-head h3 {
   margin: 0;
   font-size: 16px;
   line-height: 1.3;
+  color: var(--ink);
 }
 
 .sky-drawer-sub {
-  font-size: 13px;
+  font-family: var(--mono);
+  font-size: 12px;
   color: var(--soft);
-  margin: 2px 0 0;
+  margin: 3px 0 0;
 }
 
 .sky-drawer-actions {
@@ -328,7 +398,9 @@ body {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 6px;
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
 }
 
 .sky-drawer-item {
@@ -336,14 +408,12 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-elev);
-  border: 1px solid var(--line);
+  padding: 10px 12px;
+  background: var(--inset);
 }
 
 .sky-drawer-item.is-dim {
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
 .sky-drawer-item-main {
@@ -373,17 +443,17 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--soft);
 }
 
-/* Controls & Facets */
+/* Controls & Facets — technical command deck */
 .controls-panel {
   padding: 18px 20px;
   background: var(--bg-elev);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }
 
 .controls-panel[hidden] {
@@ -393,14 +463,14 @@ body {
 .controls-top {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px 18px;
+  gap: 14px 16px;
   align-items: end;
 }
 
 .control-group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
 }
 
 .control-search {
@@ -408,9 +478,12 @@ body {
 }
 
 .control-label {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--soft);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .search-field {
@@ -421,14 +494,20 @@ body {
 
 .search-field input {
   width: 100%;
-  min-height: 44px;
-  padding: 0 44px 0 14px;
+  min-height: 42px;
+  padding: 0 42px 0 13px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line-strong);
-  background: var(--panel);
+  background: var(--bg);
   color: var(--ink);
-  font: inherit;
-  font-size: 15px;
+  font-family: var(--font);
+  font-size: 14.5px;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.search-field input:focus {
+  border-color: var(--ink);
+  background: var(--inset);
 }
 
 .search-field input::placeholder {
@@ -443,8 +522,8 @@ body {
 .search-clear {
   position: absolute;
   right: 2px;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -464,22 +543,26 @@ body {
 }
 
 .control-select {
-  min-height: 44px;
-  padding: 0 14px;
+  min-height: 42px;
+  padding: 0 13px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line-strong);
-  background: var(--panel);
+  background: var(--bg);
   color: var(--ink);
-  font: inherit;
-  font-size: 15px;
+  font-family: var(--font);
+  font-size: 14.5px;
   cursor: pointer;
+}
+
+.control-select:hover {
+  border-color: var(--line-bright);
 }
 
 .view-toggle {
   display: inline-flex;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line-strong);
-  background: var(--panel);
+  background: var(--bg);
   overflow: hidden;
 }
 
@@ -487,15 +570,18 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 42px;
+  min-height: 40px;
   padding: 0 14px;
   border: 0;
   background: transparent;
   color: var(--soft);
-  font: inherit;
-  font-size: 14px;
+  font-family: var(--mono);
+  font-size: 11.5px;
   font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 
 .view-toggle button + button {
@@ -510,15 +596,16 @@ body {
 .view-toggle button[aria-pressed="true"] {
   background: var(--ink);
   color: var(--bg);
+  font-weight: 600;
 }
 
 .facets-wrap {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
   margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  border-top: 1px solid var(--line-subtle);
 }
 
 .facet-group {
@@ -528,23 +615,26 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .facet-group legend {
   float: left;
-  min-width: 96px;
+  min-width: 84px;
   padding: 0;
-  margin-right: 4px;
-  font-size: 13px;
+  margin-right: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 
 .facet-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   flex: 1 1 240px;
 }
 
@@ -555,17 +645,21 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  margin: 0 0 16px;
+  margin: 0 0 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-subtle);
 }
 
 #summary-line {
   margin: 0;
-  font-size: 15px;
+  font-family: var(--mono);
+  font-size: 12.5px;
   color: var(--soft);
 }
 
 #summary-line strong {
   color: var(--ink);
+  font-weight: 600;
 }
 
 .results-actions {
@@ -580,12 +674,13 @@ body {
   align-items: center;
   gap: 8px;
   min-height: 36px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 122, 82, 0.45);
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 92, 40, 0.55);
   background: var(--find-soft);
   color: var(--ink);
-  font-size: 13px;
+  font-family: var(--mono);
+  font-size: 12px;
 }
 
 .region-pill[hidden] {
@@ -604,10 +699,10 @@ body {
   min-height: 28px;
 }
 
-/* Card Grid */
+/* Card Grid — precision archival plates */
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
   gap: 20px;
 }
 
@@ -616,15 +711,34 @@ body {
 }
 
 .finding-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
+.finding-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: var(--find);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.22s ease;
+  z-index: 3;
+}
+
+.finding-card:hover::before {
+  transform: scaleX(1);
+}
+
 .card-media {
   position: relative;
   display: block;
-  background: #000;
+  background: #000000;
   border-bottom: 1px solid var(--line);
   overflow: hidden;
 }
@@ -635,41 +749,50 @@ body {
   aspect-ratio: 16 / 9;
   object-fit: cover;
   object-position: top;
-  background: #000;
+  background: #000000;
+  transition: transform 0.35s ease, filter 0.25s ease;
+}
+
+.finding-card:hover .card-media img {
+  transform: scale(1.018);
+  filter: contrast(1.04) brightness(1.04);
 }
 
 .card-count {
   position: absolute;
   right: 10px;
   bottom: 10px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(12, 13, 16, 0.86);
-  border: 1px solid rgba(242, 241, 236, 0.18);
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(3, 4, 6, 0.92);
+  border: 1px solid var(--line-strong);
   color: var(--ink);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
-  backdrop-filter: blur(4px);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .card-body {
   display: flex;
   flex-direction: column;
   flex: 1;
-  padding: 16px 18px 16px;
+  padding: 16px 18px 15px;
 }
 
 .card-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
+  gap: 5px;
+  margin-bottom: 12px;
 }
 
 .finding-card h3 {
   font-size: 20px;
-  line-height: 1.24;
-  margin: 0 0 6px;
+  font-weight: 600;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  margin: 0 0 7px;
   text-wrap: balance;
 }
 
@@ -685,15 +808,17 @@ body {
 }
 
 .card-loc {
-  margin: 0 0 8px;
-  font-size: 13px;
+  margin: 0 0 9px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
   color: var(--muted);
 }
 
 .card-summary {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--soft);
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -716,14 +841,14 @@ body {
 .hit-link {
   display: inline-flex;
   align-items: center;
-  min-height: 30px;
-  padding: 2px 9px;
+  min-height: 28px;
+  padding: 2px 8px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(255, 122, 82, 0.4);
+  border: 1px solid rgba(255, 92, 40, 0.5);
   background: var(--find-soft);
-  color: #ffd0c1;
+  color: #ffc2ad;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 11.5px;
   text-decoration: none;
 }
 
@@ -733,20 +858,22 @@ body {
 }
 
 .hit-more {
-  font-size: 12px;
+  font-family: var(--mono);
+  font-size: 11.5px;
   color: var(--soft);
 }
 
 .card-foot {
   margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
+  padding-top: 11px;
+  border-top: 1px solid var(--line-subtle);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px 12px;
-  font-size: 13px;
+  font-family: var(--mono);
+  font-size: 11.5px;
   color: var(--muted);
 }
 
@@ -757,17 +884,18 @@ body {
 }
 
 .card-ext:hover {
+  color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-/* Compact Table View */
+/* Compact Table View — mission catalog */
 .table-wrap {
   width: 100%;
   overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--panel);
+  background: var(--inset);
 }
 
 .table-wrap[hidden] {
@@ -783,10 +911,11 @@ body {
 
 .findings-table th {
   text-align: left;
-  padding: 12px 14px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
+  padding: 12px 15px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
   background: var(--bg-elev);
@@ -795,8 +924,8 @@ body {
 }
 
 .findings-table td {
-  padding: 12px 14px;
-  border-top: 1px solid var(--line);
+  padding: 13px 15px;
+  border-top: 1px solid var(--line-subtle);
   vertical-align: top;
   color: var(--soft);
 }
@@ -806,17 +935,19 @@ body {
 }
 
 .findings-table tbody tr:hover {
-  background: var(--panel-hover);
+  background: var(--panel);
 }
 
 .findings-table .col-num {
   text-align: right;
   white-space: nowrap;
   color: var(--ink);
+  font-weight: 600;
 }
 
 .findings-table .col-date {
   white-space: nowrap;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -835,14 +966,15 @@ body {
 
 .table-sub {
   margin-top: 3px;
-  font-size: 12px;
+  font-family: var(--mono);
+  font-size: 11.5px;
   color: var(--muted);
 }
 
 .table-topic {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   white-space: nowrap;
   color: var(--body);
 }
@@ -871,7 +1003,7 @@ body {
 }
 
 .empty-state {
-  padding: 40px 24px;
+  padding: 44px 24px;
   text-align: center;
   background: var(--bg-elev);
   border: 1px dashed var(--line-strong);
@@ -893,10 +1025,24 @@ body {
   color: var(--soft);
 }
 
+@media (max-width: 860px) {
+  .start-here {
+    flex-direction: column;
+  }
+
+  .start-kicker {
+    padding: 9px 14px;
+  }
+}
+
 @media (max-width: 720px) {
+  .wrap {
+    padding: 0 16px;
+  }
+
   .page-head {
-    padding-top: 16px;
-    padding-bottom: 18px;
+    padding-top: 14px;
+    padding-bottom: 20px;
   }
 
   .sky-panel,
@@ -977,7 +1123,7 @@ body {
 </header>
 
 <main id="main" class="wrap">
-<section id="sky-section" class="sky-panel" aria-label="Sky overview" hidden>
+<section id="sky-section" class="sky-panel reticle" aria-label="Sky overview" hidden>
   <div class="sky-head">
     <h2 id="sky-heading">Sky overview</h2>
     <span id="sky-status" class="sky-status mono"></span>
@@ -1082,11 +1228,11 @@ const TOPIC_LABELS = {
 };
 
 const TOPIC_COLORS = {
-  'distant-bodies': '#ff7a52',
-  'variable-stars': '#5fa8e8',
-  microlensing: '#e9b95a',
-  transients: '#b68df5',
-  radio: '#4ec5c1',
+  'distant-bodies': '#ff5c28',
+  'variable-stars': '#4cc3ff',
+  microlensing: '#f2c14e',
+  transients: '#ff6b9d',
+  radio: '#2ce0d2',
 };
 
 const FALLBACK_PALETTE = ['#63ca8f', '#f08bb8', '#7dd3fc', '#f59e0b', '#a3e635'];
@@ -1629,13 +1775,13 @@ function buildSkyBackground() {
   ctx.setTransform(sky.dpr, 0, 0, sky.dpr, 0, 0);
   ctx.clearRect(0, 0, sky.W, sky.H);
 
-  // Subtle dark planetarium sky interior clipped to the Mollweide oval.
+  // Deep-space vacuum interior clipped to the Mollweide oval.
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(sky.cx, sky.cy, sky.rx, sky.ry, 0, 0, Math.PI * 2);
-  const grad = ctx.createRadialGradient(sky.cx, sky.cy, sky.ry * 0.1, sky.cx, sky.cy, sky.rx);
-  grad.addColorStop(0, '#10131b');
-  grad.addColorStop(1, '#07080c');
+  const grad = ctx.createRadialGradient(sky.cx, sky.cy, sky.ry * 0.08, sky.cx, sky.cy, sky.rx);
+  grad.addColorStop(0, '#070a12');
+  grad.addColorStop(1, '#000000');
   ctx.fillStyle = grad;
   ctx.fill();
   ctx.clip();
@@ -1645,21 +1791,20 @@ function buildSkyBackground() {
   for (let l = 0; l <= 360; l += 1) galPts.push(gal2eq(l, 0));
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  for (const [wFrac, alpha] of [[0.23, 0.045], [0.13, 0.055], [0.055, 0.065]]) {
+  for (const [wFrac, alpha] of [[0.22, 0.04], [0.12, 0.055], [0.05, 0.075]]) {
     ctx.beginPath();
     traceSkyPath(ctx, galPts);
-    ctx.strokeStyle = `rgba(155, 188, 240, ${alpha})`;
+    ctx.strokeStyle = `rgba(165, 205, 255, ${alpha})`;
     ctx.lineWidth = Math.max(4, sky.ry * wFrac);
     ctx.stroke();
   }
   ctx.beginPath();
   traceSkyPath(ctx, galPts);
-  ctx.strokeStyle = 'rgba(185, 210, 248, 0.22)';
+  ctx.strokeStyle = 'rgba(195, 224, 255, 0.28)';
   ctx.lineWidth = 1;
   ctx.stroke();
 
   // Coordinate graticule: Dec parallels (-60, -30, 0, +30, +60) and RA meridians every 3h.
-  ctx.strokeStyle = 'rgba(140, 145, 158, 0.15)';
   ctx.lineWidth = 1;
   for (const dec of [-60, -30, 0, 30, 60]) {
     const [, py] = skyProject(0, dec);
@@ -1668,7 +1813,7 @@ function buildSkyBackground() {
     ctx.beginPath();
     ctx.moveTo(lx, py);
     ctx.lineTo(rx, py);
-    ctx.strokeStyle = dec === 0 ? 'rgba(165, 168, 176, 0.26)' : 'rgba(140, 145, 158, 0.13)';
+    ctx.strokeStyle = dec === 0 ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.09)';
     ctx.stroke();
   }
   for (let h = 0; h < 24; h += 3) {
@@ -1680,7 +1825,7 @@ function buildSkyBackground() {
       if (dec === -88) ctx.moveTo(p[0], p[1]);
       else ctx.lineTo(p[0], p[1]);
     }
-    ctx.strokeStyle = h === 0 ? 'rgba(165, 168, 176, 0.24)' : 'rgba(140, 145, 158, 0.13)';
+    ctx.strokeStyle = h === 0 ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.09)';
     ctx.stroke();
   }
 
@@ -1690,20 +1835,20 @@ function buildSkyBackground() {
     for (const c of SKY.constellations) {
       for (const line of c.lines) traceSkyPath(ctx, line);
     }
-    ctx.strokeStyle = 'rgba(160, 168, 184, 0.13)';
+    ctx.strokeStyle = 'rgba(185, 200, 224, 0.14)';
     ctx.lineWidth = 0.85;
     ctx.stroke();
   }
 
-  // Faint background stars from window.SKY.
+  // Crisp background stars from window.SKY.
   if (SKY.stars && SKY.stars.length) {
     for (const s of SKY.stars) {
       const mag = s[2];
       if (mag > 5.0 && sky.W < 520) continue;
       const p = skyProject(s[0], s[1]);
-      const r = Math.max(0.45, (5.5 - mag) * (sky.W < 520 ? 0.22 : 0.28));
-      const a = Math.max(0.14, Math.min(0.75, (5.8 - mag) * 0.13));
-      ctx.fillStyle = `rgba(236, 239, 248, ${a.toFixed(2)})`;
+      const r = Math.max(0.45, (5.5 - mag) * (sky.W < 520 ? 0.22 : 0.29));
+      const a = Math.max(0.18, Math.min(0.88, (5.9 - mag) * 0.15));
+      ctx.fillStyle = `rgba(244, 248, 255, ${a.toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
       ctx.fill();
@@ -1717,14 +1862,14 @@ function buildSkyBackground() {
   ctx.setLineDash([5, 5]);
   ctx.beginPath();
   traceSkyPath(ctx, eclPts);
-  ctx.strokeStyle = 'rgba(233, 185, 90, 0.56)';
+  ctx.strokeStyle = 'rgba(242, 193, 78, 0.65)';
   ctx.lineWidth = 1.35;
   ctx.stroke();
   ctx.restore();
 
-  // Subtle Galactic Center diamond & inline feature labels.
+  // Galactic Center diamond & inline feature labels.
   const gc = skyProject(...gal2eq(0, 0));
-  ctx.strokeStyle = 'rgba(190, 214, 250, 0.55)';
+  ctx.strokeStyle = 'rgba(200, 226, 255, 0.72)';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
   ctx.moveTo(gc[0], gc[1] - 4);
@@ -1734,20 +1879,20 @@ function buildSkyBackground() {
   ctx.closePath();
   ctx.stroke();
 
-  const fontSize = sky.W < 520 ? 10 : 11;
-  ctx.font = `500 ${fontSize}px "Schibsted Grotesk", system-ui, sans-serif`;
+  const fontSize = sky.W < 520 ? 10 : 10.5;
+  ctx.font = `500 ${fontSize}px "IBM Plex Mono", ui-monospace, Menlo, monospace`;
   ctx.textBaseline = 'middle';
   if (sky.W >= 440) {
-    ctx.fillStyle = 'rgba(190, 214, 250, 0.58)';
+    ctx.fillStyle = 'rgba(200, 224, 255, 0.66)';
     ctx.textAlign = 'center';
-    ctx.fillText('Galactic center', gc[0], gc[1] + 13);
+    ctx.fillText('GALACTIC CENTER', gc[0], gc[1] + 13);
 
     const mwLbl = skyProject(305, 42);
-    ctx.fillText('Milky Way', mwLbl[0], mwLbl[1] - 12);
+    ctx.fillText('MILKY WAY', mwLbl[0], mwLbl[1] - 12);
 
     const eclLbl = skyProject(115, 22);
-    ctx.fillStyle = 'rgba(233, 185, 90, 0.72)';
-    ctx.fillText('Ecliptic', eclLbl[0], eclLbl[1] - 10);
+    ctx.fillStyle = 'rgba(242, 193, 78, 0.84)';
+    ctx.fillText('ECLIPTIC', eclLbl[0], eclLbl[1] - 10);
   }
 
   ctx.restore(); // end ellipse clip
@@ -1755,13 +1900,13 @@ function buildSkyBackground() {
   // Outer Mollweide border.
   ctx.beginPath();
   ctx.ellipse(sky.cx, sky.cy, sky.rx, sky.ry, 0, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(77, 83, 100, 0.85)';
-  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+  ctx.lineWidth = 1.2;
   ctx.stroke();
 
   // Coordinate axis labels: RA along celestial equator, E/W at edges, Dec along poles & left edge.
-  ctx.font = `500 ${sky.W < 520 ? 10 : 11}px ui-monospace, "SFMono-Regular", Menlo, monospace`;
-  ctx.fillStyle = 'rgba(165, 168, 176, 0.78)';
+  ctx.font = `500 ${sky.W < 520 ? 9.5 : 10.5}px "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace`;
+  ctx.fillStyle = 'rgba(205, 214, 228, 0.78)';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const raTicks = sky.W < 520 ? [6, 0, 18] : [9, 6, 3, 0, 21, 18, 15];
@@ -1769,11 +1914,11 @@ function buildSkyBackground() {
     const p = skyProject(h * 15, 0);
     ctx.fillText(`${h}h`, p[0], p[1] - 9);
   }
-  ctx.fillStyle = 'rgba(140, 145, 158, 0.82)';
+  ctx.fillStyle = 'rgba(165, 178, 198, 0.82)';
   ctx.textAlign = 'right';
-  ctx.fillText(sky.W < 520 ? 'E' : '12h E', sky.cx - sky.rx - 5, sky.cy);
+  ctx.fillText(sky.W < 520 ? 'E' : '12h E', sky.cx - sky.rx - 6, sky.cy);
   ctx.textAlign = 'left';
-  ctx.fillText(sky.W < 520 ? 'W' : '12h W', sky.cx + sky.rx + 5, sky.cy);
+  ctx.fillText(sky.W < 520 ? 'W' : '12h W', sky.cx + sky.rx + 6, sky.cy);
 
   ctx.textAlign = 'center';
   ctx.fillText('+90° N', sky.cx, sky.cy - sky.ry - 11);
@@ -1960,18 +2105,32 @@ function drawSkyMarkers() {
     ctx.save();
     if (!isActive) ctx.globalAlpha = 0.24;
 
-    // Soft outer halo for active markers.
+    // Precision instrument target reticle ring for active markers.
     if (isActive) {
+      const ringR = r + (isHi ? 7.5 : 5);
       ctx.beginPath();
-      ctx.arc(c.x, c.y, r + (isHi ? 6 : 4), 0, Math.PI * 2);
-      ctx.fillStyle = mainColor + (isHi ? '44' : '26');
-      ctx.fill();
+      ctx.arc(c.x, c.y, ringR, 0, Math.PI * 2);
+      ctx.strokeStyle = isHi ? '#ffffff' : mainColor + '99';
+      ctx.lineWidth = isHi ? 1.4 : 1.05;
+      ctx.stroke();
+
+      if (isHi) {
+        const tick = 5;
+        ctx.beginPath();
+        ctx.moveTo(c.x - ringR - tick, c.y); ctx.lineTo(c.x - ringR - 1, c.y);
+        ctx.moveTo(c.x + ringR + 1, c.y); ctx.lineTo(c.x + ringR + tick, c.y);
+        ctx.moveTo(c.x, c.y - ringR - tick); ctx.lineTo(c.x, c.y - ringR - 1);
+        ctx.moveTo(c.x, c.y + ringR + 1); ctx.lineTo(c.x, c.y + ringR + tick);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
     }
 
     // Marker body.
     ctx.beginPath();
     ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = isActive ? mainColor : '#7e8390';
+    ctx.fillStyle = isActive ? mainColor : '#6e7b90';
     ctx.fill();
 
     // Multi-topic segmented ring when a cluster mixes topics.
@@ -1981,21 +2140,21 @@ function drawSkyMarkers() {
         ctx.beginPath();
         ctx.arc(c.x, c.y, r + 1.5, ti * step - Math.PI / 2, (ti + 1) * step - Math.PI / 2);
         ctx.strokeStyle = topicColor(t);
-        ctx.lineWidth = 2.6;
+        ctx.lineWidth = 2.4;
         ctx.stroke();
       });
     } else {
-      ctx.lineWidth = isHi ? 2.4 : 1.5;
-      ctx.strokeStyle = isHi ? '#f2f1ec' : '#0c0d10';
+      ctx.lineWidth = isHi ? 2.2 : 1.6;
+      ctx.strokeStyle = isHi ? '#ffffff' : '#030406';
       ctx.stroke();
     }
 
     // Cluster count badge inside marker.
     if (isCluster) {
-      ctx.fillStyle = '#0c0d10';
+      ctx.fillStyle = '#030406';
       const label = String(isActive ? active.length : c.items.length);
       const fs = r >= 12 ? 12 : (label.length > 1 ? 9 : 10);
-      ctx.font = `700 ${fs}px "Schibsted Grotesk", system-ui, sans-serif`;
+      ctx.font = `600 ${fs}px "IBM Plex Mono", ui-monospace, Menlo, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, c.x, c.y + 0.5);
@@ -2003,17 +2162,17 @@ function drawSkyMarkers() {
 
     // Clean inline region callout when map has few distinct sky regions.
     if (showRegionLabels && (isActive || isHi)) {
-      const labelText = c.label;
-      ctx.font = `600 ${sky.W < 420 ? 11 : 12}px "Schibsted Grotesk", system-ui, sans-serif`;
+      const labelText = c.label.toUpperCase();
+      ctx.font = `600 ${sky.W < 420 ? 10 : 11}px "IBM Plex Mono", ui-monospace, Menlo, monospace`;
       const rightSide = c.x < sky.W * 0.72;
-      const lx = rightSide ? c.x + r + 8 : c.x - r - 8;
+      const lx = rightSide ? c.x + r + 12 : c.x - r - 12;
       const ly = c.y;
       ctx.textAlign = rightSide ? 'left' : 'right';
       ctx.textBaseline = 'middle';
       ctx.lineWidth = 3.5;
-      ctx.strokeStyle = 'rgba(12, 13, 16, 0.92)';
+      ctx.strokeStyle = 'rgba(3, 4, 6, 0.96)';
       ctx.strokeText(labelText, lx, ly);
-      ctx.fillStyle = isHi ? '#ffffff' : '#f2f1ec';
+      ctx.fillStyle = isHi ? '#ffffff' : '#e8edf5';
       ctx.fillText(labelText, lx, ly);
     }
     ctx.restore();

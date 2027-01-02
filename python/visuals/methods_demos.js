@@ -4,20 +4,20 @@
   'use strict';
 
   const C = {
-    bg: '#0c0d10',
-    panel: '#171920',
-    inset: '#111319',
-    ink: '#f2f1ec',
-    soft: '#a5a8b0',
-    faint: '#3a3e48',
-    grid: '#262932',
-    find: '#ff7a52',
-    known: '#5fa8e8',
-    gold: '#e9cf8d',
-    green: '#6fd19e',
-    cyan: '#66d9e8'
+    bg: '#030406',
+    panel: '#080b11',
+    inset: '#05070b',
+    ink: '#ffffff',
+    soft: '#929eb0',
+    faint: '#263042',
+    grid: '#181f2c',
+    find: '#ff5c28',
+    known: '#4cc3ff',
+    gold: '#f2c14e',
+    green: '#38e08d',
+    cyan: '#2ce0d2'
   };
-  const FONT = '"Schibsted Grotesk",system-ui,sans-serif';
+  const FONT = '"Space Grotesk",system-ui,sans-serif';
   const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function $(id) { return document.getElementById(id); }
