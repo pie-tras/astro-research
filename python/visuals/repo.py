@@ -1,6 +1,7 @@
 """Our own pages for the repository: a README that GitHub shows, and the page with maps that turn. Small enough to commit."""
 import html
 import json
+import re
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -81,27 +82,244 @@ def readme(spec, scene, steps, media):
     return "\n".join(lines)
 
 
-def landing(repo):
+TOPIC_LABELS = {
+    "distant-bodies": "Distant bodies",
+    "variable-stars": "Variable stars",
+    "microlensing": "Microlensing",
+    "transients": "Brief events",
+    "radio": "Radio sources",
+}
+
+SOURCE_LABELS = {
+    "roman": "Roman",
+    "gaia": "Gaia",
+    "decam": "DECam",
+    "rubin": "Rubin",
+    "lsst": "Rubin",
+    "ztf": "ZTF",
+    "jwst": "JWST",
+    "hubble": "Hubble",
+    "hst": "Hubble",
+    "ogle": "OGLE",
+    "tess": "TESS",
+    "wise": "WISE",
+    "neowise": "NEOWISE",
+    "chandra": "Chandra",
+    "vla": "VLA",
+    "alma": "ALMA",
+    "meerkat": "MeerKAT",
+    "panstarrs": "Pan-STARRS",
+    "pan-starrs": "Pan-STARRS",
+}
+
+GENERIC_FIELDS = {"", "this star", "these stars"}
+KNOWN_RE = re.compile(r"\b(?:known\s+(?:star|object|distant|variable|body|bodies|mover|pair)|not a discovery)\b", re.I)
+
+
+def short_day(when):
+    t = datetime.fromisoformat(when)
+    return f"{t:%b} {t.day}, {t.year}"
+
+
+def topic_label(slug_val):
+    return TOPIC_LABELS.get(slug_val) or slug_val.replace("-", " ").replace("_", " ").strip().title()
+
+
+def source_label(slug_val):
+    low = slug_val.strip().lower()
+    if low in SOURCE_LABELS:
+        return SOURCE_LABELS[low]
+    return low.upper() if len(low) <= 4 else low.replace("-", " ").replace("_", " ").title()
+
+
+def _finding_sources(d):
+    obs = d.get("observations") or []
+    if isinstance(obs, dict):
+        obs = [obs]
+    out = []
+    for item in obs:
+        raw = item if isinstance(item, str) else (item.get("telescope") or item.get("source") or "")
+        s = str(raw).strip().lower()
+        if s and s not in out:
+            out.append(s)
+    return out
+
+
+def _finding_record(folder, d):
+    scene = d.get("scene") or {}
+    objs = scene.get("objects") or []
+    names = [q["name"] for q in objs]
+    count = len(names)
+    orbits = sum("orbit" in q for q in objs)
+    links = d.get("links") or []
+    skydex = any("skydex.org" in x.get("url", "") for x in links)
+    if skydex:
+        tagged = sum("skydex" in q.get("note", "").lower() for q in objs)
+        skydex_count = tagged if tagged > 0 else count
+    else:
+        skydex_count = 0
+    known = bool(
+        d.get("known")
+        or d.get("status") == "known"
+        or (
+            not skydex
+            and (
+                any(m.get("id") == "known" for s in d.get("flow", []) for m in s.get("methods", []))
+                or KNOWN_RE.search(f"{d.get('title', '')} {d.get('summary', '')}")
+            )
+        )
+    )
+    log = newest(d.get("log") or [])
+    latest = log[0] if log else {"when": "1970-01-01T00:00", "text": ""}
+    oldest = log[-1] if log else latest
+    raw_field = (d.get("field") or "").strip()
+    field = "" if raw_field.lower() in GENERIC_FIELDS else raw_field
+    place = (scene.get("place") or "").strip()
+    center = scene.get("center")
+    ra = round(float(center[0]), 4) if center and len(center) >= 2 else None
+    dec = round(float(center[1]), 4) if center and len(center) >= 2 else None
+    media = d.get("media") or {}
+    lead_media = media.get(d.get("lead", "")) or {}
+    img = lead_media.get("blink") or "where.webp"
+    topic = (d.get("topic") or ("distant-bodies" if d.get("kind") == "movers" else "variable-stars")).strip().lower()
+    return {
+        "id": folder.name,
+        "title": d["title"],
+        "summary": d.get("summary", ""),
+        "kind": d.get("kind", ""),
+        "topic": topic,
+        "field": field,
+        "place": place,
+        "ra": ra,
+        "dec": dec,
+        "count": count,
+        "orbits": orbits,
+        "skydex": skydex,
+        "skydex_count": skydex_count,
+        "known": known,
+        "sources": _finding_sources(d),
+        "updated": latest["when"],
+        "updated_label": day(latest["when"]),
+        "updated_short": short_day(latest["when"]),
+        "updated_text": latest["text"],
+        "added": oldest["when"],
+        "img": img,
+        "links": [{"t": x["text"], "u": x["url"]} for x in links],
+        "names": names,
+    }
+
+
+def _static_card(item):
+    """Clean progressive-enhancement HTML card for search engines and no-JS viewing."""
+    esc = html.escape
+    here = item["id"]
+    loc = " · ".join(x for x in (item["field"], item["place"]) if x)
+    badges = [f'<span class="badge badge-neutral">{esc(topic_label(item["topic"]))}</span>']
+    if item["skydex"]:
+        badges.append('<span class="badge badge-ok">On Skydex</span>')
+    if item["orbits"]:
+        n_orb = item["orbits"]
+        badges.append(f'<span class="badge badge-find">{n_orb} orbit{"s" if n_orb != 1 else ""}</span>')
+    if item["known"]:
+        badges.append('<span class="badge badge-known">Known benchmark</span>')
+    for src in item["sources"]:
+        badges.append(f'<span class="badge badge-neutral">{esc(source_label(src))}</span>')
+    ext = ""
+    if item["links"]:
+        first = item["links"][0]
+        ext = f'<a class="card-ext" href="{esc(first["u"])}">{esc(first["t"])}</a>'
+    n = item["count"]
+    return (
+        f'<article class="card finding-card">'
+        f'<a class="card-media" href="{esc(here)}/index.html" tabindex="-1" aria-hidden="true">'
+        f'<img src="{esc(here)}/{esc(item["img"])}" alt="" loading="lazy">'
+        f'<span class="card-count mono">{n:,} object{"s" if n != 1 else ""}</span></a>'
+        f'<div class="card-body">'
+        f'<div class="card-meta">{"".join(badges)}</div>'
+        f'<h2><a href="{esc(here)}/index.html">{esc(item["title"])}</a></h2>'
+        f'{f"<p class=\"card-loc\">{esc(loc)}</p>" if loc else ""}'
+        f'<p class="card-summary">{esc(item["summary"])}</p>'
+        f'<div class="card-foot"><span class="card-date">Updated {esc(item["updated_short"])}</span>{ext}</div>'
+        f'</div></article>'
+    )
+
+
+def _summary_stats(items):
+    """Live summary statistics computed straight from the findings data."""
+    n_findings = len(items)
+    n_objects = sum(x["count"] for x in items)
+    n_skydex_obj = sum(x["skydex_count"] for x in items)
+    n_skydex_find = sum(1 for x in items if x["skydex"])
+    n_orbits = sum(x["orbits"] for x in items)
+    n_orbit_find = sum(1 for x in items if x["orbits"] > 0)
+    sources = []
+    for x in items:
+        for s in x["sources"]:
+            if s not in sources:
+                sources.append(s)
+    stats = [
+        (f"{n_findings:,}", "Findings", f"{len({x['topic'] for x in items})} target types" if items else ""),
+        (f"{n_objects:,}", "Total objects", "with real images and maps"),
+        (f"{n_skydex_obj:,}", "Candidates on Skydex", f"across {n_skydex_find:,} finding{'s' if n_skydex_find != 1 else ''}"),
+        (f"{n_orbits:,}", "Objects with orbits", f"across {n_orbit_find:,} finding{'s' if n_orbit_find != 1 else ''}"),
+    ]
+    if sources:
+        shown = ", ".join(source_label(s) for s in sources[:3])
+        if len(sources) > 3:
+            shown += f" +{len(sources) - 3}"
+        stats.append((f"{len(sources):,}", "Telescopes & sources", shown))
+    parts = []
+    for val, label, sub in stats:
+        parts.append(
+            f'<div class="stat-item"><span class="stat-val">{html.escape(val)}</span>'
+            f'<span class="stat-label">{html.escape(label)}</span>'
+            f'{f"<span class=\"stat-sub\">{html.escape(sub)}</span>" if sub else ""}</div>'
+        )
+    return '<div class="stat-strip" aria-label="Archive summary">' + "".join(parts) + "</div>"
+
+
+def _start_links(repo):
+    """Prominent start-here links; only include optional pages if they exist in repo."""
+    links = [("methods.html", "How we search", "Plain-English guide to every step")]
+    if (repo / "sources" / "index.html").exists():
+        links.append(("sources/index.html", "Telescopes & archives", "Where the public data comes from"))
+    if (repo / "glossary.html").exists():
+        links.append(("glossary.html", "Astronomy glossary", "Terms explained without jargon"))
+    chips = "".join(
+        f'<a class="start-link" href="{html.escape(href)}"><strong>{html.escape(title)}</strong><span>{html.escape(desc)}</span></a>'
+        for href, title, desc in links
+    )
+    return f'<div class="start-here" aria-label="Start here"><span class="start-kicker">Start here</span>{chips}</div>'
+
+
+def landing(repo, *, other_pages=True):
     """The list of every finding that has a folder here. Each folder's own data says what to show, so nothing is listed by hand."""
-    cards = []
-    for f in repo.glob("*/finding.js"):
+    items = []
+    for f in sorted(repo.glob("*/finding.js")):
         d = json.loads(f.read_text().removeprefix("window.FINDING=").replace("<\\/", "</"))
-        text, here = html.escape, f.parent.name
-        picture = d["media"][d["lead"]].get("blink") or "where.webp"
-        more = "".join(f'<a href="{text(x["url"])}">{text(x["text"])}</a>' for x in d.get("links", []))
-        names = [q["name"] for q in d["scene"]["objects"]]
-        n, log = len(names), newest(d["log"])
-        tags = ["bodies" if d["kind"] == "movers" else "stars"]
-        tags += ["skydex"] if any("skydex.org" in x["url"] for x in d.get("links", [])) else []
-        tags += ["orbits"] if any("orbit" in q for q in d["scene"]["objects"]) else []
-        cards.append((log[0]["when"], f'''<article data-tags="{" ".join(tags)}" data-updated="{log[0]["when"]}" data-added="{log[-1]["when"]}" data-count="{n}" data-names="{text("|".join(names))}"><a href="{here}/index.html" tabindex="-1" aria-hidden="true"><img src="{here}/{text(picture)}" alt="" loading="lazy"></a>
-<div><h2><a href="{here}/index.html">{text(d["title"])}</a></h2><p>{text(d["summary"])}</p>
-<p class="new"><b>Updated {day(log[0]["when"])}.</b> {text(log[0]["text"])}</p>
-<div class="links"><span>{n} object{"s" if n > 1 else ""}</span>{more}</div><div class="hits"></div></div></article>'''))
-    # The latest update first, as the page's own menu does.
-    (repo / "index.html").write_text((HERE / "index.html").read_text().replace("<!--NAV-->", page.nav("", "index.html")).replace("CARDS", "\n".join(c[-1] for c in sorted(cards, reverse=True))))
-    methods.write(repo)
-    sources.write(repo)
+        items.append(_finding_record(f.parent, d))
+    # Latest update first, breaking ties by Skydex candidate status, object count, then newest finding.
+    items.sort(key=lambda x: (x["updated"], x["skydex"], x["count"], x["added"], x["id"]), reverse=True)
+    # Before the list, which links to these pages only if they are there.
+    if other_pages:
+        methods.write(repo)
+        sources.write(repo)
+    og_rel = "roman-xmm-lss-unlisted/where.webp"
+    if items:
+        first = items[0]
+        og_rel = f"{first['id']}/where.webp" if (repo / first["id"] / "where.webp").exists() else f"{first['id']}/{first['img']}"
+    data_json = json.dumps(items, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    cards_html = "\n".join(_static_card(x) for x in items)
+    tpl = (HERE / "index.html").read_text()
+    out = (
+        tpl.replace("<!--NAV-->", page.nav("", "index.html"))
+        .replace("<!--OG_IMAGE-->", html.escape(SITE + og_rel))
+        .replace("<!--START_LINKS-->", _start_links(repo))
+        .replace("<!--STATS-->", _summary_stats(items))
+        .replace("<!--CARDS-->", cards_html)
+        .replace("<!--DATA-->", data_json)
+    )
+    (repo / "index.html").write_text(out)
 
 
 def run(spec, out, repo):
