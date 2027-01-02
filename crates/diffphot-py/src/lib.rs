@@ -1,10 +1,11 @@
 //! Thin bindings: the same numpy arrays go to astropy, photutils and numpy, and to these functions.
 use ::diffphot::aperture::{self, Radii, Scratch};
 use ::diffphot::fits::Image;
+use ::diffphot::psf::{self, BackgroundMode, BuildOptions, ForcedOptions, PsfGrid};
 use ::diffphot::wcs::{Tan, Wcs};
 use ::diffphot::{detect, fits, frame, kernel, phase, resample, time};
-use numpy::ndarray::Array2;
-use numpy::{IntoPyArray, PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArray3};
+use numpy::ndarray::{Array2, Array4};
+use numpy::{IntoPyArray, PyArray1, PyArray2, PyArray4, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArray3};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use rayon::prelude::*;
@@ -50,6 +51,134 @@ fn photometry<'py>(
     })?;
     let col = |f: fn(&aperture::Phot) -> f64| p.iter().map(f).collect::<Vec<_>>().into_pyarray(py);
     Ok((col(|p| p.flux), col(|p| p.err), col(|p| p.background), p.iter().map(|p| p.flag).collect::<Vec<_>>().into_pyarray(py)))
+}
+
+/// Crowded-field simultaneous forced ePSF photometry on `(ny, nx)` image with a single oversampled
+/// ePSF kernel `(side, side)` (`side = 2 * half_size * oversample + 1`).
+///
+/// Returns `(flux, err, background, chi2_red, flux_fraction, dx, dy, group_size, flag)`.
+#[pyfunction]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn psf_photometry<'py>(
+    py: Python<'py>,
+    data: In2,
+    sigma: In2,
+    epsf: In2,
+    oversample: usize,
+    x: PyReadonlyArray1<f64>,
+    y: PyReadonlyArray1<f64>,
+    fit_radius: f64,
+    group_radius: f64,
+    bg_mode: &str,
+    bg_inner: f64,
+    bg_outer: f64,
+    fit_centroids: bool,
+    box_half: Option<usize>,
+    threads: usize,
+) -> PyResult<(
+    Vec64<'py>,
+    Vec64<'py>,
+    Vec64<'py>,
+    Vec64<'py>,
+    Vec64<'py>,
+    Vec64<'py>,
+    Vec64<'py>,
+    Bound<'py, PyArray1<i32>>,
+    Bound<'py, PyArray1<i32>>,
+)> {
+    let (ny, nx) = data.as_array().dim();
+    let (sy, sx) = sigma.as_array().dim();
+    let (ey, ex) = epsf.as_array().dim();
+    if (sy, sx) != (ny, nx) {
+        return Err(err("sigma shape must match data shape"));
+    }
+    let Some(two_o) = oversample.checked_mul(2) else {
+        return Err(err("oversample is too large"));
+    };
+    if ey != ex || oversample == 0 || ey < 3 || !(ey - 1).is_multiple_of(two_o) {
+        return Err(err("epsf must be square with side = 2 * half_size * oversample + 1"));
+    }
+    let half_size = (ey - 1) / two_o;
+    let (d, s, ep, xs, ys) = (data.as_slice()?, sigma.as_slice()?, epsf.as_slice()?, x.as_slice()?, y.as_slice()?);
+    if xs.len() != ys.len() {
+        return Err(err("x and y arrays differ in length"));
+    }
+    if !(fit_radius > 0.0 && fit_radius.is_finite()) || !(group_radius >= 0.0 && group_radius.is_finite()) {
+        return Err(err("fit_radius must be positive and group_radius non-negative"));
+    }
+    let background = match bg_mode {
+        "zero" => BackgroundMode::Zero,
+        "joint" => BackgroundMode::JointConstant,
+        "annulus" => {
+            if !(bg_inner > 0.0 && bg_outer > bg_inner && bg_outer.is_finite()) {
+                return Err(err("annulus background requires 0 < bg_inner < bg_outer"));
+            }
+            BackgroundMode::Annulus { inner: bg_inner, outer: bg_outer }
+        }
+        _ => return Err(err("bg_mode must be 'zero', 'joint', or 'annulus'")),
+    };
+    let grid = PsfGrid::from_cells((nx, ny), (1, 1), half_size, oversample, vec![ep.to_vec()], false).map_err(err)?;
+    let positions: Vec<(f64, f64)> = xs.iter().copied().zip(ys.iter().copied()).collect();
+    let mut opt = ForcedOptions::for_fwhm(1.4, background);
+    opt.fit_radius = fit_radius;
+    opt.group_radius = group_radius;
+    opt.fit_centroids = fit_centroids;
+    opt.box_half = box_half;
+
+    let out = py.detach(|| on(threads.max(1), || psf::measure_forced(nx, ny, d, s, &grid, &positions, &opt)))?;
+    let col = |f: fn(&psf::PsfPhot) -> f64| out.iter().map(f).collect::<Vec<_>>().into_pyarray(py);
+    Ok((
+        col(|p| p.flux),
+        col(|p| p.err),
+        col(|p| p.background),
+        col(|p| p.chi2_red),
+        col(|p| p.flux_fraction),
+        col(|p| p.dx),
+        col(|p| p.dy),
+        out.iter().map(|p| p.group_size as i32).collect::<Vec<_>>().into_pyarray(py),
+        out.iter().map(|p| p.flag).collect::<Vec<_>>().into_pyarray(py),
+    ))
+}
+
+/// Build a spatially varying Anderson–King empirical ePSF from one image and catalog positions `(x, y)`.
+/// Returns a float32 array of shape `(gy, gx, side, side)`.
+#[pyfunction]
+#[allow(clippy::too_many_arguments)]
+fn build_epsf<'py>(
+    py: Python<'py>,
+    data: In2,
+    sigma: In2,
+    x: PyReadonlyArray1<f64>,
+    y: PyReadonlyArray1<f64>,
+    fwhm: f64,
+    gx: usize,
+    gy: usize,
+    half_size: usize,
+    oversample: usize,
+    threads: usize,
+) -> PyResult<Bound<'py, PyArray4<f32>>> {
+    let (ny, nx) = data.as_array().dim();
+    let (sy, sx) = sigma.as_array().dim();
+    if (sy, sx) != (ny, nx) {
+        return Err(err("sigma shape must match data shape"));
+    }
+    let (d, s, xs, ys) = (data.as_slice()?, sigma.as_slice()?, x.as_slice()?, y.as_slice()?);
+    if xs.len() != ys.len() {
+        return Err(err("x and y arrays differ in length"));
+    }
+    let catalog: Vec<(f64, f64)> = xs.iter().copied().zip(ys.iter().copied()).collect();
+    let mut opt = BuildOptions::for_detector(nx, ny, fwhm);
+    opt.grid = (gx, gy);
+    opt.half_size = half_size;
+    opt.oversample = oversample;
+
+    let grid = py.detach(|| on(threads.max(1), || PsfGrid::build_single(nx, ny, d, s, &catalog, opt)))?.map_err(err)?;
+    let side = grid.side();
+    let mut flat = Vec::with_capacity(grid.gy * grid.gx * side * side);
+    for c in grid.cells {
+        flat.extend_from_slice(&c);
+    }
+    Ok(Array4::from_shape_vec((grid.gy, grid.gx, side, side), flat).map_err(err)?.into_pyarray(py))
 }
 
 /// A Roman level 2 image with bad pixels as NaN, and its error.
@@ -160,6 +289,8 @@ fn barycentric(mjd_utc: f64, ra: f64, dec: f64) -> f64 {
 fn diffphot(m: &Bound<'_, PyModule>) -> PyResult<()> {
     for f in [
         wrap_pyfunction!(photometry, m)?,
+        wrap_pyfunction!(psf_photometry, m)?,
+        wrap_pyfunction!(build_epsf, m)?,
         wrap_pyfunction!(read_roman, m)?,
         wrap_pyfunction!(pixel_to_sky, m)?,
         wrap_pyfunction!(regrid, m)?,

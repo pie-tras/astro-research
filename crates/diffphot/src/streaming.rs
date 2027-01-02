@@ -21,6 +21,7 @@ use crate::pipeline::{
     fakes_on_grid, flux_schema, group_from_scores, outline, residue, scatter_row, shifted, star_drift_score, star_like,
     temporal, tile_fit, tile_shape, tiles, typical_pointing_meta, write_detections_stream, write_sources_table,
 };
+use crate::psf::{self, BackgroundMode, BuildOptions, ForcedOptions, PsfGrid};
 use crate::wcs::{Distortion, Tan, Wcs};
 use crate::phase;
 use anyhow::{Context, Result, bail, ensure};
@@ -46,6 +47,26 @@ const STAMP7_MEM_LIMIT: usize = 256 * 1024 * 1024;
 const REFIT_MEM_LIMIT: usize = 128 * 1024 * 1024;
 const CUTOUT_EVENT_CHUNK: usize = 512;
 
+/// Photometry mode for catalog star measurements in `build-ref` and `subtract`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PhotMode {
+    /// Circular aperture with sigma-clipped annulus background (default).
+    #[default]
+    Aperture,
+    /// Spatially varying empirical ePSF with crowded-field simultaneous deblending and masked-pixel (`w = 0`) recovery.
+    Psf,
+}
+
+impl PhotMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PhotMode::Aperture => "aperture",
+            PhotMode::Psf => "psf",
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct BuildRefConfig {
     pub inputs: Vec<PathBuf>,
@@ -58,6 +79,7 @@ pub struct BuildRefConfig {
     pub star_threshold: f64,
     /// Optional explicit cap on reference stars (`None` = unbounded).
     pub max_stars: Option<usize>,
+    pub phot_mode: PhotMode,
     pub inject: Vec<Fake>,
 }
 
@@ -78,6 +100,7 @@ pub struct SubtractConfig {
     pub save_frames: bool,
     /// Half-width in pixels of event cutouts (`20` produces `41 x 41` stamps).
     pub cutout_half: usize,
+    pub phot_mode: PhotMode,
     pub inject: Vec<Fake>,
 }
 
@@ -141,6 +164,10 @@ pub struct RefModelMeta {
     pub stars_dropped: usize,
     #[serde(default)]
     pub ref_names: Vec<String>,
+    #[serde(default)]
+    pub phot_mode: PhotMode,
+    #[serde(default)]
+    pub has_epsf: bool,
 }
 
 impl RefModelMeta {
@@ -471,27 +498,52 @@ pub fn build_ref(c: &BuildRefConfig) -> Result<RefModelMeta> {
     let flat32: Vec<f32> = reference.data.par_iter().zip(&sky32).map(|(d, b)| d - b).collect();
     drop(sky32);
     found.retain(|d| star_like(&flat32, nx, ny, d));
-    drop(flat32);
     let stars_detected = found.len();
     if let Some(cap) = c.max_stars {
         found.truncate(cap);
     }
-    let mut stars: Vec<Star> = found
-        .par_iter()
-        .map_init(aperture::Scratch::default, |w, d| {
-            let p = aperture::measure(nx, ny, |i| reference.data[i], |i| ref_sigma[i], d.x, d.y, radii, w);
-            let (ra, dec) = wcs.to_world(d.x, d.y);
-            Star { d: *d, ra, dec, flux: p.flux, err: p.err }
-        })
-        .filter(|s| s.flux > 0.0)
-        .collect();
+
+    // Build and persist a spatially varying empirical ePSF so any `subtract` run can use `--phot psf`.
+    let cat_xy: Vec<(f64, f64)> = found.iter().map(|d| (d.x, d.y)).collect();
+    let epsf = PsfGrid::build_single(nx, ny, &flat32, &ref_sigma, &cat_xy, BuildOptions::for_detector(nx, ny, fwhm))?;
+    epsf.save(&c.out)?;
+    eprintln!(
+        "build-ref: ePSF {}x{} grid (half={} O={}, cell_stars={:?})",
+        epsf.gx, epsf.gy, epsf.half_size, epsf.oversample, epsf.cell_stars
+    );
+
+    let mut stars: Vec<Star> = match c.phot_mode {
+        PhotMode::Aperture => found
+            .par_iter()
+            .map_init(aperture::Scratch::default, |w, d| {
+                let p = aperture::measure(nx, ny, |i| reference.data[i], |i| ref_sigma[i], d.x, d.y, radii, w);
+                let (ra, dec) = wcs.to_world(d.x, d.y);
+                Star { d: *d, ra, dec, flux: p.flux, err: p.err }
+            })
+            .filter(|s| s.flux > 0.0)
+            .collect(),
+        PhotMode::Psf => {
+            let psf_opt = ForcedOptions::for_fwhm(fwhm, BackgroundMode::JointConstant);
+            let measured = psf::measure_forced(nx, ny, &flat32, &ref_sigma, &epsf, &cat_xy, &psf_opt);
+            found
+                .iter()
+                .zip(measured)
+                .filter(|&(_, p)| p.flag == 0 && p.flux > 0.0 && p.flux.is_finite())
+                .map(|(d, p)| {
+                    let (ra, dec) = wcs.to_world(d.x, d.y);
+                    Star { d: *d, ra, dec, flux: p.flux, err: p.err }
+                })
+                .collect()
+        }
+    };
+    drop(flat32);
     stars.sort_by(|a, b| b.flux.total_cmp(&a.flux));
     let ids: Vec<i64> = stars.iter().map(|s| output::position_id(s.ra, s.dec)).collect();
     let mut seen = std::collections::HashSet::new();
     let keep: Vec<usize> = (0..stars.len()).filter(|&i| seen.insert(ids[i])).collect();
     let stars_measured = keep.len();
     let stars_dropped = stars_detected.saturating_sub(stars_measured);
-    eprintln!("build-ref: {stars_detected} stars detected, {stars_measured} kept ({stars_dropped} dropped)");
+    eprintln!("build-ref: {stars_detected} stars detected, {stars_measured} kept ({stars_dropped} dropped, phot={})", c.phot_mode.as_str());
 
     let pixel_scale = wcs.pixel_scale_arcsec(nx as f64 / 2.0, ny as f64 / 2.0);
     let pq_meta = [
@@ -500,6 +552,7 @@ pub fn build_ref(c: &BuildRefConfig) -> Result<RefModelMeta> {
         ("instrument", first.instrument.clone()),
         ("filter", first.filter.clone()),
         ("flux_unit", "uJy".to_string()),
+        ("phot_mode", c.phot_mode.as_str().to_string()),
         ("pixel_scale_arcsec", format!("{pixel_scale:.6}")),
         ("stars_detected", stars_detected.to_string()),
         ("stars_measured", stars_measured.to_string()),
@@ -535,6 +588,8 @@ pub fn build_ref(c: &BuildRefConfig) -> Result<RefModelMeta> {
         stars_measured,
         stars_dropped,
         ref_names: chosen_inputs.iter().map(|&idx| metas[idx].name.clone()).collect(),
+        phot_mode: c.phot_mode,
+        has_epsf: true,
     };
     let json = serde_json::to_string_pretty(&model)?;
     std::fs::write(c.out.join("model.json"), json)?;
@@ -1251,6 +1306,35 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
         std::fs::create_dir_all(c.out.join("frames"))?;
     }
 
+    if c.phot_mode != model.phot_mode {
+        eprintln!(
+            "subtract: note --phot {} differs from build-ref --phot {}; reference and difference fluxes may have a slight aperture-correction/blending mismatch",
+            c.phot_mode.as_str(),
+            model.phot_mode.as_str()
+        );
+    }
+    let epsf: Option<PsfGrid> = match c.phot_mode {
+        PhotMode::Aperture => None,
+        PhotMode::Psf => {
+            let grid = if c.ref_model.join("epsf.json").exists() {
+                let loaded = PsfGrid::load(&c.ref_model)?;
+                ensure!(
+                    loaded.nx == nx && loaded.ny == ny,
+                    "epsf.json dimensions ({}x{}) do not match reference ({nx}x{ny})",
+                    loaded.nx,
+                    loaded.ny
+                );
+                loaded
+            } else {
+                eprintln!("subtract: no epsf.json in {}, falling back to analytic Gaussian ePSF (fwhm={:.2})", c.ref_model.display(), model.fwhm);
+                let half = ((3.5 * model.fwhm).ceil() as usize).clamp(4, 9);
+                PsfGrid::gaussian(nx, ny, model.fwhm, half, 4)?
+            };
+            Some(grid)
+        }
+    };
+    let psf_opt = ForcedOptions::for_fwhm(model.fwhm, BackgroundMode::Annulus { inner: radii.inner, outer: radii.outer });
+
     let work_base = c.work.as_deref().unwrap_or(&c.out);
     let mut flux_store = FluxStore::create(stars.len(), m, work_base, FLUX_SHARD_TARGET_BYTES)?;
     let batch_size = c.batch_size.unwrap_or_else(|| rayon::current_num_threads().clamp(4, 16)).max(1);
@@ -1302,18 +1386,28 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
                     .collect();
 
                 let noise_mult = noise.max(1.0);
-                let mut phots: Vec<Phot> = stars
-                    .par_iter()
-                    .with_min_len(256)
-                    .map_init(aperture::Scratch::default, |w, s| {
-                        let mut q = {
+                let mut phots: Vec<Phot> = if let Some(ref psf_grid) = epsf {
+                    let pos: Vec<(f64, f64)> = stars.iter().map(|s| offset.place(s.d.x, s.d.y)).collect();
+                    psf::measure_forced(nx, ny, &diff, &sigma, psf_grid, &pos, &psf_opt)
+                        .into_iter()
+                        .map(|p| {
+                            let mut q = p.into_phot();
+                            q.err *= noise_mult;
+                            q
+                        })
+                        .collect()
+                } else {
+                    stars
+                        .par_iter()
+                        .with_min_len(256)
+                        .map_init(aperture::Scratch::default, |w, s| {
                             let (x, y) = offset.place(s.d.x, s.d.y);
-                            aperture::measure(nx, ny, |i| diff[i], |i| sigma[i], x, y, radii, w)
-                        };
-                        q.err *= noise_mult;
-                        q
-                    })
-                    .collect();
+                            let mut q = aperture::measure(nx, ny, |i| diff[i], |i| sigma[i], x, y, radii, w);
+                            q.err *= noise_mult;
+                            q
+                        })
+                        .collect()
+                };
 
                 let mut ratios: Vec<f64> = (0..bright)
                     .filter(|&i| phots[i].flag == 0)
@@ -1412,6 +1506,7 @@ pub fn subtract(c: &SubtractConfig) -> Result<()> {
         ("instrument", model.instrument.clone()),
         ("filter", model.filter.clone()),
         ("flux_unit", "uJy".to_string()),
+        ("phot_mode", c.phot_mode.as_str().to_string()),
         ("pixel_scale_arcsec", format!("{pixel_scale:.6}")),
         ("stars_detected", model.stars_detected.to_string()),
         ("stars_measured", model.stars_measured.to_string()),
@@ -2243,6 +2338,7 @@ mod tests {
             radii: None,
             star_threshold: 25.0,
             max_stars: None,
+            phot_mode: PhotMode::Aperture,
             inject: vec![fake],
         })
         .unwrap();
@@ -2264,6 +2360,7 @@ mod tests {
             max_events: None,
             save_frames: false,
             cutout_half: 20,
+            phot_mode: PhotMode::Aperture,
             inject: vec![fake],
         })
         .unwrap();
@@ -2413,6 +2510,7 @@ mod tests {
             radii: None,
             star_threshold: 25.0,
             max_stars: None,
+            phot_mode: PhotMode::Aperture,
             inject: Vec::new(),
         })
         .unwrap();
@@ -2431,6 +2529,7 @@ mod tests {
             max_events: None,
             save_frames: false,
             cutout_half: 20,
+            phot_mode: PhotMode::Aperture,
             inject: Vec::new(),
         })
         .unwrap();
@@ -2544,6 +2643,7 @@ mod tests {
             radii: None,
             star_threshold: 25.0,
             max_stars: None,
+            phot_mode: PhotMode::Aperture,
             inject: Vec::new(),
         })
         .unwrap();
@@ -2563,6 +2663,7 @@ mod tests {
             max_events: Some(500),
             save_frames: true,
             cutout_half: 20,
+            phot_mode: PhotMode::Aperture,
             inject: Vec::new(),
         })
         .unwrap();
@@ -2698,6 +2799,7 @@ mod tests {
             radii: None,
             star_threshold: 25.0,
             max_stars: None,
+            phot_mode: PhotMode::Aperture,
             inject: Vec::new(),
         })
         .unwrap();
@@ -2719,6 +2821,7 @@ mod tests {
                 max_events: Some(500),
                 save_frames: false,
                 cutout_half: 20,
+                phot_mode: PhotMode::Aperture,
                 inject: Vec::new(),
             })
             .expect_err("subtract must refuse --out equal to --ref-model");
@@ -2797,6 +2900,7 @@ mod tests {
             radii: None,
             star_threshold: 25.0,
             max_stars: None,
+            phot_mode: PhotMode::Aperture,
             inject: fakes.clone(),
         })
         .unwrap();
@@ -2815,6 +2919,7 @@ mod tests {
             max_events: Some(1),
             save_frames: false,
             cutout_half: 20,
+            phot_mode: PhotMode::Aperture,
             inject: fakes,
         })
         .unwrap();
@@ -2834,5 +2939,175 @@ mod tests {
         }
         assert_eq!(n_mov, 1, "moving object must not be dropped by max_events");
         assert_eq!(n_stat, 1, "expected max_events=1 to cap the 2 stationary transients to 1");
+    }
+
+    #[test]
+    fn streaming_psf_mode_recovers_crowded_masked_bulge_transient() {
+        let tmp = TempDir::create(&std::env::temp_dir(), "diffphot-psf-stream").unwrap();
+        let (nx, ny, n) = (256, 256, 24);
+        let asdf_dir = tmp.path().join("asdf");
+        std::fs::create_dir_all(&asdf_dir).unwrap();
+        let fwhm = frame::roman_fwhm("F146");
+        let k = 2.3548200450309493 / (fwhm * std::f64::consts::SQRT_2);
+        let share = |p: usize, c: f64| 0.5 * (libm::erf((p as f64 + 0.5 - c) * k) - libm::erf((p as f64 - 0.5 - c) * k));
+
+        // Isolated field stars, enough of them to measure where each image points, + 1 crowded pair separated by 2.4 px (overlapping inside r_ap = 2.5 px).
+        let mut stars = vec![
+            (60.2, 62.4, 240.0), // crowded member A (brightens by +50% in epochs 10..15)
+            (62.6, 62.8, 220.0), // crowded member B (constant neighbor 2.43 px away)
+        ];
+        let mut seed = 0x55aa_1234_9876_fedcu64;
+        let mut next_u = || {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((seed >> 11) as f64 / (1u64 << 53) as f64).max(1e-12)
+        };
+        for (gx, gy) in (0..12).flat_map(|i| (0..12).map(move |j| (22.0 + 19.0 * i as f64, 22.0 + 19.0 * j as f64))) {
+            if (gx - 61.4).hypot(gy - 62.6) > 15.0 {
+                stars.push((gx + 4.0 * next_u(), gy + 4.0 * next_u(), 200.0 + 150.0 * next_u()));
+            }
+        }
+        let mut inputs = Vec::with_capacity(n);
+        for e in 0..n {
+            let sx = (((e as f64 * 0.6180339887).fract() - 0.5) * 2.0).clamp(-0.95, 0.95);
+            let sy = (((e as f64 * 0.7548776662).fract() - 0.5) * 2.0).clamp(-0.95, 0.95);
+            let mut data = vec![10.0f32; nx * ny];
+            let mut dq = vec![0u32; nx * ny];
+            let err = vec![0.10f32; nx * ny];
+            let mut add_psf = |cx: f64, cy: f64, flux: f64| {
+                let x0 = (cx.floor() as isize - 6).max(0) as usize;
+                let x1 = (cx.ceil() as isize + 7).min(nx as isize) as usize;
+                let y0 = (cy.floor() as isize - 6).max(0) as usize;
+                let y1 = (cy.ceil() as isize + 7).min(ny as isize) as usize;
+                for j in y0..y1 {
+                    let sy_w = share(j, cy);
+                    for i in x0..x1 {
+                        data[j * nx + i] += (flux * share(i, cx) * sy_w) as f32;
+                    }
+                }
+            };
+            for (idx, &(x, y, flux)) in stars.iter().enumerate() {
+                let extra = if idx == 0 && (10..15).contains(&e) { 120.0 } else { 0.0 };
+                add_psf(x + sx, y + sy, flux + extra);
+            }
+            for p in 0..(nx * ny) {
+                let g = (-2.0 * next_u().ln()).sqrt() * (std::f64::consts::TAU * next_u()).cos();
+                data[p] += (0.08 * g) as f32;
+                // 1.5% random Roman DQ bad pixels per exposure.
+                if next_u() < 0.015 {
+                    dq[p] = 1;
+                }
+            }
+            let path = asdf_dir.join(format!("bulge_{e:04}.asdf"));
+            write_synthetic_roman_asdf(&path, nx, ny, &data, &dq, &err, 60000.0 + e as f64 * 0.02, sx, sy);
+            inputs.push(path);
+        }
+
+        let ref_dir = tmp.path().join("ref_psf");
+        let meta = build_ref(&BuildRefConfig {
+            inputs: inputs.clone(),
+            out: ref_dir.clone(),
+            work: None,
+            max_ref_images: 0,
+            degree: Some(2),
+            radii: None,
+            star_threshold: 25.0,
+            max_stars: None,
+            phot_mode: PhotMode::Psf,
+            inject: Vec::new(),
+        })
+        .unwrap();
+        assert!(meta.has_epsf && meta.phot_mode == PhotMode::Psf);
+        assert!(ref_dir.join("epsf.json").exists() && ref_dir.join("epsf.f32").exists());
+        assert_eq!(meta.stars_measured, stars.len(), "all stars including the crowded pair must be measured");
+
+        let psf_out = tmp.path().join("sub_psf");
+        subtract(&SubtractConfig {
+            dataset: "BulgePsf".into(),
+            inputs: inputs.clone(),
+            ref_model: ref_dir.clone(),
+            out: psf_out.clone(),
+            work: None,
+            batch_size: Some(4),
+            threshold: 5.5,
+            min_detections: 3,
+            rate: None,
+            max_events: Some(500),
+            save_frames: false,
+            cutout_half: 20,
+            phot_mode: PhotMode::Psf,
+            inject: Vec::new(),
+        })
+        .unwrap();
+
+        let ap_out = tmp.path().join("sub_ap");
+        subtract(&SubtractConfig {
+            dataset: "BulgeAp".into(),
+            inputs,
+            ref_model: ref_dir,
+            out: ap_out.clone(),
+            work: None,
+            batch_size: Some(4),
+            threshold: 5.5,
+            min_detections: 3,
+            rate: None,
+            max_events: Some(500),
+            save_frames: false,
+            cutout_half: 20,
+            phot_mode: PhotMode::Aperture,
+            inject: Vec::new(),
+        })
+        .unwrap();
+
+        // Read `sources.parquet` and `flux.parquet` to compare dropout rate and crowded-pair deblending.
+        type FluxMap = std::collections::HashMap<i64, Vec<(i32, f64, i32)>>;
+        let read_flux = |dir: &Path| -> (usize, usize, FluxMap) {
+            let fr = ParquetRecordBatchReaderBuilder::try_new(File::open(dir.join("flux.parquet")).unwrap()).unwrap().build().unwrap();
+            let (mut total, mut dropped) = (0usize, 0usize);
+            let mut by_star: FluxMap = std::collections::HashMap::new();
+            for b in fr {
+                let b = b.unwrap();
+                let sids = b.column_by_name("source_id").unwrap().as_primitive::<Int64Type>().values();
+                let ep = b.column_by_name("epoch").unwrap().as_primitive::<Int32Type>().values();
+                let fl = b.column_by_name("g_flux").unwrap().as_primitive::<Float64Type>().values();
+                let fg = b.column_by_name("flag").unwrap().as_primitive::<Int32Type>().values();
+                for i in 0..b.num_rows() {
+                    total += 1;
+                    if fg[i] != 0 || !fl[i].is_finite() {
+                        dropped += 1;
+                    }
+                    by_star.entry(sids[i]).or_default().push((ep[i], fl[i], fg[i]));
+                }
+            }
+            (total, dropped, by_star)
+        };
+
+        let (psf_tot, psf_drop, psf_curves) = read_flux(&psf_out);
+        let (ap_tot, ap_drop, _ap_curves) = read_flux(&ap_out);
+        assert_eq!(psf_tot, stars.len() * n);
+        assert_eq!(ap_tot, stars.len() * n);
+        assert!(ap_drop * 100 >= ap_tot * 15, "aperture should suffer >=15% masked dropout, got {ap_drop}/{ap_tot}");
+        assert!(psf_drop * 100 <= psf_tot * 2, "psf mode dropout must be <= 2%, got {psf_drop}/{psf_tot}");
+
+        // The crowded pair in sources.parquet: the only two stars near the middle, A on the left. Positions are on the
+        // grid of the reference image, up to a pixel from those above.
+        let sr = ParquetRecordBatchReaderBuilder::try_new(File::open(psf_out.join("sources.parquet")).unwrap()).unwrap().build().unwrap();
+        let mut pair: Vec<(f64, i64)> = Vec::new();
+        for b in sr {
+            let b = b.unwrap();
+            let sids = b.column_by_name("source_id").unwrap().as_primitive::<Int64Type>().values();
+            let xs = b.column_by_name("x").unwrap().as_primitive::<Float64Type>().values();
+            let ys = b.column_by_name("y").unwrap().as_primitive::<Float64Type>().values();
+            pair.extend((0..b.num_rows()).filter(|&i| (xs[i] - 61.4).hypot(ys[i] - 62.6) < 4.0).map(|i| (xs[i], sids[i])));
+        }
+        pair.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(pair.len(), 2, "the crowded pair must be two stars");
+        let (id_a, id_b) = (pair[0].1, pair[1].1);
+        let burst_a: Vec<f64> = psf_curves[&id_a].iter().filter(|&&(e, f, g)| (10..15).contains(&e) && g == 0 && f.is_finite()).map(|x| x.1).collect();
+        let burst_b: Vec<f64> = psf_curves[&id_b].iter().filter(|&&(e, f, g)| (10..15).contains(&e) && g == 0 && f.is_finite()).map(|x| x.1).collect();
+        assert!(burst_a.len() >= 4 && burst_b.len() >= 4, "crowded pair epochs lost: a={} b={}", burst_a.len(), burst_b.len());
+        let mean_a = burst_a.iter().sum::<f64>() / burst_a.len() as f64;
+        let mean_b = burst_b.iter().sum::<f64>() / burst_b.len() as f64;
+        assert!((mean_a - 1.50).abs() < 0.08, "deblended crowded star A burst should be ~1.50, got {mean_a:.3}");
+        assert!((mean_b - 1.00).abs() < 0.05, "deblended neighbor B must stay flat (~1.00), got {mean_b:.3}");
     }
 }

@@ -38,7 +38,7 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
 
 ## P2.2 — Joined Seasons, Multi-SCA & Crowded-Field Roman Photometry
 
-> **Status (1 Jan 2027):** Commissioning data showed **intra-visit smooth roll drift** (`0.233°` / `8–11 px` over 6.9 h on Nov 17), causing `diffphot build-ref` to reject `107/108` exposures. A working Python degree-5 GWCS forced-aperture scanner (`python/roman_wfi06_wfi08/scan_nov17_direct.py`, `< 0.0034 px`) bridges rolling visits today; Rust crowded-field ePSF, ZOGY, and 18-SCA orchestration remain open.
+> **Status (1 Jan 2027):** Commissioning data showed **intra-visit smooth roll drift** (`0.233°` / `8–11 px` over 6.9 h on Nov 17), causing `diffphot build-ref` to reject `107/108` exposures. A working Python degree-5 GWCS forced-aperture scanner (`python/roman_wfi06_wfi08/scan_nov17_direct.py`, `< 0.0034 px`) bridges rolling visits today. **Spatially varying Anderson–King empirical ePSF construction and crowded-field simultaneous forced ePSF photometry** (`crates/diffphot/src/psf.rs`, `--phot psf` in `build-ref`/`subtract`, Level-1 `photutils.psf` parity in `diffphot_validate.py`) are now implemented. Roll-tolerant local patches, ZOGY proper image subtraction, and 18-SCA orchestration remain open.
 
 ### Problem Being Solved
 - `roman_stack` rejects any frame with `spread > 0.1 px` (`pipeline.rs:201`)—just ~10 arcsec of roll. The bulge survey keeps one orientation within a season and turns by 180 deg between spring and autumn, so this blocks joining seasons, not a season. Real frames of one season must still be checked for small roll errors.
@@ -51,21 +51,21 @@ Today `diffphot` writes `842 GB` of `f16` scratch per SCA per 8,400-image season
    - Apply the spatially varying Pixel Area Map (computed from the WCS) and sky-background subtraction (zodiacal light drifts substantially across a 72-day season) *before* reference construction.
 2. **Subtraction across orientations (only for joining seasons and for other programs):**
    - **Mode 1 — Roll-angle-binned dither-phase references (fast, zero-resampling):** Use one reference per orientation, so one per season for the bulge survey (for programs that do roll: short ~1–3 day blocks where intra-bin rotation across the SCA is `< 0.05 px`, or fit local 512x512 patches where roll shear across a patch is 8x smaller than across the full 4088x4088 SCA!). Over a 512x512 patch, `0.05 px` allows ~8x larger roll tolerance, dramatically extending single-reference validity while keeping unresampled undersampled PSF fidelity.
-   - **Mode 2 — Forward ePSF / ZOGY proper image subtraction (roll-invariant, cross-season):** Implement:
-     - Empirical undersampled PSF (**ePSF**, Anderson & King 2000) construction directly from isolated bright stars in dithered L2 exposures (spatially varying across the SCA on a 3x3 or 5x5 grid, evaluated at arbitrary sub-pixel `(dx, dy)` and detector roll angle).
-     - **ZOGY proper image subtraction** (Zackay, Ofek & Gal-Yam 2016) for ground-based (ZTF/Rubin) and well-sampled/resampled cross-season coadds: produces uncorrelated white-noise difference images and exact propagated variance maps without Bramich kernel deconvolution ringing.
-3. **Crowded-field forced ePSF photometry:**
-   - Alongside circular aperture photometry, add simultaneous **forced ePSF fitting** (`aperture` + `psf` modes) at fixed catalog sky coordinates (propagated per exposure via the registered gWCS):
-     - Masked / cosmic-ray / bad pixels simply receive inverse-variance weight `w = 0`, cleanly recovering flux from the remaining good PSF pixels and eliminating the ~20% measurement dropout.
-     - Group overlapping bulge stars (within `~3 * FWHM`) into connected clusters and solve simultaneous linear least squares for all neighbor fluxes + local sky, deblending crowded Galactic Bulge fields and measuring true unblended `ref_flux` and `diff_flux`.
-     - Measure per-epoch **flux-weighted / PSF-fit `(x, y)` centroid shifts** (essential for transit background-EB vetting and astrometric microlensing).
+   - **Mode 2 — Forward ePSF / ZOGY proper image subtraction (roll-invariant, cross-season):**
+     - **Done (`crates/diffphot/src/psf.rs`):** Empirical undersampled PSF (**ePSF**, Anderson & King 2000) built from isolated bright stars on a spatially varying `gx x gy` bilinear grid with 4x oversampled C1 Catmull-Rom evaluation and exact analytical derivatives, persisted alongside `build-ref` (`epsf.json` + `epsf.f32`).
+     - **Open:** **ZOGY proper image subtraction** (Zackay, Ofek & Gal-Yam 2016) for ground-based (ZTF/Rubin) and well-sampled/resampled cross-season coadds producing uncorrelated white-noise difference images and exact propagated variance maps without Bramich kernel deconvolution ringing.
+3. **Crowded-field forced ePSF photometry — Implemented (`crates/diffphot/src/psf.rs`, `--phot psf` in `streaming.rs`):**
+   - Alongside circular aperture photometry, added simultaneous **forced ePSF fitting** (`PhotMode::{Aperture, Psf}`, `--phot psf` in `diffphot build-ref` and `diffphot subtract`) at fixed catalog coordinates:
+     - Masked / cosmic-ray / bad pixels receive inverse-variance weight `w = 0`, recovering unbiased flux and exact covariance-inflated uncertainties whenever `>= 35%` of the PSF flux lands on valid pixels (`< 2%` masked-epoch dropout vs `~20%` for circular apertures).
+     - Overlapping bulge stars (within `group_radius`, default `~3.5 * FWHM`) are grouped into connected clusters (splitting percolating clusters via overlapping spatial bisection) and solved by simultaneous inverse-variance linear least squares for all neighbor fluxes (plus optional joint sky pedestal or cluster annulus background).
+     - Computes optional deblended PSF-fit `(dx, dy)` centroid shifts and Fisher uncertainties via damped Gauss-Newton refinement using exact Catmull-Rom derivatives.
 4. **18-SCA focal plane & multi-filter orchestration:**
    - Replace single-detector `diffphot run` assumptions with a field/visit manifest covering `WFI01`–`WFI18` and all filters (`F146`, `F087`, `F213`, `F062`), automatically aligning cross-filter detections onto a shared sky catalog (eliminating the manual filter alignment noted in PR #12).
    - Integrate dipole residual rejection (currently standalone `python/diffphot_residuals.py`) directly into `diffphot`'s Rust vetting pass with measured completeness curves on realistic ePSF + Poisson-noise synthetic injections (replacing noiseless Gaussian `inject()`).
 
 **Acceptance criteria (`P2.2`):**
-- Forced ePSF photometry validated at Level 1 against `photutils.psf` on synthetic undersampled Roman ePSFs and Level 2 crowded-bulge injection-recovery (target: `< 2%` masked-epoch dropout vs current ~20%, and unbiased flux recovery down to SNR 5 in 0.5 star/arcsec^2 crowding).
-- Multi-roll synthetic Roman series (0 to 30 deg rotation) subtracts cleanly with scatter within 1.1x photon+read noise.
+- **Done:** Forced ePSF photometry validated at Level 1 against `photutils.psf.PSFPhotometry` (`python/diffphot_validate.py --synthetic`) and Level 2 crowded-bulge + masked-pixel synthetic injections (`crates/diffphot/src/psf.rs`, `streaming.rs`: `<= 2%` dropout vs `>= 15%` aperture, unbiased deblended flux with unit-pull error calibration down to SNR 5). On 35 real bulge images dropout fell from 13.5% to 0.4% ([results](../roman-bulge.md#fitting-the-shape-of-the-stars)).
+- **Open:** Multi-roll synthetic Roman series (0 to 30 deg rotation) subtracts cleanly with scatter within 1.1x photon+read noise.
 
 ---
 

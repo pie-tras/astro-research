@@ -64,6 +64,37 @@ star repeats hundreds of times, which the search already rejects as `neither`. S
 `diffphot` itself saved 906 and 1,045 events. In 86% and 71% of them the images of one visit agree and the visits differ,
 as for a real change. Since each visit also has its own pointing, that is an upper limit for the real ones.
 
+## Fitting the shape of the stars
+
+`--phot psf` in `build-ref` and `subtract` fits the measured shape of a star to each star and its neighbors together. On the same 35
+images of `wfi05`, for the 377,000 stars that both methods measure:
+
+| | Circle | Shape of the star |
+| --- | --- | --- |
+| Measurements lost to bad pixels, all stars of each method | 13.5% | 0.4% |
+| Scatter, magnitude 19 to 20 | 0.90% | 0.87% |
+| Scatter, magnitude 21 to 22 | 1.6% | 1.35% |
+| Scatter, magnitude 22 to 23 | 3.2% | 2.2% |
+| Time for `subtract` | 31 s | 95 s |
+
+Each column sorts stars by its own brightness, and a fitted star is fainter when its neighbors' light is taken off, so the
+rows do not hold quite the same stars. For stars with a neighbor within 2 pixels the scatter is 1.5 times larger, the price of separating them.
+
+About 5,400 real stars were made 50% brighter for 10 images. What wrongly showed up on the nearest neighbor, as a
+share of the added light (median):
+
+| Distance to the neighbor | Circle | Shape of the star |
+| --- | --- | --- |
+| 1 to 2 pixels | 77% | -9% |
+| 2 to 3 pixels | 38% | -8% |
+| 3 to 4 pixels | 8% | -5% |
+
+The artificial light is a plain Gaussian, sharper than Roman's stars. So the fit gives 19 to 26% too much of it, and takes some from the
+neighbors. Real events have the shape of the stars, but how well the fit does on them is not measured here.
+
+The shape must come from good stars. At first it was built mostly from false detections beside saturated stars, and its peak came out
+between 0.04 and 0.13 instead of about 0.25.
+
 ## What a season costs
 
 Measured on 4 cores, and scaled by the number of images to the

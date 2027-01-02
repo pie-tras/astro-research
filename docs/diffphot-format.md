@@ -30,7 +30,8 @@ to the run directory.
   image, for the centre of the field. `mjd_utc` is the plain mid-exposure time.
 * Every Parquet file has `format_version`, `dataset`, `instrument`, `filter`, `flux_unit` and `pixel_scale_arcsec` in its
   key-value metadata.
-* Fluxes are the sum over the aperture minus the annulus background. `flux_unit` is `uJy`.
+* Fluxes are the sum over the aperture minus the annulus background. `flux_unit` is `uJy`. With `--phot psf`, those in
+  `sources.parquet` and `flux.parquet` are fitted with the shape of a star instead, and the metadata has `phot_mode` = `psf`.
 
 ## images.parquet
 

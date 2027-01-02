@@ -12,7 +12,7 @@
 use crate::frame::RomanMeta;
 use crate::output::{self, TableWriter, f64s, i32s, i64s};
 use crate::pipeline::flux_schema;
-use crate::streaming::{self, BuildRefConfig, RefModelMeta, SubtractConfig};
+use crate::streaming::{self, BuildRefConfig, PhotMode, RefModelMeta, SubtractConfig};
 use crate::{fetch, wcs};
 use anyhow::{Context, Result, ensure};
 use arrow::array::{Array, ArrayRef, AsArray, UInt32Array};
@@ -202,6 +202,7 @@ pub fn follow(c: &FollowConfig) -> Result<usize> {
             radii: None,
             star_threshold: 30.0,
             max_stars: None,
+            phot_mode: PhotMode::Aperture,
             inject: Vec::new(),
         })?;
         std::fs::rename(&part, c.out.join("reference"))?;
@@ -241,6 +242,7 @@ pub fn follow(c: &FollowConfig) -> Result<usize> {
             max_events: Some(c.max_events),
             save_frames: false,
             cutout_half: 20,
+            phot_mode: PhotMode::Aperture,
             inject: Vec::new(),
         })?;
         // These are the same for every batch, and over a season their copies would take more room than the light curves.
