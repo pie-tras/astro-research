@@ -435,6 +435,11 @@ body {
   color: var(--muted);
 }
 
+.search-field input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .search-clear {
   position: absolute;
   right: 2px;
@@ -661,19 +666,19 @@ body {
   margin-bottom: 10px;
 }
 
-.finding-card h2 {
+.finding-card h3 {
   font-size: 20px;
   line-height: 1.24;
   margin: 0 0 6px;
   text-wrap: balance;
 }
 
-.finding-card h2 a {
+.finding-card h3 a {
   color: var(--ink);
   text-decoration: none;
 }
 
-.finding-card h2 a:hover {
+.finding-card h3 a:hover {
   color: var(--find);
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -981,9 +986,9 @@ body {
   <div id="sky-stage" class="sky-stage">
     <canvas id="sky-canvas" aria-hidden="true"></canvas>
     <div id="sky-hits" class="sky-hits" role="group" aria-label="Findings plotted on the all-sky map"></div>
-    <div id="sky-tip" class="sky-tip" role="tooltip" hidden></div>
+    <div id="sky-tip" class="sky-tip" aria-hidden="true" hidden></div>
   </div>
-  <div id="sky-drawer" class="sky-drawer" hidden aria-live="polite"></div>
+  <div id="sky-drawer" class="sky-drawer" hidden></div>
   <div id="sky-legend" class="sky-legend" aria-label="Sky map legend"></div>
 </section>
 
@@ -1336,7 +1341,8 @@ function renderHitLinks(hits, href) {
     box.append(a);
   }
   if (hits.length > shown.length) {
-    const more = makeEl('a', 'hit-more', `+${fmtNum(hits.length - shown.length)} more matching objects`);
+    const rem = hits.length - shown.length;
+    const more = makeEl('a', 'hit-more', `+${fmtNum(rem)} more matching object${rem === 1 ? '' : 's'}`);
     more.href = href;
     box.append(more);
   }
@@ -1379,11 +1385,11 @@ function renderCard(f, hits) {
   for (const s of f.used.map(sourceLabel)) meta.append(makeBadge(s, 'neutral'));
   body.append(meta);
 
-  const h2 = document.createElement('h2');
+  const h3 = document.createElement('h3');
   const a = makeEl('a', '', f.title);
   a.href = href;
-  h2.append(a);
-  body.append(h2);
+  h3.append(a);
+  body.append(h3);
 
   if (f._loc) body.append(makeEl('p', 'card-loc', f._loc));
   body.append(makeEl('p', 'card-summary', f.summary));
@@ -1486,7 +1492,6 @@ function renderTable(slice, hitMap) {
 // =========================================================================
 const RAD = Math.PI / 180;
 const DEG = 180 / Math.PI;
-const SQRT2 = Math.SQRT2;
 const A_NGP = 192.85948 * RAD;
 const D_NGP = 27.12825 * RAD;
 const L_NCP = 122.93192 * RAD;
@@ -1517,7 +1522,7 @@ function mollweideNorm(raDeg, decDeg) {
   const target = Math.PI * Math.sin(phi);
   let theta = phi;
   if (Math.abs(phi) < Math.PI / 2 - 1e-6) {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 14; i++) {
       const denom = 2 + 2 * Math.cos(2 * theta);
       if (Math.abs(denom) < 1e-10) break;
       const step = (2 * theta + Math.sin(2 * theta) - target) / denom;
@@ -1696,7 +1701,7 @@ function buildSkyBackground() {
   ctx.restore();
 
   // Subtle Galactic Center diamond & inline feature labels.
-  const gc = skyProject(266.4, -28.94);
+  const gc = skyProject(...gal2eq(0, 0));
   ctx.strokeStyle = 'rgba(190, 214, 250, 0.55)';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
@@ -1795,10 +1800,12 @@ function buildSkyClusters() {
     }
   }
   for (const c of clusters) {
-    // Representative coordinate & place label.
+    // Representative coordinate (circular mean for RA across 0/360 deg wrap) & place label.
     const places = [...new Set(c.items.map(f => f.place).filter(Boolean))];
     const fields = [...new Set(c.items.map(f => f.field).filter(Boolean))];
-    c.ra = c.items.reduce((s, f) => s + f.ra, 0) / c.items.length;
+    const sumSin = c.items.reduce((s, f) => s + Math.sin(f.ra * RAD), 0);
+    const sumCos = c.items.reduce((s, f) => s + Math.cos(f.ra * RAD), 0);
+    c.ra = (Math.atan2(sumSin, sumCos) * DEG + 360) % 360;
     c.dec = c.items.reduce((s, f) => s + f.dec, 0) / c.items.length;
     c.label = places.length === 1 ? places[0] : (fields.length === 1 ? fields[0] : (places[0] || `RA ${fmtRa(c.ra)}`));
     c.topics = [...new Set(c.items.map(f => f.topic))];
@@ -1831,9 +1838,10 @@ function buildSkyHitButtons() {
       el.type = 'button';
       el.setAttribute('aria-expanded', String(sky.selectedIdx === idx));
       el.onclick = () => {
-        sky.selectedIdx = sky.selectedIdx === idx ? -1 : idx;
+        const opening = sky.selectedIdx !== idx;
+        sky.selectedIdx = opening ? idx : -1;
         hideSkyTip();
-        renderSkyDrawer();
+        renderSkyDrawer(opening);
         drawSkyMarkers();
       };
     }
@@ -1990,7 +1998,7 @@ function drawSkyMarkers() {
   }
 }
 
-function renderSkyDrawer() {
+function renderSkyDrawer(focusHeading = false) {
   const drawer = $('sky-drawer');
   const c = sky.clusters[sky.selectedIdx];
   if (!c) {
@@ -2002,8 +2010,13 @@ function renderSkyDrawer() {
   const active = c.items.filter(f => sky.matchedSet.has(f.id));
   const head = makeEl('div', 'sky-drawer-head');
   const left = document.createElement('div');
-  left.append(makeEl('h3', '', `${c.label} · ${c.items.length} findings in this sky field`));
-  left.append(makeEl('p', 'sky-drawer-sub', `${fmtRa(c.ra)}, ${fmtDec(c.dec)} · ${fmtNum(c.totalObjects)} total objects (${active.length} matching active filters)`));
+  const h3 = makeEl('h3', '', `${c.label} · ${c.items.length} findings in this sky field`);
+  h3.tabIndex = -1;
+  left.append(h3);
+  const filterNote = active.length < c.items.length
+    ? ` · ${active.length} of ${c.items.length} findings match active filters`
+    : '';
+  left.append(makeEl('p', 'sky-drawer-sub', `${fmtRa(c.ra)}, ${fmtDec(c.dec)} · ${fmtNum(c.totalObjects)} total object${c.totalObjects === 1 ? '' : 's'}${filterNote}`));
 
   const actions = makeEl('div', 'sky-drawer-actions');
   const isFilteredToHere = state.regionIds && c.items.every(f => state.regionIds.has(f.id)) && state.regionIds.size === c.items.length;
@@ -2057,6 +2070,7 @@ function renderSkyDrawer() {
   drawer.replaceChildren(head, ul);
   drawer.hidden = false;
   syncSkyHitLabels();
+  if (focusHeading) h3.focus();
 }
 
 function renderSkyLegend(hasFilter) {
@@ -2128,7 +2142,7 @@ function update() {
   const slice = matched.slice(0, visibleLimit);
 
   // Sync controls UI.
-  $('find').value = state.q;
+  if ($('find').value !== state.q) $('find').value = state.q;
   $('clear-find').hidden = !state.q.length;
   $('sort').value = state.sort;
   for (const btn of document.querySelectorAll('.view-toggle button')) {
@@ -2209,7 +2223,7 @@ function update() {
   renderSkyLegend(hasFilter);
   syncSkyHitLabels();
   drawSkyMarkers();
-  if (sky.selectedIdx >= 0) renderSkyDrawer();
+  if (sky.selectedIdx >= 0) renderSkyDrawer(false);
 
   writeUrlState();
 }
@@ -2258,16 +2272,24 @@ if (FINDINGS.some(f => typeof f.ra === 'number' && typeof f.dec === 'number')) {
   buildSkyBackground();
   buildSkyClusters();
   let resizeTimer = 0;
-  window.addEventListener('resize', () => {
+  const onStageResize = () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
+      const r = $('sky-stage').getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      if (Math.round(r.width) === sky.W && Math.round(r.height) === sky.H) return;
       sky.selectedIdx = -1;
       renderSkyDrawer();
       buildSkyBackground();
       buildSkyClusters();
       drawSkyMarkers();
     }, 120);
-  });
+  };
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(onStageResize).observe($('sky-stage'));
+  } else {
+    window.addEventListener('resize', onStageResize);
+  }
 }
 update();
 }

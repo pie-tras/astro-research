@@ -8,7 +8,7 @@ from spec import slug
 HERE = Path(__file__).parent
 SITE = "https://pie-tras.github.io/astro-research/findings/visuals/"  # GitHub Pages serves the main branch from its root
 # Fields of the description that need no data, copied as they are. `rebuild.py` refreshes them in pages that are already made.
-PLAIN = ("observations", "topic")
+PLAIN = ("observations", "topic", "known", "status", "skydex_count")
 # Scripts that pages side by side share, in the folder above them. Each is copied from here.
 SHARED_SCRIPTS = ("sky.js", "page.js", "observatory.js", "glossary.js")
 # Shared by every page of the site, also the list of findings and the methods page.

@@ -161,11 +161,13 @@ for f in (methods.HERE / "site.css", methods.HERE / "index.html"):
     assert not (m := british.search(f.read_text())), f"{f.name}: {m[0]} should have the US spelling"
 
 assert "favicon.svg" in page.SHARED_FILES
+assert {"known", "status", "skydex_count"}.issubset(set(page.PLAIN))
 site_dir = methods.HERE.parents[1] / "findings/visuals"
 assert (site_dir / "favicon.svg").exists(), "favicon.svg must be copied to findings/visuals/"
 landing_html = (site_dir / "index.html").read_text()
 assert '<link rel="icon" type="image/svg+xml" href="favicon.svg">' in landing_html
 assert 'property="og:title"' in landing_html and 'property="og:image"' in landing_html
+assert "Posted on Skydex" in landing_html and "Candidates on Skydex" not in landing_html
 assert "data-names=" not in landing_html, "landing static HTML must not bloat DOM with inline object name lists"
 assert 'href="sources/index.html"' not in landing_html or (site_dir / "sources/index.html").exists()
 assert 'href="glossary.html"' not in landing_html or (site_dir / "glossary.html").exists()
@@ -200,8 +202,15 @@ with tempfile.TemporaryDirectory() as td:
         "media": {"ALP-1": {"blink": "where.webp"}},
         "log": [{"when": "2027-01-02T00:00", "text": "Initial posting."}],
         "flow": [],
-        "scene": {"center": [290.5, 44.2], "place": "Cygnus", "objects": [{"name": "ALP-1"}, {"name": "ALP-2"}]},
+        "scene": {"center": [290.5, 44.2], "place": "Cygnus", "objects": [
+            {"name": "ALP-1", "note": "Posted on Skydex"},
+            {"name": "ALP-2", "note": "Not posted on Skydex"},
+        ]},
     }))
+    repo.landing(tmp, other_pages=False)
+    out_one = (tmp / "index.html").read_text()
+    assert "1 target type</span>" in out_one, "singular target type grammar"
+
     f2 = tmp / "beta-known"
     f2.mkdir()
     (f2 / "finding.js").write_text("window.FINDING=" + json.dumps({
@@ -218,6 +227,23 @@ with tempfile.TemporaryDirectory() as td:
         "flow": [{"step": "Check", "methods": [{"id": "known", "title": "Known"}]}],
         "scene": {"center": [10.0, -20.0], "place": "Cetus", "objects": [{"name": "PSR-1", "orbit": []}]},
     }))
+    # Unposted candidate that uses #known catalog-check step must NOT be marked known.
+    f3 = tmp / "gamma-unposted"
+    f3.mkdir()
+    (f3 / "finding.js").write_text("window.FINDING=" + json.dumps({
+        "title": "Unposted moving candidate",
+        "summary": "Fresh candidate awaiting follow-up before posting.",
+        "kind": "movers",
+        "topic": "distant-bodies",
+        "field": "COSMOS",
+        "lead": "GAM-1",
+        "links": [],
+        "skydex_count": 0,
+        "media": {"GAM-1": {}},
+        "log": [{"when": "2027-01-01T12:00", "text": "Initial version."}],
+        "flow": [{"step": "Compare", "methods": [{"id": "known", "title": "Finding known objects"}]}],
+        "scene": {"center": [359.6, 1.5], "place": "Pisces", "objects": [{"name": "GAM-1"}]},
+    }))
     repo.landing(tmp, other_pages=False)
     out_plain = (tmp / "index.html").read_text()
     start = lambda text, to: f'class="start-link" href="{to}"' in text  # the menu always names every page
@@ -227,8 +253,10 @@ with tempfile.TemporaryDirectory() as td:
     sub_idx = json.loads(re.search(r'<script id="findings-data" type="application/json">(.*?)</script>', out_plain, re.S)[1].replace("<\\/", "</"))
     by_id = {x["id"]: x for x in sub_idx}
     assert by_id["alpha-survey"]["sources"] == ["roman", "decam"] and by_id["alpha-survey"]["skydex"] and not by_id["alpha-survey"]["known"]
+    assert by_id["alpha-survey"]["skydex_count"] == 1, "negative 'Not posted on Skydex' note must not count"
     assert by_id["beta-known"]["sources"] == ["gaia"] and by_id["beta-known"]["known"] and by_id["beta-known"]["orbits"] == 1
     assert by_id["beta-known"]["field"] == "" and by_id["beta-known"]["place"] == "Cetus"
+    assert not by_id["gamma-unposted"]["known"], "flow method #known alone must not mark unposted candidates as known benchmarks"
 
     (tmp / "sources").mkdir()
     (tmp / "sources" / "index.html").write_text("<!doctype html>")
