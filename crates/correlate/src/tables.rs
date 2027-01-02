@@ -469,6 +469,10 @@ pub fn lenses(store: &Store, separation: f64, source: &Source, slowest: f64) -> 
                     if !sites.contains_key(set) {
                         sites.insert(set.into(), coverage::exposures(store, Some(set))?);
                     }
+                    // Gaia's own orbit is known to 50 km. Its exposures hold only the L2 point, typically 280,000 km away from it.
+                    if let Some(p) = set.starts_with("gaia").then(|| crate::observer::position(set, fa.t0)).flatten() {
+                        return Ok(Some(p));
+                    }
                     let list = &sites[set];
                     let near = list.iter().filter(|e| e.observer[0].is_finite()).min_by(|x, y| (x.time - fa.t0).abs().total_cmp(&(y.time - fa.t0).abs()));
                     Ok(near.and_then(|e| interpolate(list, e, fa.t0)).or_else(|| crate::observer::position(set, fa.t0)))

@@ -11,7 +11,7 @@ Version 1, the [`diffphot` run directory](diffphot-format.md), stays as it is: i
     store/
       <table>/<dataset>/<section>.parquet
 
-* `<dataset>`: lower case letters, digits and `_`, such as `gaia_dr4`, `roman_1018`, `ztf`, `hst_hcv`, `jwst_1366`.
+* `<dataset>`: lower case letters, digits and `_`, such as `gaia_dr4`, `roman_1018`, `ztf_dr24`, `hst`, `jwst`.
 * `<section>`: the piece of work that wrote the file, such as a Gaia region or one Roman detector and filter. Letters,
   digits, `_`, `-` and `.`. The run manager picks it. Redoing a section replaces its files and touches no others.
 * A table is every `.parquet` file below its directory. Files whose names start with `.` or `_` are ignored. Write to such a name, then rename.
@@ -181,11 +181,11 @@ Sources without a match have no rows. The anchor is the Gaia source wherever the
 
 ## links and link_members
 
-Owned by the correlation work, which may still add to them.
+Written by `correlate`.
 
 | links | type | null | meaning |
 | --- | --- | --- | --- |
-| link_id | int64 | | hash of `hypothesis\|` and the sorted member event identifiers, comma-separated |
+| link_id | int64 | | hash of `hypothesis\|` and sorted member keys: event IDs for `same_object`, `two_site_lens`, and `orbits --from dips`; hashed `exposure_id\|ra\|dec` (`:.6`) keys for `orbits --from detections\|moving`; or `occultation_track\|dataset\|name` for `correlate track` |
 | hypothesis | string | | `same_object`, `two_site_lens`, `occultation_track`, `moving_object` |
 | n_members | int32 | | |
 | score | float64 | yes | |
@@ -206,17 +206,26 @@ Owned by the correlation work, which may still add to them.
 | residual | float64 | yes | mas |
 | weight | float64 | yes | |
 
-## Other tables
+## Other tables and sidecars
 
-A crate may add its own directory to the store, such as one summary row per star or the run manager's manifest. It should
+A crate may add its own directory to the store, such as one summary row per star (`stars/` from `survey`) or the run manager's manifest. It should
 follow the rules above and carry `dataset` in the file metadata at least, and `source_id` where there is one, so that it can be joined. A table of billions of rows should use float32 for everything but times and positions.
 
-## Telescopes to come
+`eventview --store` also appends interactive human vetting verdicts and notes to `<store>/labels.jsonl` (or the path given by `--labels`).
+
+## Additional datasets (implemented and planned)
+
+### Implemented
 
 | Dataset | How it fits |
 | --- | --- |
-| Hubble, by [`followup`](followup.md) | `sources` and `measurements`, one band per filter; the visit is the exposure |
-| JWST time series, by `followup` | One source, many `measurements`; one exposure per integration |
+| Hubble (`hst`), by [`followup`](followup.md) | `sources` and `measurements`, one band per filter; the visit is the exposure |
+| JWST time series (`jwst`), by [`followup`](followup.md) | One source, many `measurements`; one exposure per integration |
+| ZTF light curves (`ztf_dr24`), by `photdata import-ztf` ([ztf.md](ztf.md)) | Bands `g`, `r` and `i`; one section per file. Extra columns: `n_points`, `n_good` in `sources`, `catflags`, `clrcoeff` in `measurements`, `n_stars` in `exposures` |
+
+### Planned
+
+| Dataset | How it fits |
+| --- | --- |
 | Hubble and JWST images | As Roman, through `diffphot`, once it reads them |
-| ZTF light curves, `photdata import-ztf` ([ztf.md](ztf.md)) | Dataset `ztf_dr24`, bands g, r and i; one section per file. Extra columns: `n_points`, `n_good` in `sources`, `catflags`, `clrcoeff` in `measurements`, `n_stars` in `exposures` |
 | TESS, Kepler | `measurements`; one exposure per detector and cadence is too many, so one row per quarter or sector and detector |

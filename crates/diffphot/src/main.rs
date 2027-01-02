@@ -149,6 +149,9 @@ struct Run {
     /// and last UTC MJD
     #[arg(long)]
     inject: Option<PathBuf>,
+    /// Reject fixed events whose median opposite-sign residual share exceeds this limit
+    #[arg(long)]
+    max_opposite_share: Option<f64>,
     /// Also save every full science and difference image
     #[arg(long)]
     save_frames: bool,
@@ -243,6 +246,9 @@ struct Subtract {
     /// Add artificial stars to the images first, to test recovery
     #[arg(long)]
     inject: Option<PathBuf>,
+    /// Reject fixed events whose median opposite-sign residual share exceeds this limit
+    #[arg(long)]
+    max_opposite_share: Option<f64>,
     /// Also save every full science and difference image
     #[arg(long)]
     save_frames: bool,
@@ -324,6 +330,9 @@ fn main() -> Result<()> {
             let base = a.work.unwrap_or_else(std::env::temp_dir);
             // RAII directory guard ensures temporary scratch is removed on error or panic.
             let work = pipeline::TempDir::create(&base, "diffphot")?;
+            if let Some(limit) = a.max_opposite_share {
+                ensure!(limit.is_finite() && limit >= 0.0, "--max-opposite-share must be finite and non-negative");
+            }
             pipeline::run(&pipeline::Config {
                 dataset: a.dataset,
                 inputs: a.images,
@@ -340,6 +349,7 @@ fn main() -> Result<()> {
                 min_detections: a.min_detections,
                 rate: pair(&a.moving, "--moving")?,
                 save_frames: a.save_frames,
+                max_opposite_share: a.max_opposite_share,
                 inject: fakes,
             })?;
             eprintln!("finished in {:.1?}", start.elapsed());
@@ -360,6 +370,9 @@ fn main() -> Result<()> {
             eprintln!("finished in {:.1?}", start.elapsed());
         }
         Command::Subtract(a) => {
+            if let Some(limit) = a.max_opposite_share {
+                ensure!(limit.is_finite() && limit >= 0.0, "--max-opposite-share must be finite and non-negative");
+            }
             streaming::subtract(&streaming::SubtractConfig {
                 dataset: a.dataset,
                 inputs: a.images,
@@ -372,6 +385,7 @@ fn main() -> Result<()> {
                 rate: pair(&a.moving, "--moving")?,
                 max_events: (a.max_events > 0).then_some(a.max_events),
                 save_frames: a.save_frames,
+                max_opposite_share: a.max_opposite_share,
                 cutout_half: a.cutout_half,
                 phot_mode: a.phot.into(),
                 inject: parse_inject(&a.inject)?,

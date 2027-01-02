@@ -16,7 +16,7 @@ the processor free.
 | --- | --- | --- |
 | Download | 15 GB | 1.5 TB (nothing is kept) |
 | Time at 74 MB/s | 3 to 4 minutes | 5 to 6 hours |
-| Results on disk | 1.5 MB, and 0.2 GB for Gaia's table of eclipsing pairs | about 0.4 GB |
+| Results on disk | 1.5 MB, plus ~0.2 GB on disk for Gaia's eclipsing-pair table (0.4 GB download) | about 0.4 GB |
 
 The download sets the time: the computation takes 0.1 s per file on 4 cores. Do not run it at the same time as `survey full`, since both need the connection.
 
@@ -25,8 +25,8 @@ The download sets the time: the computation takes 0.1 s per file on 4 cores. Do 
 **1. Eclipses that change** (`changed_eclipses.csv`). Gaia's table of 2.4 million eclipsing pairs gives the shape of each light curve. We fit the depth of that shape to the first and the second
 half of the mission. A change counts if
 
-* it is larger than the errors, which include 10% for the shape itself, for every shift in time that the points allow. A slightly wrong period looks like a shallower eclipse;
-* it also shows without the shape: a point nearer to the middle of the eclipse is brighter than a point of the other half farther out. *Strong* needs two such points and a third less depth, *weak* one and a fifth.
+* it is larger than the errors, which include 10% for the shape itself, for every shift in time that the points allow (requiring at least 24 good points, depth ≥ 0.05, and significance ≥ 5.5 for *strong* or 4.0 for *weak*). A slightly wrong period looks like a shallower eclipse;
+* it also shows without the shape: a point nearer to the middle of the eclipse is brighter than a point of the other half farther out, with `misfit <= 0.3 * (large - small)` (`eclipses.rs`). *Strong* needs two such points and a third less depth, *weak* one and a fifth.
 
 **2. Stars that vanish or appear** (`vanished.csv`). Stars brighter than G = 19 are compared with about 25 neighbours. When over 70% of these are seen, Gaia looked at the place. The star must be
 seen in 80% of such passes and in at least 8 visits, and then be missed in at least 10 passes over 200 days or more. Novae and supernovae are marked as `outburst`.
@@ -38,7 +38,7 @@ seen in 80% of such passes and in at least 8 visits, and then be missed in at le
 | Reason | What happens |
 | --- | --- |
 | Same star as another entry | Gaia gave the star a second number and changed from one to the other |
-| Neighbour | A star of similar or greater brightness within 3 arcsec, or a much brighter one within 5. The two are mixed up |
+| Neighbour | A star up to 1.5 mag fainter (4× fainter) or brighter within 3 arcsec, or >2.0 mag brighter within 5 arcsec (`check.rs:52`). The two are mixed up |
 | Number not in the catalogue | The light curve was published, but the number was given up |
 | Position still measured | Only the brightness is missing |
 
@@ -65,7 +65,7 @@ are already listed on Skydex as supernovae or other transients. **Nothing here i
 | Star removed for the last 20 to 70% of the mission | 89% |
 
 **What it means:** at 95% confidence, fewer than about 400 of the 1.8 million pairs that can be tested in the whole sky stopped eclipsing between the halves. A full run finds them if there are a few.
-For vanished stars, fewer than roughly 1 in a million did so in 5.5 years, for stars without a close neighbour.
+For vanished stars, fewer than roughly 1.4 in a million did so in 5.5 years among stars without a close neighbour (`3 / (5.8M × 0.89 × 0.41)` after accounting for the 59% crowded-field neighbour exclusion; `~0.6` in a million before that factor).
 
 ## Other surveys
 

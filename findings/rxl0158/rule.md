@@ -45,3 +45,5 @@ All outcomes are reported. Nothing is posted without Alex's yes.
 * Afterwards, not part of the rule: 0 of 24,616 further shifted skies as high (best 6.27); 20 of 21 nights positive; the best orbit lies 2.4 sigma (in six dimensions) from the frozen fit.
 * One orbit for Roman and all DECam seasons: score 10.35, chi2 of the Roman arc 11.7 for 12 degrees of freedom. Barycentric, formal errors: a 45.608 +- 0.004 au, e 0.1470, q 38.903, i 23.034, node 161.210, peri 39.83.
 * The same body was listed on Skydex on 31 December 2026 as R1400-E1 by @lbillings-pixel, without an orbit.
+
+*(Postscript, 1 January 2027 UTC: the 13.3-year orbit follow-up was posted live on Skydex at [roman-1400-xmm-lss-tnos#followup-e1-rxl0158-13-year-orbit](https://skydex.org/roman-1400-xmm-lss-tnos#followup-e1-rxl0158-13-year-orbit).)*

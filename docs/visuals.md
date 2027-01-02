@@ -33,7 +33,7 @@ Each animation is also an MP4 when `ffmpeg` is there. Skydex takes neither GIF n
 `--repo findings/visuals` also writes `findings/visuals/<id>/`, beside the Skydex entries:
 
 * `README.md`, which GitHub shows with its moving pictures.
-* `index.html`, the page with maps to turn. It needs `page.js` and `sky.js` from the folder above, and also opens from a clone.
+* `index.html`, the page with maps to turn. It uses the shared scripts and stylesheet (`page.js`, `sky.js`, `site.css`, `observatory.js`, `glossary.js`) from the folder above, and also opens from a clone.
 
 It then rewrites `findings/visuals/index.html`, which lists every finding that has a folder there, and `methods.html`, which explains the methods. GitHub Pages serves the `main` branch, so a merge puts them all at
 [pie-tras.github.io/astro-research/findings/visuals](https://pie-tras.github.io/astro-research/findings/visuals/) a minute or two later. Pages serves the whole repository, not only this folder.
@@ -44,6 +44,16 @@ The folder of the finding is replaced each time. Do not edit it by hand.
 The list of findings can be filtered, searched by object name, and sorted by latest update, age or number of objects. A link such as `roman-xmm-lss-unlisted/index.html#RXL0182` opens a page at that object.
 
 Everything on the site is in US spelling, which the tests check.
+
+### Changing the look of every page
+
+The pages are made from templates in `python/visuals/`: `page.html`, `page.js` and `observatory.js` for a finding, `index.html` for the list, `methods.html`, and the files that every page shares (`site.css`, `glossary.js`). After changing one of them, or a finding's top-level text, make every page again:
+
+```sh
+python python/visuals/rebuild.py      # no data and no download needed
+```
+
+It keeps each finding's pictures, map geometry and per-object notes as they are in its `finding.js`, and makes the rest again. The tests fail if a finding page or shared file was left out of date, because a page left behind can break when `page.js` changes.
 
 ## The methods page
 
@@ -61,6 +71,7 @@ A JSON file. Paths are looked up beside it first, then under `--data`, then in t
 | Field | Meaning |
 | --- | --- |
 | `id`, `title`, `summary`, `field` | Name of the output folder, heading, opening lines, and the label on the sky map |
+| `topic` | What kind of thing was found, for the list of findings: `distant-bodies` or `variable-stars` so far. A new kind gets a new word |
 | `links` | Optional list of `text` and `url`, such as the Skydex entry |
 | `objects`, `lead` | `id`, `name` and an optional `note` of each object, and which one the page opens with |
 | `source.kind` | `movers`, from `roman_movers.py`: give `exposures`, `places`, `movers`, `sightings` and `skip_bands`. `diffphot`, for a star that changed: give `run`, a [run directory](diffphot-format.md), and `frames`, the most images in each animation (60 by default). `periodic`, for stars that repeat over several nights: give `stars` (with `source_id, ra_deg, dec_deg, period_d`), `photometry` (with `source_id, visit, t_bary, rel_flux_pct`), `exposures` of one night, `frames`, and `visits` with the label of each night. If the stars lie on several detectors, `detector` names the column of `stars` that says which (`wfi13`). `columns` maps other column names to these, such as `{"day": "t_bary"}`. If each visit is measured against its own average, `level` names two columns, the period and the number of waves to fit, and the visits are then moved to one level. It fetches 82 MB for each frame and detector |

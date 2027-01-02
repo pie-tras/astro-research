@@ -13,6 +13,7 @@ to the run directory.
       cutouts/<event_id>.fits image cubes for one event
       detections.parquet      every detection in a single image, linked to an event or not
       frames/                 optional full difference and science frames, float32
+      labels.jsonl            optional human vetting labels appended by eventview
 
 ## Conventions
 
@@ -29,9 +30,11 @@ to the run directory.
   It is computed once per
   image, for the centre of the field. `mjd_utc` is the plain mid-exposure time.
 * Every Parquet file has `format_version`, `dataset`, `instrument`, `filter`, `flux_unit` and `pixel_scale_arcsec` in its
-  key-value metadata.
-* Fluxes are the sum over the aperture minus the annulus background. `flux_unit` is `uJy`. With `--phot psf`, those in
-  `sources.parquet` and `flux.parquet` are fitted with the shape of a star instead, and the metadata has `phot_mode` = `psf`.
+  key-value metadata. Runs from `build-ref`/`subtract` also record `phot_mode` (`aperture` or `psf`), `stars_detected`,
+  `stars_measured`, and `stars_dropped`.
+* Fluxes are the sum over the aperture minus the annulus background. `flux_unit` is `uJy`. With `--phot psf` (supported on
+  `build-ref` and `subtract`, not `run` or `follow`), fluxes in `sources.parquet` and `flux.parquet` are fitted simultaneously
+  with the empirical ePSF instead, while `event_epochs.parquet` remains circular-aperture photometry.
 
 ## images.parquet
 
@@ -101,7 +104,7 @@ HDU 0 has no data. The image extensions are named, and each carries a WCS for it
 Header keywords `X0` and `Y0` give the reference-frame pixel of cutout pixel (0, 0), so a position in the cutout is
 `x - X0`, `y - Y0`. For short `moving` tracks the box covers the whole track; when a moving track spans more than
 128 pixels, `SCI` and `DIFF` store epoch-centered stamps (`41 x 41` by default) with header keyword `PERPLANE = T`,
-`X0`/`Y0` set to the peak epoch, and a 2-D float32 `OFFSETS` extension of shape `(2, n_planes)` giving `(X0, Y0)` for
+`X0`/`Y0` set to the peak epoch, and a 2-D float32 `OFFSETS` extension of shape `(n_planes, 2)` in NumPy/Astropy axis order (`NAXIS1 = 2`, `NAXIS2 = n_planes`) giving `(X0, Y0)` for
 each plane.
 
 ## sources.parquet and flux.parquet

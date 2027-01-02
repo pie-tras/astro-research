@@ -58,7 +58,7 @@ for f in methods.HERE.glob("specs/*.json"):
     log = json.loads(f.read_text())["log"]
     assert log and all(x["text"] and datetime.fromisoformat(x["when"]) for x in log), f"{f.name} must log its updates"
 british = re.compile(r"colour|grey|centre|metres?\b|neighbour|catalogue|favour|behaviour|labelled|licence|(?:out|in|to)wards\b", re.I)
-for f in [*methods.HERE.glob("specs/*.json"), *methods.HERE.glob("*.html"), methods.HERE / "page.js"]:
+for f in [*methods.HERE.glob("specs/*.json"), *methods.HERE.glob("*.html"), *methods.HERE.glob("*.js")]:
     assert not (m := british.search(f.read_text())), f"{f.name}: {m[0]} should have the US spelling"
 
 p = space.PLANETS["Neptune"]
@@ -91,4 +91,13 @@ t = np.r_[np.linspace(20, 20.9, 90), np.linspace(0.05, 0.12, 20)]
 y = -30 * np.exp(-(((t / 0.4) % 1 - 0.25) / 0.1) ** 2)
 c = pd.DataFrame({"visit": ["late"] * 90 + ["early"] * 20, "t_bary": t, "rel_flux_pct": y + np.r_[np.zeros(90), np.full(20, 12.0)]})
 assert abs(fold.level(c, 0.4, 6).rel_flux_pct - y).max() < 0.5, "a visit's own level must come out"
+# Every page and shared file in the repository is made from the current template, so a change reaches all of them.
+import page
+
+site = methods.HERE.parents[1] / "findings/visuals"
+for f in site.glob("*/finding.js"):
+    d = json.loads(f.read_text().removeprefix("window.FINDING=").replace("<\\/", "</"))
+    assert (f.parent / "index.html").read_text() == page.render(d["title"], True), f"{f.parent.name}/index.html is out of date: python python/visuals/rebuild.py"
+for name in {*page.SHARED_SCRIPTS, *page.SHARED_FILES} - {"sky.js"}:
+    assert (site / name).read_bytes() == (page.HERE / name).read_bytes(), f"{name} is out of date: python python/visuals/rebuild.py"
 print("all checks pass")

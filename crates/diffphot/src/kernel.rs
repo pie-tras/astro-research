@@ -77,8 +77,21 @@ pub fn fit(image: &Image, sigma: &[f32], reference: &Image, at: &[(usize, usize)
                 }
             }
         });
+        let a_backup = a.clone();
         if !cholesky(&mut a, n) {
-            return None;
+            let mut a_ridge = a_backup;
+            let max_diag = (0..n).map(|i| a_ridge[i * n + i].abs()).fold(0.0f64, f64::max);
+            if !(max_diag > 0.0 && max_diag.is_finite()) {
+                return None;
+            }
+            let ridge = 1e-12 * max_diag;
+            for i in 0..n {
+                a_ridge[i * n + i] += ridge;
+            }
+            if !cholesky(&mut a_ridge, n) {
+                return None;
+            }
+            a = a_ridge;
         }
         solve_factored(&a, n, &mut b);
         // Chi-squared of each stamp from its own normal equations.
@@ -240,6 +253,16 @@ impl Solution {
 
     /// The image minus the matched reference, in the reference's flux units, and the image's error on that scale.
     pub fn subtract(&self, image: &Image, sigma: &[f32], reference: &Image) -> (Image, Vec<f32>) {
+        self.subtract_inner(image, sigma, reference, None)
+    }
+
+    /// Like [`Solution::subtract`], additionally propagating reference pixel noise as `sum(k^2) * ref_sigma^2`.
+    pub fn subtract_with_ref_sigma(&self, image: &Image, sigma: &[f32], reference: &Image, ref_sigma: &[f32]) -> (Image, Vec<f32>) {
+        assert_eq!(ref_sigma.len(), self.nx * self.ny);
+        self.subtract_inner(image, sigma, reference, Some(ref_sigma))
+    }
+
+    fn subtract_inner(&self, image: &Image, sigma: &[f32], reference: &Image, ref_sigma: Option<&[f32]>) -> (Image, Vec<f32>) {
         let (nx, h) = (self.nx, self.opt.half);
         let mut out = Image::new(nx, self.ny, f32::NAN);
         let mut err = vec![f32::NAN; nx * self.ny];
@@ -250,6 +273,10 @@ impl Solution {
                 let cols = CELL.min(nx - x0);
                 let (k, b) = self.kernel(x0 as f64 + cols as f64 / 2.0, y0 as f64 + rows as f64 / 2.0);
                 let scale = k.iter().sum::<f64>();
+                if !(scale > 0.0 && scale.is_finite()) {
+                    continue;
+                }
+                let k2_sum = k.iter().map(|v| v * v).sum::<f64>();
                 let k: Vec<f32> = k.iter().rev().map(|&v| v as f32).collect();
                 for j in 0..rows {
                     let y = y0 + j;
@@ -264,8 +291,17 @@ impl Solution {
                     let m = &mut model[a - x0..z - x0];
                     convolve_row(&reference.data, nx, a, y, h, &k, m);
                     for (x, m) in (a..z).zip(m.iter()) {
-                        out[j * nx + x] = (image.data[y * nx + x] - m) / scale as f32;
-                        err[j * nx + x] = sigma[y * nx + x] / scale as f32;
+                        let idx = y * nx + x;
+                        out[j * nx + x] = (image.data[idx] - m) / scale as f32;
+                        let s = sigma[idx] as f64;
+                        err[j * nx + x] = match ref_sigma {
+                            Some(rs) => {
+                                let r = rs[idx] as f64;
+                                let ref_var = if r.is_finite() && r > 0.0 { k2_sum * r * r } else { 0.0 };
+                                ((s * s + ref_var).sqrt() / scale) as f32
+                            }
+                            None => sigma[idx] / scale as f32,
+                        };
                     }
                 }
             }
@@ -332,8 +368,27 @@ mod tests {
         let s = fit(&im, &sigma, &r, &at, Options { half: 2, stamp: 8, degree: 1 }).unwrap();
         let (k, _) = s.kernel(150.0, 150.0);
         assert!((k[12] - 0.75).abs() < 1e-3 && (k[13] - 0.75).abs() < 1e-3, "{k:?}");
-        let (d, _) = s.subtract(&im, &sigma, &r);
+        let (d, e0) = s.subtract(&im, &sigma, &r);
         let worst = d.data.iter().filter(|v| v.is_finite()).fold(0f32, |a, v| a.max(v.abs()));
         assert!(worst < 0.02, "{worst}");
+
+        let ref_sigma = vec![2.0f32; nx * ny];
+        let (_, e1) = s.subtract_with_ref_sigma(&im, &sigma, &r, &ref_sigma);
+        let idx = 150 * nx + 150;
+        let (kc, _) = s.kernel(144.0, 144.0);
+        let expected = ((1.0f64 + kc.iter().map(|v| v * v).sum::<f64>() * 4.0).sqrt() / kc.iter().sum::<f64>()) as f32;
+        assert!((e1[idx] - expected).abs() < 0.02, "got {} expected {expected} (no_ref={})", e1[idx], e0[idx]);
+        assert!(e1[idx] > e0[idx]);
+    }
+
+    #[test]
+    fn non_positive_scale_leaves_nan() {
+        let opt = Options { half: 0, stamp: 1, degree: 0 };
+        let sol = Solution { opt, nx: 16, ny: 16, coef: vec![0.0, 0.0], stamps: (1, 1), chi2: 1.0 };
+        let img = Image::new(16, 16, 5.0);
+        let sigma = vec![1.0; 256];
+        let (d, e) = sol.subtract(&img, &sigma, &img);
+        assert!(d.data.iter().all(|v| v.is_nan()));
+        assert!(e.iter().all(|v| v.is_nan()));
     }
 }

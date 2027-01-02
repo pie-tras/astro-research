@@ -243,18 +243,21 @@ pub fn import(run: &Path, store: &Store, dataset: &str, section: &str, run_path:
         more: vec![("inputs".into(), names.join(","))],
     };
     let mut counts = Counts::new();
+    // One file per band, always with the same contents, so that imports of several detectors at once cannot undo each other.
+    let bands = Table::Bands.batch(vec![
+        ("dataset", same(dataset, 1)),
+        ("band", same(&band, 1)),
+        ("native_unit", same("uJy", 1)),
+        ("ujy_per_native", f64s([1.0])),
+    ])?;
+    store.write(Table::Bands, &Origin { section: band.clone(), more: Vec::new(), ..origin.clone() }, &bands)?;
+    counts.push((Table::Bands, 1));
     let mut put = |t: Table, columns| -> Result<()> {
         let b = t.batch(columns)?;
         store.write(t, &origin, &b)?;
         counts.push((t, b.num_rows()));
         Ok(())
     };
-    put(Table::Bands, vec![
-        ("dataset", same(dataset, 1)),
-        ("band", same(&band, 1)),
-        ("native_unit", same("uJy", 1)),
-        ("ujy_per_native", f64s([1.0])),
-    ])?;
     let obs = |k| numbers_or_nan(&images, k);
     let version = if images.column_by_name("input_version").is_some() { texts(&images, "input_version")? } else { vec![None; m] };
     put(Table::Exposures, vec![

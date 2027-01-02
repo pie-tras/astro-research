@@ -25,58 +25,45 @@ additions: image photometry as its own stage, object identity, and a run manager
 
 ## What exists
 
+*Canonical current-state summary (last checked 2 January 2027, post-PR #92).*
+
 | Stage | Status | Today | To reach the target |
 | --- | --- | --- | --- |
 | Gaia input | Exists | Cones, lists, and full-sky HTTP-range streaming (DR3 and DR4) | Join `SpuriousSignal` table |
-| Roman input | Exists | Level 2 images from the public bucket, streaming per detector and filter (5 of 18 LMC SCAs searched) | Crowded bulge fields (program 1054 first), multi-roll and multi-season joining |
+| Roman input | Exists | Level 2 images from the public bucket, streaming per detector and filter (`5/18` LMC SCAs searched; program 1054 crowded bulge rehearsal on `wfi05`/`wfi11` in [roman-bulge.md](roman-bulge.md)) | Multi-week bulge seasons (from 12 Feb 2027), multi-roll and multi-season joining |
 | ZTF input | Exists | Images around one position; bulk DR24 Parquet light-curve reader (`photdata import-ztf`, `ztf_stars.py`) | Scale beyond the 10k-star pilot and dip cross-checks |
 | Hubble, JWST input | Exists | `followup`: [catalogues and light curves](followup.md) of the archive | Images, where the catalogues are not enough |
-| Image photometry | Exists | `diffphot` including streaming `build-ref` / `subtract` (`streaming.rs`, PR #29) and dither fixes (PR #52, #55) | Crowded-field forced ePSF and native roll-drift handling (currently Python prototype) |
-| Common photometry | Exists | `photdata`: [shared tables](photometry-format.md), with converters for Gaia DR4, [ZTF light curves](ztf.md) and `diffphot` | HATS v3 partitioning, object-store backend |
-| Detection: periodic | Exists | CPU + `wgpu` GPU Lomb–Scargle (`ls_gpu.rs`), SIMD dense BLS and Fast Folding Algorithm (`ffa.rs`, PR #28) | Rust detrending, TLS, transit CLI, events as output |
-| Detection: one-time | Exists | Box-shaped dips and brightenings, false-event + bright-star streak filter (PR #53), microlensing and flare fits | Joining events across sections; binary lens search (PR #77, on hold until the Gaia run ends) |
+| Image photometry | Exists | `diffphot`: streaming `build-ref`/`subtract` (`streaming.rs`), star-measured per-image alignment and live-field tracking (`align.rs`, `follow.rs`, `join`), spatially varying Anderson–King empirical ePSF + crowded-field forced photometry (`psf.rs`, `--phot psf`), and dither fixes (PRs #52, #55, #89, #90) | Native roll-drift handling (currently Python prototype for rolling visits), joining `zogy.rs` (library only) to the pipeline, and 18-SCA orchestration |
+| Common photometry | Exists | `photdata`: [shared tables](photometry-format.md), with converters for Gaia DR4, [ZTF light curves](ztf.md), `diffphot`, and `followup` | HATS v3 partitioning, object-store backend |
+| Detection: periodic | Exists | CPU + `wgpu` GPU Lomb–Scargle (`ls_gpu.rs`), SIMD dense BLS and Fast Folding Algorithm (`ffa.rs`, PR #28) | Joining `detrend.rs` ([detrending.md](detrending.md), library only) to a transit CLI, TLS, events as output |
+| Detection: one-time | Exists | Box-shaped dips and brightenings, false-event + bright-star streak filter (PR #53), microlensing/flare fits with brightening pre-filter (`lens.rs`, PR #92), and section-wide coincidence + baseline-activity vetting (`lens_events.rs`, PR #88) | Joining events across sections; binary lens search (PR #77, on hold until the Gaia run ends) |
 | Detection: in images | Exists | New, variable and moving sources; unbounded star catalog in streaming mode | Linking over more than one run; GPU shift-and-stack |
-| Event viewer | Exists | `diffphot` runs, `photdata` v2 stores (also light curves without images), `PERPLANE` cutouts, linked events, and simulated events | Several bands at once; more than 20,000 events; saving verdicts; ASDF direct viewing |
-| Object identity | Exists | `photdata match`: Gaia to one other dataset, one filter at a time | Joining the same star from overlapping detectors and filters |
-| Correlation and its viewer | Exists | `correlate` + `eventview` link view ([correlation.md](correlation.md)); 232 XMM-LSS movers ([slow-movers.md](slow-movers.md)); multi-season DECam shift-and-stack precovery (`python/precovery.py`, [precovery.md](precovery.md)) | Multi-season curved linking in Rust; real Roman+ground lens pairs; Gaia's position |
-| Run manager | Exists | `survey`: all Gaia DR4 light curves, in sections, with stop/restart ([run-manager.md](run-manager.md)); GCP Spot VM runner, progress page, and auto-restart ([gcp-gaia.md](gcp-gaia.md)) | Other datasets, native cloud object store |
+| Event viewer | Exists | `diffphot` runs, `photdata` v2 stores (light curves without images), `PERPLANE` cutouts, multi-band overlaid curves on TDB with off-scale edge arrows, `>20,000` event filtering/capping (`--limit`, `--include-rejected`), persistent human vetting (`labels.jsonl`), linked events, and simulated events (PR #91) | Direct ASDF / compressed FITS viewing, remote range-fetched cutouts, async `>100k` indexing |
+| Object identity | Exists | `photdata match`: Gaia to one other dataset, one filter at a time | Non-Gaia anchors; joining overlapping detectors and filters |
+| Correlation and its viewer | Exists | `correlate` + `eventview` link view ([correlation.md](correlation.md)); 232 XMM-LSS movers ([slow-movers.md](slow-movers.md)); multi-season DECam shift-and-stack precovery (`python/precovery.py`, `RXL0182` & `RXL0158` orbits, [precovery.md](precovery.md)) | Multi-season curved linking in Rust; real Roman+ground lens pairs; post-Jan-2025 spacecraft ephemerides |
+| Run manager | Exists | `survey`: all Gaia DR4 light curves, in sections, with stop/restart ([run-manager.md](run-manager.md)); GCP Spot VM runner, progress page, and auto-restart ([gcp-gaia.md](gcp-gaia.md)) | Other datasets (`SectionPipeline`), native cloud object store |
 
-## What the outline was missing
+## Design requirements (and what still needs work)
 
-In order of how much trouble each would cause if left late.
+Originally listed when the pipeline was a rough outline; items marked *solved* are now built, and the rest remain active design goals (see [roadmap/README.md](roadmap/README.md)).
 
-1. **Vetting.** At full scale false events are the main product. The Gaia per-CCD pilot found dips in
+1. **Vetting (active).** At full scale false events are the main product. The Gaia per-CCD pilot found dips in
    about 1.3 of every 1,000 fluxes, a million times the expected real rate. Every detector needs
-   rejection rules, known-object checks and a measured false-alarm rate. Faster code produces false
-   events faster.
-2. **Limits that quietly cut a large run short.** `diffphot` measures at most 50,000 stars and saves
-   at most 500 stationary events per run by default. One Roman detector in the bulge should hold about 300,000
-   stars brighter than magnitude 21 (estimate). `gaiaphot` collects its results in memory. A run
-   must report what it dropped.
-3. **Images are not light curves.** Gaia delivers measured fluxes. Roman, Hubble and JWST deliver
-   images, so they need alignment, subtraction and measurement first. That is most of the work and
-   nearly all of the bytes.
-4. **Object identity.** Nothing says that a Gaia star and a Roman star are the same. Correlation
-   needs a match that moves Gaia positions to the other epoch with proper motion, and copes with several Roman
-   stars inside one Gaia source.
-5. **Coverage and non-detections.** "Not seen" only means something if we know the place was observed,
-   when, and how deep. Correlation and any rate estimate need this. It cannot be rebuilt from an event list.
-6. **Moving objects have no fixed source.** A TNO is a different place in each image. It needs a table
-   of single detections that is kept, not only the events that one run managed to link.
-7. **Comparable fluxes and times.** Relative flux loses the absolute brightness, filters differ
-   between telescopes, and Gaia times are TCB while `diffphot` writes TDB, 20 to 25 s apart.
-   Matching one event from two places also needs each observer's position.
-8. **Completeness.** Recovery of fake events exists for single steps. A full run needs fakes that
-   travel through the whole chain, or a null result cannot be interpreted.
-9. **Provenance.** Roman data will be reprocessed. Each output needs the input file versions, code
-   version and settings, so that only stale sections are redone.
-10. **Datasets not on the list.** TESS, Kepler and K2 are in the same public bucket as Roman, Hubble
-    and JWST. They have thousands of known planets, which makes them the best test of the
-    transit search. Rubin is in the project goal: its alerts are public, but
-    [Data Preview 2](https://dp2.lsst.io/index.html) needs a data-rights account, and
+   rejection rules, known-object checks and a measured false-alarm rate (`vet.rs`, `lens_events.rs`, and `eventview` `labels.jsonl` cover the first layers; [`bulge_vet.py`](bulge-vetting.md) compares Roman bulge candidates with variable-star catalogues and movers, not yet run on real candidates).
+2. **Limits that quietly cut a large run short (mostly solved).** Legacy `diffphot run` caps at 50,000 stars and 500 stationary events by default, whereas streaming `diffphot build-ref` / `subtract` is unbounded and measures ~376,000 stars per Roman bulge detector ([roman-bulge.md](roman-bulge.md)) while recording `stars_detected`/`stars_measured`/`stars_dropped` in Parquet metadata. Single-band `gaiaphot microlens` now streams in bounded chunks; multi-band/general `gaiaphot` paths still hold section results in memory.
+3. **Images are not light curves (solved for single-roll runs).** Gaia delivers measured fluxes; Roman, Hubble and JWST deliver images. `diffphot` handles alignment, subtraction, and forced aperture/ePSF measurement, which dominates byte volume and compute.
+4. **Object identity (partial).** `photdata match` moves Gaia positions to the other epoch with proper motion and handles blends, but still anchors on Gaia one filter at a time; faint Roman stars (`AB ~ 21–28`) need non-Gaia multi-band anchors (`P2.4`).
+5. **Coverage and non-detections (solved in schema; scaling open).** `photdata` stores `exposures` footprints and depth (`coverage.rs`), so "not seen" can be checked against actual observations; `photdata index` ([photdata-index.md](photdata-index.md)) skips files by place and star, not yet measured at full Roman scale.
+6. **Moving objects have no fixed source (solved in schema).** Single-image detections are persisted in `detections` separately from linked `events` and `links`.
+7. **Comparable fluxes and times (partial).** `photdata` stores native fluxes alongside µJy and converts Gaia TCB to TDB (20 to 25 s apart). Two-site lens parallax still needs post-January-2025 Gaia/Roman ephemerides (`obs_x/y/z`).
+8. **Completeness (partial).** Synthetic injection-recovery exists for `diffphot`, `survey`, `microlens`, `precovery`, and Roman LMC/bulge runs; end-to-end multi-stage completeness for full bulge seasons remains to be measured.
+9. **Provenance (partial).** `survey` manifests and `photdata` sidecar metadata record input versions, code version, and settings; automatic stale-section re-runs for reprocessed Roman releases remain open (`P2.5`).
+10. **Datasets not on the list (planned).** TESS, Kepler and K2 are in the same public bucket as Roman, Hubble
+    and JWST and provide thousands of known planets for transit benchmarks. Rubin alerts are public, while
+    [Data Preview 2](https://dp2.lsst.io/index.html) needs a data-rights account and
     [Data Release 1](https://rubinobservatory.org/for-scientists/resources/early-science) is
     expected between July and November 2028.
-11. **Automatic checks.** Validation is run by hand. It should run on every pull request.
+11. **Automatic checks (solved locally).** [`scripts/ci.sh`](../scripts/ci.sh) runs Clippy, Rust tests, doc/findings link checks, shell tests, and all offline Python parity/unit suites (see [usage.md](usage.md#check-and-time-it)). `.github/workflows/ci.yml` runs the same script manually (`push`/`pull_request` triggers paused while Actions minutes are exhausted).
 
 ## Common photometry
 
@@ -126,7 +113,7 @@ The split can wait until a second dataset needs it. The schema cannot, since eve
 | How far and how massive is a lens? | One brightening seen from two places | Works for free-floating planets; done once with Gaia and ground data |
 | Is this one TNO crossing many stars? | Dips along a track | Blind linking needs six clear dips. The body's own light fills them, so almost nothing at 42 au qualifies |
 | Is this known TNO dimming stars? | Dips at predicted places | Works in simulation from about 50 km |
-| Is this one moving object? | Image detections on several nights | Works: four slow movers in real Roman images |
+| Is this one moving object? | Image detections on several nights | Works: 232 slow movers in Roman XMM-LSS ([slow-movers.md](slow-movers.md)), with multi-year DECam orbits for `RXL0182`, `RXL0204`, and `RXL0158` ([precovery.md](precovery.md)) |
 
 A free-floating planet will not cross a second star in our data, so events at different stars should
 not be linked to look for one. Numbers and limits are in [correlation.md](correlation.md).

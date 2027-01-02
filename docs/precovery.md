@@ -80,7 +80,7 @@ python precovery.py WORK fit 2025 2024
   can step over the body, so `test` draws 20,000. The posted test drew 4,000; with that many the tool scores 7.76, and 5.45 for the best shifted sky.
 * **Artificial bodies**, at the brightness of RXL0182 and 0.3 magnitudes fainter: the search of 2025 finds 10 and 2 of 10, the test on 2024 passes 20 and 1 of 40, the test on 2014 to 2018 passes 33 and 12 of 40.
   So the miss in 2024 was as likely as not.
-* `python python/test_precovery.py` tests the orbits, the scores, the artificial bodies and the relay offline. It is not part of CI, which lacks `numba`.
+* `python python/test_precovery.py` tests the orbits, the scores, the artificial bodies and the relay offline; it runs as part of `./scripts/ci.sh` (with `numba` in `python/requirements-ci.txt`).
 
 ## Limits
 

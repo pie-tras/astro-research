@@ -76,6 +76,8 @@ def curves():
 
 def write(repo):
     """methods.html beside the findings, with the findings that used each section."""
+    import page
+
     text, used = (HERE / "methods.html").read_text(), {}
     for f in sorted(repo.glob("*/finding.js")):
         d = json.loads(f.read_text().removeprefix("window.FINDING=").replace("<\\/", "</"))
@@ -90,5 +92,5 @@ def write(repo):
         if line == "USED":
             line = f'<p class="more">Used for: {"".join(f"<span>{x}</span>" for x in used[here])}</p>' if here in used else '<p class="more">No finding on this site uses this yet.</p>'
         lines.append(line)
-    text = "\n".join(lines).replace("DOCS/", DOCS + "/").replace("MENU", menu).replace("LENS<", lens() + "<").replace("CURVES<", curves() + "<")
+    text = "\n".join(lines).replace("DOCS/", DOCS + "/").replace("MENU", menu).replace("<!--NAV-->", page.nav("", "methods.html")).replace("LENS<", lens() + "<").replace("CURVES<", curves() + "<")
     (repo / "methods.html").write_text(text.replace("SCATTER", scatter(repo.parent / "input")) + "\n")

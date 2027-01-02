@@ -15,8 +15,7 @@ eventview --store data/store
 eventview --demo                                                           # simulated links
 ```
 
-The common options are `--store` (default `data/store`) and `--section`, the name of the file to write. Dips that the
-[vetting](science.md) rejected or could not confirm are left out. False brightenings in Gaia cluster
+The common options are `--store` (default `data/store`) and `--section`, the name of the file to write. For `orbits --from dips`, dips whose [vetting](event-filter.md) status is `reject`, `known`, or `unconfirmed` are left out; `same` and `lenses` skip only `reject` (so `unconfirmed` lens events from `gaiaphot lens-events` are included). False brightenings in Gaia cluster
 within a day, even after vetting, so several at once are weak evidence of one cause.
 
 ## Methods
@@ -25,8 +24,8 @@ within a day, even after vetting, so several at once are weak evidence of one ca
 | --- | --- | --- |
 | `orbits` | Assumes a distance, turns pairs of events into orbits, and grows each into a group while a new event fits. Repeats this for distances 28 to 1000 au. The same search on shuffled times counts chance groups | One field up to about 5°, one season, observer position to about 30 km for dips |
 | `track` | Adds the evidence of every star the body passed, deep dip or not, with its own light taken out. 200 tracks beside it are the control | A barycentric orbit good to a few mas |
-| `same` | Events of matched stars that overlap in time | `photdata match` |
-| `lenses` | The time shift and the change of the closest approach give the parallax. With the size of the source star, that gives mass and distance | Events from [`gaiaphot lens-events`](microlensing.md#events-in-the-common-store), and both observer positions. For Gaia, and for surveys from the ground, the tool knows them itself |
+| `same` | Events of the same matched object across multiple datasets (at any times) | `photdata match` |
+| `lenses` | The time shift and the change of the closest approach give the parallax. With the size of the source star, that gives mass and distance | Events from [`gaiaphot lens-events`](microlensing.md#events-in-the-common-store), and both observer positions. Built-in `observers.csv` covers `gaia`, `rome`, `ukirt`, `ogle`, `moa`, `kmtnet`, and `ztf` for July 2014 – January 2025; other datasets (such as Roman) or later dates need `exposures.obs_x/y/z` |
 
 ## What works, in simulations of a Roman bulge season
 

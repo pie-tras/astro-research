@@ -6,16 +6,16 @@ There are four levels. Passing one says nothing about the next.
 
 | Level | Question | How | State |
 | --- | --- | --- | --- |
-| 1. Arithmetic | Do we compute what we claim? | Same arrays through our code and astropy, photutils or numpy | Done for every kernel |
-| 2. Recovery | Would we find a real signal? | Put in fakes, count what comes back | Images and one-time dips. Not done for periods or transits |
-| 3. Known objects | Do we find what is known? | Compare with published objects | A few cases |
-| 4. False alarms | How much of what we find is wrong? | Data that should hold nothing, inspection | One pilot. No full-survey rate |
+| 1. Arithmetic | Do we compute what we claim? | Same arrays through our code and astropy, photutils or numpy | Done for every kernel ([`gaiaphot`](../README.md#correctness-1), [`diffphot`](../README.md#correctness), [`photdata`](../README.md#common-tables-and-star-matching), [`microlensing`](microlensing.md#checks), [`ztf`](ztf.md#is-it-right-and-is-it-fast)) |
+| 2. Recovery | Would we find a real signal? | Put in fakes, count what comes back | Done for `diffphot` images, Gaia one-time dips & `survey` fakes, `changes`, `quiet_dips`, `microlensing` / Roman FFP injections ([WFI06/08](roman-lmc-wfi06-wfi08-brightenings.md)), slow movers ([slow-movers.md](slow-movers.md#what-it-misses)), and DECam precovery ([precovery.md](precovery.md#how-it-was-checked)); open for periodic transits |
+| 3. Known objects | Do we find what is known? | Compare with published objects | Checked for MOA-II / TESS ([microlensing.md](microlensing.md#real-light-curves)), Roman asteroids & TNOs ([slow-movers.md](slow-movers.md#how-it-was-checked)), AT2019qiz, HST/JWST ([followup.md](followup.md)), and Gaia VIMF ([v1a-calibration.md](v1a-calibration.md)) |
+| 4. False alarms | How much of what we find is wrong? | Data that should hold nothing, shifted skies, inspection | Done for Gaia [event filter](event-filter.md), `lens-events` ([microlensing.md](microlensing.md#events-in-the-common-store)), ZTF dip repeats ([ztf.md](ztf.md)), Roman movers/precovery shifted skies, and per-CCD raw pixels; full-sky Gaia run in progress |
 
 astropy settles level 1 only. A search can match it to the last digit and still report mostly
 artifacts. New kernels must pass level 1 and a benchmark before merging. A new search should also
 pass level 2 before a large run, and levels 3 and 4 before its events are called discoveries.
 
-Level 1 results and timings are in the [main README](../README.md#correctness).
+Level 1 results and timings are in the [main README](../README.md#correctness-1).
 
 ## Magnitudes and clipping
 
@@ -31,7 +31,8 @@ events are clipped too, so clipped values must not feed an event search.
 
 Generalised Lomb-Scargle ([Zechmeister and Kürster 2009](https://arxiv.org/abs/0901.2573)): a sine
 plus a constant, weighted by the errors, at evenly spaced frequencies. Sums are exact below 90
-points and use a non-uniform FFT above, accurate to about 1e-11.
+points and use a non-uniform FFT above, accurate to about 1e-11. Optional batched `wgpu` GPU execution
+(`ls_gpu.rs`, `--gpu auto`) scans in `f32` and refines top peaks in `f64` on CPU to match CPU outputs.
 
 Limits:
 
@@ -78,20 +79,20 @@ The same page says that the archive's own magnitudes, which `gaiaphot` reproduce
 
 ## Transit search
 
-Box least squares: a flat star with a box-shaped dip, at each trial period, duration and phase. By
+Box least squares (`gaiaphot::bls`): a flat star with a box-shaped dip, at each trial period, duration and phase. By
 default it copies two astropy faults. It ignores points in the last phase bin, which `keep_last_bin` turns off, and
-it sees only part of a long transit that crosses phase zero, which `wrap` turns off. **A science run should set both.** Slow changes of the star must be removed
-before the search, and nothing here does that yet.
+it sees only part of a long transit that crosses phase zero, which `wrap` turns off. **A science run should set both.** For regularly sampled (possibly gapped) light curves such as Roman and TESS, `gaiaphot::ffa` implements a SIMD Fast Folding Algorithm (`>50×` faster than `astropy` BLS). Slow changes of the star must be removed before the search, and nothing here does that yet.
 
 ## Difference images (`diffphot`)
 
 * **Roman:** each pixel's brightness is fitted against the sub-pixel shift between exposures. Images are not
   resampled, because Roman's pixels are too coarse for its stars. The positions in the image headers are off by up
-  to 0.2 pixels, so the shift is measured from the stars ([why it matters](roman-bulge.md#the-repair-where-each-image-points)).
+  to 0.2 pixels, so the shift is measured from the stars ([why it matters](roman-bulge.md#the-repair-where-each-image-points)). For crowded fields, `build-ref` and `subtract` support `--phot psf` empirical ePSF simultaneous fitting ([results](roman-bulge.md#fitting-the-shape-of-the-stars)).
+  **Stay on L2 single exposures:** negative or near-zero L3 coadd weights can produce spurious `>1–2 mag` brightenings with clean flags (`romancal` issue 2635; `dexes-org/skydex#5884`).
 * **ZTF:** the reference is blurred to match each image and subtracted.
 * **Recovery:** 82% or more of artificial Roman stars above 0.26 µJy, with fluxes 1 to 5% low.
 * **Known objects:** five moving objects match known asteroids, and the outburst AT2019qiz
-  appears at the right time. Four slow movers are [candidates only](correlation.md#slow-movers-in-real-roman-images).
+  appears at the right time. In program 1400 (XMM-LSS), 232 slow movers are tracked ([slow-movers.md](slow-movers.md)), with 3 solved 12–13 year DECam orbits (`RXL0158`, `RXL0182`, `RXL0204`; [precovery.md](precovery.md)).
 * **Watch for:** paired positive and negative residuals on bright stars, which pass as variables.
 
 ## One-time events
@@ -99,7 +100,7 @@ before the search, and nothing here does that yet.
 Compares each short run of points with its surroundings. It finds that something happened, not what. In a pilot on
 330 million Gaia per-CCD fluxes, dips were equally common near the ecliptic and far from it, so there is
 no TNO signal. Of 732 deep dips checked against raw pixels, 723 showed no matching loss of starlight; those
-inspected were cosmic rays disturbing the background estimate.
+inspected were cosmic rays disturbing the background estimate (details and per-CCD counts in [event-filter.md](event-filter.md#per-ccd-dips)).
 
 ## Rules for the next methods
 

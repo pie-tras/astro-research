@@ -35,7 +35,7 @@ def load(path, limit=None):
     t, f, e = (np.asarray(d[c].to_numpy(zero_copy_only=False), dtype=float) for c in COLUMNS[1:])
     ok = np.isfinite(t) & np.isfinite(f) & np.isfinite(e) & (f > 0) & (e > 0)
     sid, t, f, e = sid[ok], t[ok], f[ok], e[ok]
-    off = np.concatenate([[0], np.flatnonzero(np.diff(sid)) + 1, [len(sid)]]).astype(np.int64)
+    off = np.array([0], dtype=np.int64) if len(sid) == 0 else np.concatenate([[0], np.flatnonzero(np.diff(sid)) + 1, [len(sid)]]).astype(np.int64)
     if limit and len(off) > limit + 1:
         off = off[: limit + 1]
         t, f, e = (a[: off[-1]].copy() for a in (t, f, e))

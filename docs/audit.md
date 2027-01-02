@@ -1,16 +1,56 @@
-# Codebase Audit (December 2026)
+# Codebase Audit
 
-Baseline audited: commit `1378d26` on `main` (~17,200 LOC across 8 Rust crates, Python validation/benchmark scripts, and `docs/`). Also accounts for PRs [#11](https://github.com/pie-tras/astro-research/pull/11) (`gaiaphot microlens`) and [#12](https://github.com/pie-tras/astro-research/pull/12) (`correlate`, `followup`, and `eventview --store`), both merged since, plus the target hardware profile recorded in [plans.md](plans.md#where-to-run) (local 12-core Ryzen 9 5900X / 64 GB RAM / RTX 3080, scaling to `us-east-1` cloud compute next to MAST/Roman public buckets).
+Baseline audits live below in reverse chronological order: a **2 January 2027 status update (`dff31fc`)**, the archived **1 January 2027 distributed audit (`54c0be7`)**, and the archived **December 2026 baseline audit (`1378d26`)** + its 29 December review. See [roadmap/README.md](roadmap/README.md) for the active 3-phase execution plan.
 
-See [roadmap/README.md](roadmap/README.md) for the detailed 3-phase execution plan derived from this audit.
+---
+
+## Status update (2 January 2027, commit `dff31fc`)
+
+Updates the 1 January 2027 snapshot after PRs #87–#92 merged onto `main`:
+
+- **Current size (`dff31fc`):** `40,073` Rust LOC across 11 crates (`123` `.rs` files, `209` `#[test]` functions, `2` `#[ignore]` in `eventview`) + `13,307` Python LOC across `76` `.py` files in `python/` (`57` top-level), plus `7` files in `scripts/`.
+- **Resolved since `54c0be7`:**
+  - **PR #87 (CI, link checks, post-run tests, and PR #79 follow-ups):** `scripts/ci.sh` now sets `PYTHONSAFEPATH=1` (`-P`) and asserts PyO3 imports come from `$TMP_PY`, checks relative links across `findings/**/*.md`, adds `pyyaml`/`numba`/`h5py` to `python/requirements-ci.txt`, adds `--synthetic` mode to `ztf_validate.py`, wires `scripts/test_gcp_gaia_run.sh`, `scripts/test_gcp_auto_restart.py`, and all offline `python/test_*.py` suites, adds offline fixture tests for `bright_stars.py` and `quiet_dips.py`, and fixes the PR #79 follow-ups (`precovery.py` null-sky `won[1]` guard + `joint_memo` search parameters and LF line endings on `findings/rxl0158/*.csv`).
+  - **PR #88 (`lens_events` vetting):** Added section-wide peak-coincidence (`coincident_peak`), neighbor-correlation (`correlated_neighbor`), and out-of-event baseline checks (`periodic_baseline`, `active_baseline`) to `crates/gaiaphot/src/lens_events.rs`.
+  - **PR #89 (`diffphot` alignment & follow):** Added per-exposure 6-parameter affine star-offset alignment (`crates/diffphot/src/align.rs`) and incremental `diffphot follow` / `diffphot join` (`crates/diffphot/src/follow.rs`).
+  - **PR #90 (`diffphot` forced ePSF):** Added spatially varying Anderson–King ePSF construction and crowded-field simultaneous forced photometry (`crates/diffphot/src/psf.rs`, `--phot psf` in `build-ref`/`subtract`) with `py.detach` in `diffphot-py::{psf_photometry, build_epsf}`.
+  - **PR #91 (`eventview`):** Added `labels.jsonl` interactive human vetting (`crates/eventview/src/labels.rs`), multi-band TDB light curves (`stored.rs`), `>20k` filtering/caps (`--limit`/`--include-rejected`), `P1.3.3` fixes, and off-scale edge arrows.
+  - **PR #92 (`gaiaphot microlens`):** Added the `--only-events` brightening pre-filter and chunked (~1 GB) single-band reads.
+- **Skydex & `findings/` counts (`dff31fc`):** `findings/skydex/` holds **92 files** (**5 live primary entries + 2 live follow-ups**, `rxl0182` and `e1-rxl0158`). `findings/ranked.csv` has **746 rows** (`232` XMM-LSS = `7` known + `215` published + `9` posted by us + `1` unlisted after `RXL0158` reclassified to `published`), and `findings/unlisted.csv` has **84 rows**.
+- **Still open:**
+  - **CI & repo:** `.github/workflows/ci.yml` `push`/`pull_request` triggers remain paused; no repository `LICENSE` file yet.
+  - **Rust & Python:** Remaining Phase 1–3 items tracked in [roadmap/README.md](roadmap/README.md).
+  - **Live GCP Spot Gaia run:** Operational watch items in §4 below and [gcp-gaia.md](gcp-gaia.md#operational-watch-list-during-a-multi-day-spot-run).
+  - **`findings/` cross-consistency backlog:** Code/CSV/Skydex items 1–3 and 6 in §5 below remain open (`findings/README.md` visuals links, `31 December` date, and the 4 close pairs in items 4–5 were addressed on 2 January 2027).
+
+---
+
+## Scientific accuracy re-audit (2 January 2027, commit `dff31fc`)
+
+Six-track read-only re-audit of all published findings, Skydex entries, follow-ups, pilots, stop/park gates, and external Dec 2026–Jan 2 2027 updates on `main` (`dff31fc`, after PRs #87–#92 merged):
+
+- **Rust verification (PASS):** `cargo clippy --workspace --all-targets -- -D warnings -A clippy::neg_cmp_op_on_partial_ord` and workspace CPU/window tests passed (`changes` 10/10, `correlate` 9/9 + 2/2 + 3/3, `diffphot` 44/44, `eventview` 29/29 + 4/4 + 6/6 [2 ignored], `followup` 6/6, `gaiaphot` 51/51 `--lib` [3 filtered] / 50/50 `--tests` [4 filtered] + 2/2 bin, `photdata` 14/14, `survey` 11/11 `--lib` [1 filtered] / 10/10 `--tests` [2 filtered] + 12/12 `restart`; `ls_gpu` and `process_with_gpu_matches_cpu_including_fakes` skipped).
+- **Python CI (`scripts/ci.sh --python-only`, PASS in 152 s):** `validate.py`, `photdata_validate.py`, `diffphot_validate.py`, `ztf_validate.py`, `lens_validate.py`, `test_visuals.py`, `test_gcp_auto_restart.py`, and 65/69 unit tests passed (`4` skipped in `test_collapse_bursts.py` because `lalsuite` is absent from `python/requirements-ci.txt`).
+- **Resolved since 1 Jan 2027:** PR #79 follow-ups are already fixed on `main` (`python/precovery.py` `won[1] is not None` guards + `joint_memo` search parameters; `findings/rxl0158/orbit.csv` is LF). `test_precovery.py` passes 15/15 (invoke with `PYTHONSAFEPATH=1 PYTHONPATH=python python python/test_precovery.py`). All 7 local Skydex `.md` files and 44 bundled code/CSV files match `dexes-org/skydex` byte-for-byte.
+- **Tracked in companion PRs (non-hunk file overlap with PR #77 noted below; zero overlap with PRs #93 and #94):**
+  - PR [#95](https://github.com/pie-tras/astro-research/pull/95) (`fix/findings-consistency-and-rank`): reconciles `Roman J052252.04-691941.0` (`21.8% -> 26.2%`) and `J052231.96-692414.2` (`36.3% -> 36.2%`), ingests the 25 WFI06/WFI08 slow brightenings (`771` / `106` rows), retains multi-visit notes on the 25 WFI01 overlaps, deduplicates `; held back:` on 8 rows, downgrades `Roman J052220.68-692258.3` to `weak`, notes `1×` formal short-arc distance errors on the 8 posted/unlisted movers without orbits, and refreshes `findings/README.md` (including XMM-LSS post-31-Dec `7 + 215 + 9 + 1` vs `4 + 218 + 9 + 1` when counting `@OortCloudd`'s 3 MPC-pending `candidate` TNOs as `published`). Fresh-context review: `PASS WITH MINOR NOTES`; polish commit `cf5aace` pushed.
+  - This docs PR (`docs/audit-science-accuracy-refresh`): fixes scientific notation, amplitude-injection caveats, `arXiv:2612.34368` `WFI06 47526` exact match, `O4c`/`GWTC-6.0`, Gaia DR4 known issues, Roman GBTDS Nov 2026 specs, and post-PR #87–#92 refresh across `docs/`. Fresh-context review: `PASS WITH MINOR NOTES`; review notes applied in follow-up commit.
+  - PR [#97](https://github.com/pie-tras/astro-research/pull/97) (`fix/offline-python-safety-and-ci`): `quiet_dips.py` finite-time/`np.any(near)` guards + tests, `research_archive_uncertainty.py` `PYTHONSAFEPATH=1` import, `collapse_bursts.py` `CAT1`/`CAT2`/HW-injection masking + context manager, and decoupling non-merger `test_collapse_bursts.py` tests from `lalsimulation`. Fresh-context review: `PASS WITH MINOR NOTES`; review notes applied in follow-up commit.
+- **Open-PR coordination / deferred items (no conflicting edits made):**
+  - **PR #77** (`docs/microlensing.md`, held until GCP Spot Gaia DR4 finishes): non-hunk file overlap only — this PR edits lines 61 and 125–126 while PR #77 edits line 131.
+  - **PR #93** (`docs/roman-bulge.md`): line 92 says `"19 to 26% too much"` while its new Gaussian table row reports `1.17` (`+17%`); also note `diffphot follow` currently hardcodes `PhotMode::Aperture` and PR #88 vetting is live.
+  - **PR #94** (`python/visuals/**`, `findings/visuals/**`): `roman-lmc-eighteen.json` `"lead"` (`160845902047755` vs Skydex `161224702051250`), `roman-lmc-nineteen/README.md:206` (`"five of those eight"` vs 6 with `r09 >= 0.85`, 5 with `Δχ²_09 >= 40.4`), `roman-xmm-lss-*.json` (`7+215+9+1` / `4+218+9+1` split, `11 -> 10`, `RXL0204` `37.1 -> 37.2 au`, `unlisted-orbits.csv` `years` `842 -> 841` and `1246 -> 1245`, and heliocentric-scene vs barycentric-table clarification).
+- **Coordinated `dexes-org/skydex` follow-up PRs (held pending user confirmation):** DECam Franco+23 (`0/18`) in `roman-lmc-wfi01-faint-eclipsing-binaries`, `RXL0204` `37.1 -> 37.2 au` in `roman-xmm-lss-nine-distant.md`, `20/21` test-orbit vs `19/21` final-orbit nuance in `e1-rxl0158-13-year-orbit.md`, `diff_dr` `0.25–0.40 px` in `roman-lmc-wfi13-wfi04-faint-eclipsing-binaries.md`, `wfi06-wfi08/verify.py:94` quiet-star `/ spread` scaling, and CRLF->LF in 3 followup CSVs (`e1-rxl0158-13-year-orbit/{orbit,january}.csv`, `rxl0182-12-year-orbit/orbit.csv`).
 
 ---
 
 ## Full-project audit (1 January 2027, commit `54c0be7`)
 
-Distributed audit across codebase/CI, live GCP Spot VM Gaia runner, project plans/roadmap, science tracks, Skydex/findings consistency, and open PRs #77–#79 on `main` (`54c0be7`). Counts are for that commit. PRs #79, #80 and #83 have merged since; what changed is noted in place.
+> *Historical snapshot at `54c0be7`.* Counts below are for that commit; see the 2 January 2027 status update above for what PRs #87–#92 resolved.
 
-### 1. Workspace & live verification snapshot
+Distributed audit across codebase/CI, live GCP Spot VM Gaia runner, project plans/roadmap, science tracks, Skydex/findings consistency, and open PRs #77–#79 on `main` (`54c0be7`). PRs #79, #80 and #83 merged shortly after; what changed is noted in place.
+
+### 1. Workspace & live verification snapshot (`54c0be7`)
 
 - **Size:** `31,240` Rust LOC across 11 crates (`119` `.rs` files, `154` `#[test]` functions) + `11,763` Python LOC across `69` `.py` files in `python/`, and `7` files in `scripts/`.
 - **`cargo clippy --workspace --all-targets -- -D warnings -A clippy::neg_cmp_op_on_partial_ord`:** **PASS** (`0` warnings).
@@ -127,6 +167,8 @@ mislead; its severities are the audit's own.
 
 ## 1. Executive Summary
 
+> *Archived December 2026 baseline (`1378d26`, ~17,200 LOC across 8 crates).* Many items below have since been fixed or replaced; see the 2 January 2027 update and the 29 December review above.
+
 The repository starts from a strong low-level engineering base: runtime AVX-512/AVX2+FMA dispatch (`gaiaphot::simd`), a custom Kaiser–Bessel Type-1 NUFFT for Lomb–Scargle (up to 263x faster than default `astropy`), exact circular aperture overlap, Bramich spatially varying DIA, direct HTTP range-request Parquet streaming, a tiled `wgpu`/`egui` viewer (`eventview`), and a crash-resumable survey runner (`survey`). Every numeric kernel passes Level-1 arithmetic parity against `astropy`/`photutils`/`numpy`.
 
 Three structural gaps separate the current codebase from a Roman-scale multi-phenomenon discovery suite (exoplanets, TNOs/KBOs, free-floating planets / microlensing, and general variability):
@@ -205,7 +247,7 @@ Three structural gaps separate the current codebase from a Roman-scale multi-phe
 
 ## 4. Roman-Scale Performance & Scalability Walls
 
-One 72-day Roman Galactic Bulge Time Domain Survey (GBTDS) season generates **~8,400 exposures x 18 SCAs = ~151,000 images (~31 TB of L2 pixel data; ~1.4 TB/day overall)** and **~300k–500k stars per SCA**.
+One 72-day Roman Galactic Bulge Time Domain Survey (GBTDS) season generates **~8,400 exposures x 18 SCAs = ~151,000 images (~31 TB of L2 pixel data per 18-SCA field; ~190 TB across all 6 fields, ~1.4 TB/day overall)** and **~300k–500k stars per SCA**.
 
 1. **`diffphot` FD, Scratch Disk & RAM Blowups:**
    - **Map ceiling (`pipeline.rs:209, 219-222`):** `4 * N` live mmaps against `vm.max_map_count = 65,530`, so about 16,000 exposures. No file descriptors are held.
@@ -240,5 +282,5 @@ One 72-day Roman Galactic Bulge Time Domain Survey (GBTDS) season generates **~8
 ## 6. Code Duplication, Dependencies & Test Coverage
 
 - **Cross-crate duplication:** Two divergent FITS readers (`diffphot/src/fits.rs` vs `eventview/src/fits.rs`), 4x Arrow/Parquet column & ZSTD-3 writer helpers (`photdata`, `diffphot`, `eventview`, `survey`), 3x spherical geometry/projection (`photdata`, `gaiaphot`, `diffphot`), 3x SplitMix64 PRNG, 2x `clip.rs`, 2x FNV-1a, 2x `EPOCH_MJD`, and 6+ inconsistent `median` helpers.
-- **Crate coupling:** `gaiaphot` mixes telescope-agnostic time-series/SIMD kernels with Gaia CDN/CCD/vetting code; `diffphot/src/pipeline.rs` (1,221 LOC) bundles 10 distinct responsibilities in one file.
-- **Test blind spots:** 14 modules have zero Rust unit tests (`bls.rs`, `clip.rs`, `mag.rs`, `lightcurve.rs`, `remote.rs`, `pipeline.rs`, `asdf.rs`, `frame.rs`, `fits.rs`, `fetch.rs`, `resample.rs`, `output.rs`, `photdata/src/coverage.rs`, and all three `*-py` crates).
+- **Crate coupling:** `gaiaphot` mixes telescope-agnostic time-series/SIMD kernels with Gaia CDN/CCD/vetting code; `diffphot/src/pipeline.rs` (`1,221` LOC at `1378d26`; now `1,650` LOC) bundles 10 distinct responsibilities in one file.
+- **Test blind spots:** At `1378d26`, 14 modules had zero Rust unit tests (`bls.rs`, `clip.rs`, `mag.rs`, `lightcurve.rs`, `remote.rs`, `pipeline.rs`, `asdf.rs`, `frame.rs`, `fits.rs`, `fetch.rs`, `resample.rs`, `output.rs`, `photdata/src/coverage.rs`, and all three `*-py` crates). By `dff31fc`, `bls.rs`, `pipeline.rs`, and `output.rs` have unit tests (`209` `#[test]` functions workspace-wide), while the remaining modules still rely on Python parity or integration checks.

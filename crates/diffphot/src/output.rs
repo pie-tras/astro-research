@@ -100,9 +100,12 @@ pub fn table(path: &Path, meta: &[(&str, String)], columns: Vec<(&str, ArrayRef)
     Ok(())
 }
 
-/// Identifier from a position: RA and Dec in steps of 1e-5 degrees (0.04 arcsec).
+/// Identifier from a position: RA and Dec in steps of 1e-5 degrees (0.04 arcsec), cut off and not rounded. Published names such as
+/// `RLMC-161216822050645` and every saved run hold these numbers, so the rule must not change.
 pub fn position_id(ra: f64, dec: f64) -> i64 {
-    (ra.rem_euclid(360.0) * 1e5) as i64 * 20_000_000 + ((dec + 90.0) * 1e5) as i64
+    let ra_step = ((ra.rem_euclid(360.0) * 1e5) as i64).rem_euclid(36_000_000);
+    let dec_step = ((dec + 90.0).clamp(0.0, 180.0) * 1e5) as i64;
+    ra_step * 20_000_000 + dec_step
 }
 
 #[cfg(test)]
@@ -111,6 +114,15 @@ mod tests {
     use arrow::array::{Array, AsArray};
     use arrow::datatypes::{Float64Type, Int64Type};
     use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
+
+    #[test]
+    fn position_id_keeps_published_numbers() {
+        // A star from findings/, whose number rounding would change.
+        assert_eq!(position_id(79.93286689060105, -69.34346120146728), 159_865_722_065_653);
+        assert_eq!(position_id(-1e-18, -90.0), 0);
+        assert_eq!(position_id(360.0, -90.0), 0);
+        assert_eq!(position_id(180.0, 90.0), 18_000_000 * 20_000_000 + 18_000_000);
+    }
 
     #[test]
     fn table_writer_streams_multiple_row_groups_and_metadata() {
