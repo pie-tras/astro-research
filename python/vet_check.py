@@ -6,8 +6,8 @@
 2. How many would pass by chance: every point gets the BP and RP of a random other visit of the same star.
 3. How many artificial events, put into the same light curves, the search finds and the filter keeps.
 """
+import multiprocessing as mp
 import sys
-from multiprocessing import Pool
 
 import numpy as np
 import pyarrow.parquet as pq
@@ -30,7 +30,8 @@ def load(path):
     d.update({c: d[c].astype(float) for c in FLUXES})
     d.update({c: np.nan_to_num(d[c]).astype(np.int32) for c in ("g_n_obs", "transit_acq_flags")})
     sid = d["source_id"]
-    return d, np.r_[0, np.flatnonzero(np.diff(sid)) + 1, len(sid)].astype(np.int64)
+    off = np.array([0], dtype=np.int64) if len(sid) == 0 else np.r_[0, np.flatnonzero(np.diff(sid)) + 1, len(sid)].astype(np.int64)
+    return d, off
 
 
 def vetted(d, off):
@@ -115,7 +116,9 @@ def one(job):
 
 
 if __name__ == "__main__":
-    with Pool(4) as pool:
+    if len(sys.argv) < 2:
+        sys.exit("usage: python vet_check.py EpochPhotometry_*.parquet")
+    with mp.get_context("spawn").Pool(4) as pool:
         out = pool.map(one, enumerate(sys.argv[1:]))
     stars, points = (sum(o[i] for o in out) for i in (0, 1))
     real, chance = (sum(o[i] for o in out) for i in (2, 3))
@@ -123,8 +126,11 @@ if __name__ == "__main__":
     for name, c in (("real data", real), ("BP and RP shuffled", chance)):
         for sign, row in zip(("dips", "brightenings"), c):
             print(f"  {name:<20}{sign:<14}" + "".join(f"{s} {v:<8}" for s, v in zip(STATUS, row)))
-    print(f"  passing per million measurements: {real[:, 0].sum() / points * 1e6:.1f}, by chance {chance[:, 0].sum() / points * 1e6:.1f}")
-    r = np.array(sum((o[4] for o in out), []))
+    if points > 0:
+        print(f"  passing per million measurements: {real[:, 0].sum() / points * 1e6:.1f}, by chance {chance[:, 0].sum() / points * 1e6:.1f}")
+    else:
+        print("  passing per million measurements: n/a (0 measurements)")
+    r = np.array(sum((o[4] for o in out), []), dtype=int).reshape(-1, 3)
     print("artificial events: found, and of those pass / unconfirmed / rejected, %")
     print(f"{'':<18}" + "".join(f"G {a} to {b}".rjust(22) for a, b in MAGS))
     for k, name in enumerate(FAKES):
@@ -132,7 +138,15 @@ if __name__ == "__main__":
         for b in range(len(MAGS)):
             s = r[(r[:, 0] == k) & (r[:, 1] == b), 2]
             f = s[s >= 0]
-            line += f"{100 * len(f) / len(s):.0f}: ".rjust(9) + " / ".join(f"{100 * (f == i).mean():.0f}" for i in range(3)).rjust(13)
+            if len(s) == 0:
+                line += "n/a".rjust(22)
+            elif len(f) == 0:
+                line += f"{0:.0f}: ".rjust(9) + "n/a".rjust(13)
+            else:
+                line += f"{100 * len(f) / len(s):.0f}: ".rjust(9) + " / ".join(f"{100 * (f == i).mean():.0f}" for i in range(3)).rjust(13)
         print(line)
     f = r[r[:, 2] >= 0, 2]
-    print(f"all {len(f)} found: {100 * (f == 0).mean():.1f}% pass, {100 * (f == 1).mean():.1f}% unconfirmed, {100 * (f == 2).mean():.1f}% rejected")
+    if len(f):
+        print(f"all {len(f)} found: {100 * (f == 0).mean():.1f}% pass, {100 * (f == 1).mean():.1f}% unconfirmed, {100 * (f == 2).mean():.1f}% rejected")
+    else:
+        print("all 0 found")
