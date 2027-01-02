@@ -42,6 +42,7 @@
 | [../findings/](../findings/README.md) | Which candidates have we found, how strong is each, and who else has listed it? |
 | [audit.md](audit.md) | Codebase and project audit (incl. 1 Jan 2027 full-project audit of code, CI, GCP Spot runner, science scorecard, and Skydex/findings consistency) |
 | [roadmap/README.md](roadmap/README.md) | Detailed 3-phase engineering plan (foundation fixes, Roman scale, exoplanet/FFP/TNO science engines) |
+| [solstein-foss-plan.md](solstein-foss-plan.md) | Planned FOSS spin-out (`solstein`): naming rationale, `solstein-*` crate layout, license audit, and pre-release checklist |
 
 Benchmark and validation tables stay in the [main README](../README.md), next to the commands that
 reproduce them.
