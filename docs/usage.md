@@ -62,7 +62,7 @@ period search. Read [science.md](science.md#period-search) before trusting `ls_f
 
 Box least squares (`gaiaphot::bls`, Python `gaiaphot.box_least_squares`) handles arbitrary cadences, and the
 Fast Folding Algorithm (`gaiaphot::ffa`, Python `gaiaphot.fast_fold`) searches regularly sampled (possibly
-gapped) light curves such as Roman and TESS much faster. `python/validate.py` shows a call. Neither has a CLI
+gapped) light curves such as Roman and TESS much faster. `python/validate.py` shows a `box_least_squares` call (`gaiaphot::ffa` is covered by Rust unit tests and was used in the Roman LMC blind period searches in [roman-lmc-search.md](roman-lmc-search.md)). Neither has a CLI
 command yet.
 
 ## 3. View events
@@ -91,7 +91,7 @@ gaiaphot events data/epochs.parquet --gap 4000 --side 6 --out data/events.csv
 ```
 
 The first command downloads 130 images, 14 GB. Add `--limit 24` for a small trial. Options, ZTF and the
-per-CCD search are in the [main README](../README.md#difference-images).
+per-CCD search (`gaiaphot ccd-events`) are in the [main README](../README.md#difference-images); for ZTF DR24 light-curve downloads (`gaiaphot ztf`) see [ztf.md](ztf.md), and for whole-Gaia stopped eclipses, vanished stars and level shifts (`changes`) see [changes.md](changes.md).
 
 `diffphot run` measures at most 50,000 stars and saves at most 500 stationary events by default. Raise
 `--max-stars` and `--max-events` for crowded fields.
@@ -147,9 +147,11 @@ photdata import-ztf data/ztf/*.parquet                    # ZTF light curves, se
 photdata coverage --ra 80.42 --dec -69.46                 # every exposure that looked there
 photdata check                                            # all files follow the layout
 gaiaphot lightcurves data/store/measurements/roman_1018/wfi01-f146.parquet --band F146 --out data/lmc.csv
+gaiaphot lens-events --store data/store --dataset roman_1018 --bands F146  # fit & vet lenses into events/
 ```
 
 `gaiaphot lightcurves` and `gaiaphot events` read `measurements` files directly. Magnitudes are then AB.
+`gaiaphot lens-events` fits and vets every star in a store dataset and writes `events/` rows for `correlate lenses` and `eventview --store` ([microlensing.md](microlensing.md#events-in-the-common-store)).
 For runs made before 29 December 2026, `coverage` uses cells around the measured stars, because the image outlines were not saved.
 
 ## Link events

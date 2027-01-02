@@ -15,26 +15,19 @@ folded on a known period.
 | 3 | **Shallow single dips.** Rings or dust, 10 to 30% deep, 60 to 200 days | From 100 days on; shorter ones need a second telescope | Deeper and longer dips: heavily. These: little | Tables of the full run |
 | 4 | **The same star magnified twice, months or years apart.** A planet far from its star, or a wide pair | Only long events | Rarely, and not in Gaia as far as we found | Extra pass, better with Roman |
 
-The extra pass reads times and G fluxes only: about 1.4 TB, 5 to 6 hours at 74 MB/s. It is a separate program, so the full run and its `run.toml` stay as they are.
-**It is built: [changes.md](changes.md)**, with the result for 1% of the sky. Items 1 and 2 below are the first trials, which its stricter tests replace.
+The extra pass reads times and G fluxes only: about 1.5 TB, 5 to 6 hours at 74 MB/s. It is a separate program, so the full run and its `run.toml` stay as they are.
+**It is built: [changes.md](changes.md)**, whose stricter rules, injection recovery, and 1% sky results (summarized under items 1 and 2 below) supersede the original preliminary trials.
 
 ### 1. Eclipses that change
 
 * **Why:** each case points to a hidden third body. Single cases are published ([G3430](https://arxiv.org/abs/2611.41608)), and a TESS search lists 74 pairs.
-* **Test:** 60 + 8 random files hold 5,247 stars of Gaia's eclipsing binary table; 4,038 have enough visits in eclipse. We compared the depth in the first and second half
-  of the mission. None of the 4,038 was flagged. When we removed the eclipses from the second half, 79 to 94% were found; when we halved them, 48 to 64%.
-* **Real cases:** of the 74 TESS pairs, 68 are in Gaia's table, 18 have enough visits, and 1 is flagged (Gaia DR4 5879312016358491776, 57% deeper in the second half). Most of the others have short eclipses that Gaia seldom hits, or may have changed after Gaia's data ends.
-* **Expect:** about 1.8 million pairs can be tested. Finding none in 4,038 means under about 1,400 in the sky at 95% confidence. The true number may be far smaller.
+* **Implemented in [`changes`](changes.md):** compares first- and second-half eclipse depth against Gaia's 2.4 million eclipsing binary templates while allowing small period/phase shifts (a first-pass trial had flagged `5879312016358491776`, which disappeared once timing shifts were included; see [changes.md](changes.md#limits)). About 1.8 million pairs can be tested; 0 strong changes were found in 1% of the sky.
 * **Watch for:** a wrong or drifting period looks like a shallower eclipse. Confirm with ZTF or TESS.
 
 ### 2. Stars that vanish
 
 * **Why:** a star that collapses without a supernova, or is hidden by dust. A star that fades below Gaia's limit has no further measurements, so a search for dips can miss it.
-* **Test:** 1.05 million stars brighter than G = 19 in 60 files. Stars are normally seen in 96% of the passes in which their neighbours are seen. 39 stopped or started more than 200 days
-  before the end or after the start. For 31 of them another entry within the same 51 arcsec begins or ends at that time, so these are probably one star with two numbers. **8 are left**, about 4,500 in the whole sky.
-* **Expect:** nearly all of those will be faults of the catalogue. Compare positions, then images from Pan-STARRS, ZTF or DECam. Finding nothing would still give a limit far
-  stronger than the [largest search we found](https://skydex.org/orthogon-ch4-gaia-euclid-vanishing-limits).
-* **Related:** fading and staying faint. The event filter passes only 11 to 18% of such stars, so test for it in the same pass. Four are already listed on Skydex.
+* **Implemented in [`changes`](changes.md):** tests stars brighter than G = 19 against ~25 neighbours and checks catalogue cross-matches (`vanished.csv`) alongside lasting level steps (`steps.csv`). Finding nothing over all of Gaia would still tighten the limit far beyond the [largest search we found](https://skydex.org/orthogon-ch4-gaia-euclid-vanishing-limits); in 1% of the sky (5.8 million stars), 0 vanished stars survived the catalogue check.
 
 ### 3. Shallow or short dips
 
@@ -77,8 +70,7 @@ The first command wants a flat star with one dip of 8% or more in G, with BP and
 ### 4. The same star magnified twice
 
 * **Why:** a short event looks like a free-floating planet. If the same star brightens again years before or after, the planet has a host star. It is the item closest to our goal.
-* **Test:** the event filter rejects 68 to 75% of stars given two 40-day brightenings, as `busy_star`. The rejected events are in the tables, but not the light curves. Without a lens fit the list is
-  far too long: 243 stars brighter than G = 18 in 8 files brightened more than once.
+* **Test:** the event filter rejects 68 to 75% of stars given two 40-day brightenings, as `busy_star`. Since PR #53, `survey` saves the G, BP and RP light curves in `store/measurements/` for stars rejected *only* as `busy_star` ([run-manager.md](run-manager.md#files)), so a lens fit can inspect them after the run without re-downloading. Without a lens fit the list is far too long: 243 stars brighter than G = 18 in 8 files brightened more than once.
 * **Gaia misses the short event itself** (see [two-telescopes.md](two-telescopes.md)). Use it only to look for the host's event.
 
 ## Better with Roman

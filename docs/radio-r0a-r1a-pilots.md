@@ -193,7 +193,7 @@ See [catalogue result JSON](radio-r1a-results.json), [cube result JSON](radio-r1
 ## Decision
 
 - R0a established a viable high-level radio catalogue and a small real corrected image product; CASDA cutout auth and polarization calibration are still explicit blockers for the forced optical-selected branch.
-- R1a establishes catalogue parity and one-source fixed-beam feasibility. Detection-selected R1b-cat was subsequently **stopped** at the optical timing gate (0 eligible targets; [radio-r1b-cat-feasibility.md](radio-r1b-cat-feasibility.md)). Do not treat selected stable controls as an independent false-alert distribution.
+- R1a establishes catalogue parity and one-source fixed-beam feasibility. The follow-up detection-selected `R1b-cat` feasibility test subsequently **stopped** at the bright-state optical timing gate (`0` eligible targets across 29 frozen nearby SRSC stars; see [radio-r1b-cat-feasibility.md](radio-r1b-cat-feasibility.md), PR #63). Do not launch or claim an association; do not treat selected stable controls as an independent false-alert distribution.
 - R0b waits for eligible Gaia leads; R1b-forced, R2, R3 remain gated as in the merged plan. In particular broad LMC searches are not supported by this footprint screen.
 
 Data credit: CSIRO/ASKAP/VAST collaboration, de Ruiter et al. 2026, [paper](https://doi.org/10.1017/pasa.2026.10171), [light curves and cutouts](https://doi.org/10.25919/nh9d-t846), [AS207 corrected products](https://doi.org/10.25919/7597-df49). CC BY 4.0 catalogue/cutout release. The committed result files are small derived diagnostics, not redistributed survey files or the whole supplement.

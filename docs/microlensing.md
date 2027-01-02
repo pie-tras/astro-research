@@ -1,6 +1,6 @@
 # Microlensing or flare?
 
-**In review.** A free-floating planet brightens a star once, for hours to a day or two. So does a stellar
+A free-floating planet brightens a star once, for hours to a day or two. So does a stellar
 flare. `gaiaphot microlens` fits both and says which describes the light curve better.
 
 ```sh
@@ -20,7 +20,7 @@ from Python `gaiaphot.microlens`.
   a rise time of its own so that a slow riser is still a flare.
 
 Each band has its own source flux and blended flux. The disc is a one-dimensional integral around its edge,
-not a table. Single points hundreds of errors from their neighbours are left out.
+not a table. Single points more than 20 errors and 20 times the spread of their up to four nearest neighbours away are left out (removing glitches such as hundred-sigma Gaia BP/RP spikes).
 
 The blended flux of a lens cannot be negative: the lensed star is at most as bright as all the light outside the
 event. Difference images have no such zero, so give `--difference-flux` for them (`difference_flux=True` in Python).
@@ -55,11 +55,10 @@ This fits every star in a dataset's `measurements` and writes those called `lens
 [table](photometry-format.md), in a file named after the section with `-microlensing` added.
 [`correlate lenses`](correlation.md) reads them from there.
 
-* `params` holds `t0`, `te`, `u0`, `cov` (rows in that order), and `rho` when measured, as its fourth row. Here `cov` is
-  already multiplied by `noise` where that is above 1.
+* `params` holds `t0`, `te`, `u0`, `cov` (rows in that order; `rho` as a fourth row when measured), `bands`, `limb_darkening`, `source_flux`, `blend_flux`, `noise`, `preference`, `misfit`, and a `vet` object recording section-wide and baseline diagnostics. Here `cov` is already multiplied by `noise` where that is above 1.
 * `duration` is twice `te`. Fluxes are those of the first band given that the star has.
-* `vet_status` is set by `lens_events` vetting (PR #88), which checks `coincident_peak`, `correlated_neighbor`, `periodic_baseline`, and `active_baseline`: failing events are written with `vet_status = "reject"` and `vet_reasons`, while passing events remain `unconfirmed` (nothing independent supports them).
-* Each section is fitted on its own, so an event split between two sections is not joined.
+* Before writing, `lens-events` vets each section's candidates against four artifact checks (`crates/gaiaphot/src/lens_events.rs`): `coincident_peak` (excess candidates peaking in the same `±0.01 d`–`±15 d` window), `correlated_neighbor` (synchronous brightening in `3"`–`3'` neighbors), `periodic_baseline` (significant out-of-event Lomb-Scargle periodicity), and `active_baseline` (multi-season baseline drift or correlated out-of-event scatter). Candidates failing any check are still saved with `vet_status = "reject"` and comma-separated `vet_reasons` (so `correlate` and `eventview` skip them by default); surviving candidates keep `vet_status = "unconfirmed"` because shape and section checks alone are not independent confirmation.
+* Each section is fitted and vetted on its own, so an event split between two sections is not joined.
 * Without `rho`, `u0` can be off by more than its error, because a small disc looks like a slightly different `u0`.
   In a simulated pair with `u0` = 0.1 and a disc of 0.035, the parallax came out 2% too high, 6 times its error.
 
@@ -120,10 +119,8 @@ Both free-floating planet candidates in these fields, MOA-9y-5919 and MOA-9y-770
 
 ## Known failures
 
-* **Something that brightens many stars at once.** 304 of the 308 `j` stars called lens peak in the same
-  month, nearly all in neighbouring parts of the camera. One star at a time they look like lensing. The cure is to
-  ask whether other stars did the same at the same time: `lens_events` now performs this vetting (PR #88), while the single-star `gaiaphot microlens` CLI does not.
-* **Slow variable stars.** 6 of 196 pass and 51 are `unclear`. Events longer than a few days need a check for repeats and colour; `lens_events` now flags baseline activity (PR #88).
+* **Something that brightens many stars at once.** In the single-star `microlens` fit, 304 of the 308 `j` stars called lens peak in the same month, nearly all in neighbouring parts of the camera. One star at a time they look like lensing; `gaiaphot lens-events` now rejects section-wide clusters (`coincident_peak`) and synchronous neighbors (`correlated_neighbor`), while standalone `gaiaphot microlens` still judges one star at a time.
+* **Slow variable stars.** In the single-star fit, 6 of 196 `v` stars pass and 51 are `unclear`. `gaiaphot lens-events` now checks out-of-event residuals for periodicity (`periodic_baseline`) and seasonal drift / correlated scatter (`active_baseline`); events longer than a few days still benefit from multi-band colour and catalogue checks.
 * **Asteroids passing a star.** In 2 to 4 hours of Roman images near the ecliptic, 1 of 21,001 light curves was called
   lens. It was an asteroid that `diffphot` had already found, 0.2 arcsec from the star. Lens events should be compared
   with the `moving` events of the same field; nothing does that yet.

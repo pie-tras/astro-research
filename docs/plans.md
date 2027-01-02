@@ -6,7 +6,7 @@ For Gaia DR4, yes: weeks on one small machine, or a day or two on a large one. F
 provided it runs next to the data. "Measured" means timed or listed on 29 December 2026; the rest is
 scaled from that.
 
-> **Status update (1 January 2027):** Several bottlenecks described in the 29 December 2026 baseline below are now resolved — streaming `diffphot build-ref` / `subtract` (PR #29, proven across 5 Roman LMC SCAs / `1.62M` stars), CPU SIMD dense BLS + Fast Folding Algorithm + shared-spread NUFFT (PR #28), `wgpu` GPU Lomb–Scargle `--gpu auto` (PR #22), catalogue-first Roman XMM-LSS TNO linking (`232` movers, [slow-movers.md](slow-movers.md)), and multi-season DECam orbit precovery ([precovery.md](precovery.md)). Full-sky Gaia DR4 moved from home broadband to a GCP Spot CPU VM ([gcp-gaia.md](gcp-gaia.md)) to avoid residential 4.7 TB data caps. Historical benchmark numbers below are kept for reference.
+> **Status update (2 January 2027):** Several bottlenecks in the 29 December 2026 baseline below are now resolved — streaming `diffphot build-ref` / `subtract` (PR #29, proven across 5 Roman LMC SCAs / `1.62M` stars), Roman bulge alignment/live-follow (`align.rs`, `follow.rs`, PR #89), crowded-field empirical ePSF photometry (`psf.rs`, `--phot psf`, PR #90), CPU SIMD dense BLS + Fast Folding Algorithm + shared-spread NUFFT (PR #28), `wgpu` GPU Lomb–Scargle `--gpu auto` (PR #22), `lens_events` cross-star/baseline vetting (PR #88), faster `microlens --only-events` pre-filtering (PR #92), `eventview` multi-band/vetting/`>20k` scale (PR #91), catalogue-first Roman XMM-LSS TNO linking (`232` movers, [slow-movers.md](slow-movers.md)), and multi-season DECam orbit precovery ([precovery.md](precovery.md)). Full-sky Gaia DR4 runs on a GCP Spot CPU VM ([gcp-gaia.md](gcp-gaia.md)) to avoid residential 4.7 TB data caps. Historical 29 December benchmark numbers below are kept for reference.
 
 ### Gaia DR4 light curves
 
@@ -40,18 +40,18 @@ corrected by brightness and region.
 | All data | About [1.4 TB per day](https://www.stsci.edu/contents/newsletters/2026-volume-43-issue-01/roman-delivering-data-that-unlocks-discovery) | STScI |
 | One level 2 image, one detector | 207 MB | Measured, public bucket |
 | Large Magellanic Cloud series | 15,570 images, 3.2 TB | Measured, program 1018 |
-| One 70-day bulge season | About 900,000 images, 190 TB | 1.7 square degrees every 12.1 minutes |
-| Subtract and measure one season | About 600 core-hours | 130 images in 75 s on 4 cores (`diffphot`) |
+| One 70-day bulge season (6 fields × 18 SCAs) | About 900,000 L2 images, ~190 TB (~31 TB / ~151k images per 18-SCA field) | ~1.7 square degrees every 12.1 minutes |
+| Subtract and measure one season (early 50k-star estimate) | About 600 core-hours | 130 images in 75 s on 4 cores (`diffphot`); see [roman-bulge.md](roman-bulge.md#what-a-season-costs) for measured 376k-star bulge timings |
 | Download one season at 20 MB/s | Over 100 days | Compute must go to the data |
-| Transit search, stars to magnitude 21 | About 1,400 core-hours per 5,000 periods | 152 ms per star, about 33 million stars |
+| Transit search, stars to magnitude 21 (pre-PR #28 BLS) | About 1,400 core-hours per 5,000 periods | 152 ms per star, about 33 million stars (CPU FFA / SIMD BLS now >50x faster on regular cadences) |
 
-* The compute estimate assumes that time grows only with the number of images, at 50,000 stars each.
-  Bulge fields have several times more. It also ignores waiting for storage.
+* The early compute row above assumed 50,000 stars per detector. Real bulge detectors measure ~376,000 stars
+  each ([roman-bulge.md](roman-bulge.md)).
 * One detector over a full season is about 8,400 images. `diffphot` originally needed 6 bytes of scratch per pixel and image,
   or 840 GB. **Done (PR #29):** `diffphot build-ref` and `diffphot subtract` (`streaming.rs`) build the reference once and stream images with bounded RAM.
 * The transit search on dense light curves was where we only matched astropy on one core. **CPU done (PR #28):** fused SIMD dense `bls` and AVX-512/AVX2 Fast Folding Algorithm (`ffa.rs`) are merged; Rust detrending and GPU FFA remain open.
 * Science operations [start on 1 January 2027](https://roman-docs.stsci.edu/roman-news-hub/roman-data-access-faq).
-  Until the first bulge season, the commissioning series are the test data: the LMC (5 of 18 detectors searched) and six bulge fields of program 1054 (two detectors in two fields rehearsed in [roman-bulge.md](roman-bulge.md)).
+  Until the first bulge season, the commissioning series are the test data: the LMC (`5` of `18` detectors searched) and six bulge fields of program 1054 (rehearsed on `wfi05`/`wfi11` in [roman-bulge.md](roman-bulge.md)).
 
 ### Hubble and JWST
 
@@ -80,12 +80,12 @@ regions, then everything. Decide the thresholds on the 1% and do not change them
 
 ### Where to run
 
-**Updated 1 January 2027:** Long runs originally planned to start on Alex's own computer; in practice, the **full 100% Gaia DR4 run moved to a GCP Spot CPU VM** (`europe-north1-a`, `--gpu off`, free GCP ingress, ~\$30–\$40 under AI Ultra credits) via [scripts/gcp_gaia_run.sh](../scripts/gcp_gaia_run.sh) ([gcp-gaia.md](gcp-gaia.md)) to avoid residential 4.7 TB data caps.
+**Updated 2 January 2027:** Long runs originally planned to start on Alex's own computer; in practice, the **full 100% Gaia DR4 run moved to a GCP Spot CPU VM** (`europe-north1-a`, `--gpu off`, free GCP ingress, ~\$30–\$40 under AI Ultra credits) via [scripts/gcp_gaia_run.sh](../scripts/gcp_gaia_run.sh) ([gcp-gaia.md](gcp-gaia.md)) to avoid residential 4.7 TB data caps.
 
 * **Gaia comes first.** It is the full dataset that fits on one Spot VM (`~630 GB` of results with PR #53; earlier `0.4 TB` was G-band only). Roman stays at commissioning fields until bulge data arrives.
 * **Stream, do not store.** The columns used are about 4.7 TB to download, but only the sections in progress
   need disk space. Results take about 630 GB (see [run-manager.md](run-manager.md#what-it-needs)).
-* **Local workstation.** 12 cores (Ryzen 9 5900X), 64 GB of memory and 1.6 TB of free disk, plus RTX 3080 (now supported by `gaiaphot::ls_gpu` `--gpu auto`, PR #22) for development, CI, and Roman commissioning tests.
+* **Local workstation.** 12 cores (Ryzen 9 5900X), 64 GB of memory and 1.6 TB of free disk, plus RTX 3080 (supported by `gaiaphot::ls_gpu` `--gpu auto`, PR #22) for development, CI, and Roman commissioning tests.
 * **Survive interruptions.** Both local and Spot VM runs resume automatically by section, with atomic `.part`+`rename` writes and manifests.
 * **Keep the way to the cloud open.** A section depends only on its manifest row, and all file access goes
   through one interface that can later point to a bucket. Moving then means starting the same program on
@@ -103,7 +103,7 @@ regions, then everything. Decide the thresholds on the 1% and do not change them
 
 ## What comes next
 
-Agreed on 1 January 2027. Two dates set the order: the end of the Gaia run and the start of Roman's first bulge season.
+Agreed on 1 January 2027 (updated 2 January 2027). Two dates set the order: the end of the Gaia run and the start of Roman's first bulge season.
 
 * **The first bulge season is planned for 12 February to 24 April 2027** ([STScI, subject to change](https://roman-docs.stsci.edu/roman-community-defined-surveys/roman-observations-in-the-first-two-years-of-science-operations)). Images are planned to be [public within 48 hours](https://conference.ipac.caltech.edu/roman2026/files/McEnery_Roman_overview.pdf).
 * **Bulge images to practice on are public now:** program 1054 (`roman/public/1054/L2` in the `stpubdata` bucket) took six bulge fields on 15 and 29 September 2026, with 45 `F146` images per detector in each (counted for `wfi05`). That is too few to find events, but enough to test crowded fields.
@@ -111,17 +111,17 @@ Agreed on 1 January 2027. Two dates set the order: the end of the Gaia run and t
 | | Work | When |
 | --- | --- | --- |
 | 1 | Let the [Gaia run](gcp-gaia.md) finish. Change nothing in `survey` | To about 10 January; its time limit ends on 18 January |
-| 2 | **Roman bulge rehearsal: [first results](roman-bulge.md).** `diffphot align` + `follow` (PR #89), `--phot psf` (PR #90), `lens_events` vetting (PR #88), and `microlens --only-events` prefilter (PR #92: `160 s -> 8 s` on 35-image `wfi05`) have landed. Still to build: known-variable rejection (OGLE/VIRAC2) and the Galactic Center field rehearsal | Now to 12 February |
+| 2 | **Roman bulge rehearsal: [first results](roman-bulge.md).** `diffphot` (with `align.rs`, `follow`/`join`, and `--phot psf`), `lens_events` vetting (PR #88), and faster `microlens --only-events` (PR #92) hold up in crowded fields. Still to build: comparing with known variable-star catalogues (OGLE/VVV), moving-object rejection in `microlens`, and a multi-week test | Now to 12 February |
 | 3 | After Gaia: export, bright-star step, rank the events. Then the [`changes`](changes.md) pass: eclipses that stop, stars that vanish | Mid-January |
 | 4 | Merge PR #77 (binary lenses) when the Gaia run has ended and step 2 gives a believable false-alarm rate. Use it on Roman first | Before 12 February |
 | 5 | Follow Roman's first bulge season as its images appear, starting with a few detectors | From 12 February |
-| 6 | Small repairs: unused tests into `scripts/ci.sh`, stale libraries in `python/`, post-run helper tests (`bright_stars.py`, `quiet_dips.py`) | Done |
+| 6 | Small repairs: unused tests into `scripts/ci.sh`, stale libraries in `python/`, post-run helper tests (`bright_stars.py`, `quiet_dips.py`) | **Done (PR #87)** |
 | 7 | Transit detrending, then a benchmark on TESS or Kepler planets. In the LMC, `wfi05` and `wfi09` at most, since others have searched all 18 detectors | Later |
 | - | LIGO and gravitational collapse: [parked](naked-singularities.md#steps-and-when-to-stop) | When someone publishes a signal shape |
 
 Why Roman's bulge comes before transits: short lensing events and lenses made of two bodies are what this project is after, and the bulge is where they are. Many teams already search for transits.
 
-A full season is about 190 TB, so it will not be searched whole. One detector in one field takes an estimated 0.9 TB of downloads and ~5.1 h on 4 cores (`build-ref`+`subtract` `2 h` + `microlens` `3.1 h`, or `~2.3 h` with `--only-events` if few stars drift; [measured on 35 images](roman-bulge.md#what-a-season-costs)).
+A full 6-field season is about 190 TB (~31 TB per 18-SCA field), so it will not be searched whole. One detector in one field takes an estimated 0.9 TB of downloads and ~5.1 hours on 4 cores fitting every star — or **~2.3 hours** (`2 h` `build-ref` + circular-aperture `subtract`, ~3× slower with `--phot psf`, plus `20 min` lens search if few stars drift) with `microlens --only-events` ([measured on 35 images](roman-bulge.md#what-a-season-costs)).
 
 ### Follow-on investigations (2 January 2027)
 
@@ -139,18 +139,9 @@ Ranked external updates and original follow-on checks surveyed after `dff31fc`:
 | 8 | Real-data multi-observer parallax benchmark (K2 C9) + `followup` archival check on `roman-j174700`/`j175114` | **GO** |
 | — | LIGO / vacuum collapse / naked singularities (no observable templates in `dexes-org/skydex` or arXiv; O4c/GWTC-6.0 is CBC-only) | **PARK** |
 
-## State of the earlier steps
+## Where everything stands
 
-The order of 29 December 2026, with what has been done. Each step is useful by itself.
-
-1. **Automatic checks — Done locally (PR #19, hardened):** `./scripts/ci.sh` runs Clippy, Rust tests, doc/findings links, GCP runner shell tests, and all offline Python parity & unit suites with `PYTHONSAFEPATH=1` guarding against stale `python/*.so` files; GH Actions automatic triggers are paused on quota.
-2. **Gaia events in the viewer — Done:** `eventview --store` opens linked events (`PR #12`), overlays all bands (and cross-matched `objects` bands) on one TDB axis with per-band relative normalization and clickable band toggles, loads unbounded `> 20k` event tables with fast filtering/pagination (`--limit`, `--include-rejected`), and persists human vetting verdicts and notes to append-only `labels.jsonl`.
-3. **A 1% Gaia run — Done:** `335` files searched by both `survey` and `changes` ([rare-events.md](rare-events.md), [changes.md](changes.md)), and northern dips cross-checked against ZTF DR24 ([ztf.md](ztf.md)).
-4. **Full Gaia run — Active (Spot GCP):** Running on GCP Spot VM via [gcp-gaia.md](gcp-gaia.md); the binary lens search (PR #77) waits for it to end.
-5. **TESS or Kepler light curves — Partial:** Fast CPU dense BLS + FFA kernels landed (`PR #28`); Rust detrending and TESS/Kepler planet recovery benchmark remain open.
-6. **Roman at scale — In progress (`5 / 18` LMC SCAs done; 2 bulge SCAs rehearsed):** Streaming references and unbounded star catalogs landed (`PR #29`); `1.62M` LMC stars searched across `WFI01`/`WFI13`/`WFI04`/`WFI06`/`WFI08` (`116` Skydex variables posted); bulge alignment + `diffphot follow` (`PR #89`) and Rust empirical ePSF `--phot psf` (`PR #90`) landed. Open: native roll-drift handling, multi-season joining, Galactic Center crowding, and known-variable rejection. Others have searched all 18 LMC detectors, so at most `wfi05` and `wfi09` are worth adding.
-7. **Object matching, then correlation — Built & active:** Real TNOs recovered (`232` XMM-LSS movers, [slow-movers.md](slow-movers.md)) and multi-year DECam orbits solved (`RXL0182`, `RXL0204`, and `RXL0158`; [precovery.md](precovery.md)). Gaia+ground FFP parallax yielded an honest null (`~0.02` expected).
-8. **Hubble and JWST — Built & applied ([followup.md](followup.md)):** Validated against `44/44` M15 RR Lyrae, `61` JWST transits, and legacy Roman LMC leads. Next: Rubin alert precovery adapter.
+For the canonical per-stage status of every crate and pipeline, see [architecture.md](architecture.md#what-exists). For engineering work-package progress across Phases 1–3, see [roadmap/README.md](roadmap/README.md).
 
 ## Open questions
 

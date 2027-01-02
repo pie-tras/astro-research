@@ -30,8 +30,7 @@ what others had published by then. Most were already listed by someone else.
 | Localized slow brightening candidates, WFI06 and WFI08 (not shown one-time) | 25 | 0 | 3 | **22** | 0 |
 | Outburst and variables, ZTF field 354 | 5 | 1 | 0 | 0 | 4 |
 
-* **Nine of the 11 XMM-LSS movers that were in no list on 29 December are on Skydex as candidates.** They also show in images that the search did not use. For RXL0214
-  that test settles nothing, so we have not posted it. RXL0158 had no such image outside F213; older images settled it later, see below. For all 232 XMM-LSS movers, `distance_err_au` in `ranked.csv` is the `1×` formal short-arc uncertainty (`3×` is recommended empirically from `distance_check.csv`, while solved 12–13 year orbit distances appear in `evidence`).
+* **Nine of the 10 still-unlisted XMM-LSS movers are on Skydex as candidates** (a tenth, RXL0214, has no confirming off-search image and was not posted; an eleventh originally unlisted mover, RXL0158, was independently listed on 31 December as R1400-E1 and therefore now counts in the `215` published column, matching [ranked.csv](ranked.csv)). For all 232 XMM-LSS movers, `distance_err_au` in `ranked.csv` is the `1×` formal short-arc uncertainty (`3×` is recommended empirically from `distance_check.csv`, while solved 12–13 year orbit distances appear in `evidence`).
 * **RXL0158 has an orbit too.** Public DECam images show it back to 2013 ([rule and results](rxl0158/rule.md)): 45.6 au on average, between 38.9 and 52.3 au, tilted by 23 degrees.
   @lbillings-pixel found the same body independently and [listed it on Skydex](https://skydex.org/roman-1400-xmm-lss-tnos#followup-edge-of-field) on December 31, 2026 as R1400-E1, without an orbit. So it counts as published, and our orbit is [a follow-up to their entry](https://skydex.org/roman-1400-xmm-lss-tnos#followup-e1-rxl0158-13-year-orbit).
 * **Two of those nine (three of the 11 including RXL0158) now have orbits.** We found RXL0182 in public DECam images back to 2014 ([how](../docs/precovery.md)). It circles the barycenter at 89.2 au on average, between 37.9 and 140 au.
@@ -55,7 +54,7 @@ what others had published by then. Most were already listed by someone else.
 * **12 of the 13 weak leads in the 300-lead set do not repeat in unused images** and are probably artifacts (the 13th, `RLMC-160736762052033`, had too few good points to test). They stay in the list, rated weak. RLMC-161282302054041 was weak as well, but repeats, and looks like two stars that eclipse each other every 11.5 hours.
 * **VMC, the infrared survey of this field, settles nothing.** None of the open leads is within 0.5 arcsec of one of its variable stars, but it has only 7 of the 121 known ones:
   most of these stars are too faint or too crowded for it. The lists of others who searched the same Roman images say more. They hold 32 of the 85 leads that OGLE left in no list.
-* **No Gaia or lensing candidates.** The Gaia pilots saved rates, not events, and the full Gaia search has not run.
+* **No Gaia or lensing candidates yet.** The Gaia pilots saved rates, not events, and the full Gaia DR4 run on GCP is still in progress.
 
 ## Two ratings, kept apart
 
