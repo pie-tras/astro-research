@@ -210,7 +210,7 @@ gpu_out="$("$SCRIPT" create --gpu on --dry-run 2>&1)"
 gpu_rc=$?
 set -e
 assert_eq "$gpu_rc" "2" "--gpu option is rejected with exit 2"
-assert_contains "$gpu_out" "not supported" "--gpu rejection explains CPU-only mode"
+assert_contains "$gpu_out" "--machine g2-standard-8" "--gpu rejection names a machine with a GPU"
 
 set +e
 c3_bad="$("$SCRIPT" create --machine c3-highcpu-22 --dry-run 2>&1)"
@@ -244,6 +244,19 @@ assert_contains "$dry_full" "--instance-termination-action=STOP" "STOP action en
 assert_contains "$dry_full" "--termination-time=" "hard non-resetting --termination-time enabled"
 assert_not_contains "$dry_full" "--max-run-duration" "does not use resetting --max-run-duration"
 assert_contains "$dry_full" "network-tier=STANDARD" "Standard Tier networking enabled"
+
+assert_not_contains "$dry_full" "--maintenance-policy" "a machine without a GPU keeps Google's maintenance policy"
+
+dry_gpu="$("$SCRIPT" create --mode full --machine g2-standard-8 --disk-type pd-balanced --on-demand --dry-run 2>&1)"
+assert_contains "$dry_gpu" "--provisioning-model=STANDARD --maintenance-policy=TERMINATE --instance-termination-action=STOP --termination-time=" \
+    "--on-demand with a GPU keeps the hard stop time"
+assert_not_contains "$dry_gpu" "SPOT" "--on-demand is not Spot"
+dry_free="$("$SCRIPT" create --mode full --on-demand --max-hours 0 --dry-run 2>&1)"
+assert_not_contains "$dry_free" "--instance-termination-action" "--on-demand without a stop time has no termination action"
+set +e
+"$SCRIPT" create --mode changes --machine g2-standard-8 --disk-type pd-balanced --dry-run >/dev/null 2>&1
+assert_eq "$?" "2" "--mode changes is rejected on a GPU machine"
+set -e
 
 dry_start="$("$SCRIPT" start --extend-hours 4 --dry-run 2>&1)"
 assert_contains "$dry_start" "set-scheduling" "start --extend-hours calls set-scheduling"
@@ -551,6 +564,42 @@ rc=0
 PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_FAILURES=99 bash "$sb/setup.sh" >/dev/null 2>&1 || rc=$?
 assert_eq "$rc $(grep -c '^dpkg' "$sb/calls.log")" "1 40" "setup gives up after 20 tries"
 assert_contains "$(cat "$sb/calls.log")" "setup-error" "a step that never works is a setup failure"
+
+# The driver: the real function, on a machine that first runs an older kernel than the driver's modules are for.
+"$SCRIPT" render-startup "$TMP_ROOT/startup-gpu.sh" --mode full --machine g2-standard-8 --disk-type pd-balanced
+bash -n "$TMP_ROOT/startup-gpu.sh" && pass "startup for a GPU passes bash -n" || fail "startup for a GPU bash -n"
+assert_contains "$(cat "$TMP_ROOT/startup-gpu.sh")" "USE_GPU=1" "a g2 machine gets the driver"
+assert_contains "$(cat "$TMP_ROOT/startup-syntax.sh")" "USE_GPU=0" "other machines do not"
+sb="$(make_sandbox gpu)"
+printf '#!/usr/bin/env bash\n[[ -f "$STUB_NEW_KERNEL" ]]\n' >"$sb/bin/modprobe"
+printf '#!/usr/bin/env bash\necho "GPU 0: NVIDIA L4"\n' >"$sb/bin/nvidia-smi"
+chmod +x "$sb/bin/"*
+mkdir "$sb/var"
+{
+    printf 'set -eEuo pipefail\ntrap "echo setup-error >>\\"\$STUB_LOG\\"" ERR\nUSE_GPU=1\n'
+    printf 'retry() { "$@"; }\ninstall_packages_from_anywhere() { echo "install $*" >>"$STUB_LOG"; }\n'
+    sed -n '/^setup_gpu() {/,/^# 3\. /p' "$TMP_ROOT/startup-gpu.sh" | sed "s|/var/lib|$sb/var|g"
+    printf 'echo setup-goes-on >>"$STUB_LOG"\n'
+} >"$sb/setup.sh"
+gpu_boot() {
+    : >"$sb/calls.log"
+    PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" STUB_NEW_KERNEL="$sb/new-kernel" bash "$sb/setup.sh" >/dev/null 2>&1 || true
+}
+gpu_boot
+log="$(cat "$sb/calls.log")"
+assert_contains "$log" "libnvidia-gl-580-server" "the driver comes with its Vulkan part"
+assert_contains "$log" "systemctl reboot" "the machine restarts into the driver's kernel"
+assert_not_contains "$log" "setup-" "the restart is no setup failure, and setup waits for it"
+gpu_boot
+assert_contains "$(cat "$sb/calls.log")" "setup-error" "a driver that still does not start is a setup failure"
+assert_not_contains "$(cat "$sb/calls.log")" "systemctl reboot" "it restarts only once"
+touch "$sb/new-kernel"
+gpu_boot
+assert_eq "$(cat "$sb/calls.log")" "setup-goes-on" "setup goes on with the driver's kernel, and installs nothing again"
+
+"$SCRIPT" render-runner "$sb/runner.sh" --mode full --machine g2-standard-8
+PATH="$sb/bin:$PATH" STUB_LOG="$sb/calls.log" GAIA_MOUNT_DIR="$sb/mnt" GAIA_RETRY_SLEEP=0 "$sb/runner.sh" >/dev/null
+assert_contains "$(cat "$sb/calls.log")" "--gpu on" "a GPU machine insists on its GPU"
 
 echo "=== 17. Automatic restart: on, off and setup ==="
 sb="$(make_sandbox auto_restart)"

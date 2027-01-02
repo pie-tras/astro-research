@@ -19,7 +19,7 @@ All rates are indicative December 2026 GCP Spot/Standard rates; verify current r
 | Optional full-store archive | Same-region Cloud Storage Standard (`630 GB`) | **~$13/mo** | In-region VM -> GCS copy is $0.00 (`$12.60/mo` Standard, `~$6.30/mo` Nearline) |
 | **Total for 100% of Gaia DR4** | **1-week Spot run + compact export** | **~$30-$40** | Fits inside 1 month of AI Ultra 5x ($40) or 20x ($100) credits |
 
-* **No GPU path:** `scripts/gcp_gaia_run.sh` always passes `--gpu off` and targets CPU Spot machines (`~6 days` on `e2-highcpu-16`), because the Ubuntu Spot image installs no Vulkan GPU driver.
+* **With a GPU:** choose a `g2` machine (NVIDIA L4) and the script installs the driver; see [Move a run to a faster machine](#move-a-run-to-a-faster-machine).
 * **Machine and disk compatibility:** `c3`/`c3d` machines do **not** support `pd-standard` (pass `--disk-type pd-balanced`); `c4`/`n4` machines require `--disk-type hyperdisk-balanced`. The runner validates this before creating any cloud resources.
 
 ## Before you launch
@@ -49,6 +49,43 @@ All rates are indicative December 2026 GCP Spot/Standard rates; verify current r
    * When `--gcs-bucket` is set, a `systemd` timer (`gaia-sync.timer`) syncs progress every **3 hours** (`--sync-hours 3`; `0` disables periodic sync and uploads only at the end).
    * Every GCS upload retries up to 3 times with verification recorded in `/mnt/gaia/.runner-state` (`UPLOAD_STATUS=ok|failed`) and displayed by `status`.
    * `scripts/gcp_gaia_run.sh delete --delete-disk` **refuses** to delete the persistent data disk unless a verified GCS upload or local export is confirmed (pass `--force` to override).
+
+## Move a run to a faster machine
+
+The period search takes nearly all the time, so a GPU or newer processors help, and a faster connection does not. Copy the data disk and start a new machine on the copy. The finished files, their
+settings and the commit go along, and the old machine and its disk stay as they are until you delete them. **Neither machine has been tried yet: the times are estimates for 28,000 files.**
+
+| Machine | Zone | Time | Cost with disk |
+| --- | --- | --- | --- |
+| `g2-standard-8`, one NVIDIA L4, `--on-demand` (~$0.90/h) | `europe-west4-b` | 16 to 31 hours | ~$20 to $35 |
+| `c4-highcpu-32`, Spot (~$0.43/h) | `europe-north1-a` | 2.5 to 4 days | ~$35 to $55 |
+
+**Limits to check first** ([quotas page](https://console.cloud.google.com/iam-admin/quotas)): "GPUs (all regions)" and "NVIDIA L4 GPUs" in `europe-west4` must be at least 1. The 800 GB `pd-balanced` disk
+counts toward "Persistent Disk SSD (GB)" in its region, which needs at least 830. For the C4, its own processor limit in `europe-north1` must be at least 32, and there is a limit for Hyperdisk Balanced. A Free Trial account gets no GPU.
+
+```sh
+# 1. Copy the disk. The machine is off for a few minutes, so that the copy is clean.
+scripts/gcp_gaia_run.sh stop
+gcloud compute snapshots create gaia-copy --source-disk=gaia-dr4-runner-data --source-disk-zone=europe-north1-a
+scripts/gcp_gaia_run.sh start
+
+# 2a. GPU
+gcloud compute disks create gaia-gpu-data --source-snapshot=gaia-copy --zone=europe-west4-b --type=pd-balanced
+scripts/gcp_gaia_run.sh create --mode full --progress --name gaia-gpu --zone europe-west4-b \
+    --machine g2-standard-8 --threads 8 --on-demand --disk-type pd-balanced --max-hours 72
+
+# 2b. Or newer processors
+gcloud compute disks create gaia-c4-data --source-snapshot=gaia-copy --zone=europe-north1-a --type=hyperdisk-balanced
+scripts/gcp_gaia_run.sh create --mode full --progress --name gaia-c4 --zone europe-north1-a \
+    --machine c4-highcpu-32 --threads 32 --disk-type hyperdisk-balanced --max-hours 168
+```
+
+* **After an hour**, compare "seconds per file" on the new machine's page with the old one. If it is faster and looks normal, `stop` the old machine. Until then both search, and both cost money.
+* All later commands for the new machine need its `--name` and `--zone`, such as `status --name gaia-gpu --zone europe-west4-b`.
+* **On a GPU machine**, setup may restart the machine once, to load the kernel that the driver is made for. `survey` runs with `--gpu on`, so without a working GPU it stops instead of searching slowly.
+  Results match those of processors: in two real files, 6 of 198,753 stars got another period, none of them significant.
+* **`--on-demand`** costs more than Spot, but Google does not take the machine back for others. The hard stop time and the power-off at the end work the same way. It also works with other machines.
+* **Afterwards**, delete what is left: `delete --delete-disk` for both machines (the old one needs `--force`, as its results were never exported), and `gcloud compute snapshots delete gaia-copy`.
 
 ## Progress page
 
