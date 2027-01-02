@@ -111,8 +111,18 @@ SOURCE_LABELS = {
     "pan-starrs": "Pan-STARRS",
 }
 
+TOPIC_COLORS = {
+    "distant-bodies": "#ff7a52",
+    "variable-stars": "#5fa8e8",
+    "microlensing": "#e9b95a",
+    "transients": "#b68df5",
+    "radio": "#4ec5c1",
+}
+
 GENERIC_FIELDS = {"", "this star", "these stars"}
 KNOWN_RE = re.compile(r"\b(?:known\s+(?:star|object|distant|variable|body|bodies|mover|pair)|not a discovery)\b", re.I)
+POSTED_SKYDEX_RE = re.compile(r"\bposted on skydex\b", re.I)
+NOT_POSTED_SKYDEX_RE = re.compile(r"\bnot\s+posted on skydex\b", re.I)
 
 
 def short_day(when):
@@ -152,22 +162,22 @@ def _finding_record(folder, d):
     orbits = sum("orbit" in q for q in objs)
     links = d.get("links") or []
     skydex = any("skydex.org" in x.get("url", "") for x in links)
-    if skydex:
-        tagged = sum("skydex" in q.get("note", "").lower() for q in objs)
+    if d.get("skydex_count") is not None:
+        skydex_count = int(d["skydex_count"])
+    elif skydex:
+        tagged = sum(
+            1 for q in objs
+            if POSTED_SKYDEX_RE.search(q.get("note", "")) and not NOT_POSTED_SKYDEX_RE.search(q.get("note", ""))
+        )
         skydex_count = tagged if tagged > 0 else count
     else:
         skydex_count = 0
-    known = bool(
-        d.get("known")
-        or d.get("status") == "known"
-        or (
-            not skydex
-            and (
-                any(m.get("id") == "known" for s in d.get("flow", []) for m in s.get("methods", []))
-                or KNOWN_RE.search(f"{d.get('title', '')} {d.get('summary', '')}")
-            )
-        )
-    )
+    if "known" in d:
+        known = bool(d["known"])
+    elif d.get("status") == "known":
+        known = True
+    else:
+        known = bool(not skydex and KNOWN_RE.search(f"{d.get('title', '')} {d.get('summary', '')}"))
     log = newest(d.get("log") or [])
     latest = log[0] if log else {"when": "1970-01-01T00:00", "text": ""}
     oldest = log[-1] if log else latest
@@ -213,7 +223,9 @@ def _static_card(item):
     esc = html.escape
     here = item["id"]
     loc = " · ".join(x for x in (item["field"], item["place"]) if x)
-    badges = [f'<span class="badge badge-neutral">{esc(topic_label(item["topic"]))}</span>']
+    dot_color = TOPIC_COLORS.get(item["topic"], "#63ca8f")
+    dot = f'<span class="chip-dot" style="background:{dot_color}" aria-hidden="true"></span>'
+    badges = [f'<span class="badge badge-neutral">{dot}{esc(topic_label(item["topic"]))}</span>']
     if item["skydex"]:
         badges.append('<span class="badge badge-ok">On Skydex</span>')
     if item["orbits"]:
@@ -235,7 +247,7 @@ def _static_card(item):
         f'<span class="card-count mono">{n:,} object{"s" if n != 1 else ""}</span></a>'
         f'<div class="card-body">'
         f'<div class="card-meta">{"".join(badges)}</div>'
-        f'<h2><a href="{esc(here)}/index.html">{esc(item["title"])}</a></h2>'
+        f'<h3><a href="{esc(here)}/index.html">{esc(item["title"])}</a></h3>'
         f'{f"<p class=\"card-loc\">{esc(loc)}</p>" if loc else ""}'
         f'<p class="card-summary">{esc(item["summary"])}</p>'
         f'<div class="card-foot"><span class="card-date">Updated {esc(item["updated_short"])}</span>{ext}</div>'
@@ -246,6 +258,7 @@ def _static_card(item):
 def _summary_stats(items):
     """Live summary statistics computed straight from the findings data."""
     n_findings = len(items)
+    n_topics = len({x["topic"] for x in items})
     n_objects = sum(x["count"] for x in items)
     n_skydex_obj = sum(x["skydex_count"] for x in items)
     n_skydex_find = sum(1 for x in items if x["skydex"])
@@ -257,9 +270,9 @@ def _summary_stats(items):
             if s not in sources:
                 sources.append(s)
     stats = [
-        (f"{n_findings:,}", "Findings", f"{len({x['topic'] for x in items})} target types" if items else ""),
+        (f"{n_findings:,}", "Findings", f"{n_topics:,} target type{'s' if n_topics != 1 else ''}" if items else ""),
         (f"{n_objects:,}", "Total objects", "with real images and maps"),
-        (f"{n_skydex_obj:,}", "Candidates on Skydex", f"across {n_skydex_find:,} finding{'s' if n_skydex_find != 1 else ''}"),
+        (f"{n_skydex_obj:,}", "Posted on Skydex", f"across {n_skydex_find:,} finding{'s' if n_skydex_find != 1 else ''}"),
         (f"{n_orbits:,}", "Objects with orbits", f"across {n_orbit_find:,} finding{'s' if n_orbit_find != 1 else ''}"),
     ]
     if sources:
@@ -297,8 +310,9 @@ def landing(repo, *, write_methods=True):
     for f in sorted(repo.glob("*/finding.js")):
         d = json.loads(f.read_text().removeprefix("window.FINDING=").replace("<\\/", "</"))
         items.append(_finding_record(f.parent, d))
-    # Latest update first, breaking ties by Skydex candidate status, object count, then newest finding.
-    items.sort(key=lambda x: (x["updated"], x["skydex"], x["count"], x["added"], x["id"]), reverse=True)
+    # Latest update first, breaking ties by Skydex status, object count, newest finding, then id ascending (matches JS).
+    items.sort(key=lambda x: x["id"])
+    items.sort(key=lambda x: (x["updated"], x["skydex"], x["count"], x["added"]), reverse=True)
     if write_methods:
         methods.write(repo)
     og_rel = "roman-xmm-lss-unlisted/where.webp"
