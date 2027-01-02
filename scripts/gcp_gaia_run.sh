@@ -55,6 +55,7 @@ REPO_URL="https://github.com/pie-tras/astro-research.git"
 REPO_REF="main"
 UPDATE_REPO=0
 PROGRESS=0
+ON_DEMAND=0
 PROJECT=""
 STOP_ON_DONE=1
 DRY_RUN=0
@@ -87,7 +88,9 @@ Options:
   --name NAME            VM name (default: gaia-dr4-runner)
   --disk-name NAME       Data disk name (default: <name>-data)
   --zone ZONE            GCP zone (default: europe-north1-a; near ESA, low Spot rate)
-  --machine TYPE         CPU machine type (default: e2-highcpu-16; e.g. c3-highcpu-22 with pd-balanced)
+  --machine TYPE         Machine type (default: e2-highcpu-16; e.g. c3-highcpu-22 with pd-balanced). A g2 machine,
+                         e.g. g2-standard-8 with pd-balanced, gets the NVIDIA driver and searches on its GPU
+  --on-demand            With `create`, a machine at the full price that Google does not take back (default: Spot)
   --disk-gb N            Data disk size in GiB (default: 800; use 60 for 1% test only)
   --disk-type TYPE       pd-standard, pd-balanced, or hyperdisk-balanced (default: pd-standard)
   --mode MODE            test | full | changes (default: test)
@@ -152,13 +155,14 @@ while [[ $# -gt 0 ]]; do
         --update-repo) UPDATE_REPO=1; shift ;;
         --project) PROJECT="$2"; shift 2 ;;
         --progress) PROGRESS=1; shift ;;
+        --on-demand) ON_DEMAND=1; shift ;;
         --no-stop-on-done) STOP_ON_DONE=0; shift ;;
         --out) OUT_DIR="$2"; shift 2 ;;
         --delete-disk) DELETE_DISK=1; shift ;;
         --force) FORCE=1; shift ;;
         --dry-run) DRY_RUN=1; shift ;;
         --gpu)
-            echo "--gpu is not supported by scripts/gcp_gaia_run.sh (no GPU driver is installed on this Spot VM image; survey always runs on CPU with --gpu off)." >&2
+            echo "There is no --gpu option: the machine decides. For a GPU, use --machine g2-standard-8 --disk-type pd-balanced." >&2
             exit 2
             ;;
         -h|--help) usage; exit 0 ;;
@@ -173,6 +177,16 @@ esac
 
 if [[ -n "$SHARE" && "$MODE" != "full" ]]; then
     echo "--share is only valid with --mode full (got --mode $MODE)." >&2
+    exit 2
+fi
+
+# Only g2 machines (NVIDIA L4) are set up for the GPU search. Every other machine searches on its processors.
+USE_GPU=0
+if [[ "$MACHINE" == g2-* ]]; then
+    USE_GPU=1
+fi
+if [[ "$USE_GPU" -eq 1 && "$MODE" == "changes" ]]; then
+    echo "--mode changes does not use a GPU. Choose a machine without one." >&2
     exit 2
 fi
 
@@ -511,6 +525,7 @@ HEADER_EOF
         printf 'HOURS=%q\n' "$HOURS"
         printf 'GCS_BUCKET=%q\n' "$GCS_BUCKET"
         printf 'STOP_ON_DONE=%q\n' "$STOP_ON_DONE"
+        printf 'USE_GPU=%q\n' "$USE_GPU"
         cat <<'RUNNER_BODY_EOF'
 
 MOUNT_DIR="${GAIA_MOUNT_DIR:-/mnt/gaia}"
@@ -721,13 +736,21 @@ set_state_kv UPDATED_AT_UTC "$(now_utc)"
 report_progress &
 echo "Starting Gaia runner (mode=$MODE, commit=$COMMIT, mount=$MOUNT_DIR) at $(now_utc)"
 
+# `on` makes survey stop if it finds no GPU, instead of searching slowly on a few processors at a GPU's price.
+GPU=off
+if [[ "$USE_GPU" -eq 1 ]]; then
+    GPU=on
+    # As root, this also creates the /dev/nvidia* files that Vulkan needs after a boot.
+    nvidia-smi -L || echo "WARNING: nvidia-smi failed." >&2
+fi
+
 RUN_CMD=()
 case "$MODE" in
     test)
-        RUN_CMD=(survey test --dir "$RUN_DIR" --yes --plain --gpu off)
+        RUN_CMD=(survey test --dir "$RUN_DIR" --yes --plain --gpu "$GPU")
         ;;
     full)
-        RUN_CMD=(survey full --dir "$RUN_DIR" --yes --plain --gpu off)
+        RUN_CMD=(survey full --dir "$RUN_DIR" --yes --plain --gpu "$GPU")
         if [[ -n "$SHARE" ]]; then
             RUN_CMD+=(--share "$SHARE")
         fi
@@ -957,6 +980,7 @@ STARTUP_HDR_EOF
         printf 'UPDATE_REPO=%q\n' "$UPDATE_REPO"
         printf 'GCS_BUCKET=%q\n' "$GCS_BUCKET"
         printf 'SYNC_HOURS=%q\n' "$SYNC_HOURS"
+        printf 'USE_GPU=%q\n' "$USE_GPU"
         cat <<'STARTUP_BODY_EOF'
 
 LOG_FILE="/var/log/gaia-startup.log"
@@ -1067,19 +1091,18 @@ retry() {
 install_packages() {
     dpkg --configure -a &&
         apt-get -o DPkg::Lock::Timeout=600 update -qq &&
-        apt-get -o DPkg::Lock::Timeout=600 install -y -qq \
-            build-essential pkg-config libssl-dev git curl ca-certificates python3 python3-venv util-linux
+        apt-get -o DPkg::Lock::Timeout=600 install -y -qq "$@"
 }
 # Google's images take packages from a mirror in their own region, REGION.gce.archive.ubuntu.com. If that is down, use
 # Ubuntu's main servers, which have the same packages with the same signatures.
 install_packages_from_anywhere() {
-    if install_packages; then
+    if install_packages "$@"; then
         return 0
     fi
     echo "Switching to Ubuntu's main package servers." >&2
     grep -rlE '[a-z0-9.-]+[.]gce[.]archive[.]ubuntu[.]com' "$APT_DIR" |
         xargs -r -d '\n' sed -i -E 's/[a-z0-9.-]+[.]gce[.]archive[.]ubuntu[.]com/archive.ubuntu.com/g' || true
-    install_packages
+    install_packages "$@"
 }
 install_rust() {
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
@@ -1092,10 +1115,38 @@ clone_repo() {
 # 2. Install OS packages and Rust toolchain once
 # `cargo --version` fails if an earlier setup was cut off in the middle, and dpkg may then have work left over.
 if ! PATH="/root/.cargo/bin:$PATH" cargo --version >/dev/null 2>&1; then
-    retry install_packages_from_anywhere
+    retry install_packages_from_anywhere \
+        build-essential pkg-config libssl-dev git curl ca-certificates python3 python3-venv util-linux
     retry install_rust
 fi
 export PATH="/root/.cargo/bin:$PATH"
+
+# The NVIDIA driver, with Ubuntu's ready-made modules for Google's kernel, and its Vulkan part, which the search uses.
+setup_gpu() {
+    local driver=580-server installed=/var/lib/gaia-gpu-installed rebooted=/var/lib/gaia-gpu-rebooted
+    if [[ ! -f "$installed" ]]; then
+        # Updates in the background could replace the driver under a running search.
+        systemctl disable --now apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service || true
+        retry install_packages_from_anywhere linux-image-gcp "linux-modules-nvidia-${driver}-gcp" \
+            "nvidia-utils-${driver}" "libnvidia-gl-${driver}" nvidia-modprobe libvulkan1 || return 1
+        touch "$installed"
+    fi
+    if modprobe nvidia && nvidia-smi -L; then
+        return 0
+    fi
+    # The modules are for the newest kernel, and the image may have started an older one.
+    if [[ ! -f "$rebooted" ]]; then
+        touch "$rebooted"
+        echo "Restarting once, to start the kernel that the NVIDIA driver is made for. Setup then goes on by itself."
+        systemctl reboot
+        exit 0
+    fi
+    echo "The NVIDIA driver does not start: kernel $(uname -r), driver $driver." >&2
+    return 1
+}
+if [[ "$USE_GPU" -eq 1 ]]; then
+    setup_gpu
+fi
 
 # 3. Clone or inspect repo on persistent disk (supports branch, tag, or commit SHA)
 REPO_DIR="$MOUNT_DIR/astro-research"
@@ -1275,13 +1326,28 @@ case "$CMD" in
             echo "Reusing existing persistent disk '$DISK_NAME' in $ZONE"
         fi
 
+        provisioning_args=(--provisioning-model=SPOT)
+        kind="Spot VM"
+        if [[ "$ON_DEMAND" -eq 1 ]]; then
+            provisioning_args=(--provisioning-model=STANDARD)
+            kind="on-demand VM"
+        fi
+        if [[ "$USE_GPU" -eq 1 ]]; then
+            # Google cannot move a machine with a GPU to other hardware while it runs.
+            provisioning_args+=(--maintenance-policy=TERMINATE)
+        fi
+
+        # Without a time limit, an on-demand machine may not have a termination action.
+        if [[ "$ON_DEMAND" -eq 0 || -n "$deadline_utc" ]]; then
+            provisioning_args+=(--instance-termination-action=STOP)
+        fi
+
         scopes="storage-rw,logging-write,monitoring-write"
         run_cmd "${GCLOUD_BASE[@]}" compute instances create "$VM_NAME" \
             --zone "$ZONE" \
             --machine-type "$MACHINE" \
-            --provisioning-model=SPOT \
-            --instance-termination-action=STOP \
-            "${termination_args[@]}" \
+            "${provisioning_args[@]}" \
+            ${termination_args[@]+"${termination_args[@]}"} \
             --network-interface="network-tier=STANDARD,stack-type=IPV4_ONLY,subnet=default" \
             --boot-disk-size="${BOOT_GB}GB" \
             --boot-disk-type="$BOOT_DISK_TYPE" \
@@ -1292,12 +1358,14 @@ case "$CMD" in
             ${metadata_args[@]+"${metadata_args[@]}"} \
             --metadata-from-file="startup-script=${tmp_startup}"
 
-        echo "Created Spot VM '$VM_NAME' ($MACHINE, $ZONE, disk=${DISK_GB}GB ${DISK_TYPE}, mode=$MODE, Standard Tier)."
+        echo "Created $kind '$VM_NAME' ($MACHINE, $ZONE, disk=${DISK_GB}GB ${DISK_TYPE}, mode=$MODE, Standard Tier)."
         if [[ -n "$deadline_utc" ]]; then
             echo "Hard non-resetting VM deadline (--termination-time): $deadline_utc (${MAX_HOURS}h from launch)"
         fi
-        echo "Note: If Spot preempts the VM, GCP leaves it STOPPED; run 'scripts/gcp_gaia_run.sh start --name $VM_NAME --zone $ZONE' to resume."
-        echo "To have Google Cloud do that by itself: scripts/gcp_gaia_run.sh auto-restart on --name $VM_NAME --zone $ZONE"
+        if [[ "$ON_DEMAND" -eq 0 ]]; then
+            echo "Note: If Spot preempts the VM, GCP leaves it STOPPED; run 'scripts/gcp_gaia_run.sh start --name $VM_NAME --zone $ZONE' to resume."
+            echo "To have Google Cloud do that by itself: scripts/gcp_gaia_run.sh auto-restart on --name $VM_NAME --zone $ZONE"
+        fi
         if [[ "$PROGRESS" -eq 1 ]]; then
             echo "Progress page, in a few minutes: $(progress_url)"
         fi
