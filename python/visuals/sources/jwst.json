@@ -36,7 +36,7 @@
   }
  ],
  "orbit_note": "Launched December 25, 2021, operating in a halo orbit around Sun-Earth L2 (~1.5 million km beyond Earth) behind a five-layer sunshield that keeps the telescope cryogenically cold.",
- "pointing_limits": "Sun pitch angle restricted to roughly 85°–135° from the Sun line (about 39% of the sky at once) so the sunshield always shades the mirror and instruments; fields near the ecliptic poles stay continuously visible.",
+ "pointing_limits": "Sun pitch angle restricted to roughly 85°–135° from the Sun line (about 40% of the sky at once) so the sunshield always shades the mirror and instruments; fields near the ecliptic poles stay continuously visible.",
  "archive": {
   "name": "MAST (Mikulski Archive for Space Telescopes)",
   "url": "https://mast.stsci.edu/"

@@ -51,8 +51,8 @@
    "url": "https://www.cosmos.esa.int/web/gaia/photometric-instrument"
   },
   {
-   "text": "Gaia Data Release Scenario and DR4 (ESA Cosmos)",
-   "url": "https://www.cosmos.esa.int/web/gaia/release"
+   "text": "Gaia Data Release 4 (ESA Cosmos)",
+   "url": "https://www.cosmos.esa.int/web/gaia/dr4"
   }
  ],
  "summary": "ESA's all-sky space astrometry mission at Sun-Earth L2. It measured positions, distances, motions, and repeated brightnesses for more than two billion stars.",
@@ -60,7 +60,7 @@
  "facts": [
   {
    "text": "Gaia DR4 was published on December 2, 2026, covering 66 months (5.5 years) of observations collected between July 25, 2014 and January 20, 2020.",
-   "url": "https://www.cosmos.esa.int/web/gaia/release"
+   "url": "https://www.cosmos.esa.int/web/gaia/dr4"
   },
   {
    "text": "Two rectangular 1.45 × 0.50 m mirrors feed a 106-CCD focal plane with broadband G (0.33–1.05 μm) plus BP (0.33–0.68 μm) and RP (0.64–1.05 μm) photometers.",

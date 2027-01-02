@@ -4,7 +4,7 @@
  "short_name": "Hubble",
  "kind": "space-telescope",
  "operator": "NASA and ESA (science operations by STScI)",
- "location": "Low Earth orbit (~483–540 km altitude, ~95-minute period)",
+ "location": "Low Earth orbit (~480–500 km altitude, ~95-minute period)",
  "mirror_m": 2.4,
  "mirror_note": "2.4 m primary mirror — the same diameter as Roman, with decades of archival optical and UV coverage",
  "instrument": "Wide Field Camera 3 (WFC3) and Advanced Camera for Surveys (ACS)",
@@ -35,8 +35,8 @@
    "note": "15 near-infrared filters at 0.13\"/pixel over 136\" × 123\""
   }
  ],
- "orbit_note": "Launched April 1990 into low Earth orbit (~300 miles / ~483–540 km altitude, 28.5° inclination), circling Earth roughly every 95 minutes.",
- "pointing_limits": "Earth blocks roughly half the sky during each 95-minute orbit, with Sun avoidance near 50°; targets near the orbital poles get brief Continuous Viewing Zone windows.",
+ "orbit_note": "Launched April 1990 into low Earth orbit (~300 miles / ~480–500 km altitude, 28.5° inclination), circling Earth roughly every 95 minutes.",
+ "pointing_limits": "Earth blocks roughly half the sky during each 95-minute orbit, and targets must now be more than 62.5° from the Sun; targets near the orbital poles get brief Continuous Viewing Zone windows.",
  "archive": {
   "name": "MAST (Mikulski Archive for Space Telescopes)",
   "url": "https://mast.stsci.edu/"
@@ -59,7 +59,7 @@
  "how_we_use_it": "We check every Roman Large Magellanic Cloud variable candidate against the Hubble Catalog of Variables (Bonanos et al. 2019, 758 variables on WFI01) — catching one star that was removed from our 18-star entry before posting. Our followup tool also indexes 113,138 public ACS and WFC3 visit catalogs in MAST to check historical brightness at the position of any candidate.",
  "facts": [
   {
-   "text": "Orbits Earth roughly every 95 minutes in low Earth orbit (~483–540 km altitude) with a 2.4 m primary mirror.",
+   "text": "Orbits Earth roughly every 95 minutes in low Earth orbit (~480–500 km altitude) with a 2.4 m primary mirror.",
    "url": "https://science.nasa.gov/mission/hubble/overview/faqs/"
   },
   {

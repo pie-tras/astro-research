@@ -449,16 +449,16 @@
     const findingBtns = [...root.querySelectorAll('button[data-finding]')];
     const overlayBtns = [...root.querySelectorAll('button[data-overlay]')];
 
-    // Real arcsec focal-plane layout verified from STScI WFI docs & flight LMC centers
+    // Real arcsec focal-plane layout from STScI's Roman aperture file (pysiaf 0.30.0), good to 4"
     const COLS = [-1222, -733, -244, 244, 733, 1222];
-    const RISE = [275, 95, 0, 0, 95, 275];
-    const ROW_Y = [495, -31, -500]; // top, mid, bottom (north = +Y, flipped in SVG)
+    const RISE = [331, 96, 0, 0, 96, 331];
+    const ROW_Y = [476, -50, -521]; // top, mid, bottom (north = +Y, flipped in SVG)
     const GRID = [
       ['WFI07', 'WFI04', 'WFI01', 'WFI10', 'WFI13', 'WFI16'],
       ['WFI08', 'WFI05', 'WFI02', 'WFI11', 'WFI14', 'WFI17'],
       ['WFI09', 'WFI06', 'WFI03', 'WFI12', 'WFI15', 'WFI18'],
     ];
-    const SIZE = 450; // 450" x 450" active area (4088 x 4088 px at 0.11"/px)
+    const SIZE = 447; // active area in arcsec (4088 px at 0.1093"/px)
 
     const findings = DATA.roman_findings || [];
     let activeFinding = 'all';

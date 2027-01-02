@@ -205,7 +205,7 @@ def render_roman_visuals(roman_findings):
   </div>
   <svg class="vis-svg" viewBox="-1720 -1260 3440 2640" role="img" aria-label="To-scale diagram of Roman's 18 Wide Field Instrument detectors arranged in three curved rows of six, with buttons to highlight detectors used by each finding and overlay the full Moon, Hubble, and JWST."></svg>
   <div class="vis-readout" id="wfi-detail" aria-live="polite" style="margin-top:14px"></div>
-  <p class="vis-note">Detector geometry follows STScI WFI focal-plane specifications (4,088 × 4,088 active pixels = 450" × 450" each; ~39" column gaps, ~76" gap between rows 1 and 2, and ~19" gap between rows 2 and 3). Click or tab to any detector to inspect it.</p>
+  <p class="vis-note">Detector geometry follows the detector positions in STScI's Roman aperture file, as packaged in pysiaf 0.30.0 (4,088 × 4,088 active pixels, about 447" × 447" each; gaps of about 41" between columns, 79" between rows 1 and 2, and 24" between rows 2 and 3). Click or tab to any detector to inspect it.</p>
 </div>
 </section>
 
@@ -278,7 +278,7 @@ def render_generic_filter_visual(src):
 <div class="vis-card" id="source-filter-vis">
   <div class="vis-head">
     <h3>{escape(src["short_name"])} filters</h3>
-    <span class="scale-badge true">Cited bandpass ranges</span>
+    <span class="scale-badge true">Approximate bandpass ranges</span>
   </div>
   <svg class="vis-svg" viewBox="0 0 760 220" role="img" aria-label="Wavelength coverage chart for {escape(src['name'])} filters compared with visible light."></svg>
   <div class="vis-readout flt-detail" aria-live="polite" style="margin-top:14px"></div>
