@@ -8,27 +8,61 @@ from spec import slug
 
 HERE = Path(__file__).parent
 SITE = "https://pie-tras.github.io/astro-research/findings/visuals/"  # GitHub Pages serves the main branch from its root
+# Fields of the description that need no data, copied as they are. `rebuild.py` refreshes them in pages that are already made.
+PLAIN = ("observations", "topic")
+# Scripts that pages side by side share, in the folder above them. Each is copied from here.
+SHARED_SCRIPTS = ("sky.js", "page.js", "observatory.js", "glossary.js")
+# Shared by every page of the site, also the list of findings and the methods page.
+SHARED_FILES = ("site.css", "glossary.js")
+
+
+def from_spec(spec):
+    """What the page takes straight from the description, without any table."""
+    d = {"title": spec.title, "summary": spec.raw.get("summary", ""), "links": spec.raw.get("links", []), "kind": spec.source["kind"], "leveled": "level" in spec.source,
+         "field": spec.raw.get("field", spec.title), "lead": spec.labels[spec.lead], "flow_title": spec.raw.get("flow_title", "How this was found"),
+         "meaning": spec.raw.get("meaning"), "log": spec.raw.get("log", [])}
+    d.update({k: spec.raw[k] for k in PLAIN if k in spec.raw})
+    return d
+
+
+def script(name, value, path):
+    # A script and not JSON, because a page opened from disk may not fetch.
+    path.write_text(f"window.{name}=" + json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") + "\n")
+
+
+# The menu at the top of every page: label and path from the folder of the findings. Add a line for a new kind of page.
+NAV = [("Findings", "index.html"), ("How we search", "methods.html")]
+
+
+def nav(root, here=None):
+    """The menu, with links that start at `root` ("" or "../"). `here` is the path of the page it is on."""
+    links = "".join(f'<a href="{root}{path}"' + (' aria-current="page"' if path == here else "") + f">{label}</a>" for label, path in NAV)
+    return f'<nav class="site" aria-label="Site">{links}</nav>'
+
+
+def render(title, shared):
+    """The page itself, from page.html. Everything it shows comes from finding.js."""
+    html = (HERE / "page.html").read_text().replace("TITLE", title.replace("&", "&amp;").replace("<", "&lt;"))
+    if shared:
+        for name in SHARED_SCRIPTS:
+            html = html.replace(f'src="{name}"', f'src="../{name}"')
+        html = html.replace('href="site.css"', 'href="../site.css"')
+    return html.replace("<!--NAV-->", nav("../") if shared else "")
+
+
+def shared_files(to):
+    script("SKY", json.loads((HERE / "sky/sky.json").read_text()), to / "sky.js")
+    for name in {*SHARED_SCRIPTS, *SHARED_FILES} - {"sky.js"}:
+        shutil.copy(HERE / name, to / name)
 
 
 def write(spec, out, to, media, shared=None):
     """The page in `to`, from the scene in `out`. Pages side by side can share their script and stars, in the folder above them."""
-    data = {"title": spec.title, "summary": spec.raw.get("summary", ""), "links": spec.raw.get("links", []), "kind": spec.source["kind"], "leveled": "level" in spec.source, "field": spec.raw.get("field", spec.title),
-            "lead": spec.labels[spec.lead], "scene": json.loads((out / "scene.json").read_text()), "media": media,
-            "flow_title": spec.raw.get("flow_title", "How this was found"), "meaning": spec.raw.get("meaning"), "log": spec.raw.get("log", []), "flow": flow.steps(spec) if spec.raw.get("flow") else [],
+    data = {**from_spec(spec), "scene": json.loads((out / "scene.json").read_text()), "media": media, "flow": flow.steps(spec) if spec.raw.get("flow") else [],
             "methods": "../methods.html" if shared else SITE + "methods.html"}
-
-    def script(name, value, path):
-        # A script and not JSON, because a page opened from disk may not fetch.
-        path.write_text(f"window.{name}=" + json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") + "\n")
-
     script("FINDING", data, to / "finding.js")
-    script("SKY", json.loads((HERE / "sky/sky.json").read_text()), (shared or to) / "sky.js")
-    shutil.copy(HERE / "page.js", (shared or to) / "page.js")
-    html = (HERE / "page.html").read_text().replace("TITLE", spec.title.replace("&", "&amp;").replace("<", "&lt;"))
-    if shared:
-        html = html.replace('src="sky.js"', 'src="../sky.js"').replace('src="page.js"', 'src="../page.js"')
-        html = html.replace("<header>", '<header><p><a href="../index.html">All findings</a> · <a href="../methods.html">How we search</a></p>')
-    (to / "index.html").write_text(html)
+    shared_files(shared or to)
+    (to / "index.html").write_text(render(spec.title, shared))
 
 
 def run(spec, out):

@@ -4,6 +4,7 @@
 <meta name="description" content="What our searches of public telescope data turned up, with the real images, maps and how each was found.">
 <meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="site.css">
 <style>
 :root{color-scheme:dark;--bg:#0c0d10;--ink:#f2f1ec;--soft:#a5a8b0;--line:#3a3e48;--find:#ff7a52;--known:#5fa8e8}
 *{box-sizing:border-box;min-width:0}
@@ -31,7 +32,7 @@ article[hidden]{display:none}#none{padding:24px 0 48px}
 footer{padding-top:24px;padding-bottom:56px;border-top:1px solid var(--line)}
 @media(max-width:760px){article{grid-template-columns:1fr;gap:18px}}
 </style></head><body>
-<header><h1>Findings</h1><p>What our searches of public telescope data turned up. Each page has the real images, maps that turn, and the steps from raw data to result.</p><p>New to this? <a href="methods.html">How we search</a> explains every step without jargon.</p></header>
+<header><!--NAV--><h1>Findings</h1><p>What our searches of public telescope data turned up. Each page has the real images, maps that turn, and the steps from raw data to result.</p><p>New to this? <a href="methods.html">How we search</a> explains every step without jargon.</p></header>
 <main>
 <div id="tools" hidden>
 <fieldset id="kinds"><legend>Show</legend><div><button data-tag="" aria-pressed="true">All</button><button data-tag="bodies" aria-pressed="false">Distant bodies</button><button data-tag="stars" aria-pressed="false">Variable stars</button><button data-tag="orbits" aria-pressed="false">With orbits</button><button data-tag="skydex" aria-pressed="false">On Skydex</button></div></fieldset>
@@ -68,4 +69,5 @@ $('reset').onclick = () => { tag = ''; $('find').value = ''; apply(); };
 $('tools').hidden = false; apply();
 }
 </script>
+<script src="glossary.js"></script>
 </body></html>

@@ -91,4 +91,10 @@ t = np.r_[np.linspace(20, 20.9, 90), np.linspace(0.05, 0.12, 20)]
 y = -30 * np.exp(-(((t / 0.4) % 1 - 0.25) / 0.1) ** 2)
 c = pd.DataFrame({"visit": ["late"] * 90 + ["early"] * 20, "t_bary": t, "rel_flux_pct": y + np.r_[np.zeros(90), np.full(20, 12.0)]})
 assert abs(fold.level(c, 0.4, 6).rel_flux_pct - y).max() < 0.5, "a visit's own level must come out"
+# Every page in the repository is made from the current template, so a change to page.html or page.js reaches all of them.
+import page
+
+for f in (methods.HERE.parents[1] / "findings/visuals").glob("*/finding.js"):
+    d = json.loads(f.read_text().removeprefix("window.FINDING=").replace("<\\/", "</"))
+    assert (f.parent / "index.html").read_text() == page.render(d["title"], True), f"{f.parent.name}/index.html is out of date: python python/visuals/rebuild.py"
 print("all checks pass")

@@ -1,0 +1,7 @@
+/* Shared by every page of the site: the colors, the type, and the parts that look the same everywhere.
+   Each page keeps its own layout in its own <style>. Copied to findings/visuals/ by page.py. */
+:root{color-scheme:dark;--bg:#0c0d10;--panel:#171920;--ink:#f2f1ec;--soft:#a5a8b0;--line:#3a3e48;--find:#ff7a52;--known:#5fa8e8}
+nav.site{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:15px;margin:0 0 18px}
+nav.site a{color:var(--soft);text-decoration:none;padding:6px 0}
+nav.site a:hover,nav.site a[aria-current=page]{color:var(--ink);text-decoration:underline;text-decoration-color:var(--find);text-underline-offset:5px}
+nav.site a:focus-visible{outline:3px solid var(--known);outline-offset:3px}
