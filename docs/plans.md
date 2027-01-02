@@ -123,20 +123,21 @@ Why Roman's bulge comes before transits: short lensing events and lenses made of
 
 A full 6-field season is about 190 TB (~31 TB per 18-SCA field), so it will not be searched whole. One detector in one field takes an estimated 0.9 TB of downloads and ~5.1 hours on 4 cores fitting every star — or **~2.3 hours** (`2 h` `build-ref` + circular-aperture `subtract`, ~3× slower with `--phot psf`, plus `20 min` lens search if few stars drift) with `microlens --only-events` ([measured on 35 images](roman-bulge.md#what-a-season-costs)).
 
-### Follow-on investigations (2 January 2027)
+### Proposed follow-on investigations (2 January 2027)
 
-Ranked external updates and original follow-on checks surveyed after `dff31fc`:
+Ranked external updates and original follow-on checks surveyed after `dff31fc`.
+These are proposals from a review. None of them is decided yet.
 
 | Priority | Investigation | Status |
 | ---: | --- | --- |
-| 1 | Field 6 Galactic Center rehearsal (`P1054`, `--phot psf` + `align` + `--only-events`) + OGLE/VIRAC2/`#6503`/`roman-1054-bulge-ir-variables-wfi02-05` variable-star rejection ahead of 12 Feb GBTDS | **GO** |
-| 2 | Chromatic ePSF (`P1` color term) + `DATA + DUMO` + `romancal` issue 2635 weight-mask guard to reduce the `0.8%` bright-star floor | **GO** |
-| 3 | Independent audit of Rubin & Szapudi's 8 `arXiv:2612.34368` LMC PBH candidates (incl. `WFI06 47526` = `slow-events.csv #36` Program 1006 3rd visit) + full-`WFI01` `--phot psf` blended-EB sweep calibrated on Skydex `#6556` | **GO** |
-| 4 | `precovery.py joint` two-season DECam orbits for Bolin+ (`arXiv:2612.51135`) `91–100 au` candidates (`RM000437`, `RM000477`, `RM000546`) & `R1400-E2` | **GO** |
-| 5 | Full-sky PR #77 `anomalous_lens` + `lens_events` rescreen vs `arXiv:2612.04044` (1,360 DR4 events) & `arXiv:2612.06217` dark lenses | **WAIT** (~Jan 10 GCP completion) |
-| 6 | Fresh Dec 31 Roman P1098 audit (`#6614` distant-mover excess & `#6186` 8 stare-field shallow dips) | **GO** |
-| 7 | Gaia DR4 `changes` + HST/JWST `followup` + epoch-image nuclear-offset triage extending `arXiv:2612.51160` (`AT 2019ppm`) | **WAIT** (~Jan 10 GCP completion) |
-| 8 | Real-data multi-observer parallax benchmark (K2 C9) + `followup` archival check on `roman-j174700`/`j175114` | **GO** |
+| 1 | Field 6 Galactic Center rehearsal (`P1054`, `--phot psf` + `align` + `--only-events`) + OGLE/VIRAC2/`#6503`/`roman-1054-bulge-ir-variables-wfi02-05` variable-star rejection ahead of 12 Feb GBTDS | Proposed |
+| 2 | Chromatic ePSF (`P1` color term) + `DATA + DUMO` + `romancal` issue 2635 weight-mask guard to reduce the `0.8%` bright-star floor | Proposed |
+| 3 | Independent audit of Rubin & Szapudi's 8 `arXiv:2612.34368` LMC PBH candidates (incl. `WFI06 47526` = `slow-events.csv #36` Program 1006 3rd visit) + full-`WFI01` `--phot psf` blended-EB sweep calibrated on Skydex `#6556` | Proposed |
+| 4 | `precovery.py joint` two-season DECam orbits for Bolin+ (`arXiv:2612.51135`) `91–100 au` candidates (`RM000437`, `RM000477`, `RM000546`) & `R1400-E2` | Proposed |
+| 5 | Full-sky PR #77 `anomalous_lens` + `lens_events` rescreen vs `arXiv:2612.04044` (1,360 DR4 events) & `arXiv:2612.06217` dark lenses | Proposed, after the full Gaia run ends (~10 Jan) |
+| 6 | Fresh Dec 31 Roman P1098 audit (`#6614` distant-mover excess & `#6186` 8 stare-field shallow dips) | Proposed |
+| 7 | Gaia DR4 `changes` + HST/JWST `followup` + epoch-image nuclear-offset triage extending `arXiv:2612.51160` (`AT 2019ppm`) | Proposed, after the full Gaia run ends (~10 Jan) |
+| 8 | Real-data multi-observer parallax benchmark (K2 C9) + `followup` archival check on `roman-j174700`/`j175114` | Proposed |
 | — | LIGO / vacuum collapse / naked singularities (no observable templates in `dexes-org/skydex` or arXiv; O4c/GWTC-6.0 is CBC-only) | **PARK** |
 
 ## Where everything stands
